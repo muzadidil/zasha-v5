@@ -10,7 +10,6 @@ use App\Models\Rating;
 use App\Models\Zasha;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 /**
  * OrderService
@@ -327,36 +326,20 @@ class OrderService
      | =======================================================================*/
 
     /**
-     * Cari keyword blacklist di deskripsi (case-insensitive).
+     * Cari keyword blacklist di deskripsi (delegasi ke ModerasiService).
      * Return keyword yang ditemukan, atau null kalau bersih.
      */
     private function detectBlacklistKeyword(string $deskripsi): ?string
     {
-        $haystack = Str::lower($deskripsi);
-
-        foreach ((array) config('moderasi.blacklist_keywords', []) as $keyword) {
-            if (Str::contains($haystack, Str::lower($keyword))) {
-                return $keyword;
-            }
-        }
-
-        return null;
+        return app(ModerasiService::class)->detectBlacklist($deskripsi);
     }
 
     /**
-     * Cek apakah deskripsi/kategori masuk kategori sensitif (pijat, spa, dll).
+     * Cek apakah deskripsi/kategori masuk kategori sensitif (delegasi ke ModerasiService).
      */
     private function detectKategoriSensitif(string $kategori, string $deskripsi): bool
     {
-        $haystack = Str::lower($kategori.' '.$deskripsi);
-
-        foreach ((array) config('moderasi.kategori_sensitif', []) as $kw) {
-            if (Str::contains($haystack, Str::lower($kw))) {
-                return true;
-            }
-        }
-
-        return false;
+        return app(ModerasiService::class)->detectSensitif($kategori.' '.$deskripsi) !== null;
     }
 
     /**
