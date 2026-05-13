@@ -63,10 +63,17 @@ class OrderResource extends Resource
                         ->preload()
                         ->required(),
 
-                    Forms\Components\TextInput::make('kategori')
+                    Forms\Components\Select::make('kategori_id')
+                        ->label('Kategori')
+                        ->relationship(
+                            name: 'kategoriRef',
+                            titleAttribute: 'nama',
+                            modifyQueryUsing: fn ($query) => $query->where('is_active', true)->orderBy('urutan')->orderBy('nama'),
+                        )
+                        ->searchable(['nama', 'slug'])
+                        ->preload()
                         ->required()
-                        ->maxLength(80)
-                        ->placeholder('jastip_beli, ojek_motor, jasa_koder, dll'),
+                        ->helperText('Pilih dari master. Sensitif = auto-naikkan tier 2 + admin review.'),
                 ]),
 
             /* Section 2: Detail Order -----------------------------------------*/
@@ -290,7 +297,11 @@ class OrderResource extends Resource
                         'blocked' => 'Blocked',
                     ]),
 
-                Tables\Filters\SelectFilter::make('kategori'),
+                Tables\Filters\SelectFilter::make('kategori_id')
+                    ->label('Kategori')
+                    ->relationship('kategoriRef', 'nama', fn ($query) => $query->orderBy('urutan'))
+                    ->searchable()
+                    ->preload(),
 
                 Tables\Filters\SelectFilter::make('tier_required')
                     ->options(['1' => 'Tier 1', '2' => 'Tier 2']),
@@ -389,7 +400,7 @@ class OrderResource extends Resource
     {
         return parent::getEloquentQuery()
             ->withoutGlobalScopes([SoftDeletingScope::class])
-            ->with(['pelanggan:id,nama', 'zasha:id,nama']);
+            ->with(['pelanggan:id,nama', 'zasha:id,nama', 'kategoriRef:id,nama,slug,is_sensitif']);
     }
 
     public static function getPages(): array

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Exceptions\OrderException;
+use App\Models\Kategori;
 use App\Models\Order;
 use App\Models\Pelanggan;
 use App\Models\Rating;
@@ -48,12 +49,21 @@ class OrderService
             throw OrderException::moderationBlocked($hit);
         }
 
-        // 2. Auto-detect attribut order
+        // 2. Resolve kategori (master kategoris kalau ada, fallback string)
+        //
+        //    Aturan:
+        //    - kategori_id diberikan       → pakai master, snapshot nama ke kolom string
+        //    - hanya kategori (string)     → free-form (cocok untuk legacy / kategori baru)
+        //    - Tidak ada keduanya          → throw exception
+        [$kategoriId, $kategoriNama, $masterSensitif] = $this->resolveKategori($data);
+
+        // 3. Auto-detect attribut order
         $isFisik    = (bool) ($data['is_fisik'] ?? true);
         $isMalam    = $this->detectMalam($data['timeout_at'] ?? null);
-        $isSensitif = $this->detectKategoriSensitif($data['kategori'] ?? '', $deskripsi);
+        // is_sensitif: prioritaskan flag master, lalu fallback ke keyword scan
+        $isSensitif = $masterSensitif || $this->detectKategoriSensitif($kategoriNama, $deskripsi);
 
-        // 3. Hitung tier_required (lihat MASTER SPEC § 6)
+        // 4. Hitung tier_required (lihat MASTER SPEC § 6)
         $tier = $this->resolveTierRequired(
             budget: (float) $data['budget'],
             isFisik: $isFisik,
@@ -62,13 +72,14 @@ class OrderService
             isSensitif: $isSensitif,
         );
 
-        // 4. Tentukan moderation_status awal — sensitif masuk review
+        // 5. Tentukan moderation_status awal — sensitif masuk review
         $moderationStatus = $isSensitif ? 'review' : 'clean';
 
-        return DB::transaction(function () use ($data, $pelanggan, $isFisik, $isMalam, $isSensitif, $tier, $moderationStatus) {
+        return DB::transaction(function () use ($data, $pelanggan, $kategoriId, $kategoriNama, $isFisik, $isMalam, $isSensitif, $tier, $moderationStatus) {
             return Order::create([
                 'pelanggan_id'         => $pelanggan->id,
-                'kategori'             => $data['kategori'],
+                'kategori_id'          => $kategoriId,
+                'kategori'             => $kategoriNama,
                 'deskripsi'            => $data['deskripsi'],
                 'budget'               => $data['budget'],
                 'lokasi_lat'           => $data['lokasi_lat'] ?? null,
@@ -87,6 +98,38 @@ class OrderService
                 'status'               => 'pending',
             ]);
         });
+    }
+
+    /**
+     * Resolve input kategori dari createOrder data.
+     *
+     * @return array{0: ?int, 1: string, 2: bool}  [kategori_id, nama_snapshot, is_sensitif_master]
+     *
+     * @throws OrderException jika kategori_id tidak ditemukan ATAU tidak active
+     */
+    protected function resolveKategori(array $data): array
+    {
+        // Path 1: kategori_id diberikan (preferred)
+        if (! empty($data['kategori_id'])) {
+            $kategori = Kategori::query()
+                ->where('id', $data['kategori_id'])
+                ->where('is_active', true)
+                ->first();
+
+            if ($kategori === null) {
+                throw new OrderException('Kategori tidak ditemukan atau sudah dinonaktifkan.');
+            }
+
+            return [$kategori->id, $kategori->nama, $kategori->is_sensitif];
+        }
+
+        // Path 2: free-form string (legacy / kategori baru yang belum di-seed)
+        $nama = trim((string) ($data['kategori'] ?? ''));
+        if ($nama === '') {
+            throw new OrderException('Kategori wajib diisi (kategori_id atau kategori).');
+        }
+
+        return [null, $nama, false];
     }
 
     /* =========================================================================
@@ -319,15 +362,19 @@ class OrderService
     /**
      * Cek apakah timeout_at jatuh pada jam malam (≥ 22:00 atau < 06:00).
      */
+    /**
+     * Cek apakah order ini diposting di jam malam (≥ 22:00 atau < 06:00).
+     *
+     * Penting: cek pakai now() (waktu posting), BUKAN timeout_at. Alasan:
+     * timeout_at hanya menentukan kapan order expire, tidak mencerminkan
+     * konteks "kapan order dibuat" yang relevan untuk tier anti-fraud.
+     * Lihat MASTER SPEC § 6 "Waktu: malam (>22:00)".
+     */
     private function detectMalam(mixed $timeoutAt): bool
     {
-        if ($timeoutAt === null) {
-            return false;
-        }
-
-        $jam      = Carbon::parse($timeoutAt)->hour;
-        $mulai    = (int) config('moderasi.jam_malam.mulai', 22);
-        $sampai   = (int) config('moderasi.jam_malam.sampai', 6);
+        $jam    = now()->hour;
+        $mulai  = (int) config('moderasi.jam_malam.mulai', 22);
+        $sampai = (int) config('moderasi.jam_malam.sampai', 6);
 
         // Jam malam menyeberang tengah malam (cth 22 → 06)
         return $jam >= $mulai || $jam < $sampai;

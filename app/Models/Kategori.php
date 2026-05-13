@@ -1,0 +1,93 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Str;
+
+/**
+ * Model Kategori — master kategori order.
+ *
+ * Slug auto-generate dari nama saat create kalau tidak diisi manual,
+ * supaya admin tidak perlu pikirkan format snake_case-nya.
+ *
+ * @property int     $id
+ * @property string  $slug
+ * @property string  $nama
+ * @property ?string $deskripsi
+ * @property ?string $icon
+ * @property bool    $is_sensitif
+ * @property bool    $is_active
+ * @property int     $urutan
+ */
+class Kategori extends Model
+{
+    use HasFactory;
+    use SoftDeletes;
+
+    protected $table = 'kategoris';
+
+    protected $fillable = [
+        'slug',
+        'nama',
+        'deskripsi',
+        'icon',
+        'is_sensitif',
+        'is_active',
+        'urutan',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'is_sensitif' => 'boolean',
+            'is_active'   => 'boolean',
+            'urutan'      => 'integer',
+        ];
+    }
+
+    /**
+     * Auto-generate slug dari nama saat create kalau slug kosong.
+     * Saat update, slug tidak di-recalculate (mencegah URL/lookup berubah).
+     */
+    protected static function booted(): void
+    {
+        static::creating(function (self $kategori) {
+            if (empty($kategori->slug) && ! empty($kategori->nama)) {
+                $kategori->slug = Str::slug($kategori->nama, '_');
+            }
+        });
+    }
+
+    /* =========================================================================
+     | Relasi
+     | =======================================================================*/
+
+    public function orders(): HasMany
+    {
+        return $this->hasMany(Order::class, 'kategori_id');
+    }
+
+    /* =========================================================================
+     | Scopes
+     | =======================================================================*/
+
+    public function scopeActive(Builder $q): Builder
+    {
+        return $q->where('is_active', true);
+    }
+
+    public function scopeSensitif(Builder $q): Builder
+    {
+        return $q->where('is_sensitif', true);
+    }
+
+    public function scopeOrdered(Builder $q): Builder
+    {
+        return $q->orderBy('urutan')->orderBy('nama');
+    }
+}

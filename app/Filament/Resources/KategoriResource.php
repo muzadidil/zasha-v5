@@ -1,0 +1,183 @@
+<?php
+
+namespace App\Filament\Resources;
+
+use App\Filament\Resources\KategoriResource\Pages;
+use App\Models\Kategori;
+use Filament\Forms;
+use Filament\Forms\Form;
+use Filament\Resources\Resource;
+use Filament\Tables;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Illuminate\Support\Str;
+
+/**
+ * Filament Resource: Kategori (master).
+ *
+ * Panel: muzadidil → grup "Master Data"
+ *
+ * Admin bisa toggle is_active untuk soft-disable kategori tanpa hapus,
+ * agar histori order yang sudah pakai kategori itu tetap rapi.
+ */
+class KategoriResource extends Resource
+{
+    protected static ?string $model = Kategori::class;
+
+    protected static ?string $navigationIcon = 'heroicon-o-tag';
+
+    protected static ?string $navigationGroup = 'Master Data';
+
+    protected static ?string $modelLabel = 'Kategori';
+
+    protected static ?string $pluralModelLabel = 'Kategori';
+
+    protected static ?int $navigationSort = 50;
+
+    public static function form(Form $form): Form
+    {
+        return $form->schema([
+            Forms\Components\Section::make('Identitas')
+                ->columns(2)
+                ->schema([
+                    Forms\Components\TextInput::make('nama')
+                        ->required()
+                        ->maxLength(100)
+                        ->live(onBlur: true)
+                        ->afterStateUpdated(function (Forms\Set $set, Forms\Get $get, ?string $state, string $operation) {
+                            // Auto-fill slug saat create, tidak overwrite saat edit
+                            if ($operation === 'create' && empty($get('slug')) && filled($state)) {
+                                $set('slug', Str::slug($state, '_'));
+                            }
+                        }),
+
+                    Forms\Components\TextInput::make('slug')
+                        ->required()
+                        ->maxLength(80)
+                        ->unique(ignoreRecord: true)
+                        ->rule('regex:/^[a-z0-9_]+$/')
+                        ->helperText('Huruf kecil, angka, underscore. Auto-fill dari nama.'),
+
+                    Forms\Components\Textarea::make('deskripsi')
+                        ->maxLength(255)
+                        ->rows(2)
+                        ->columnSpanFull(),
+
+                    Forms\Components\TextInput::make('icon')
+                        ->maxLength(80)
+                        ->placeholder('heroicon-o-shopping-bag')
+                        ->helperText('Nama heroicon (opsional, untuk UI dropdown).'),
+
+                    Forms\Components\TextInput::make('urutan')
+                        ->numeric()
+                        ->default(100)
+                        ->minValue(0)
+                        ->maxValue(9999)
+                        ->helperText('Urutan tampil dropdown. Kecil = lebih atas.'),
+                ]),
+
+            Forms\Components\Section::make('Flag')
+                ->columns(2)
+                ->schema([
+                    Forms\Components\Toggle::make('is_active')
+                        ->label('Aktif')
+                        ->default(true)
+                        ->helperText('Nonaktifkan tanpa hapus agar histori order tetap rapi.'),
+
+                    Forms\Components\Toggle::make('is_sensitif')
+                        ->label('Kategori Sensitif')
+                        ->default(false)
+                        ->helperText('Auto-naikkan tier pelanggan ke 2 + masuk admin review.'),
+                ]),
+        ]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->columns([
+                Tables\Columns\TextColumn::make('urutan')
+                    ->label('#')
+                    ->sortable()
+                    ->toggleable(),
+
+                Tables\Columns\IconColumn::make('icon')
+                    ->label('Icon')
+                    ->icon(fn (?string $state): ?string => $state)
+                    ->color('gray')
+                    ->toggleable(),
+
+                Tables\Columns\TextColumn::make('nama')
+                    ->searchable()
+                    ->sortable(),
+
+                Tables\Columns\TextColumn::make('slug')
+                    ->copyable()
+                    ->color('gray')
+                    ->searchable()
+                    ->toggleable(),
+
+                Tables\Columns\IconColumn::make('is_active')
+                    ->label('Aktif')
+                    ->boolean(),
+
+                Tables\Columns\IconColumn::make('is_sensitif')
+                    ->label('Sensitif')
+                    ->boolean()
+                    ->trueIcon('heroicon-o-exclamation-triangle')
+                    ->trueColor('warning'),
+
+                Tables\Columns\TextColumn::make('orders_count')
+                    ->label('Total Order')
+                    ->counts('orders')
+                    ->alignRight()
+                    ->toggleable(),
+
+                Tables\Columns\TextColumn::make('created_at')
+                    ->dateTime('d M Y H:i')
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+            ])
+            ->defaultSort('urutan')
+            ->filters([
+                Tables\Filters\TernaryFilter::make('is_active'),
+                Tables\Filters\TernaryFilter::make('is_sensitif'),
+                Tables\Filters\TrashedFilter::make(),
+            ])
+            ->actions([
+                Tables\Actions\EditAction::make(),
+                Tables\Actions\DeleteAction::make()
+                    ->requiresConfirmation()
+                    ->modalHeading('Hapus kategori?')
+                    ->modalDescription('Order yang pakai kategori ini akan kehilangan FK (kategori_id jadi null). String snapshot nama tetap aman.'),
+            ])
+            ->bulkActions([
+                Tables\Actions\BulkActionGroup::make([
+                    Tables\Actions\DeleteBulkAction::make()->requiresConfirmation(),
+                    Tables\Actions\ForceDeleteBulkAction::make()->requiresConfirmation(),
+                    Tables\Actions\RestoreBulkAction::make(),
+                ]),
+            ]);
+    }
+
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()
+            ->withoutGlobalScopes([SoftDeletingScope::class]);
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index'  => Pages\ListKategoris::route('/'),
+            'create' => Pages\CreateKategori::route('/create'),
+            'edit'   => Pages\EditKategori::route('/{record}/edit'),
+        ];
+    }
+
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['nama', 'slug'];
+    }
+}

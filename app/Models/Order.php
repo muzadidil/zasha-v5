@@ -76,6 +76,7 @@ class Order extends Model
     protected $fillable = [
         'uuid',
         'pelanggan_id',
+        'kategori_id',
         'kategori',
         'deskripsi',
         'budget',
@@ -151,6 +152,16 @@ class Order extends Model
     public function pelanggan(): BelongsTo
     {
         return $this->belongsTo(Pelanggan::class);
+    }
+
+    /**
+     * Master kategori (nullable — order lama / free-form bisa null).
+     * Dinamai `kategoriRef` agar tidak konflik dengan kolom string `kategori`
+     * yang menyimpan snapshot nama saat order dibuat.
+     */
+    public function kategoriRef(): BelongsTo
+    {
+        return $this->belongsTo(Kategori::class, 'kategori_id');
     }
 
     /** Zasha yang mengambil order. */
