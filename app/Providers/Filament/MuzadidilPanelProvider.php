@@ -40,6 +40,7 @@ class MuzadidilPanelProvider extends PanelProvider
             ->brandName('Zasha Tower')
             ->brandLogoHeight('2rem')
             ->favicon(asset('favicon.ico'))
+            ->theme(asset('css/filament/muzadidil/theme.css'))
 
             /* ---------- Color theme: Trio BCA (Navy + Sky + Kuning) ----------
              | Primary : #0060AF (BCA navy blue) — header, sidebar active, button

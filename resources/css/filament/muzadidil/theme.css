@@ -1,0 +1,182 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+@tailwind variants;
+@import '../../../../vendor/filament/filament/resources/css/base.css';
+
+@config 'tailwind.config.js';
+
+/* =============================================================================
+ | BCA Trio Theme — Zasha Tower
+ | -----------------------------------------------------------------------------
+ | Primary  : #0060AF (navy)   → sidebar bg, header bg, button utama
+ | Info     : #00A0E9 (sky)    → link, badge
+ | Warning  : #FFC72C (yellow) → accent, highlight
+ | Background body : slate-100  (gray-blue lembut, anti-silau)
+ | Card surface    : putih      (kontras tinggi untuk baca)
+ |
+ | Override pakai CSS variables Filament v3 supaya tetap kompatibel saat upgrade.
+ | =========================================================================== */
+
+:root {
+    /* Body background — slate-100 dengan hint biru */
+    --body-bg: 241 245 249;             /* slate-100 */
+    --sidebar-bg: 0 96 175;             /* BCA navy #0060AF */
+    --sidebar-text: 255 255 255;
+    --sidebar-text-muted: 191 219 254;  /* blue-200 */
+    --topbar-bg: 255 255 255;           /* white */
+    --accent-yellow: 255 199 44;        /* BCA #FFC72C */
+}
+
+/* ============================================================================
+ | BODY BACKGROUND
+ | ========================================================================== */
+.fi-body {
+    background-color: rgb(var(--body-bg)) !important;
+}
+
+/* Dashboard / page background — slate-100 dengan card putih */
+.fi-main {
+    background-color: rgb(var(--body-bg));
+}
+
+/* ============================================================================
+ | SIDEBAR — Navy BCA solid
+ | ========================================================================== */
+.fi-sidebar {
+    background-color: rgb(var(--sidebar-bg)) !important;
+    border-right: none;
+}
+
+/* Sidebar header (logo area) */
+.fi-sidebar-header {
+    background-color: rgb(var(--sidebar-bg)) !important;
+    border-bottom: 1px solid rgb(255 255 255 / 0.1);
+}
+
+/* Brand text di sidebar header — putih */
+.fi-sidebar-header .fi-logo,
+.fi-sidebar-header h1,
+.fi-sidebar-header span {
+    color: rgb(var(--sidebar-text)) !important;
+}
+
+/* Nav group label (Pengguna / Marketplace / dll) — putih redup */
+.fi-sidebar-group-label {
+    color: rgb(var(--sidebar-text-muted)) !important;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    font-size: 0.7rem;
+}
+
+/* Nav item label — putih */
+.fi-sidebar-item-label {
+    color: rgb(var(--sidebar-text)) !important;
+}
+
+/* Nav item icon — putih redup */
+.fi-sidebar-item-icon {
+    color: rgb(var(--sidebar-text-muted)) !important;
+}
+
+/* Nav item HOVER — sedikit lebih terang */
+.fi-sidebar-item a:hover {
+    background-color: rgb(255 255 255 / 0.08) !important;
+}
+
+.fi-sidebar-item a:hover .fi-sidebar-item-label,
+.fi-sidebar-item a:hover .fi-sidebar-item-icon {
+    color: rgb(255 255 255) !important;
+}
+
+/* Nav item ACTIVE — kuning BCA sebagai accent */
+.fi-sidebar-item.fi-active > a,
+.fi-sidebar-item-active > a {
+    background-color: rgb(255 255 255 / 0.12) !important;
+    border-left: 3px solid rgb(var(--accent-yellow)) !important;
+}
+
+.fi-sidebar-item.fi-active .fi-sidebar-item-label,
+.fi-sidebar-item-active .fi-sidebar-item-label {
+    color: rgb(var(--accent-yellow)) !important;
+    font-weight: 600;
+}
+
+.fi-sidebar-item.fi-active .fi-sidebar-item-icon,
+.fi-sidebar-item-active .fi-sidebar-item-icon {
+    color: rgb(var(--accent-yellow)) !important;
+}
+
+/* Group icon (Pengguna/Marketplace/dll header) */
+.fi-sidebar-group .fi-icon-btn,
+.fi-sidebar-group-collapse-button {
+    color: rgb(var(--sidebar-text-muted)) !important;
+}
+
+.fi-sidebar-group-collapse-button:hover {
+    color: rgb(var(--sidebar-text)) !important;
+}
+
+/* Sidebar collapse toggle button */
+.fi-sidebar-collapse-button {
+    color: rgb(var(--sidebar-text)) !important;
+}
+
+/* Badge di sidebar (cth: pending count) — kuning BCA */
+.fi-sidebar-item .fi-badge {
+    background-color: rgb(var(--accent-yellow)) !important;
+    color: rgb(var(--sidebar-bg)) !important;
+    font-weight: 700;
+}
+
+/* ============================================================================
+ | TOPBAR — Putih dengan shadow
+ | ========================================================================== */
+.fi-topbar {
+    background-color: rgb(var(--topbar-bg)) !important;
+    border-bottom: 1px solid rgb(226 232 240); /* slate-200 */
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.04);
+}
+
+/* ============================================================================
+ | CARDS / SECTIONS — Putih dengan border halus
+ | ========================================================================== */
+.fi-section,
+.fi-wi-stats-overview-stat,
+.fi-fo-section,
+.fi-ta {
+    border-color: rgb(226 232 240) !important; /* slate-200 */
+}
+
+/* Stat card BG tetap putih untuk kontras maksimal vs body slate */
+.fi-wi-stats-overview-stat {
+    background-color: rgb(255 255 255) !important;
+}
+
+/* ============================================================================
+ | DARK MODE OVERRIDES
+ | Saat dark mode, kembalikan ke skema gelap default Filament
+ | ========================================================================== */
+.dark {
+    --body-bg: 15 23 42;       /* slate-900 */
+    --sidebar-bg: 30 41 59;    /* slate-800 — bukan navy biru karena kontras kurang di dark */
+    --topbar-bg: 30 41 59;
+    --sidebar-text: 248 250 252;
+    --sidebar-text-muted: 148 163 184;
+}
+
+.dark .fi-topbar {
+    border-bottom-color: rgb(51 65 85);
+}
+
+.dark .fi-section,
+.dark .fi-wi-stats-overview-stat,
+.dark .fi-fo-section,
+.dark .fi-ta {
+    border-color: rgb(51 65 85) !important; /* slate-700 */
+}
+
+.dark .fi-wi-stats-overview-stat {
+    background-color: rgb(30 41 59) !important;
+}
