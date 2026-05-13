@@ -41,14 +41,19 @@ class MuzadidilPanelProvider extends PanelProvider
             ->brandLogoHeight('2rem')
             ->favicon(asset('favicon.ico'))
 
-            /* ---------- Color theme: Emerald (growth) + Zinc (accent) ---------- */
+            /* ---------- Color theme: Trio BCA (Navy + Sky + Kuning) ----------
+             | Primary : #0060AF (BCA navy blue) — header, sidebar active, button
+             | Info    : #00A0E9 (BCA light blue) — accent badge & link
+             | Warning : #FFC72C (BCA yellow)    — CTA hangat & highlight
+             | Trio ini diturunkan ke palette 50–950 lewat Color::hex().
+             */
             ->colors([
-                'primary' => Color::Emerald,
-                'gray'    => Color::Zinc,
+                'primary' => Color::hex('#0060AF'),
+                'info'    => Color::hex('#00A0E9'),
+                'warning' => Color::hex('#FFC72C'),
+                'gray'    => Color::Slate,
                 'success' => Color::Emerald,
-                'warning' => Color::Amber,
                 'danger'  => Color::Red,
-                'info'    => Color::Sky,
             ])
 
             /* ---------- Theme mode ---------- */
