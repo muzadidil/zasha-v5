@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Str;
+use Laravel\Sanctum\HasApiTokens;
 use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Traits\LogsActivity;
 use Spatie\MediaLibrary\HasMedia;
@@ -49,6 +50,7 @@ use Spatie\MediaLibrary\InteractsWithMedia;
  */
 class Zasha extends Model implements HasMedia, Wallet, WalletFloat
 {
+    use HasApiTokens;         // laravel/sanctum: API token untuk Zasha Web Mobile
     use HasFactory;
     use HasWalletFloat;       // bavix: saldo komisi (Rupiah natural, decimal_places=2)
     use InteractsWithMedia;   // spatie: foto KTP & selfie

@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Str;
+use Laravel\Sanctum\HasApiTokens;
 
 /**
  * Model Pelanggan
@@ -26,7 +27,7 @@ use Illuminate\Support\Str;
  */
 class Pelanggan extends Model
 {
-    use HasFactory, Notifiable, SoftDeletes;
+    use HasApiTokens, HasFactory, Notifiable, SoftDeletes;
 
     /** Kolom yang boleh diisi via mass-assignment. */
     protected $fillable = [
