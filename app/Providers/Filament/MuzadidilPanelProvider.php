@@ -42,15 +42,20 @@ class MuzadidilPanelProvider extends PanelProvider
             ->favicon(asset('favicon.ico'))
             ->theme(asset('css/filament/muzadidil/theme.css'))
 
-            /* ---------- Color theme: Trio BCA (Navy + Sky + Kuning) ----------
-             | Primary : #0060AF (BCA navy blue) — header, sidebar active, button
-             | Info    : #00A0E9 (BCA light blue) — accent badge & link
-             | Warning : #FFC72C (BCA yellow)    — CTA hangat & highlight
-             | Trio ini diturunkan ke palette 50–950 lewat Color::hex().
+            /* ---------- Color theme: Palette BCA Official ----------
+             | Komposisi 70% navy + 25% putih + 5% kuning (premium look).
+             |
+             | #003D7A — BCA Blue Dark   (header, sidebar dominan)
+             | #0060AF — BCA Blue        (primary button, badge primary)
+             | #1E88E5 — BCA Blue Light  (link, info)
+             | #FFC72C — BCA Yellow      (accent CTA, highlight)
+             |
+             | success/danger pakai semantik UI universal (hijau/merah)
+             | bukan brand BCA — supaya status badge tetap mudah dibaca.
              */
             ->colors([
                 'primary' => Color::hex('#0060AF'),
-                'info'    => Color::hex('#00A0E9'),
+                'info'    => Color::hex('#1E88E5'),
                 'warning' => Color::hex('#FFC72C'),
                 'gray'    => Color::Slate,
                 'success' => Color::Emerald,
