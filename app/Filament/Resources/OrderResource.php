@@ -1,0 +1,409 @@
+<?php
+
+namespace App\Filament\Resources;
+
+use App\Exceptions\OrderException;
+use App\Filament\Resources\OrderResource\Pages;
+use App\Http\Requests\Order\StoreOrderRequest;
+use App\Models\Order;
+use App\Models\Pelanggan;
+use App\Models\Zasha;
+use App\Services\OrderService;
+use Filament\Forms;
+use Filament\Forms\Form;
+use Filament\Notifications\Notification;
+use Filament\Resources\Resource;
+use Filament\Tables;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
+
+/**
+ * Filament Resource: Order.
+ *
+ * Panel: muzadidil → grup "Marketplace"
+ *
+ * Logika bisnis (potong komisi, validasi tag eksklusif, dll) dipegang
+ * OrderService — Resource hanya boleh memanggil method service.
+ */
+class OrderResource extends Resource
+{
+    protected static ?string $model = Order::class;
+
+    protected static ?string $navigationIcon = 'heroicon-o-clipboard-document-list';
+
+    protected static ?string $navigationGroup = 'Marketplace';
+
+    protected static ?string $modelLabel = 'Order';
+
+    protected static ?string $pluralModelLabel = 'Order';
+
+    protected static ?int $navigationSort = 30;
+
+    /* =========================================================================
+     | Form
+     | =======================================================================*/
+
+    public static function form(Form $form): Form
+    {
+        // Opsi metode bayar diambil dari single-source-of-truth (FormRequest)
+        $metodeBayarOptions = collect(StoreOrderRequest::METODE_BAYAR)
+            ->mapWithKeys(fn (string $v): array => [$v => str_replace('_', ' ', strtoupper($v))])
+            ->toArray();
+
+        return $form->schema([
+            /* Section 1: Pelanggan & Kategori ---------------------------------*/
+            Forms\Components\Section::make('Pelanggan & Kategori')
+                ->columns(2)
+                ->schema([
+                    Forms\Components\Select::make('pelanggan_id')
+                        ->label('Pelanggan')
+                        ->relationship('pelanggan', 'nama')
+                        ->searchable(['nama', 'email', 'hp'])
+                        ->preload()
+                        ->required(),
+
+                    Forms\Components\TextInput::make('kategori')
+                        ->required()
+                        ->maxLength(80)
+                        ->placeholder('jastip_beli, ojek_motor, jasa_koder, dll'),
+                ]),
+
+            /* Section 2: Detail Order -----------------------------------------*/
+            Forms\Components\Section::make('Detail Order')
+                ->columns(2)
+                ->schema([
+                    Forms\Components\Textarea::make('deskripsi')
+                        ->required()
+                        ->minLength(10)
+                        ->maxLength(1000)
+                        ->rows(3)
+                        ->columnSpanFull(),
+
+                    Forms\Components\TextInput::make('budget')
+                        ->required()
+                        ->numeric()
+                        ->prefix('Rp')
+                        ->minValue(1000)
+                        ->maxValue(50000000)
+                        ->live(onBlur: true)
+                        ->afterStateUpdated(function (Forms\Set $set, $state) {
+                            // Preview komisi (5%) saat budget diubah di form
+                            if (is_numeric($state)) {
+                                $set('komisi_preview', round(((float) $state) * Order::KOMISI_PERCENT / 100, 2));
+                            }
+                        }),
+
+                    Forms\Components\TextInput::make('komisi_preview')
+                        ->label('Komisi (5%) — preview')
+                        ->prefix('Rp')
+                        ->disabled()
+                        ->dehydrated(false)
+                        ->helperText('Otomatis dihitung saat order disimpan.'),
+
+                    Forms\Components\Textarea::make('alamat')
+                        ->required()
+                        ->minLength(10)
+                        ->rows(2)
+                        ->columnSpanFull(),
+
+                    Forms\Components\TextInput::make('lokasi_lat')
+                        ->label('Latitude')
+                        ->numeric()
+                        ->step('0.00000001')
+                        ->minValue(-90)
+                        ->maxValue(90),
+
+                    Forms\Components\TextInput::make('lokasi_lng')
+                        ->label('Longitude')
+                        ->numeric()
+                        ->step('0.00000001')
+                        ->minValue(-180)
+                        ->maxValue(180),
+                ]),
+
+            /* Section 3: Pembayaran & Timeout ---------------------------------*/
+            Forms\Components\Section::make('Pembayaran & Timeout')
+                ->columns(2)
+                ->schema([
+                    Forms\Components\Select::make('metode_bayar')
+                        ->options($metodeBayarOptions)
+                        ->required()
+                        ->searchable(),
+
+                    Forms\Components\KeyValue::make('metode_bayar_detail')
+                        ->label('Detail Metode Bayar (opsional)')
+                        ->keyLabel('Field')
+                        ->valueLabel('Nilai')
+                        ->reorderable(false),
+
+                    Forms\Components\Select::make('timeout_type')
+                        ->options([
+                            'singkat' => 'Singkat (30 detik – 1 jam)',
+                            'panjang' => 'Panjang (1 jam – 30 hari)',
+                        ])
+                        ->required()
+                        ->default('singkat'),
+
+                    Forms\Components\DateTimePicker::make('timeout_at')
+                        ->required()
+                        ->seconds(false)
+                        ->minDate(now())
+                        ->default(now()->addMinutes(30)),
+                ]),
+
+            /* Section 4: Admin Status & Moderation ----------------------------*/
+            Forms\Components\Section::make('Status & Moderasi (Admin)')
+                ->columns(2)
+                ->collapsible()
+                ->collapsed(fn (string $operation): bool => $operation === 'create')
+                ->schema([
+                    Forms\Components\Select::make('status')
+                        ->options([
+                            'pending'   => 'Pending',
+                            'diambil'   => 'Diambil',
+                            'selesai'   => 'Selesai',
+                            'expired'   => 'Expired',
+                            'cancelled' => 'Cancelled',
+                        ])
+                        ->default('pending')
+                        ->disabled(fn (string $operation): bool => $operation === 'create'),
+
+                    Forms\Components\Select::make('moderation_status')
+                        ->options([
+                            'clean'   => 'Clean',
+                            'review'  => 'Review',
+                            'blocked' => 'Blocked',
+                        ])
+                        ->default('clean'),
+
+                    Forms\Components\Textarea::make('flagged_reason')
+                        ->label('Alasan Flag')
+                        ->rows(2)
+                        ->columnSpanFull(),
+
+                    Forms\Components\Select::make('zasha_id')
+                        ->label('Zasha (Yang Ambil)')
+                        ->relationship('zasha', 'nama')
+                        ->searchable(['nama', 'email'])
+                        ->preload()
+                        ->disabled(fn (string $operation): bool => $operation === 'create'),
+                ]),
+        ]);
+    }
+
+    /* =========================================================================
+     | Table
+     | =======================================================================*/
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->columns([
+                Tables\Columns\TextColumn::make('uuid')
+                    ->label('UUID')
+                    ->copyable()
+                    ->limit(8)
+                    ->tooltip(fn (Order $r) => $r->uuid)
+                    ->searchable(),
+
+                Tables\Columns\TextColumn::make('pelanggan.nama')
+                    ->label('Pelanggan')
+                    ->searchable()
+                    ->toggleable(),
+
+                Tables\Columns\TextColumn::make('kategori')
+                    ->badge()
+                    ->color('gray')
+                    ->searchable(),
+
+                Tables\Columns\TextColumn::make('deskripsi')
+                    ->limit(40)
+                    ->tooltip(fn (Order $r) => $r->deskripsi)
+                    ->searchable(),
+
+                Tables\Columns\TextColumn::make('budget')
+                    ->money('IDR', divideBy: 1)
+                    ->alignRight()
+                    ->sortable(),
+
+                Tables\Columns\TextColumn::make('komisi')
+                    ->money('IDR', divideBy: 1)
+                    ->alignRight()
+                    ->color('warning')
+                    ->toggleable(),
+
+                Tables\Columns\TextColumn::make('status')
+                    ->badge()
+                    ->color(fn (Order $r): string => $r->getStatusColor())
+                    ->sortable(),
+
+                Tables\Columns\TextColumn::make('moderation_status')
+                    ->badge()
+                    ->colors([
+                        'success' => 'clean',
+                        'warning' => 'review',
+                        'danger'  => 'blocked',
+                    ])
+                    ->toggleable(),
+
+                Tables\Columns\TextColumn::make('zasha.nama')
+                    ->label('Zasha')
+                    ->placeholder('-')
+                    ->searchable()
+                    ->toggleable(),
+
+                Tables\Columns\TextColumn::make('tier_required')
+                    ->label('Tier')
+                    ->badge()
+                    ->formatStateUsing(fn ($state): string => 'T'.$state)
+                    ->toggleable(isToggledHiddenByDefault: true),
+
+                Tables\Columns\TextColumn::make('timeout_at')
+                    ->label('Timeout')
+                    ->since()
+                    ->dateTimeTooltip()
+                    ->sortable(),
+
+                Tables\Columns\TextColumn::make('created_at')
+                    ->label('Dibuat')
+                    ->dateTime('d M Y H:i')
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+            ])
+            ->defaultSort('created_at', 'desc')
+            ->filters([
+                Tables\Filters\SelectFilter::make('status')
+                    ->multiple()
+                    ->options([
+                        'pending'   => 'Pending',
+                        'diambil'   => 'Diambil',
+                        'selesai'   => 'Selesai',
+                        'expired'   => 'Expired',
+                        'cancelled' => 'Cancelled',
+                    ]),
+
+                Tables\Filters\SelectFilter::make('moderation_status')
+                    ->options([
+                        'clean'   => 'Clean',
+                        'review'  => 'Review',
+                        'blocked' => 'Blocked',
+                    ]),
+
+                Tables\Filters\SelectFilter::make('kategori'),
+
+                Tables\Filters\SelectFilter::make('tier_required')
+                    ->options(['1' => 'Tier 1', '2' => 'Tier 2']),
+
+                Tables\Filters\TrashedFilter::make(),
+            ])
+            ->actions([
+                Tables\Actions\ViewAction::make(),
+                Tables\Actions\EditAction::make(),
+
+                Tables\Actions\Action::make('expire')
+                    ->label('Expire')
+                    ->icon('heroicon-o-clock')
+                    ->color('gray')
+                    ->visible(fn (Order $r): bool => $r->isPending())
+                    ->requiresConfirmation()
+                    ->modalHeading('Expire order ini?')
+                    ->action(fn (Order $r) => static::actExpire($r)),
+
+                Tables\Actions\Action::make('force_complete')
+                    ->label('Force Complete')
+                    ->icon('heroicon-o-check-circle')
+                    ->color('success')
+                    ->visible(fn (Order $r): bool => $r->isDiambil())
+                    ->requiresConfirmation()
+                    ->modalHeading('Force complete order?')
+                    ->modalDescription('Override admin: tandai order sebagai selesai.')
+                    ->action(fn (Order $r) => static::actComplete($r)),
+
+                Tables\Actions\Action::make('flag')
+                    ->label('Flag')
+                    ->icon('heroicon-o-flag')
+                    ->color('danger')
+                    ->visible(fn (Order $r): bool => $r->moderation_status !== 'blocked')
+                    ->form([
+                        Forms\Components\Textarea::make('reason')
+                            ->label('Alasan Flag')
+                            ->required()
+                            ->rows(3)
+                            ->maxLength(1000),
+                    ])
+                    ->requiresConfirmation()
+                    ->action(fn (Order $r, array $data) => static::actFlag($r, $data['reason'])),
+
+                Tables\Actions\DeleteAction::make()->requiresConfirmation(),
+            ])
+            ->bulkActions([
+                Tables\Actions\BulkActionGroup::make([
+                    Tables\Actions\DeleteBulkAction::make()->requiresConfirmation(),
+                    Tables\Actions\ForceDeleteBulkAction::make()->requiresConfirmation(),
+                    Tables\Actions\RestoreBulkAction::make(),
+                ]),
+            ]);
+    }
+
+    /* =========================================================================
+     | Action handlers (delegasi ke OrderService)
+     | =======================================================================*/
+
+    protected static function actExpire(Order $order): void
+    {
+        try {
+            app(OrderService::class)->expireOrder($order);
+            Notification::make()->title('Order di-expire.')->success()->send();
+        } catch (OrderException $e) {
+            Notification::make()->title('Gagal expire')->body($e->getMessage())->danger()->send();
+        }
+    }
+
+    protected static function actComplete(Order $order): void
+    {
+        try {
+            app(OrderService::class)->completeOrder($order);
+            Notification::make()->title('Order selesai (force complete).')->success()->send();
+        } catch (OrderException $e) {
+            Notification::make()->title('Gagal complete')->body($e->getMessage())->danger()->send();
+        }
+    }
+
+    protected static function actFlag(Order $order, string $reason): void
+    {
+        $order->forceFill([
+            'moderation_status' => 'blocked',
+            'flagged_reason'    => $reason,
+            'flagged_at'        => now(),
+        ])->save();
+
+        Notification::make()->title('Order di-flag & blocked.')->warning()->send();
+    }
+
+    /* =========================================================================
+     | Eloquent / Pages
+     | =======================================================================*/
+
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()
+            ->withoutGlobalScopes([SoftDeletingScope::class])
+            ->with(['pelanggan:id,nama', 'zasha:id,nama']);
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index'  => Pages\ListOrders::route('/'),
+            'create' => Pages\CreateOrder::route('/create'),
+            'view'   => Pages\ViewOrder::route('/{record}'),
+            'edit'   => Pages\EditOrder::route('/{record}/edit'),
+        ];
+    }
+
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['uuid', 'deskripsi', 'pelanggan.nama', 'zasha.nama'];
+    }
+}
