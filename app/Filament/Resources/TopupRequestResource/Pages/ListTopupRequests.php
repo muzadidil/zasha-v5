@@ -1,0 +1,47 @@
+<?php
+
+namespace App\Filament\Resources\TopupRequestResource\Pages;
+
+use App\Filament\Resources\TopupRequestResource;
+use App\Models\TopupRequest;
+use Filament\Actions;
+use Filament\Resources\Components\Tab;
+use Filament\Resources\Pages\ListRecords;
+use Illuminate\Database\Eloquent\Builder;
+
+class ListTopupRequests extends ListRecords
+{
+    protected static string $resource = TopupRequestResource::class;
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            Actions\CreateAction::make()->label('Tambah Topup Manual'),
+        ];
+    }
+
+    public function getTabs(): array
+    {
+        return [
+            'semua' => Tab::make('Semua'),
+
+            'pending' => Tab::make('Pending')
+                ->icon('heroicon-o-clock')
+                ->badge(fn () => TopupRequest::pending()->count())
+                ->badgeColor('warning')
+                ->modifyQueryUsing(fn (Builder $q) => $q->where('status', TopupRequest::STATUS_PENDING)),
+
+            'paid' => Tab::make('Paid')
+                ->icon('heroicon-o-check-badge')
+                ->modifyQueryUsing(fn (Builder $q) => $q->where('status', TopupRequest::STATUS_PAID)),
+
+            'failed' => Tab::make('Failed')
+                ->icon('heroicon-o-x-circle')
+                ->modifyQueryUsing(fn (Builder $q) => $q->where('status', TopupRequest::STATUS_FAILED)),
+
+            'expired' => Tab::make('Expired')
+                ->icon('heroicon-o-clock')
+                ->modifyQueryUsing(fn (Builder $q) => $q->where('status', TopupRequest::STATUS_EXPIRED)),
+        ];
+    }
+}
