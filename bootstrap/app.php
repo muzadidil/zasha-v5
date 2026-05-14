@@ -16,18 +16,27 @@ return Application::configure(basePath: dirname(__DIR__))
             'webhook/tokopay',
         ]);
 
-        // Redirect berdasarkan guard yang gagal auth. Tanpa ini, semua
-        // unauthenticated request lempar ke /muzadidil/login (default
-        // Filament panel) — pelanggan & mitra ikut kena.
+        // Redirect berdasarkan host atau path. Multi-domain aware:
+        // - Production: deteksi area via Host header (mitra.zasha.online vs zasha.online)
+        // - Local single-domain: fallback ke path (/mitra/*, /muzadidil/*)
         $middleware->redirectGuestsTo(function ($request) {
-            // Filament panel admin
+            $mitraDomain = config('app.mitra_domain');
+
+            // Production: subdomain mitra → mitra login
+            if ($mitraDomain && $request->getHost() === $mitraDomain) {
+                return route('mitra.login');
+            }
+
+            // Filament panel admin (subpath di kedua mode)
             if ($request->is('muzadidil*')) {
                 return route('filament.muzadidil.auth.login');
             }
-            // Area mitra
+
+            // Local fallback: path /mitra/* → mitra login
             if ($request->is('mitra*')) {
                 return route('mitra.login');
             }
+
             // Default: pelanggan
             return route('login');
         });

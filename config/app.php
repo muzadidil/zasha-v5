@@ -56,6 +56,24 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Multi-Domain Routing
+    |--------------------------------------------------------------------------
+    |
+    | Zasha v5 dipisah jadi 3 area lewat 2 domain (subdomain mitra terpisah):
+    |   - zasha.online             → pelanggan + admin (/muzadidil)
+    |   - mitra.zasha.online       → mitra
+    |
+    | Saat APP_ENV=local, kedua nilai null → routes pakai prefix /mitra/*
+    | (single-domain, simpler buat dev). Saat production, isi ke domain real
+    | supaya Route::domain() filter request berdasarkan Host header.
+    |
+    */
+
+    'domain'       => env('APP_DOMAIN'),
+    'mitra_domain' => env('MITRA_DOMAIN'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Timezone
     |--------------------------------------------------------------------------
     |

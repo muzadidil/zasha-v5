@@ -1,16 +1,19 @@
 #!/usr/bin/env bash
 # =============================================================================
-# Zasha v5 — Deploy script untuk Hostinger SSH.
+# Zasha v5 — Deploy script untuk Hostinger SSH (multi-domain).
 # -----------------------------------------------------------------------------
 # Jalankan setelah `git pull` di server production:
-#   cd ~/public_html
+#   cd ~/domains/zasha.online/zasha-app
 #   bash deploy.sh
+#
+# Setup pertama kali: lihat SETUP-HOSTINGER.md di root project.
 #
 # Steps (semua idempotent — aman dijalankan berkali-kali):
 #   1. composer install (no-dev, optimized)
 #   2. migrate --force
-#   3. seed semua seeder yang belum jalan (idempotent via updateOrCreate)
+#   3. seed master data idempotent
 #   4. cache clear + optimize
+#   5. storage symlink
 #
 # =============================================================================
 set -e   # exit on first error

@@ -77,7 +77,7 @@
     </div>
 
     <div class="text-center mt-6 space-y-2">
-      <a href="{{ route('mitra') }}" class="text-sm text-slate-500 hover:text-navy-700 transition inline-flex items-center gap-1">
+      <a href="{{ route('mitra.home') }}" class="text-sm text-slate-500 hover:text-navy-700 transition inline-flex items-center gap-1">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
         Kembali ke Info Mitra
       </a>
