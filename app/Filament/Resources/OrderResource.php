@@ -3,6 +3,7 @@
 namespace App\Filament\Resources;
 
 use App\Exceptions\OrderException;
+use App\Exports\OrderExport;
 use App\Filament\Resources\OrderResource\Pages;
 use App\Http\Requests\Order\StoreOrderRequest;
 use App\Models\Order;
@@ -16,7 +17,9 @@ use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Maatwebsite\Excel\Facades\Excel;
 
 /**
  * Filament Resource: Order.
@@ -308,6 +311,13 @@ class OrderResource extends Resource
 
                 Tables\Filters\TrashedFilter::make(),
             ])
+            ->headerActions([
+                Tables\Actions\Action::make('export_all')
+                    ->label('Export Excel')
+                    ->icon('heroicon-o-arrow-down-tray')
+                    ->color('success')
+                    ->action(fn () => static::actExportFiltered()),
+            ])
             ->actions([
                 Tables\Actions\ViewAction::make(),
                 Tables\Actions\EditAction::make(),
@@ -350,6 +360,12 @@ class OrderResource extends Resource
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
+                    Tables\Actions\BulkAction::make('export_selected')
+                        ->label('Export Excel')
+                        ->icon('heroicon-o-arrow-down-tray')
+                        ->color('success')
+                        ->action(fn (Collection $records) => static::actExportRecords($records)),
+
                     Tables\Actions\DeleteBulkAction::make()->requiresConfirmation(),
                     Tables\Actions\ForceDeleteBulkAction::make()->requiresConfirmation(),
                     Tables\Actions\RestoreBulkAction::make(),
@@ -390,6 +406,49 @@ class OrderResource extends Resource
         ])->save();
 
         Notification::make()->title('Order di-flag & blocked.')->warning()->send();
+    }
+
+    /**
+     * Export semua order (current filter applied) ke Excel.
+     *
+     * Catatan: header action context tidak punya akses langsung ke filtered
+     * query Filament. Untuk MVP cukup pakai full query Order — admin yang
+     * mau slice tertentu bisa pakai bulk action setelah pilih row.
+     */
+    protected static function actExportFiltered(): mixed
+    {
+        $filename = 'orders-' . now()->format('Y-m-d-His') . '.xlsx';
+
+        Notification::make()
+            ->title('Export dimulai')
+            ->body('File akan otomatis ter-download.')
+            ->success()
+            ->send();
+
+        return Excel::download(new OrderExport(), $filename);
+    }
+
+    /**
+     * Export hanya record yang dipilih via bulk select.
+     */
+    protected static function actExportRecords(Collection $records): mixed
+    {
+        if ($records->isEmpty()) {
+            Notification::make()->title('Pilih minimal 1 order dulu.')->warning()->send();
+            return null;
+        }
+
+        $ids = $records->pluck('id')->all();
+        $query = Order::query()->whereIn('id', $ids);
+        $filename = 'orders-selected-' . now()->format('Y-m-d-His') . '.xlsx';
+
+        Notification::make()
+            ->title('Export ' . count($ids) . ' order')
+            ->body('File akan otomatis ter-download.')
+            ->success()
+            ->send();
+
+        return Excel::download(new OrderExport($query), $filename);
     }
 
     /* =========================================================================

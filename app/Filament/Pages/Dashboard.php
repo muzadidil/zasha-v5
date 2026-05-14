@@ -6,6 +6,7 @@ use App\Filament\Widgets\OrderTrendChart;
 use App\Filament\Widgets\OverviewStats;
 use App\Filament\Widgets\PendingZashaTable;
 use App\Filament\Widgets\RecentOrdersTable;
+use App\Filament\Widgets\TopMitraTable;
 use Filament\Pages\Dashboard as BaseDashboard;
 
 /**
@@ -16,6 +17,7 @@ use Filament\Pages\Dashboard as BaseDashboard;
  *  2. Order & komisi trend chart (30 hari default)
  *  3. Order terbaru (10)
  *  4. Antrian verifikasi zasha
+ *  5. Top 5 mitra (leaderboard rating + volume)
  */
 class Dashboard extends BaseDashboard
 {
@@ -39,6 +41,7 @@ class Dashboard extends BaseDashboard
             OrderTrendChart::class,
             RecentOrdersTable::class,
             PendingZashaTable::class,
+            TopMitraTable::class,
         ];
     }
 }
