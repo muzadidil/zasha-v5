@@ -15,6 +15,22 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->validateCsrfTokens(except: [
             'webhook/tokopay',
         ]);
+
+        // Redirect berdasarkan guard yang gagal auth. Tanpa ini, semua
+        // unauthenticated request lempar ke /muzadidil/login (default
+        // Filament panel) — pelanggan & mitra ikut kena.
+        $middleware->redirectGuestsTo(function ($request) {
+            // Filament panel admin
+            if ($request->is('muzadidil*')) {
+                return route('filament.muzadidil.auth.login');
+            }
+            // Area mitra
+            if ($request->is('mitra*')) {
+                return route('mitra.login');
+            }
+            // Default: pelanggan
+            return route('login');
+        });
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //
