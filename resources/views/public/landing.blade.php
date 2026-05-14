@@ -5,6 +5,33 @@
 
 @section('content')
 
+{{-- FLASH MESSAGES --}}
+@if (session('success'))
+  <div id="flash-success" class="fixed top-20 left-1/2 -translate-x-1/2 z-40 max-w-md w-full px-4">
+    <div class="bg-emerald-50 border-l-4 border-emerald-500 text-emerald-800 p-4 rounded-r-lg shadow-lg flex items-start gap-3">
+      <span class="text-xl">✓</span>
+      <div class="flex-1 text-sm font-medium">{{ session('success') }}</div>
+      <button onclick="document.getElementById('flash-success').remove()" class="text-emerald-600 hover:text-emerald-800">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+  </div>
+  <script>setTimeout(() => document.getElementById('flash-success')?.remove(), 5000);</script>
+@endif
+
+@if (session('error'))
+  <div id="flash-error" class="fixed top-20 left-1/2 -translate-x-1/2 z-40 max-w-md w-full px-4">
+    <div class="bg-red-50 border-l-4 border-red-500 text-red-800 p-4 rounded-r-lg shadow-lg flex items-start gap-3">
+      <span class="text-xl">⚠</span>
+      <div class="flex-1 text-sm font-medium">{{ session('error') }}</div>
+      <button onclick="document.getElementById('flash-error').remove()" class="text-red-600 hover:text-red-800">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+  </div>
+  <script>setTimeout(() => document.getElementById('flash-error')?.remove(), 5000);</script>
+@endif
+
 {{-- HERO --}}
 <section class="relative pt-24 pb-12 sm:pt-32 sm:pb-20 overflow-hidden">
   <div class="blob bg-navy-300" style="width: 500px; height: 500px; top: -100px; right: -150px;"></div>
@@ -17,12 +44,22 @@
           <span class="w-2 h-2 bg-gold-500 rounded-full"></span>
           Untuk warga Jember & sekitarnya
         </div>
-        <h1 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold leading-tight text-navy-800 mb-5">
-          Butuh apa aja,<br/><span class="gradient-text">Zasha aja</span>
-        </h1>
-        <p class="text-base sm:text-lg text-slate-600 mb-8 max-w-xl mx-auto lg:mx-0 leading-relaxed">
-          Posting kebutuhanmu, atur sendiri harganya. Zasha yang sanggup akan langsung jawab. Cepat, mudah, lokal.
-        </p>
+        @auth('pelanggan')
+          <h1 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold leading-tight text-navy-800 mb-5">
+            Halo, <span class="gradient-text">{{ Str::limit(auth('pelanggan')->user()->nama, 20) }}</span> 👋
+          </h1>
+          <p class="text-base sm:text-lg text-slate-600 mb-8 max-w-xl mx-auto lg:mx-0 leading-relaxed">
+            Butuh sesuatu hari ini? Posting order kamu, biar Zasha lokal yang bantu. Mudah dan cepat.
+          </p>
+        @else
+          <h1 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold leading-tight text-navy-800 mb-5">
+            Butuh apa aja,<br/><span class="gradient-text">Zasha aja</span>
+          </h1>
+          <p class="text-base sm:text-lg text-slate-600 mb-8 max-w-xl mx-auto lg:mx-0 leading-relaxed">
+            Posting kebutuhanmu, atur sendiri harganya. Zasha yang sanggup akan langsung jawab. Cepat, mudah, lokal.
+          </p>
+        @endauth
+
         <div class="flex flex-col sm:flex-row gap-3 justify-center lg:justify-start">
           <a href="#" class="inline-flex items-center justify-center gap-2 bg-navy-700 text-white font-semibold px-7 py-4 rounded-full hover:bg-navy-800 transition shadow-lg shadow-navy-700/30 text-base">
             Posting Order Sekarang
@@ -280,6 +317,7 @@
 </section>
 
 {{-- CTA --}}
+@guest('pelanggan')
 <section class="py-16 sm:py-24">
   <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
     <div class="bg-gradient-to-br from-navy-700 to-navy-900 rounded-3xl p-8 sm:p-12 lg:p-16 text-center relative overflow-hidden">
@@ -289,12 +327,13 @@
         <h2 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-white mb-4">Siap mulai?</h2>
         <p class="text-base sm:text-lg text-navy-100 mb-8 max-w-xl mx-auto">Gabung sekarang, posting order pertama dalam 1 menit.</p>
         <div class="flex flex-col sm:flex-row gap-3 justify-center">
-          <a href="#" class="inline-flex items-center justify-center gap-2 bg-gold-500 text-navy-900 font-bold px-7 py-4 rounded-full hover:bg-gold-400 transition shadow-lg text-base">Daftar Gratis</a>
+          <a href="{{ route('register') }}" class="inline-flex items-center justify-center gap-2 bg-gold-500 text-navy-900 font-bold px-7 py-4 rounded-full hover:bg-gold-400 transition shadow-lg text-base">Daftar Gratis</a>
           <a href="#" class="inline-flex items-center justify-center gap-2 bg-transparent text-white font-bold px-7 py-4 rounded-full border-2 border-white/30 hover:bg-white/10 transition text-base">Daftar Jadi Zasha</a>
         </div>
       </div>
     </div>
   </div>
 </section>
+@endguest
 
 @endsection

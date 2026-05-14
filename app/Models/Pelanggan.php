@@ -3,9 +3,9 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\HasApiTokens;
@@ -16,16 +16,22 @@ use Laravel\Sanctum\HasApiTokens;
  * Entitas pengguna yang memposting order di marketplace Zasha.
  * Tidak punya saldo internal — pembayaran ke Zasha dilakukan langsung.
  *
- * @property int    $id
- * @property string $uuid
- * @property string $nama
- * @property string $email
- * @property string $hp
+ * Auth: login pakai nomor HP + password, verifikasi via OTP WhatsApp (Fonnte).
+ *
+ * @property int     $id
+ * @property string  $uuid
+ * @property string  $nama
+ * @property ?string $email
+ * @property string  $hp
  * @property ?string $ktp_nik
- * @property int    $tier      1 = standar, 2 = verifikasi penuh
- * @property string $status    active|suspended
+ * @property int     $tier               1 = standar, 2 = verifikasi penuh
+ * @property string  $status             pending|active|suspended
+ * @property ?string $otp_code
+ * @property ?\Carbon\Carbon $otp_expired_at
+ * @property ?\Carbon\Carbon $hp_verified_at
+ * @property ?\Carbon\Carbon $last_login_at
  */
-class Pelanggan extends Model
+class Pelanggan extends Authenticatable
 {
     use HasApiTokens, HasFactory, Notifiable, SoftDeletes;
 
@@ -43,12 +49,17 @@ class Pelanggan extends Model
         'foto_rumah',
         'tier',
         'status',
+        'otp_code',
+        'otp_expired_at',
+        'hp_verified_at',
+        'last_login_at',
     ];
 
     /** Kolom yang disembunyikan saat di-serialize. */
     protected $hidden = [
         'password',
         'remember_token',
+        'otp_code',
     ];
 
     /**
@@ -59,6 +70,9 @@ class Pelanggan extends Model
         return [
             'tier' => 'integer',
             'password' => 'hashed',
+            'otp_expired_at' => 'datetime',
+            'hp_verified_at' => 'datetime',
+            'last_login_at' => 'datetime',
         ];
     }
 
@@ -74,6 +88,10 @@ class Pelanggan extends Model
         });
     }
 
+    /* =========================================================================
+     | Helper Methods
+     | =======================================================================*/
+
     /**
      * Tier 2 = pelanggan sudah upload KTP+SIM+SKCK+foto rumah.
      */
@@ -85,6 +103,24 @@ class Pelanggan extends Model
     public function isActive(): bool
     {
         return $this->status === 'active';
+    }
+
+    public function isPending(): bool
+    {
+        return $this->status === 'pending';
+    }
+
+    public function isSuspended(): bool
+    {
+        return $this->status === 'suspended';
+    }
+
+    /**
+     * Cek apakah nomor HP sudah diverifikasi via OTP.
+     */
+    public function isHpVerified(): bool
+    {
+        return !is_null($this->hp_verified_at);
     }
 
     /* =========================================================================

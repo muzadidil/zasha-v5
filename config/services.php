@@ -34,5 +34,9 @@ return [
             'channel' => env('SLACK_BOT_USER_DEFAULT_CHANNEL'),
         ],
     ],
+    'fonnte' => [
+        'token' => env('oLBs++-XF2WdftELXq+a'),
+        'api_url' => env('FONNTE_API_URL', 'https://api.fonnte.com/send'),
+    ],
 
 ];
