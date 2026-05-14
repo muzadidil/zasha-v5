@@ -6,6 +6,7 @@ use App\Http\Controllers\Auth\Mitra\ForgotPasswordController as MitraForgotPassw
 use App\Http\Controllers\Auth\Mitra\LoginController as MitraLoginController;
 use App\Http\Controllers\Auth\Mitra\RegisterController as MitraRegisterController;
 use App\Http\Controllers\Auth\RegisterController;
+use App\Http\Controllers\Mitra\BoardController as MitraBoardController;
 use App\Http\Controllers\Mitra\DashboardController as MitraDashboardController;
 use App\Http\Controllers\Mitra\ProfileController as MitraProfileController;
 use App\Http\Controllers\OrderController;
@@ -106,6 +107,12 @@ Route::prefix('mitra')->name('mitra.')->group(function () {
         Route::get('/dashboard', [MitraDashboardController::class, 'index'])->name('dashboard');
         Route::get('/profile',   [MitraProfileController::class, 'show'])->name('profile');
         Route::post('/profile',  [MitraProfileController::class, 'update'])->name('profile.update');
+
+        // Board order
+        Route::get('/board',                  [MitraBoardController::class, 'index'])->name('board');
+        Route::get('/board/{uuid}',           [MitraBoardController::class, 'show'])->name('board.show');
+        Route::post('/board/{uuid}/ambil',    [MitraBoardController::class, 'take'])->name('board.take');
+
         Route::post('/logout',   [MitraLoginController::class, 'logout'])->name('logout');
     });
 });
