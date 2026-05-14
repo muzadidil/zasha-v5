@@ -51,6 +51,26 @@
       </div>
     </div>
 
+    {{-- Pending rating banner (kedip merah) --}}
+    @if ($pendingRatings->isNotEmpty())
+      <div class="bg-gradient-to-r from-red-500 to-amber-500 rounded-2xl p-5 mb-6 text-white shadow-lg shadow-red-500/30 animate-pulse">
+        <div class="flex items-start gap-3 flex-wrap">
+          <div class="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center text-2xl flex-shrink-0">⚠️</div>
+          <div class="flex-1 min-w-[200px]">
+            <p class="font-bold text-lg leading-tight">{{ $pendingRatings->count() }} order belum kamu rating</p>
+            <p class="text-sm text-red-50 mt-1">
+              Wajib rating sebelum bisa ambil order baru. Klik untuk lihat order yang perlu di-rating.
+            </p>
+          </div>
+          <a href="{{ route('mitra.orders', ['status' => 'selesai']) }}"
+             class="inline-flex items-center justify-center gap-2 bg-white text-red-700 font-bold px-5 py-2.5 rounded-full hover:bg-red-50 transition shadow-md text-sm whitespace-nowrap">
+            Rating Sekarang
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+          </a>
+        </div>
+      </div>
+    @endif
+
     {{-- Pending state: belum diverifikasi admin --}}
     @if ($zasha->isPending())
       <div class="bg-gradient-to-br from-amber-50 to-orange-50 border-2 border-amber-200 rounded-3xl p-6 sm:p-10 text-center mb-6">

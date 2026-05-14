@@ -43,15 +43,27 @@
 
     {{-- Status banner kalau sudah diambil oleh kamu --}}
     @if ($isMine)
-      <div class="bg-gradient-to-r from-emerald-500 to-emerald-600 rounded-2xl p-5 mb-6 text-white shadow-lg shadow-emerald-500/30">
-        <div class="flex items-center gap-3">
-          <div class="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center text-2xl">🎉</div>
-          <div>
-            <p class="font-bold text-lg">Order ini sudah kamu ambil</p>
-            <p class="text-sm text-emerald-50">Kontak pelanggan via WhatsApp, koordinasi langsung untuk eksekusi.</p>
+      @if ($order->isSelesai())
+        <div class="bg-gradient-to-r from-navy-700 to-navy-800 rounded-2xl p-5 mb-6 text-white shadow-lg shadow-navy-700/30">
+          <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center text-2xl">✓</div>
+            <div>
+              <p class="font-bold text-lg">Order Selesai</p>
+              <p class="text-sm text-navy-100">Order ditandai selesai pada {{ $order->updated_at->translatedFormat('d M Y, H:i') }}.</p>
+            </div>
           </div>
         </div>
-      </div>
+      @elseif ($order->isDiambil())
+        <div class="bg-gradient-to-r from-emerald-500 to-emerald-600 rounded-2xl p-5 mb-6 text-white shadow-lg shadow-emerald-500/30">
+          <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center text-2xl">🎉</div>
+            <div>
+              <p class="font-bold text-lg">Order ini sudah kamu ambil</p>
+              <p class="text-sm text-emerald-50">Kontak pelanggan via WhatsApp, koordinasi langsung untuk eksekusi.</p>
+            </div>
+          </div>
+        </div>
+      @endif
     @endif
 
     {{-- Card utama --}}
@@ -169,17 +181,94 @@
       {{-- Footer aksi --}}
       <div class="bg-slate-50 px-6 sm:px-8 py-5 border-t border-slate-100">
 
-        @if ($isMine)
-          {{-- Sudah diambil — tampilkan info status --}}
-          <div class="flex flex-col sm:flex-row gap-3">
-            <p class="flex-1 text-sm text-slate-600 leading-relaxed">
-              Selesaikan koordinasi & eksekusi dengan pelanggan. Setelah selesai, tandai order
-              "selesai" di sini (fitur ditambah saat rating UI dibuat).
+        @if ($isMine && $order->isDiambil())
+          {{-- Status: diambil, belum selesai → tombol Tandai Selesai --}}
+          <div class="space-y-4">
+            <p class="text-sm text-slate-600 leading-relaxed">
+              Sudah selesai koordinasi & eksekusi dengan pelanggan?
+              Tandai selesai di sini biar bisa kasih rating & ambil order baru.
             </p>
-            <a href="{{ route('mitra.board') }}"
-               class="inline-flex items-center justify-center gap-2 bg-navy-700 text-white font-semibold px-5 py-2.5 rounded-full hover:bg-navy-800 transition shadow-md text-sm whitespace-nowrap">
-              ← Kembali ke Board
-            </a>
+            <form action="{{ route('mitra.board.complete', ['uuid' => $order->uuid]) }}" method="POST"
+                  onsubmit="return confirm('Yakin order sudah selesai? Tindakan ini tidak bisa dibatalkan.');">
+              @csrf
+              <button type="submit"
+                      class="w-full inline-flex items-center justify-center gap-2 bg-gradient-to-r from-emerald-600 to-emerald-700 text-white font-bold py-3.5 rounded-xl hover:from-emerald-700 hover:to-emerald-800 transition shadow-lg shadow-emerald-600/30">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                Tandai Order Selesai
+              </button>
+            </form>
+          </div>
+
+        @elseif ($isMine && $order->isSelesai())
+          {{-- Status: selesai → form rating ATAU tampil rating yang sudah dikirim --}}
+          @if ($hasRated)
+            <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-5 text-center">
+              <div class="w-12 h-12 mx-auto bg-emerald-100 rounded-full flex items-center justify-center mb-3">
+                <svg class="w-6 h-6 text-emerald-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              </div>
+              <p class="font-bold text-emerald-900 mb-1">Order Selesai & Sudah Di-rating</p>
+              <p class="text-xs text-emerald-800">Makasih sudah kasih rating ke pelanggan!</p>
+
+              @if ($ratingFromPelanggan)
+                <div class="mt-4 pt-4 border-t border-emerald-200 text-left">
+                  <p class="text-xs text-slate-500 font-semibold uppercase tracking-wide mb-1">Pelanggan kasih kamu</p>
+                  <div class="flex items-center gap-1 mb-1">
+                    @for ($i = 1; $i <= 5; $i++)
+                      <span class="text-lg {{ $i <= $ratingFromPelanggan->bintang ? 'text-gold-500' : 'text-slate-200' }}">★</span>
+                    @endfor
+                    <span class="text-sm font-bold text-navy-800 ml-2">{{ $ratingFromPelanggan->bintang }}/5</span>
+                  </div>
+                  @if ($ratingFromPelanggan->komentar)
+                    <p class="text-xs text-slate-700 italic">"{{ $ratingFromPelanggan->komentar }}"</p>
+                  @endif
+                </div>
+              @endif
+
+              <div class="mt-4 pt-4 border-t border-emerald-200">
+                <a href="{{ route('mitra.board') }}" class="inline-flex items-center gap-1 text-sm font-semibold text-emerald-700 hover:text-emerald-800 transition">
+                  Cari order baru →
+                </a>
+              </div>
+            </div>
+          @else
+            <form action="{{ route('mitra.board.rate', ['uuid' => $order->uuid]) }}" method="POST"
+                  x-data="{ bintang: {{ old('bintang', 0) }}, hover: 0 }">
+              @csrf
+              <p class="text-sm font-bold text-navy-800 mb-3">Kasih rating ke pelanggan</p>
+
+              {{-- Bintang interaktif --}}
+              <div class="flex items-center gap-1 mb-3">
+                @for ($i = 1; $i <= 5; $i++)
+                  <button type="button" @click="bintang = {{ $i }}" @mouseover="hover = {{ $i }}" @mouseleave="hover = 0"
+                          class="text-3xl transition-transform hover:scale-110">
+                    <span :class="(hover || bintang) >= {{ $i }} ? 'text-gold-500' : 'text-slate-200'">★</span>
+                  </button>
+                @endfor
+                <span class="text-sm text-slate-500 ml-3" x-text="bintang ? bintang + '/5' : 'Pilih bintang'"></span>
+              </div>
+              <input type="hidden" name="bintang" :value="bintang">
+              @error('bintang') <p class="text-xs text-red-600 mb-2">{{ $message }}</p> @enderror
+
+              <textarea name="komentar" rows="3" maxlength="500"
+                        placeholder="Komentar (opsional) — misal: pelanggan ramah, pembayaran lancar..."
+                        class="w-full px-4 py-3 rounded-xl border @error('komentar') border-red-300 @else border-slate-200 @enderror focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition text-sm resize-none">{{ old('komentar') }}</textarea>
+              @error('komentar') <p class="text-xs text-red-600 mt-1">{{ $message }}</p> @enderror
+
+              <button type="submit"
+                      :disabled="bintang === 0"
+                      :class="bintang === 0
+                        ? 'mt-3 w-full bg-slate-300 text-white font-bold py-3 rounded-xl cursor-not-allowed'
+                        : 'mt-3 w-full bg-gradient-to-r from-emerald-600 to-emerald-700 text-white font-bold py-3 rounded-xl hover:from-emerald-700 hover:to-emerald-800 transition shadow-lg shadow-emerald-600/30'">
+                <span x-text="bintang === 0 ? 'Pilih bintang dulu' : 'Kirim Rating'">Pilih bintang dulu</span>
+              </button>
+            </form>
+          @endif
+
+        @elseif ($isMine)
+          {{-- Status lain (cancelled, dst) untuk order yang pernah kita ambil --}}
+          <div class="text-sm text-slate-600 text-center">
+            Status order: <strong>{{ $order->status }}</strong>.
+            <a href="{{ route('mitra.board') }}" class="text-emerald-700 font-semibold hover:text-emerald-800 transition ml-2">Kembali ke Board →</a>
           </div>
 
         @elseif (!$order->isPending())

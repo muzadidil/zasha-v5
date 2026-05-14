@@ -11,6 +11,7 @@ use App\Http\Controllers\Mitra\DashboardController as MitraDashboardController;
 use App\Http\Controllers\Mitra\OrderController as MitraOrderController;
 use App\Http\Controllers\Mitra\ProfileController as MitraProfileController;
 use App\Http\Controllers\OrderController;
+use App\Http\Controllers\OrderRatingController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -70,6 +71,7 @@ Route::middleware('auth:pelanggan')->group(function () {
     Route::post('/order',               [OrderController::class, 'store'])->name('order.store');
     Route::get('/order/saya',           [OrderController::class, 'saya'])->name('order.saya');
     Route::get('/order/{uuid}/success', [OrderController::class, 'success'])->name('order.success');
+    Route::post('/order/{uuid}/rate',   [OrderRatingController::class, 'store'])->name('order.rate');
 });
 
 /*
@@ -110,9 +112,11 @@ Route::prefix('mitra')->name('mitra.')->group(function () {
         Route::post('/profile',  [MitraProfileController::class, 'update'])->name('profile.update');
 
         // Board order
-        Route::get('/board',                  [MitraBoardController::class, 'index'])->name('board');
-        Route::get('/board/{uuid}',           [MitraBoardController::class, 'show'])->name('board.show');
-        Route::post('/board/{uuid}/ambil',    [MitraBoardController::class, 'take'])->name('board.take');
+        Route::get('/board',                   [MitraBoardController::class, 'index'])->name('board');
+        Route::get('/board/{uuid}',            [MitraBoardController::class, 'show'])->name('board.show');
+        Route::post('/board/{uuid}/ambil',     [MitraBoardController::class, 'take'])->name('board.take');
+        Route::post('/board/{uuid}/selesai',   [MitraBoardController::class, 'complete'])->name('board.complete');
+        Route::post('/board/{uuid}/rate',      [MitraBoardController::class, 'rate'])->name('board.rate');
 
         // Riwayat order (yang sudah diambil mitra)
         Route::get('/orders',                 [MitraOrderController::class, 'index'])->name('orders');

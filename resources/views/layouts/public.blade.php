@@ -39,6 +39,8 @@
   details summary { list-style: none; cursor: pointer; }
   details summary::-webkit-details-marker { display: none; }
 </style>
+{{-- Alpine.js untuk interaktivitas ringan (form rating, dropdown, dll) --}}
+<script defer src="https://unpkg.com/alpinejs@3.13.3/dist/cdn.min.js"></script>
 @stack('head')
 </head>
 <body class="bg-white text-slate-900">
@@ -62,9 +64,12 @@
   @auth('pelanggan')
     {{-- User sudah login --}}
     <div class="relative" x-data="{ open: false }">
-      <button onclick="document.getElementById('user-menu').classList.toggle('hidden')" class="flex items-center gap-2 text-sm font-semibold text-navy-700 hover:text-gold-600 transition">
-        <div class="w-9 h-9 rounded-full bg-navy-700 flex items-center justify-center text-gold-400 font-bold text-sm">
+      <button onclick="document.getElementById('user-menu').classList.toggle('hidden')" class="flex items-center gap-2 text-sm font-semibold text-navy-700 hover:text-gold-600 transition relative">
+        <div class="w-9 h-9 rounded-full bg-navy-700 flex items-center justify-center text-gold-400 font-bold text-sm relative">
           {{ strtoupper(substr(auth('pelanggan')->user()->nama, 0, 1)) }}
+          @if (($navPendingRatings ?? 0) > 0)
+            <span class="absolute -top-1 -right-1 w-3 h-3 bg-red-500 rounded-full border-2 border-white animate-pulse"></span>
+          @endif
         </div>
         <span class="hidden sm:inline">{{ Str::limit(auth('pelanggan')->user()->nama, 12) }}</span>
         <svg class="w-4 h-4 hidden sm:block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
@@ -79,8 +84,13 @@
         <a href="{{ route('order.create') }}" class="block px-4 py-2 text-sm text-slate-700 hover:bg-navy-50 hover:text-navy-700 transition">
           📝 Posting Order Baru
         </a>
-        <a href="{{ route('order.saya') }}" class="block px-4 py-2 text-sm text-slate-700 hover:bg-navy-50 hover:text-navy-700 transition">
-          📋 Riwayat Order
+        <a href="{{ route('order.saya') }}" class="flex items-center justify-between px-4 py-2 text-sm text-slate-700 hover:bg-navy-50 hover:text-navy-700 transition">
+          <span>📋 Riwayat Order</span>
+          @if (($navPendingRatings ?? 0) > 0)
+            <span class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 bg-red-500 text-white text-xs font-bold rounded-full">
+              {{ $navPendingRatings }}
+            </span>
+          @endif
         </a>
         <a href="#" class="block px-4 py-2 text-sm text-slate-700 hover:bg-navy-50 hover:text-navy-700 transition">
           ⚙️ Pengaturan

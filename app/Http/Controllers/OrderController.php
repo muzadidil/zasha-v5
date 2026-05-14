@@ -7,6 +7,7 @@ use App\Http\Requests\Order\StoreOrderRequest;
 use App\Models\Kategori;
 use App\Models\Order;
 use App\Services\OrderService;
+use App\Services\RatingService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -18,8 +19,10 @@ use Illuminate\Support\Facades\Auth;
  */
 class OrderController extends Controller
 {
-    public function __construct(protected OrderService $orderService)
-    {
+    public function __construct(
+        protected OrderService $orderService,
+        protected RatingService $ratingService,
+    ) {
     }
 
     /**
@@ -116,7 +119,7 @@ class OrderController extends Controller
 
         $query = Order::query()
             ->where('pelanggan_id', $pelanggan->id)
-            ->with(['zasha:id,nama,rating_avg', 'kategoriRef:id,nama,icon'])
+            ->with(['zasha:id,nama,rating_avg', 'kategoriRef:id,nama,icon', 'ratings'])
             ->latest('created_at');
 
         if (in_array($status, $validStatuses, true)) {
@@ -133,11 +136,14 @@ class OrderController extends Controller
             ->pluck('total', 'status')
             ->toArray();
 
+        $pendingRatingsCount = $this->ratingService->getPendingRatingsForPelanggan($pelanggan)->count();
+
         return view('order.saya', [
-            'orders'        => $orders,
-            'currentStatus' => in_array($status, $validStatuses, true) ? $status : null,
-            'statusCounts'  => $statusCounts,
-            'totalOrders'   => array_sum($statusCounts),
+            'orders'              => $orders,
+            'currentStatus'       => in_array($status, $validStatuses, true) ? $status : null,
+            'statusCounts'        => $statusCounts,
+            'totalOrders'         => array_sum($statusCounts),
+            'pendingRatingsCount' => $pendingRatingsCount,
         ]);
     }
 }

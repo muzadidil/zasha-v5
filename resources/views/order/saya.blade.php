@@ -22,6 +22,23 @@
       </a>
     </div>
 
+    {{-- Pending rating banner --}}
+    @if ($pendingRatingsCount > 0)
+      <div class="bg-gradient-to-r from-red-500 to-amber-500 rounded-2xl p-4 mb-6 text-white shadow-lg shadow-red-500/30 animate-pulse">
+        <div class="flex items-start gap-3 flex-wrap">
+          <div class="w-10 h-10 rounded-2xl bg-white/20 flex items-center justify-center text-xl flex-shrink-0">⚠️</div>
+          <div class="flex-1 min-w-[200px]">
+            <p class="font-bold leading-tight">{{ $pendingRatingsCount }} order selesai belum kamu rating</p>
+            <p class="text-sm text-red-50 mt-0.5">Wajib rating sebelum bisa posting order baru. Scroll ke bawah untuk lihat.</p>
+          </div>
+          <a href="{{ route('order.saya', ['status' => 'selesai']) }}"
+             class="inline-flex items-center justify-center gap-2 bg-white text-red-700 font-bold px-4 py-2 rounded-full hover:bg-red-50 transition shadow-md text-sm whitespace-nowrap">
+            Lihat
+          </a>
+        </div>
+      </div>
+    @endif
+
     {{-- Flash --}}
     @if (session('success'))
       <div class="bg-emerald-50 border-l-4 border-emerald-500 text-emerald-800 p-4 rounded-r-lg mb-6 text-sm flex items-start gap-3">
@@ -178,6 +195,74 @@
                 </div>
               </div>
             </div>
+
+            {{-- Rating section untuk order selesai --}}
+            @if ($order->isSelesai() && $order->zasha)
+              @php
+                $myRating = $order->ratings->first(fn ($r) => $r->from_type === 'pelanggan');
+              @endphp
+
+              @if ($myRating)
+                {{-- Sudah pernah rating --}}
+                <div class="mt-4 pt-4 border-t border-slate-100">
+                  <div class="flex items-center gap-2 mb-1">
+                    <span class="text-xs text-slate-500 font-semibold uppercase tracking-wide">Rating kamu untuk {{ $order->zasha->nama }}</span>
+                    <span class="text-xs text-emerald-600 font-semibold">✓ Sudah dikirim</span>
+                  </div>
+                  <div class="flex items-center gap-1">
+                    @for ($i = 1; $i <= 5; $i++)
+                      <span class="text-base {{ $i <= $myRating->bintang ? 'text-gold-500' : 'text-slate-200' }}">★</span>
+                    @endfor
+                    <span class="text-xs text-slate-600 ml-2">{{ $myRating->bintang }}/5</span>
+                  </div>
+                  @if ($myRating->komentar)
+                    <p class="text-xs text-slate-600 italic mt-1">"{{ $myRating->komentar }}"</p>
+                  @endif
+                </div>
+              @else
+                {{-- Form rating belum diisi — collapsible --}}
+                <div class="mt-4 pt-4 border-t border-amber-200 bg-amber-50/50 -mx-5 -mb-5 px-5 pb-5 rounded-b-2xl">
+                  <details class="group" x-data="{ bintang: 0, hover: 0 }">
+                    <summary class="cursor-pointer list-none flex items-center justify-between gap-3">
+                      <div>
+                        <p class="text-sm font-bold text-amber-900 flex items-center gap-2">
+                          <span class="inline-block w-2 h-2 bg-red-500 rounded-full animate-pulse"></span>
+                          Belum rating zasha {{ $order->zasha->nama }}
+                        </p>
+                        <p class="text-xs text-amber-800 mt-0.5">Wajib rating sebelum bisa posting order baru</p>
+                      </div>
+                      <svg class="w-5 h-5 text-amber-700 group-open:rotate-180 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                    </summary>
+
+                    <form action="{{ route('order.rate', ['uuid' => $order->uuid]) }}" method="POST" class="mt-4">
+                      @csrf
+                      <div class="flex items-center gap-1 mb-3">
+                        @for ($i = 1; $i <= 5; $i++)
+                          <button type="button" @click="bintang = {{ $i }}" @mouseover="hover = {{ $i }}" @mouseleave="hover = 0"
+                                  class="text-3xl transition-transform hover:scale-110">
+                            <span :class="(hover || bintang) >= {{ $i }} ? 'text-gold-500' : 'text-slate-200'">★</span>
+                          </button>
+                        @endfor
+                        <span class="text-sm text-slate-500 ml-3" x-text="bintang ? bintang + '/5' : 'Pilih bintang'"></span>
+                      </div>
+                      <input type="hidden" name="bintang" :value="bintang">
+
+                      <textarea name="komentar" rows="2" maxlength="500"
+                                placeholder="Komentar (opsional)"
+                                class="w-full px-3 py-2 rounded-lg border border-slate-200 focus:border-amber-500 focus:ring-2 focus:ring-amber-100 outline-none transition text-xs resize-none"></textarea>
+
+                      <button type="submit"
+                              :disabled="bintang === 0"
+                              :class="bintang === 0
+                                ? 'mt-3 w-full bg-slate-300 text-white font-bold py-2.5 rounded-lg cursor-not-allowed text-sm'
+                                : 'mt-3 w-full bg-amber-600 text-white font-bold py-2.5 rounded-lg hover:bg-amber-700 transition text-sm'">
+                        <span x-text="bintang === 0 ? 'Pilih bintang dulu' : 'Kirim Rating'">Pilih bintang dulu</span>
+                      </button>
+                    </form>
+                  </details>
+                </div>
+              @endif
+            @endif
           </div>
         @endforeach
       </div>
