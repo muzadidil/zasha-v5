@@ -120,7 +120,7 @@
       </div>
 
       {{-- Action grid --}}
-      <div class="grid sm:grid-cols-2 gap-4">
+      <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {{-- Board Order CTA --}}
         <a href="{{ route('mitra.board') }}"
            class="group bg-gradient-to-br from-emerald-600 to-emerald-700 text-white rounded-2xl p-6 shadow-lg shadow-emerald-600/20 hover:shadow-xl hover:shadow-emerald-600/30 transition relative overflow-hidden">
@@ -136,6 +136,20 @@
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
             </span>
           </div>
+        </a>
+
+        {{-- Riwayat Order --}}
+        <a href="{{ route('mitra.orders') }}"
+           class="group bg-white border-2 border-slate-100 hover:border-navy-300 rounded-2xl p-6 transition relative overflow-hidden">
+          <div class="w-12 h-12 bg-navy-50 rounded-2xl flex items-center justify-center mb-3">
+            <svg class="w-6 h-6 text-navy-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m0 5l-3 3-1.5-1.5"/></svg>
+          </div>
+          <h3 class="text-lg font-extrabold text-navy-800 mb-1">Riwayat Order</h3>
+          <p class="text-sm text-slate-600 leading-relaxed mb-3">Order yang sudah kamu ambil — aktif, selesai, dibatalkan.</p>
+          <span class="inline-flex items-center gap-1 text-sm font-semibold text-navy-700 group-hover:gap-2 transition-all">
+            Lihat Riwayat
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+          </span>
         </a>
 
         {{-- Topup placeholder --}}

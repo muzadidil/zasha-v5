@@ -8,6 +8,7 @@ use App\Http\Controllers\Auth\Mitra\RegisterController as MitraRegisterControlle
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Mitra\BoardController as MitraBoardController;
 use App\Http\Controllers\Mitra\DashboardController as MitraDashboardController;
+use App\Http\Controllers\Mitra\OrderController as MitraOrderController;
 use App\Http\Controllers\Mitra\ProfileController as MitraProfileController;
 use App\Http\Controllers\OrderController;
 use Illuminate\Support\Facades\Route;
@@ -112,6 +113,9 @@ Route::prefix('mitra')->name('mitra.')->group(function () {
         Route::get('/board',                  [MitraBoardController::class, 'index'])->name('board');
         Route::get('/board/{uuid}',           [MitraBoardController::class, 'show'])->name('board.show');
         Route::post('/board/{uuid}/ambil',    [MitraBoardController::class, 'take'])->name('board.take');
+
+        // Riwayat order (yang sudah diambil mitra)
+        Route::get('/orders',                 [MitraOrderController::class, 'index'])->name('orders');
 
         Route::post('/logout',   [MitraLoginController::class, 'logout'])->name('logout');
     });
