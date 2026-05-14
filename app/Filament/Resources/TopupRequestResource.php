@@ -54,7 +54,7 @@ class TopupRequestResource extends Resource
                 ->schema([
                     Forms\Components\Select::make('zasha_id')
                         ->label('Zasha')
-                        ->relationship('zasha', 'nama', fn ($q) => $q->where('status', 'active'))
+                        ->relationship('zasha', 'nama', fn (\Illuminate\Database\Eloquent\Builder $query) => $query->where('status', 'active'))
                         ->searchable(['nama', 'email', 'hp'])
                         ->preload()
                         ->required(),
