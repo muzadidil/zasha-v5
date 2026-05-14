@@ -165,14 +165,37 @@
       </div>
 
       {{-- 4. Alamat --}}
+      @php
+        $gmapsKey = \App\Models\Setting::get('google_maps.api_key');
+      @endphp
       <div>
         <label class="block text-sm font-bold text-navy-800 mb-2">
           Alamat <span class="text-red-500">*</span>
         </label>
-        <textarea name="alamat" rows="2" required minlength="10" maxlength="500"
-                  placeholder="Jl. Mawar no 12, Krajan, Bangsalsari, Jember"
-                  class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-navy-600 focus:ring-2 focus:ring-navy-200 transition outline-none resize-none">{{ old('alamat') }}</textarea>
-        <p class="mt-1.5 text-xs text-slate-500">Patokan + nama kecamatan/desa. Alamat tepat baru muncul ke Zasha setelah dia ambil order.</p>
+
+        @if ($gmapsKey)
+          {{-- Mode autocomplete: input single-line + dropdown saran Google Places --}}
+          <input id="alamat-autocomplete" type="text"
+                 placeholder="Ketik nama jalan / desa / patokan…"
+                 value="{{ old('alamat') }}"
+                 autocomplete="off"
+                 class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-navy-600 focus:ring-2 focus:ring-navy-200 transition outline-none">
+          {{-- Field asli untuk submit (sinkron dari autocomplete) --}}
+          <textarea name="alamat" id="alamat-detail" rows="2" required minlength="10" maxlength="500"
+                    placeholder="Tambahkan patokan / detail tambahan (opsional)"
+                    class="w-full mt-2 px-4 py-3 rounded-xl border border-slate-300 focus:border-navy-600 focus:ring-2 focus:ring-navy-200 transition outline-none resize-none">{{ old('alamat') }}</textarea>
+          <input type="hidden" name="lokasi_lat" id="lokasi_lat" value="{{ old('lokasi_lat') }}">
+          <input type="hidden" name="lokasi_lng" id="lokasi_lng" value="{{ old('lokasi_lng') }}">
+          <p class="mt-1.5 text-xs text-slate-500">
+            <span id="lokasi-status" class="text-amber-600">📍 Pilih dari saran agar lokasi presisi.</span>
+          </p>
+        @else
+          {{-- Fallback: textarea biasa (admin belum set API key) --}}
+          <textarea name="alamat" rows="2" required minlength="10" maxlength="500"
+                    placeholder="Jl. Mawar no 12, Krajan, Bangsalsari, Jember"
+                    class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-navy-600 focus:ring-2 focus:ring-navy-200 transition outline-none resize-none">{{ old('alamat') }}</textarea>
+          <p class="mt-1.5 text-xs text-slate-500">Patokan + nama kecamatan/desa. Alamat tepat baru muncul ke Zasha setelah dia ambil order.</p>
+        @endif
       </div>
 
       {{-- 5. Metode Bayar --}}
@@ -268,6 +291,46 @@
 
     {{-- Alpine js --}}
     <script src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
+
+    @if ($gmapsKey)
+      {{-- Google Maps Places Autocomplete --}}
+      <script>
+        function initZashaAutocomplete() {
+          const input = document.getElementById('alamat-autocomplete');
+          const detail = document.getElementById('alamat-detail');
+          const latEl = document.getElementById('lokasi_lat');
+          const lngEl = document.getElementById('lokasi_lng');
+          const status = document.getElementById('lokasi-status');
+          if (!input) return;
+
+          const ac = new google.maps.places.Autocomplete(input, {
+            componentRestrictions: { country: 'id' },
+            fields: ['formatted_address', 'geometry'],
+          });
+
+          ac.addListener('place_changed', () => {
+            const place = ac.getPlace();
+            if (!place.geometry || !place.geometry.location) {
+              status.textContent = '⚠️ Lokasi tidak ditemukan, coba ketik ulang.';
+              status.className = 'text-red-600';
+              return;
+            }
+            const lat = place.geometry.location.lat();
+            const lng = place.geometry.location.lng();
+            latEl.value = lat.toFixed(7);
+            lngEl.value = lng.toFixed(7);
+            // Auto-isi textarea kalau masih kosong, biar minlength 10 lolos
+            if (!detail.value || detail.value.length < 10) {
+              detail.value = place.formatted_address || input.value;
+            }
+            status.textContent = '✅ Lokasi terkunci: ' + (place.formatted_address || input.value);
+            status.className = 'text-emerald-600';
+          });
+        }
+      </script>
+      <script async defer
+              src="https://maps.googleapis.com/maps/api/js?key={{ urlencode($gmapsKey) }}&libraries=places&callback=initZashaAutocomplete&loading=async"></script>
+    @endif
 
   </div>
 </section>
