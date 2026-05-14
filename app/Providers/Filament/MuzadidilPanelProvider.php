@@ -43,21 +43,21 @@ class MuzadidilPanelProvider extends PanelProvider
             ->favicon(asset('favicon.png'))
             ->theme(asset('css/filament/muzadidil/theme.css'))
 
-            /* ---------- Color theme: Palette BCA Official ----------
-             | Komposisi 70% navy + 25% putih + 5% kuning (premium look).
+            /* ---------- Color theme: Zasha Navy + Gold ----------
+             | Match palette dari layout pelanggan (resources/views/layouts/public.blade.php):
              |
-             | #003D7A — BCA Blue Dark   (header, sidebar dominan)
-             | #0060AF — BCA Blue        (primary button, badge primary)
-             | #1E88E5 — BCA Blue Light  (link, info)
-             | #FFC72C — BCA Yellow      (accent CTA, highlight)
+             | #172548 — navy.800       (sidebar dominan, heading)
+             | #1f2f65 — navy.700       (primary button, link active)
+             | #3a4f9d — navy.500       (info, link)
+             | #c9a227 — gold.500       (warning/accent CTA, highlight)
              |
-             | success/danger pakai semantik UI universal (hijau/merah)
-             | bukan brand BCA — supaya status badge tetap mudah dibaca.
+             | Komposisi: ~70% navy + ~25% putih + ~5% gold.
+             | success/danger tetap hijau/merah universal untuk status badge.
              */
             ->colors([
-                'primary' => Color::hex('#0060AF'),
-                'info'    => Color::hex('#1E88E5'),
-                'warning' => Color::hex('#FFC72C'),
+                'primary' => Color::hex('#1f2f65'),
+                'info'    => Color::hex('#3a4f9d'),
+                'warning' => Color::hex('#c9a227'),
                 'gray'    => Color::Slate,
                 'success' => Color::Emerald,
                 'danger'  => Color::Red,
