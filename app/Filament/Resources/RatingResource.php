@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Concerns\GatesAccessByPermission;
 use App\Filament\Resources\RatingResource\Pages;
 use App\Models\Order;
 use App\Models\Pelanggan;
@@ -26,6 +27,10 @@ use Illuminate\Database\Eloquent\Builder;
  */
 class RatingResource extends Resource
 {
+    use GatesAccessByPermission;
+
+    public const PERMISSION = 'manage_ratings';
+
     protected static ?string $model = Rating::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-star';

@@ -3,6 +3,7 @@
 namespace App\Filament\Resources;
 
 use App\Exceptions\ReportException;
+use App\Filament\Concerns\GatesAccessByPermission;
 use App\Filament\Resources\ReportResource\Pages;
 use App\Models\Report;
 use App\Services\ReportService;
@@ -22,6 +23,10 @@ use Illuminate\Support\Facades\Auth;
  */
 class ReportResource extends Resource
 {
+    use GatesAccessByPermission;
+
+    public const PERMISSION = 'manage_reports';
+
     protected static ?string $model = Report::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-flag';

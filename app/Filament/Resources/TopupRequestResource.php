@@ -3,6 +3,7 @@
 namespace App\Filament\Resources;
 
 use App\Exceptions\TopupException;
+use App\Filament\Concerns\GatesAccessByPermission;
 use App\Filament\Resources\TopupRequestResource\Pages;
 use App\Models\TopupRequest;
 use App\Services\TopupService;
@@ -25,6 +26,10 @@ use Illuminate\Database\Eloquent\Builder;
  */
 class TopupRequestResource extends Resource
 {
+    use GatesAccessByPermission;
+
+    public const PERMISSION = 'manage_topup_requests';
+
     protected static ?string $model = TopupRequest::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-credit-card';

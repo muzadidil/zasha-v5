@@ -4,6 +4,7 @@ namespace App\Filament\Resources;
 
 use App\Exceptions\OrderException;
 use App\Exports\OrderExport;
+use App\Filament\Concerns\GatesAccessByPermission;
 use App\Filament\Resources\OrderResource\Pages;
 use App\Http\Requests\Order\StoreOrderRequest;
 use App\Models\Order;
@@ -31,6 +32,10 @@ use Maatwebsite\Excel\Facades\Excel;
  */
 class OrderResource extends Resource
 {
+    use GatesAccessByPermission;
+
+    public const PERMISSION = 'manage_orders';
+
     protected static ?string $model = Order::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-clipboard-document-list';

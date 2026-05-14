@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Concerns\GatesAccessByPermission;
 use App\Filament\Resources\ModerationKeywordResource\Pages;
 use App\Models\ModerationKeyword;
 use Filament\Forms;
@@ -22,6 +23,10 @@ use Illuminate\Database\Eloquent\SoftDeletingScope;
  */
 class ModerationKeywordResource extends Resource
 {
+    use GatesAccessByPermission;
+
+    public const PERMISSION = 'manage_moderation_keywords';
+
     protected static ?string $model = ModerationKeyword::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-shield-exclamation';

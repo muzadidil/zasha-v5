@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Concerns\GatesAccessByPermission;
 use App\Filament\Resources\KategoriResource\Pages;
 use App\Models\Kategori;
 use Filament\Forms;
@@ -23,6 +24,10 @@ use Illuminate\Support\Str;
  */
 class KategoriResource extends Resource
 {
+    use GatesAccessByPermission;
+
+    public const PERMISSION = 'manage_kategoris';
+
     protected static ?string $model = Kategori::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-tag';

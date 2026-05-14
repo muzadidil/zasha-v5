@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Concerns\GatesAccessByPermission;
 use App\Filament\Resources\ZashaResource\Pages;
 use App\Models\Zasha;
 use Filament\Forms;
@@ -28,6 +29,10 @@ use Illuminate\Support\Facades\Auth;
  */
 class ZashaResource extends Resource
 {
+    use GatesAccessByPermission;
+
+    public const PERMISSION = 'manage_zashas';
+
     protected static ?string $model = Zasha::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-identification';

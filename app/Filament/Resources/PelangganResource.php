@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Concerns\GatesAccessByPermission;
 use App\Filament\Resources\PelangganResource\Pages;
 use App\Http\Requests\Pelanggan\StorePelangganRequest;
 use App\Http\Requests\Pelanggan\UpdatePelangganRequest;
@@ -28,6 +29,10 @@ use Illuminate\Validation\Rule;
  */
 class PelangganResource extends Resource
 {
+    use GatesAccessByPermission;
+
+    public const PERMISSION = 'manage_pelanggans';
+
     protected static ?string $model = Pelanggan::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-user-group';

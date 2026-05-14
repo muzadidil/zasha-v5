@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Concerns\GatesAccessByPermission;
 use App\Filament\Resources\BugReportResource\Pages;
 use App\Models\BugReport;
 use Filament\Forms;
@@ -22,6 +23,10 @@ use Illuminate\Support\Facades\Auth;
  */
 class BugReportResource extends Resource
 {
+    use GatesAccessByPermission;
+
+    public const PERMISSION = 'manage_bug_reports';
+
     protected static ?string $model = BugReport::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-bug-ant';
