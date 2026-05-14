@@ -56,14 +56,13 @@
 
       {{-- Actions --}}
       <div class="space-y-3">
-        <a href="{{ route('landing') }}"
+        <a href="{{ route('order.saya') }}"
            class="block w-full bg-navy-700 text-white font-bold py-3 rounded-xl hover:bg-navy-800 transition shadow-md">
+          Lihat Riwayat Order
+        </a>
+        <a href="{{ route('landing') }}" class="block w-full text-navy-700 font-semibold py-2 hover:text-gold-600 transition">
           Kembali ke Beranda
         </a>
-        {{-- TODO: aktifkan saat route order.saya dibuat di tugas berikutnya --}}
-        {{-- <a href="{{ url('/order/saya') }}" class="block w-full text-navy-700 font-semibold py-2 hover:text-gold-600 transition">
-          Lihat Riwayat Order
-        </a> --}}
       </div>
 
       <p class="mt-6 text-xs text-slate-400">

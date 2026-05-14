@@ -30,10 +30,9 @@ class OrderController extends Controller
         $pelanggan = Auth::guard('pelanggan')->user();
 
         // Gating: kalau ada rating yang belum diberikan, blokir posting.
-        // Sementara redirect ke landing dengan flash (route order.saya belum dibuat,
-        // akan ditambah di iterasi berikutnya).
+        // Redirect ke riwayat agar pelanggan tahu order mana yang perlu di-rating.
         if (! $this->orderService->canPostNewOrder($pelanggan)) {
-            return redirect()->route('landing')
+            return redirect()->route('order.saya')
                 ->with('error', 'Selesaikan rating order sebelumnya dulu sebelum posting order baru.');
         }
 
@@ -60,7 +59,7 @@ class OrderController extends Controller
 
         // Re-check gating (defensive — defense in depth)
         if (! $this->orderService->canPostNewOrder($pelanggan)) {
-            return redirect()->route('landing')
+            return redirect()->route('order.saya')
                 ->with('error', 'Ada order yang belum kamu rating. Selesaikan dulu.');
         }
 
@@ -98,5 +97,47 @@ class OrderController extends Controller
             ->firstOrFail();
 
         return view('order.success', compact('order'));
+    }
+
+    /**
+     * Riwayat order pelanggan (semua status).
+     *
+     * Filter optional via query string:
+     *   ?status=pending|diambil|selesai|expired|cancelled
+     *
+     * Eager load relasi zasha + kategoriRef agar tidak N+1 di view.
+     */
+    public function saya(Request $request)
+    {
+        $pelanggan = Auth::guard('pelanggan')->user();
+
+        $status = $request->query('status');
+        $validStatuses = ['pending', 'diambil', 'selesai', 'expired', 'cancelled'];
+
+        $query = Order::query()
+            ->where('pelanggan_id', $pelanggan->id)
+            ->with(['zasha:id,nama,rating_avg', 'kategoriRef:id,nama,icon'])
+            ->latest('created_at');
+
+        if (in_array($status, $validStatuses, true)) {
+            $query->where('status', $status);
+        }
+
+        $orders = $query->paginate(10)->withQueryString();
+
+        // Counter status untuk tabs (1 query agregat, bukan 5 query terpisah)
+        $statusCounts = Order::query()
+            ->where('pelanggan_id', $pelanggan->id)
+            ->selectRaw('status, COUNT(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status')
+            ->toArray();
+
+        return view('order.saya', [
+            'orders'        => $orders,
+            'currentStatus' => in_array($status, $validStatuses, true) ? $status : null,
+            'statusCounts'  => $statusCounts,
+            'totalOrders'   => array_sum($statusCounts),
+        ]);
     }
 }

@@ -63,8 +63,9 @@ Route::post('/logout', [LoginController::class, 'logout'])
 */
 
 Route::middleware('auth:pelanggan')->group(function () {
-    Route::get('/order/create',       [OrderController::class, 'create'])->name('order.create');
-    Route::post('/order',             [OrderController::class, 'store'])->name('order.store');
+    Route::get('/order/create',         [OrderController::class, 'create'])->name('order.create');
+    Route::post('/order',               [OrderController::class, 'store'])->name('order.store');
+    Route::get('/order/saya',           [OrderController::class, 'saya'])->name('order.saya');
     Route::get('/order/{uuid}/success', [OrderController::class, 'success'])->name('order.success');
 });
 
