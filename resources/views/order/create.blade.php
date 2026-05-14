@@ -1,0 +1,214 @@
+@extends('layouts.public')
+
+@section('title', 'Posting Order — Zasha.online')
+@section('description', 'Posting kebutuhan kamu, atur sendiri budget-nya. Zasha lokal yang siap bantu.')
+
+@section('content')
+
+<section class="min-h-screen pt-24 pb-12 bg-gradient-to-br from-navy-50/60 via-white to-gold-50/40">
+  <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
+
+    {{-- Header --}}
+    <div class="text-center mb-8">
+      <h1 class="text-3xl sm:text-4xl font-extrabold text-navy-800 mb-2">Posting Order Baru</h1>
+      <p class="text-slate-600">Tulis kebutuhan kamu, Zasha akan kontak kamu lewat WhatsApp.</p>
+    </div>
+
+    {{-- Flash error --}}
+    @if (session('error'))
+      <div class="bg-red-50 border-l-4 border-red-500 text-red-800 p-4 rounded-r-lg mb-5 text-sm">
+        {{ session('error') }}
+      </div>
+    @endif
+
+    @if ($errors->any())
+      <div class="bg-red-50 border-l-4 border-red-500 text-red-800 p-4 rounded-r-lg mb-5 text-sm">
+        <p class="font-bold mb-1">Periksa kembali isianmu:</p>
+        <ul class="list-disc list-inside space-y-0.5">
+          @foreach ($errors->all() as $err)
+            <li>{{ $err }}</li>
+          @endforeach
+        </ul>
+      </div>
+    @endif
+
+    {{-- Form Card --}}
+    <form action="{{ route('order.store') }}" method="POST" class="bg-white rounded-3xl shadow-xl border border-slate-100 p-6 sm:p-10 space-y-6"
+          x-data="{
+            budget: {{ old('budget', 0) }},
+            isFisik: {{ old('is_fisik', '1') == '0' ? 'false' : 'true' }},
+            get komisi() { return Math.round(this.budget * 0.05); },
+            get formattedKomisi() { return new Intl.NumberFormat('id-ID').format(this.komisi); },
+            get formattedBudget() { return new Intl.NumberFormat('id-ID').format(this.budget); },
+            get needsTier2() {
+              if (this.isFisik && this.budget > 250000) return true;
+              if (!this.isFisik && this.budget > 5000000) return true;
+              return false;
+            }
+          }">
+      @csrf
+
+      {{-- 1. Kategori --}}
+      <div>
+        <label class="block text-sm font-bold text-navy-800 mb-2">
+          Kategori <span class="text-red-500">*</span>
+        </label>
+        <select name="kategori_id" required
+                class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-navy-600 focus:ring-2 focus:ring-navy-200 transition outline-none">
+          <option value="">— Pilih kategori —</option>
+          @foreach ($kategoris as $k)
+            <option value="{{ $k->id }}" {{ old('kategori_id') == $k->id ? 'selected' : '' }}>
+              {{ $k->nama }}{{ $k->is_sensitif ? ' (verifikasi tier 2)' : '' }}
+            </option>
+          @endforeach
+        </select>
+        <p class="mt-1.5 text-xs text-slate-500">Pilih sesuai jenis jasa yang kamu butuhkan.</p>
+      </div>
+
+      {{-- 2. Deskripsi --}}
+      <div>
+        <label class="block text-sm font-bold text-navy-800 mb-2">
+          Deskripsi Order <span class="text-red-500">*</span>
+        </label>
+        <textarea name="deskripsi" rows="4" required minlength="10" maxlength="1000"
+                  placeholder="Contoh: Beli rokok Surya 12 + nasi padang Pak Anton, kirim ke Jl. Veteran no 5"
+                  class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-navy-600 focus:ring-2 focus:ring-navy-200 transition outline-none resize-none">{{ old('deskripsi') }}</textarea>
+        <p class="mt-1.5 text-xs text-slate-500">Minimal 10 karakter, sejelas mungkin biar Zasha tahu yang kamu mau.</p>
+      </div>
+
+      {{-- 3. Budget + preview komisi --}}
+      <div>
+        <label class="block text-sm font-bold text-navy-800 mb-2">
+          Budget (Rp) <span class="text-red-500">*</span>
+        </label>
+        <div class="relative">
+          <span class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 font-semibold">Rp</span>
+          <input type="number" name="budget" min="1000" max="50000000" step="1000" required
+                 x-model.number="budget"
+                 value="{{ old('budget') }}"
+                 placeholder="50000"
+                 class="w-full pl-12 pr-4 py-3 rounded-xl border border-slate-300 focus:border-navy-600 focus:ring-2 focus:ring-navy-200 transition outline-none font-semibold text-lg">
+        </div>
+        <p class="mt-1.5 text-xs text-slate-500">
+          Range: Rp 1.000 — Rp 50.000.000.
+          <span x-show="budget >= 1000" class="block mt-0.5 text-navy-700 font-medium">
+            Komisi platform (5%): Rp <span x-text="formattedKomisi"></span>
+            <span class="text-slate-400">(dibayar zasha, bukan kamu)</span>
+          </span>
+        </p>
+
+        {{-- Banner tier 2 warning --}}
+        <div x-show="needsTier2" x-cloak class="mt-3 bg-amber-50 border-l-4 border-amber-500 text-amber-900 p-3 rounded-r-lg text-xs">
+          <strong>⚠️ Order ini butuh akun Tier 2.</strong>
+          Karena budget di atas batas standar, kamu perlu upload dokumen verifikasi
+          (KTP + SIM + SKCK + foto rumah) sebelum order diproses.
+        </div>
+      </div>
+
+      {{-- 4. Alamat --}}
+      <div>
+        <label class="block text-sm font-bold text-navy-800 mb-2">
+          Alamat <span class="text-red-500">*</span>
+        </label>
+        <textarea name="alamat" rows="2" required minlength="10" maxlength="500"
+                  placeholder="Jl. Mawar no 12, Krajan, Bangsalsari, Jember"
+                  class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-navy-600 focus:ring-2 focus:ring-navy-200 transition outline-none resize-none">{{ old('alamat') }}</textarea>
+        <p class="mt-1.5 text-xs text-slate-500">Patokan + nama kecamatan/desa. Alamat tepat baru muncul ke Zasha setelah dia ambil order.</p>
+      </div>
+
+      {{-- 5. Metode Bayar --}}
+      <div>
+        <label class="block text-sm font-bold text-navy-800 mb-2">
+          Metode Pembayaran <span class="text-red-500">*</span>
+        </label>
+        <select name="metode_bayar" required
+                class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-navy-600 focus:ring-2 focus:ring-navy-200 transition outline-none">
+          <option value="">— Pilih metode bayar —</option>
+          @foreach ($metodeOptions as $value => $label)
+            <option value="{{ $value }}" {{ old('metode_bayar') == $value ? 'selected' : '' }}>{{ $label }}</option>
+          @endforeach
+        </select>
+        <p class="mt-1.5 text-xs text-slate-500">Info untuk Zasha. Pembayaran tetap langsung antara kamu dan Zasha.</p>
+      </div>
+
+      {{-- 6. Tipe Order + Timeout --}}
+      <div class="grid sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-sm font-bold text-navy-800 mb-2">
+            Urgensi <span class="text-red-500">*</span>
+          </label>
+          <select name="timeout_type" required
+                  class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-navy-600 focus:ring-2 focus:ring-navy-200 transition outline-none">
+            <option value="singkat" {{ old('timeout_type', 'singkat') == 'singkat' ? 'selected' : '' }}>Singkat (30 detik – 1 jam)</option>
+            <option value="panjang" {{ old('timeout_type') == 'panjang' ? 'selected' : '' }}>Panjang (1 jam – 30 hari)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-sm font-bold text-navy-800 mb-2">
+            Batas Waktu <span class="text-red-500">*</span>
+          </label>
+          <input type="datetime-local" name="timeout_at" required
+                 value="{{ old('timeout_at', now()->addMinutes(30)->format('Y-m-d\TH:i')) }}"
+                 min="{{ now()->format('Y-m-d\TH:i') }}"
+                 class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-navy-600 focus:ring-2 focus:ring-navy-200 transition outline-none">
+        </div>
+      </div>
+
+      {{-- 7. Tipe Order: Fisik vs Digital --}}
+      <div>
+        <label class="block text-sm font-bold text-navy-800 mb-3">Jenis Order</label>
+        <div class="grid grid-cols-2 gap-3">
+          <label class="relative cursor-pointer">
+            <input type="radio" name="is_fisik" value="1" x-model="isFisik" class="sr-only peer"
+                   {{ old('is_fisik', '1') == '1' ? 'checked' : '' }}>
+            <div class="border-2 border-slate-200 peer-checked:border-navy-600 peer-checked:bg-navy-50 rounded-xl p-4 transition">
+              <div class="text-2xl mb-1">📦</div>
+              <div class="font-bold text-navy-800 text-sm">Fisik</div>
+              <div class="text-xs text-slate-500">Antar barang / jasa di lokasi</div>
+            </div>
+          </label>
+          <label class="relative cursor-pointer">
+            <input type="radio" name="is_fisik" value="0" x-model="isFisik" class="sr-only peer"
+                   {{ old('is_fisik') == '0' ? 'checked' : '' }}>
+            <div class="border-2 border-slate-200 peer-checked:border-navy-600 peer-checked:bg-navy-50 rounded-xl p-4 transition">
+              <div class="text-2xl mb-1">💻</div>
+              <div class="font-bold text-navy-800 text-sm">Digital / WFH</div>
+              <div class="text-xs text-slate-500">Bisa dikerjakan online (koder, desain, dll)</div>
+            </div>
+          </label>
+        </div>
+      </div>
+
+      {{-- 8. Luar kota? --}}
+      <div class="flex items-start gap-3 bg-slate-50 p-4 rounded-xl">
+        <input type="checkbox" name="is_luar_kota" value="1" id="is_luar_kota"
+               {{ old('is_luar_kota') ? 'checked' : '' }}
+               class="mt-1 w-4 h-4 rounded border-slate-400 text-navy-600 focus:ring-2 focus:ring-navy-200">
+        <label for="is_luar_kota" class="text-sm text-slate-700 cursor-pointer flex-1">
+          <span class="font-semibold text-navy-800">Order ke luar kota (radius &gt; 10 km)</span>
+          <span class="block text-xs text-slate-500 mt-0.5">Centang kalau alamat di luar Bangsalsari/Jember kota. Auto-naikkan ke verifikasi Tier 2.</span>
+        </label>
+      </div>
+
+      {{-- Submit --}}
+      <div class="pt-2 space-y-3">
+        <button type="submit"
+                class="w-full bg-navy-700 text-white font-bold py-3.5 rounded-xl hover:bg-navy-800 transition shadow-lg shadow-navy-700/20 flex items-center justify-center gap-2">
+          <span>Posting Order Sekarang</span>
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+        </button>
+        <p class="text-center text-xs text-slate-500">
+          Dengan posting kamu setuju
+          <a href="{{ route('terms') }}" class="text-navy-700 underline hover:text-gold-600">Syarat &amp; Ketentuan</a>.
+        </p>
+      </div>
+    </form>
+
+    {{-- Alpine js --}}
+    <script src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
+
+  </div>
+</section>
+
+<style>[x-cloak]{display:none!important}</style>
+@endsection

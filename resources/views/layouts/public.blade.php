@@ -76,10 +76,10 @@
           <p class="text-sm font-bold text-navy-800 truncate">{{ auth('pelanggan')->user()->nama }}</p>
           <p class="text-xs text-slate-500">{{ auth('pelanggan')->user()->hp }}</p>
         </div>
-        <a href="#" class="block px-4 py-2 text-sm text-slate-700 hover:bg-navy-50 hover:text-navy-700 transition">
+        <a href="{{ route('order.create') }}" class="block px-4 py-2 text-sm text-slate-700 hover:bg-navy-50 hover:text-navy-700 transition">
           📝 Posting Order Baru
         </a>
-        <a href="#" class="block px-4 py-2 text-sm text-slate-700 hover:bg-navy-50 hover:text-navy-700 transition">
+        <a href="#" class="block px-4 py-2 text-sm text-slate-700 hover:bg-navy-50 hover:text-navy-700 transition opacity-60 cursor-not-allowed" title="Coming soon">
           📋 Riwayat Order
         </a>
         <a href="#" class="block px-4 py-2 text-sm text-slate-700 hover:bg-navy-50 hover:text-navy-700 transition">

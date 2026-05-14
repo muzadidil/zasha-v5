@@ -3,6 +3,7 @@
 use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
+use App\Http\Controllers\OrderController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -49,3 +50,15 @@ Route::middleware('guest:pelanggan')->group(function () {
 Route::post('/logout', [LoginController::class, 'logout'])
     ->middleware('auth:pelanggan')
     ->name('logout');
+
+/*
+|--------------------------------------------------------------------------
+| Pelanggan Routes — Posting & Manage Order (auth:pelanggan)
+|--------------------------------------------------------------------------
+*/
+
+Route::middleware('auth:pelanggan')->group(function () {
+    Route::get('/order/create',       [OrderController::class, 'create'])->name('order.create');
+    Route::post('/order',             [OrderController::class, 'store'])->name('order.store');
+    Route::get('/order/{uuid}/success', [OrderController::class, 'success'])->name('order.success');
+});
