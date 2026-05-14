@@ -16,9 +16,37 @@
 
     {{-- Flash error --}}
     @if (session('error'))
-      <div class="bg-red-50 border-l-4 border-red-500 text-red-800 p-4 rounded-r-lg mb-5 text-sm">
-        {{ session('error') }}
-      </div>
+      @php
+        $errMsg = (string) session('error');
+        $isModerasiError = str_contains($errMsg, 'kata terlarang') || str_contains($errMsg, 'ditolak');
+      @endphp
+      @if ($isModerasiError)
+        {{-- Error moderasi: tampilan khusus dengan saran rephrase --}}
+        <div class="bg-orange-50 border-l-4 border-orange-500 rounded-r-lg mb-5 overflow-hidden">
+          <div class="p-4 flex items-start gap-3">
+            <div class="w-10 h-10 rounded-xl bg-orange-100 flex items-center justify-center flex-shrink-0">
+              <svg class="w-5 h-5 text-orange-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+            </div>
+            <div class="flex-1 text-sm">
+              <p class="font-bold text-orange-900 mb-1">Order Belum Bisa Diposting</p>
+              <p class="text-orange-800 leading-relaxed">{{ $errMsg }}</p>
+            </div>
+          </div>
+          <div class="bg-orange-100/60 border-t border-orange-200 px-4 py-3 text-xs text-orange-900 leading-relaxed">
+            <p class="font-semibold mb-1">💡 Tips menulis deskripsi yang aman:</p>
+            <ul class="list-disc list-inside space-y-0.5">
+              <li>Gunakan bahasa yang sopan dan jelas</li>
+              <li>Sebutkan barang/jasa yang konkrit (bukan eufemisme)</li>
+              <li>Hindari kata-kata yang mengarah ke layanan sensitif atau ilegal</li>
+              <li>Kalau ragu, deskripsikan kebutuhanmu seperti ke saudara/teman</li>
+            </ul>
+          </div>
+        </div>
+      @else
+        <div class="bg-red-50 border-l-4 border-red-500 text-red-800 p-4 rounded-r-lg mb-5 text-sm">
+          {{ $errMsg }}
+        </div>
+      @endif
     @endif
 
     @if ($errors->any())
@@ -37,6 +65,22 @@
           x-data="{
             budget: {{ old('budget', 0) }},
             isFisik: {{ old('is_fisik', '1') == '0' ? 'false' : 'true' }},
+            deskripsi: @js(old('deskripsi', '')),
+            /*
+             * Heuristik blacklist sisi-klien: subset kata paling umum agar user
+             * dapat hint sebelum submit. Server tetap sumber kebenaran (lihat
+             * ModerasiService::detectBlacklist). Daftar ini tidak rahasia — full
+             * list diatur admin di Filament.
+             */
+            blacklistHints: ['open bo', 'teman tidur', 'teman ngobrol', 'teman curhat', 'teman jalan', 'esek-esek', 'narkoba', 'sabu', 'ganja', 'jaga bayi', 'baby sitter', 'senjata', 'pistol', 'airsoft'],
+            get blacklistHit() {
+              if (!this.deskripsi || this.deskripsi.length < 3) return null;
+              const lower = this.deskripsi.toLowerCase();
+              for (const kw of this.blacklistHints) {
+                if (lower.includes(kw)) return kw;
+              }
+              return null;
+            },
             get komisi() { return Math.round(this.budget * 0.05); },
             get formattedKomisi() { return new Intl.NumberFormat('id-ID').format(this.komisi); },
             get formattedBudget() { return new Intl.NumberFormat('id-ID').format(this.budget); },
@@ -71,9 +115,24 @@
           Deskripsi Order <span class="text-red-500">*</span>
         </label>
         <textarea name="deskripsi" rows="4" required minlength="10" maxlength="1000"
+                  x-model="deskripsi"
                   placeholder="Contoh: Beli rokok Surya 12 + nasi padang Pak Anton, kirim ke Jl. Veteran no 5"
-                  class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-navy-600 focus:ring-2 focus:ring-navy-200 transition outline-none resize-none">{{ old('deskripsi') }}</textarea>
-        <p class="mt-1.5 text-xs text-slate-500">Minimal 10 karakter, sejelas mungkin biar Zasha tahu yang kamu mau.</p>
+                  :class="blacklistHit
+                    ? 'w-full px-4 py-3 rounded-xl border border-orange-400 focus:border-orange-500 focus:ring-2 focus:ring-orange-200 transition outline-none resize-none'
+                    : 'w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-navy-600 focus:ring-2 focus:ring-navy-200 transition outline-none resize-none'">{{ old('deskripsi') }}</textarea>
+
+        {{-- Live moderation hint --}}
+        <div x-show="blacklistHit" x-cloak class="mt-2 bg-orange-50 border border-orange-200 rounded-lg p-3 text-xs">
+          <div class="flex items-start gap-2">
+            <span class="text-orange-600 text-base flex-shrink-0">⚠️</span>
+            <div class="flex-1">
+              <p class="font-semibold text-orange-900">Kata yang berisiko ditolak terdeteksi: "<span x-text="blacklistHit"></span>"</p>
+              <p class="text-orange-800 mt-0.5">Coba revisi pakai kata yang lebih netral. Order yang mengarah ke layanan sensitif/ilegal otomatis ditolak.</p>
+            </div>
+          </div>
+        </div>
+
+        <p x-show="!blacklistHit" class="mt-1.5 text-xs text-slate-500">Minimal 10 karakter, sejelas mungkin biar Zasha tahu yang kamu mau.</p>
       </div>
 
       {{-- 3. Budget + preview komisi --}}
@@ -193,8 +252,11 @@
       {{-- Submit --}}
       <div class="pt-2 space-y-3">
         <button type="submit"
-                class="w-full bg-navy-700 text-white font-bold py-3.5 rounded-xl hover:bg-navy-800 transition shadow-lg shadow-navy-700/20 flex items-center justify-center gap-2">
-          <span>Posting Order Sekarang</span>
+                :disabled="blacklistHit"
+                :class="blacklistHit
+                  ? 'w-full bg-slate-400 text-white font-bold py-3.5 rounded-xl cursor-not-allowed flex items-center justify-center gap-2'
+                  : 'w-full bg-navy-700 text-white font-bold py-3.5 rounded-xl hover:bg-navy-800 transition shadow-lg shadow-navy-700/20 flex items-center justify-center gap-2'">
+          <span x-text="blacklistHit ? 'Revisi deskripsi dulu' : 'Posting Order Sekarang'">Posting Order Sekarang</span>
           <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
         </button>
         <p class="text-center text-xs text-slate-500">
