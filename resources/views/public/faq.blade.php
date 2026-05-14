@@ -38,10 +38,10 @@
         </details>
         <details class="bg-white border border-slate-100 rounded-2xl p-5 hover:border-navy-200 transition">
           <summary class="flex items-center justify-between gap-3">
-            <span class="font-semibold text-navy-800">Apa bedanya dengan Gojek atau Grab?</span>
+            <span class="font-semibold text-navy-800">Apa bedanya dengan aplikasi ojol atau marketplace jasa lain?</span>
             <svg class="w-5 h-5 text-slate-400 transition-transform flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
           </summary>
-          <p class="mt-3 text-sm text-slate-600 leading-relaxed">Di Gojek/Grab, sistem yang patok harga dan auto-assign driver. Di Zasha.online, <strong>kamu yang tentukan harga sendiri</strong>, dan Zasha yang setuju yang mengambil order. Lebih fleksibel, lebih lokal.</p>
+          <p class="mt-3 text-sm text-slate-600 leading-relaxed">Di aplikasi besar (G**k/G**b), sistem yang patok harga dan auto-assign driver. Di Zasha.online, <strong>kamu yang tentukan harga sendiri</strong>, dan Zasha yang setuju yang mengambil order. Lebih fleksibel, lebih lokal.</p>
         </details>
         <details class="bg-white border border-slate-100 rounded-2xl p-5 hover:border-navy-200 transition">
           <summary class="flex items-center justify-between gap-3">

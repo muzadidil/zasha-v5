@@ -132,13 +132,49 @@
 </section>
 
 {{-- TRUST BAR --}}
-<section class="py-8 bg-navy-700">
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
-      <div><p class="text-3xl sm:text-4xl font-extrabold text-gold-400">5%</p><p class="text-sm text-navy-100 mt-1">Komisi termurah</p></div>
-      <div><p class="text-3xl sm:text-4xl font-extrabold text-gold-400">100+</p><p class="text-sm text-navy-100 mt-1">Zasha aktif</p></div>
-      <div><p class="text-3xl sm:text-4xl font-extrabold text-gold-400">15</p><p class="text-sm text-navy-100 mt-1">Kategori jasa</p></div>
-      <div><p class="text-3xl sm:text-4xl font-extrabold text-gold-400">24/7</p><p class="text-sm text-navy-100 mt-1">Selalu siap</p></div>
+<section class="py-10 sm:py-12 bg-gradient-to-r from-navy-800 via-navy-700 to-navy-800 relative overflow-hidden">
+  <div class="absolute inset-0 opacity-10">
+    <div class="absolute top-0 right-1/4 w-72 h-72 bg-gold-400 rounded-full blur-3xl"></div>
+    <div class="absolute bottom-0 left-1/4 w-72 h-72 bg-navy-300 rounded-full blur-3xl"></div>
+  </div>
+  <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-6 sm:gap-8">
+      <div class="text-center sm:text-left flex flex-col sm:flex-row items-center sm:items-start gap-3">
+        <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gold-500/20 border border-gold-400/30 flex items-center justify-center flex-shrink-0">
+          <svg class="w-6 h-6 sm:w-7 sm:h-7 text-gold-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        </div>
+        <div>
+          <p class="text-2xl sm:text-3xl font-extrabold text-gold-400 leading-none">5%</p>
+          <p class="text-xs sm:text-sm text-navy-100 mt-1.5 font-medium">Komisi termurah<br class="hidden sm:block"/><span class="text-navy-300 text-xs">di kelasnya</span></p>
+        </div>
+      </div>
+      <div class="text-center sm:text-left flex flex-col sm:flex-row items-center sm:items-start gap-3">
+        <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center flex-shrink-0">
+          <svg class="w-6 h-6 sm:w-7 sm:h-7 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+        </div>
+        <div>
+          <p class="text-2xl sm:text-3xl font-extrabold text-emerald-400 leading-none">Lokal</p>
+          <p class="text-xs sm:text-sm text-navy-100 mt-1.5 font-medium">Zasha sekitar<br class="hidden sm:block"/><span class="text-navy-300 text-xs">tetangga sendiri</span></p>
+        </div>
+      </div>
+      <div class="text-center sm:text-left flex flex-col sm:flex-row items-center sm:items-start gap-3">
+        <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-sky-500/20 border border-sky-400/30 flex items-center justify-center flex-shrink-0">
+          <svg class="w-6 h-6 sm:w-7 sm:h-7 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+        </div>
+        <div>
+          <p class="text-2xl sm:text-3xl font-extrabold text-sky-400 leading-none">Multi</p>
+          <p class="text-xs sm:text-sm text-navy-100 mt-1.5 font-medium">Kategori jasa<br class="hidden sm:block"/><span class="text-navy-300 text-xs">bebas pilih</span></p>
+        </div>
+      </div>
+      <div class="text-center sm:text-left flex flex-col sm:flex-row items-center sm:items-start gap-3">
+        <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gold-500/20 border border-gold-400/30 flex items-center justify-center flex-shrink-0">
+          <svg class="w-6 h-6 sm:w-7 sm:h-7 text-gold-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        </div>
+        <div>
+          <p class="text-2xl sm:text-3xl font-extrabold text-gold-400 leading-none">24/7</p>
+          <p class="text-xs sm:text-sm text-navy-100 mt-1.5 font-medium">Posting kapanpun<br class="hidden sm:block"/><span class="text-navy-300 text-xs">no jam kantor</span></p>
+        </div>
+      </div>
     </div>
   </div>
 </section>
@@ -221,16 +257,86 @@
       <p class="text-base text-slate-600 max-w-2xl mx-auto">Dari titip beli sampai servis AC, semua Zasha lokal siap bantu.</p>
     </div>
     <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
-      <div class="card-hover bg-white rounded-2xl p-4 sm:p-5 text-center border border-slate-100"><div class="text-3xl sm:text-4xl mb-2">🛍️</div><p class="text-sm font-semibold text-navy-800">Jastip Beli</p><p class="text-xs text-slate-500 mt-0.5">Beli + antar</p></div>
-      <div class="card-hover bg-white rounded-2xl p-4 sm:p-5 text-center border border-slate-100"><div class="text-3xl sm:text-4xl mb-2">🍜</div><p class="text-sm font-semibold text-navy-800">Antar Makanan</p><p class="text-xs text-slate-500 mt-0.5">Warung & resto</p></div>
-      <div class="card-hover bg-white rounded-2xl p-4 sm:p-5 text-center border border-slate-100"><div class="text-3xl sm:text-4xl mb-2">🛵</div><p class="text-sm font-semibold text-navy-800">Ojek Motor</p><p class="text-xs text-slate-500 mt-0.5">Antar penumpang</p></div>
-      <div class="card-hover bg-white rounded-2xl p-4 sm:p-5 text-center border border-slate-100"><div class="text-3xl sm:text-4xl mb-2">📦</div><p class="text-sm font-semibold text-navy-800">Pindahan</p><p class="text-xs text-slate-500 mt-0.5">Angkut barang</p></div>
-      <div class="card-hover bg-white rounded-2xl p-4 sm:p-5 text-center border border-slate-100"><div class="text-3xl sm:text-4xl mb-2">🔨</div><p class="text-sm font-semibold text-navy-800">Tukang</p><p class="text-xs text-slate-500 mt-0.5">Bangunan & renov</p></div>
-      <div class="card-hover bg-white rounded-2xl p-4 sm:p-5 text-center border border-slate-100"><div class="text-3xl sm:text-4xl mb-2">🧹</div><p class="text-sm font-semibold text-navy-800">Bersih Rumah</p><p class="text-xs text-slate-500 mt-0.5">Cleaning service</p></div>
-      <div class="card-hover bg-white rounded-2xl p-4 sm:p-5 text-center border border-slate-100"><div class="text-3xl sm:text-4xl mb-2">💻</div><p class="text-sm font-semibold text-navy-800">Jasa Koder</p><p class="text-xs text-slate-500 mt-0.5">Web & app</p></div>
-      <div class="card-hover bg-white rounded-2xl p-4 sm:p-5 text-center border border-slate-100"><div class="text-3xl sm:text-4xl mb-2">🎨</div><p class="text-sm font-semibold text-navy-800">Desain</p><p class="text-xs text-slate-500 mt-0.5">Logo & grafis</p></div>
-      <div class="card-hover bg-white rounded-2xl p-4 sm:p-5 text-center border border-slate-100"><div class="text-3xl sm:text-4xl mb-2">🔧</div><p class="text-sm font-semibold text-navy-800">Servis Elektronik</p><p class="text-xs text-slate-500 mt-0.5">HP, AC, kulkas</p></div>
-      <div class="card-hover bg-navy-700 rounded-2xl p-4 sm:p-5 text-center cursor-pointer"><div class="text-3xl sm:text-4xl mb-2">➕</div><p class="text-sm font-semibold text-white">Lihat Semua</p><p class="text-xs text-gold-300 mt-0.5">15+ kategori</p></div>
+      {{-- Jastip Beli --}}
+      <div class="card-hover bg-white rounded-2xl p-4 sm:p-5 text-center border border-slate-100">
+        <div class="w-14 h-14 sm:w-16 sm:h-16 mx-auto mb-3 rounded-2xl bg-gradient-to-br from-navy-50 to-navy-100 flex items-center justify-center">
+          <svg class="w-7 h-7 sm:w-8 sm:h-8 text-navy-700" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/></svg>
+        </div>
+        <p class="text-sm font-semibold text-navy-800">Jastip Beli</p>
+        <p class="text-xs text-slate-500 mt-0.5">Beli + antar</p>
+      </div>
+      {{-- Antar Makanan --}}
+      <div class="card-hover bg-white rounded-2xl p-4 sm:p-5 text-center border border-slate-100">
+        <div class="w-14 h-14 sm:w-16 sm:h-16 mx-auto mb-3 rounded-2xl bg-gradient-to-br from-gold-50 to-gold-100 flex items-center justify-center">
+          <svg class="w-7 h-7 sm:w-8 sm:h-8 text-gold-700" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 11l1.553-.776A5 5 0 016.382 9.94L12 8l5.618 1.94a5 5 0 001.829.284L21 11M3 11v10a1 1 0 001 1h16a1 1 0 001-1V11M3 11l9-7 9 7"/></svg>
+        </div>
+        <p class="text-sm font-semibold text-navy-800">Antar Makanan</p>
+        <p class="text-xs text-slate-500 mt-0.5">Warung & resto</p>
+      </div>
+      {{-- Ojek Motor --}}
+      <div class="card-hover bg-white rounded-2xl p-4 sm:p-5 text-center border border-slate-100">
+        <div class="w-14 h-14 sm:w-16 sm:h-16 mx-auto mb-3 rounded-2xl bg-gradient-to-br from-emerald-50 to-emerald-100 flex items-center justify-center">
+          <svg class="w-7 h-7 sm:w-8 sm:h-8 text-emerald-700" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="6" cy="17" r="3" stroke-linecap="round"/><circle cx="18" cy="17" r="3" stroke-linecap="round"/><path stroke-linecap="round" stroke-linejoin="round" d="M9 17h4l3-7M16 10h3M13 10l-1-4h-2"/></svg>
+        </div>
+        <p class="text-sm font-semibold text-navy-800">Ojek Motor</p>
+        <p class="text-xs text-slate-500 mt-0.5">Antar penumpang</p>
+      </div>
+      {{-- Pindahan --}}
+      <div class="card-hover bg-white rounded-2xl p-4 sm:p-5 text-center border border-slate-100">
+        <div class="w-14 h-14 sm:w-16 sm:h-16 mx-auto mb-3 rounded-2xl bg-gradient-to-br from-sky-50 to-sky-100 flex items-center justify-center">
+          <svg class="w-7 h-7 sm:w-8 sm:h-8 text-sky-700" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1"/></svg>
+        </div>
+        <p class="text-sm font-semibold text-navy-800">Pindahan</p>
+        <p class="text-xs text-slate-500 mt-0.5">Angkut barang</p>
+      </div>
+      {{-- Tukang --}}
+      <div class="card-hover bg-white rounded-2xl p-4 sm:p-5 text-center border border-slate-100">
+        <div class="w-14 h-14 sm:w-16 sm:h-16 mx-auto mb-3 rounded-2xl bg-gradient-to-br from-amber-50 to-amber-100 flex items-center justify-center">
+          <svg class="w-7 h-7 sm:w-8 sm:h-8 text-amber-700" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.121 14.121L19 19m-7-7l7-7m-7 7l-2.879 2.879M12 12L9.121 9.121m0 5.758a3 3 0 10-4.243 4.243 3 3 0 004.243-4.243zm0-5.758a3 3 0 10-4.243-4.243 3 3 0 004.243 4.243z"/></svg>
+        </div>
+        <p class="text-sm font-semibold text-navy-800">Tukang</p>
+        <p class="text-xs text-slate-500 mt-0.5">Bangunan & renov</p>
+      </div>
+      {{-- Bersih Rumah --}}
+      <div class="card-hover bg-white rounded-2xl p-4 sm:p-5 text-center border border-slate-100">
+        <div class="w-14 h-14 sm:w-16 sm:h-16 mx-auto mb-3 rounded-2xl bg-gradient-to-br from-teal-50 to-teal-100 flex items-center justify-center">
+          <svg class="w-7 h-7 sm:w-8 sm:h-8 text-teal-700" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+        </div>
+        <p class="text-sm font-semibold text-navy-800">Bersih Rumah</p>
+        <p class="text-xs text-slate-500 mt-0.5">Cleaning service</p>
+      </div>
+      {{-- Jasa Koder --}}
+      <div class="card-hover bg-white rounded-2xl p-4 sm:p-5 text-center border border-slate-100">
+        <div class="w-14 h-14 sm:w-16 sm:h-16 mx-auto mb-3 rounded-2xl bg-gradient-to-br from-indigo-50 to-indigo-100 flex items-center justify-center">
+          <svg class="w-7 h-7 sm:w-8 sm:h-8 text-indigo-700" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/></svg>
+        </div>
+        <p class="text-sm font-semibold text-navy-800">Jasa Koder</p>
+        <p class="text-xs text-slate-500 mt-0.5">Web & app</p>
+      </div>
+      {{-- Desain --}}
+      <div class="card-hover bg-white rounded-2xl p-4 sm:p-5 text-center border border-slate-100">
+        <div class="w-14 h-14 sm:w-16 sm:h-16 mx-auto mb-3 rounded-2xl bg-gradient-to-br from-pink-50 to-pink-100 flex items-center justify-center">
+          <svg class="w-7 h-7 sm:w-8 sm:h-8 text-pink-700" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01"/></svg>
+        </div>
+        <p class="text-sm font-semibold text-navy-800">Desain</p>
+        <p class="text-xs text-slate-500 mt-0.5">Logo & grafis</p>
+      </div>
+      {{-- Servis Elektronik --}}
+      <div class="card-hover bg-white rounded-2xl p-4 sm:p-5 text-center border border-slate-100">
+        <div class="w-14 h-14 sm:w-16 sm:h-16 mx-auto mb-3 rounded-2xl bg-gradient-to-br from-violet-50 to-violet-100 flex items-center justify-center">
+          <svg class="w-7 h-7 sm:w-8 sm:h-8 text-violet-700" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+        </div>
+        <p class="text-sm font-semibold text-navy-800">Servis Elektronik</p>
+        <p class="text-xs text-slate-500 mt-0.5">HP, AC, kulkas</p>
+      </div>
+      {{-- Lihat Semua --}}
+      <a href="#" class="card-hover bg-gradient-to-br from-navy-700 to-navy-900 rounded-2xl p-4 sm:p-5 text-center cursor-pointer block">
+        <div class="w-14 h-14 sm:w-16 sm:h-16 mx-auto mb-3 rounded-2xl bg-white/10 flex items-center justify-center border border-white/20">
+          <svg class="w-7 h-7 sm:w-8 sm:h-8 text-gold-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
+        </div>
+        <p class="text-sm font-semibold text-white">Lihat Semua</p>
+        <p class="text-xs text-gold-300 mt-0.5">10+ kategori</p>
+      </a>
     </div>
   </div>
 </section>
@@ -297,22 +403,77 @@
       <h2 class="text-3xl sm:text-4xl font-extrabold text-navy-800 mb-4">Kata mereka tentang Zasha.online</h2>
     </div>
     <div class="grid md:grid-cols-3 gap-6">
-      <div class="bg-white rounded-2xl p-6 border border-slate-100 card-hover">
-        <div class="flex gap-1 mb-3 text-gold-500">⭐⭐⭐⭐⭐</div>
-        <p class="text-sm text-slate-700 leading-relaxed mb-4">"Praktis banget. Biasanya saya ribet titip-titip ke teman. Sekarang tinggal posting di Zasha, cepat dapat yang sanggup."</p>
-        <div class="flex items-center gap-3"><div class="w-10 h-10 rounded-full bg-navy-200 flex items-center justify-center font-bold text-navy-700">A</div><div><p class="font-semibold text-sm text-navy-800">Ani</p><p class="text-xs text-slate-500">Pelanggan, Bangsalsari</p></div></div>
+      {{-- Testimoni 1: Pelanggan perempuan --}}
+      <div class="bg-white rounded-2xl p-6 border border-slate-100 card-hover relative">
+        <svg class="absolute top-4 right-4 w-8 h-8 text-navy-100" fill="currentColor" viewBox="0 0 32 32"><path d="M9.352 4C4.456 7.456 1 13.12 1 19.36c0 5.088 3.072 8.064 6.624 8.064 3.36 0 5.856-2.688 5.856-5.856 0-3.168-2.208-5.472-5.088-5.472-.576 0-1.344.096-1.536.192.48-3.264 3.552-7.104 6.624-9.024L9.352 4zm16.512 0c-4.8 3.456-8.256 9.12-8.256 15.36 0 5.088 3.072 8.064 6.624 8.064 3.264 0 5.856-2.688 5.856-5.856 0-3.168-2.304-5.472-5.184-5.472-.576 0-1.248.096-1.44.192.48-3.264 3.456-7.104 6.528-9.024L25.864 4z"/></svg>
+        <div class="flex gap-1 mb-3 text-gold-500 text-sm">
+          <svg class="w-4 h-4 fill-current" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.286 3.958a1 1 0 00.95.69h4.162c.969 0 1.371 1.24.588 1.81l-3.368 2.448a1 1 0 00-.364 1.118l1.287 3.957c.3.922-.755 1.688-1.54 1.118L10.49 15.69a1 1 0 00-1.176 0l-3.368 2.448c-.784.57-1.839-.196-1.539-1.118l1.287-3.957a1 1 0 00-.364-1.118L1.96 9.497c-.784-.57-.38-1.81.588-1.81h4.162a1 1 0 00.951-.69l1.286-3.958z"/></svg>
+          <svg class="w-4 h-4 fill-current" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.286 3.958a1 1 0 00.95.69h4.162c.969 0 1.371 1.24.588 1.81l-3.368 2.448a1 1 0 00-.364 1.118l1.287 3.957c.3.922-.755 1.688-1.54 1.118L10.49 15.69a1 1 0 00-1.176 0l-3.368 2.448c-.784.57-1.839-.196-1.539-1.118l1.287-3.957a1 1 0 00-.364-1.118L1.96 9.497c-.784-.57-.38-1.81.588-1.81h4.162a1 1 0 00.951-.69l1.286-3.958z"/></svg>
+          <svg class="w-4 h-4 fill-current" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.286 3.958a1 1 0 00.95.69h4.162c.969 0 1.371 1.24.588 1.81l-3.368 2.448a1 1 0 00-.364 1.118l1.287 3.957c.3.922-.755 1.688-1.54 1.118L10.49 15.69a1 1 0 00-1.176 0l-3.368 2.448c-.784.57-1.839-.196-1.539-1.118l1.287-3.957a1 1 0 00-.364-1.118L1.96 9.497c-.784-.57-.38-1.81.588-1.81h4.162a1 1 0 00.951-.69l1.286-3.958z"/></svg>
+          <svg class="w-4 h-4 fill-current" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.286 3.958a1 1 0 00.95.69h4.162c.969 0 1.371 1.24.588 1.81l-3.368 2.448a1 1 0 00-.364 1.118l1.287 3.957c.3.922-.755 1.688-1.54 1.118L10.49 15.69a1 1 0 00-1.176 0l-3.368 2.448c-.784.57-1.839-.196-1.539-1.118l1.287-3.957a1 1 0 00-.364-1.118L1.96 9.497c-.784-.57-.38-1.81.588-1.81h4.162a1 1 0 00.951-.69l1.286-3.958z"/></svg>
+          <svg class="w-4 h-4 fill-current" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.286 3.958a1 1 0 00.95.69h4.162c.969 0 1.371 1.24.588 1.81l-3.368 2.448a1 1 0 00-.364 1.118l1.287 3.957c.3.922-.755 1.688-1.54 1.118L10.49 15.69a1 1 0 00-1.176 0l-3.368 2.448c-.784.57-1.839-.196-1.539-1.118l1.287-3.957a1 1 0 00-.364-1.118L1.96 9.497c-.784-.57-.38-1.81.588-1.81h4.162a1 1 0 00.951-.69l1.286-3.958z"/></svg>
+        </div>
+        <p class="text-sm text-slate-700 leading-relaxed mb-5 relative">"Praktis banget. Biasanya saya ribet titip-titip ke teman buat beli bahan jualan. Sekarang tinggal posting di Zasha, dalam 10 menit sudah ada yang ambil."</p>
+        <div class="flex items-center gap-3 pt-4 border-t border-slate-100">
+          <img src="https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?w=120&h=120&fit=crop&crop=faces&auto=format&q=80"
+               alt="Bu Ani"
+               loading="lazy"
+               class="w-12 h-12 rounded-full object-cover border-2 border-white shadow-sm"
+               onerror="this.outerHTML='<div class=&quot;w-12 h-12 rounded-full bg-navy-200 flex items-center justify-center font-bold text-navy-700&quot;>A</div>'"/>
+          <div>
+            <p class="font-semibold text-sm text-navy-800">Bu Ani</p>
+            <p class="text-xs text-slate-500">Pelanggan · Bangsalsari, Jember</p>
+          </div>
+        </div>
       </div>
-      <div class="bg-white rounded-2xl p-6 border border-slate-100 card-hover">
-        <div class="flex gap-1 mb-3 text-gold-500">⭐⭐⭐⭐⭐</div>
-        <p class="text-sm text-slate-700 leading-relaxed mb-4">"Komisi cuma 5%, jauh lebih murah dari Gojek. Saya dapat lebih banyak income, jam kerja juga fleksibel."</p>
-        <div class="flex items-center gap-3"><div class="w-10 h-10 rounded-full bg-gold-200 flex items-center justify-center font-bold text-gold-700">J</div><div><p class="font-semibold text-sm text-navy-800">Pak Joko</p><p class="text-xs text-slate-500">Zasha, Jember</p></div></div>
+      {{-- Testimoni 2: Zasha (laki-laki) --}}
+      <div class="bg-white rounded-2xl p-6 border border-slate-100 card-hover relative">
+        <svg class="absolute top-4 right-4 w-8 h-8 text-gold-100" fill="currentColor" viewBox="0 0 32 32"><path d="M9.352 4C4.456 7.456 1 13.12 1 19.36c0 5.088 3.072 8.064 6.624 8.064 3.36 0 5.856-2.688 5.856-5.856 0-3.168-2.208-5.472-5.088-5.472-.576 0-1.344.096-1.536.192.48-3.264 3.552-7.104 6.624-9.024L9.352 4zm16.512 0c-4.8 3.456-8.256 9.12-8.256 15.36 0 5.088 3.072 8.064 6.624 8.064 3.264 0 5.856-2.688 5.856-5.856 0-3.168-2.304-5.472-5.184-5.472-.576 0-1.248.096-1.44.192.48-3.264 3.456-7.104 6.528-9.024L25.864 4z"/></svg>
+        <div class="flex gap-1 mb-3 text-gold-500 text-sm">
+          <svg class="w-4 h-4 fill-current" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.286 3.958a1 1 0 00.95.69h4.162c.969 0 1.371 1.24.588 1.81l-3.368 2.448a1 1 0 00-.364 1.118l1.287 3.957c.3.922-.755 1.688-1.54 1.118L10.49 15.69a1 1 0 00-1.176 0l-3.368 2.448c-.784.57-1.839-.196-1.539-1.118l1.287-3.957a1 1 0 00-.364-1.118L1.96 9.497c-.784-.57-.38-1.81.588-1.81h4.162a1 1 0 00.951-.69l1.286-3.958z"/></svg>
+          <svg class="w-4 h-4 fill-current" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.286 3.958a1 1 0 00.95.69h4.162c.969 0 1.371 1.24.588 1.81l-3.368 2.448a1 1 0 00-.364 1.118l1.287 3.957c.3.922-.755 1.688-1.54 1.118L10.49 15.69a1 1 0 00-1.176 0l-3.368 2.448c-.784.57-1.839-.196-1.539-1.118l1.287-3.957a1 1 0 00-.364-1.118L1.96 9.497c-.784-.57-.38-1.81.588-1.81h4.162a1 1 0 00.951-.69l1.286-3.958z"/></svg>
+          <svg class="w-4 h-4 fill-current" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.286 3.958a1 1 0 00.95.69h4.162c.969 0 1.371 1.24.588 1.81l-3.368 2.448a1 1 0 00-.364 1.118l1.287 3.957c.3.922-.755 1.688-1.54 1.118L10.49 15.69a1 1 0 00-1.176 0l-3.368 2.448c-.784.57-1.839-.196-1.539-1.118l1.287-3.957a1 1 0 00-.364-1.118L1.96 9.497c-.784-.57-.38-1.81.588-1.81h4.162a1 1 0 00.951-.69l1.286-3.958z"/></svg>
+          <svg class="w-4 h-4 fill-current" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.286 3.958a1 1 0 00.95.69h4.162c.969 0 1.371 1.24.588 1.81l-3.368 2.448a1 1 0 00-.364 1.118l1.287 3.957c.3.922-.755 1.688-1.54 1.118L10.49 15.69a1 1 0 00-1.176 0l-3.368 2.448c-.784.57-1.839-.196-1.539-1.118l1.287-3.957a1 1 0 00-.364-1.118L1.96 9.497c-.784-.57-.38-1.81.588-1.81h4.162a1 1 0 00.951-.69l1.286-3.958z"/></svg>
+          <svg class="w-4 h-4 fill-current" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.286 3.958a1 1 0 00.95.69h4.162c.969 0 1.371 1.24.588 1.81l-3.368 2.448a1 1 0 00-.364 1.118l1.287 3.957c.3.922-.755 1.688-1.54 1.118L10.49 15.69a1 1 0 00-1.176 0l-3.368 2.448c-.784.57-1.839-.196-1.539-1.118l1.287-3.957a1 1 0 00-.364-1.118L1.96 9.497c-.784-.57-.38-1.81.588-1.81h4.162a1 1 0 00.951-.69l1.286-3.958z"/></svg>
+        </div>
+        <p class="text-sm text-slate-700 leading-relaxed mb-5">"Komisi cuma 5%, jauh lebih ringan dari aplikasi sebelah yang biasa potong 20%-an. Income saya bersih, jam kerja juga fleksibel — bisa sambil jaga toko."</p>
+        <div class="flex items-center gap-3 pt-4 border-t border-slate-100">
+          <img src="https://images.unsplash.com/photo-1542178243-bc20204b769f?w=120&h=120&fit=crop&crop=faces&auto=format&q=80"
+               alt="Pak Joko"
+               loading="lazy"
+               class="w-12 h-12 rounded-full object-cover border-2 border-white shadow-sm"
+               onerror="this.outerHTML='<div class=&quot;w-12 h-12 rounded-full bg-gold-200 flex items-center justify-center font-bold text-gold-700&quot;>J</div>'"/>
+          <div>
+            <p class="font-semibold text-sm text-navy-800">Pak Joko</p>
+            <p class="text-xs text-slate-500">Zasha · Jember kota</p>
+          </div>
+        </div>
       </div>
-      <div class="bg-white rounded-2xl p-6 border border-slate-100 card-hover">
-        <div class="flex gap-1 mb-3 text-gold-500">⭐⭐⭐⭐⭐</div>
-        <p class="text-sm text-slate-700 leading-relaxed mb-4">"Suka karena tidak ribet pakai aplikasi besar. Cukup posting, tunggu yang ambil. Lokal banget."</p>
-        <div class="flex items-center gap-3"><div class="w-10 h-10 rounded-full bg-emerald-200 flex items-center justify-center font-bold text-emerald-700">B</div><div><p class="font-semibold text-sm text-navy-800">Pak Budi</p><p class="text-xs text-slate-500">Pelanggan, Karangsono</p></div></div>
+      {{-- Testimoni 3: Pelanggan laki-laki --}}
+      <div class="bg-white rounded-2xl p-6 border border-slate-100 card-hover relative">
+        <svg class="absolute top-4 right-4 w-8 h-8 text-emerald-100" fill="currentColor" viewBox="0 0 32 32"><path d="M9.352 4C4.456 7.456 1 13.12 1 19.36c0 5.088 3.072 8.064 6.624 8.064 3.36 0 5.856-2.688 5.856-5.856 0-3.168-2.208-5.472-5.088-5.472-.576 0-1.344.096-1.536.192.48-3.264 3.552-7.104 6.624-9.024L9.352 4zm16.512 0c-4.8 3.456-8.256 9.12-8.256 15.36 0 5.088 3.072 8.064 6.624 8.064 3.264 0 5.856-2.688 5.856-5.856 0-3.168-2.304-5.472-5.184-5.472-.576 0-1.248.096-1.44.192.48-3.264 3.456-7.104 6.528-9.024L25.864 4z"/></svg>
+        <div class="flex gap-1 mb-3 text-gold-500 text-sm">
+          <svg class="w-4 h-4 fill-current" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.286 3.958a1 1 0 00.95.69h4.162c.969 0 1.371 1.24.588 1.81l-3.368 2.448a1 1 0 00-.364 1.118l1.287 3.957c.3.922-.755 1.688-1.54 1.118L10.49 15.69a1 1 0 00-1.176 0l-3.368 2.448c-.784.57-1.839-.196-1.539-1.118l1.287-3.957a1 1 0 00-.364-1.118L1.96 9.497c-.784-.57-.38-1.81.588-1.81h4.162a1 1 0 00.951-.69l1.286-3.958z"/></svg>
+          <svg class="w-4 h-4 fill-current" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.286 3.958a1 1 0 00.95.69h4.162c.969 0 1.371 1.24.588 1.81l-3.368 2.448a1 1 0 00-.364 1.118l1.287 3.957c.3.922-.755 1.688-1.54 1.118L10.49 15.69a1 1 0 00-1.176 0l-3.368 2.448c-.784.57-1.839-.196-1.539-1.118l1.287-3.957a1 1 0 00-.364-1.118L1.96 9.497c-.784-.57-.38-1.81.588-1.81h4.162a1 1 0 00.951-.69l1.286-3.958z"/></svg>
+          <svg class="w-4 h-4 fill-current" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.286 3.958a1 1 0 00.95.69h4.162c.969 0 1.371 1.24.588 1.81l-3.368 2.448a1 1 0 00-.364 1.118l1.287 3.957c.3.922-.755 1.688-1.54 1.118L10.49 15.69a1 1 0 00-1.176 0l-3.368 2.448c-.784.57-1.839-.196-1.539-1.118l1.287-3.957a1 1 0 00-.364-1.118L1.96 9.497c-.784-.57-.38-1.81.588-1.81h4.162a1 1 0 00.951-.69l1.286-3.958z"/></svg>
+          <svg class="w-4 h-4 fill-current" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.286 3.958a1 1 0 00.95.69h4.162c.969 0 1.371 1.24.588 1.81l-3.368 2.448a1 1 0 00-.364 1.118l1.287 3.957c.3.922-.755 1.688-1.54 1.118L10.49 15.69a1 1 0 00-1.176 0l-3.368 2.448c-.784.57-1.839-.196-1.539-1.118l1.287-3.957a1 1 0 00-.364-1.118L1.96 9.497c-.784-.57-.38-1.81.588-1.81h4.162a1 1 0 00.951-.69l1.286-3.958z"/></svg>
+          <svg class="w-4 h-4 fill-current" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.286 3.958a1 1 0 00.95.69h4.162c.969 0 1.371 1.24.588 1.81l-3.368 2.448a1 1 0 00-.364 1.118l1.287 3.957c.3.922-.755 1.688-1.54 1.118L10.49 15.69a1 1 0 00-1.176 0l-3.368 2.448c-.784.57-1.839-.196-1.539-1.118l1.287-3.957a1 1 0 00-.364-1.118L1.96 9.497c-.784-.57-.38-1.81.588-1.81h4.162a1 1 0 00.951-.69l1.286-3.958z"/></svg>
+        </div>
+        <p class="text-sm text-slate-700 leading-relaxed mb-5">"Suka karena tidak ribet pakai aplikasi besar yang bikin dompet bocor. Cukup posting, tunggu Zasha tetangga sendiri yang ambil. Lokal, kenal, terpercaya."</p>
+        <div class="flex items-center gap-3 pt-4 border-t border-slate-100">
+          <img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=120&h=120&fit=crop&crop=faces&auto=format&q=80"
+               alt="Pak Budi"
+               loading="lazy"
+               class="w-12 h-12 rounded-full object-cover border-2 border-white shadow-sm"
+               onerror="this.outerHTML='<div class=&quot;w-12 h-12 rounded-full bg-emerald-200 flex items-center justify-center font-bold text-emerald-700&quot;>B</div>'"/>
+          <div>
+            <p class="font-semibold text-sm text-navy-800">Pak Budi</p>
+            <p class="text-xs text-slate-500">Pelanggan · Karangsono</p>
+          </div>
+        </div>
       </div>
     </div>
+    <p class="text-center text-xs text-slate-400 mt-8 italic">* Foto adalah ilustrasi. Testimoni dari beta tester Zasha.online.</p>
   </div>
 </section>
 
