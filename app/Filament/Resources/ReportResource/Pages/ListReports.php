@@ -23,7 +23,20 @@ class ListReports extends ListRecords
     public function getTabs(): array
     {
         return [
-            'semua' => Tab::make('Semua'),
+            'semua' => Tab::make('Semua')
+                ->badge(fn () => Report::count()),
+
+            'pelanggan' => Tab::make('Lapor Pelanggan')
+                ->icon('heroicon-o-user')
+                ->badge(fn () => Report::where('target_type', Report::TARGET_PELANGGAN)->count())
+                ->badgeColor('info')
+                ->modifyQueryUsing(fn (Builder $q) => $q->where('target_type', Report::TARGET_PELANGGAN)),
+
+            'mitra' => Tab::make('Lapor Mitra')
+                ->icon('heroicon-o-briefcase')
+                ->badge(fn () => Report::where('target_type', Report::TARGET_ZASHA)->count())
+                ->badgeColor('warning')
+                ->modifyQueryUsing(fn (Builder $q) => $q->where('target_type', Report::TARGET_ZASHA)),
 
             'pending' => Tab::make('Pending')
                 ->icon('heroicon-o-clock')
