@@ -78,6 +78,7 @@
           <span class="font-extrabold text-xl"><span class="text-white">Za</span><span class="text-gold-400">Sha</span><span class="text-white">.Online</span></span>
         </div>
         <p class="text-sm text-slate-400 leading-relaxed mb-4">Platform agregator jasa lokal Jember. Butuh apa aja, Zasha aja.</p>
+        <p class="text-xs text-slate-500">© {{ date('Y') }} Zasha.online</p>
       </div>
       <div>
         <h4 class="font-bold text-white mb-3 text-sm">Layanan</h4>
