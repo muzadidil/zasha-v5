@@ -35,7 +35,7 @@ class StoreOrderRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'kategori'      => ['required', 'string', 'max:80'],
+            'kategori_id'   => ['required', 'integer', 'exists:kategoris,id'],
             'deskripsi'     => ['required', 'string', 'min:10', 'max:1000'],
             'budget'        => ['required', 'numeric', 'min:1000', 'max:50000000'],
 

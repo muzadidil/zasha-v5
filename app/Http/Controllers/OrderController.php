@@ -66,16 +66,9 @@ class OrderController extends Controller
                 ->with('error', 'Ada order yang belum kamu rating. Selesaikan dulu.');
         }
 
-        // Kategori validation — pelanggan WAJIB pilih dari master (bukan free-form)
-        $request->validate([
-            'kategori_id' => 'required|integer|exists:kategoris,id',
-        ]);
-
         try {
             $order = $this->orderService->createOrder(
-                array_merge($request->validated(), [
-                    'kategori_id' => $request->integer('kategori_id'),
-                ]),
+                $request->validated(),
                 $pelanggan
             );
         } catch (OrderException $e) {
