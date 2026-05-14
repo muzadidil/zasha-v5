@@ -42,27 +42,14 @@
 <body class="bg-white text-slate-900">
 
 {{-- NAVBAR --}}
-<nav class="fixed top-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-100">
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-    <div class="flex items-center justify-between h-16">
-      <a href="{{ route('landing') }}" class="flex items-center gap-2">
-        <div class="w-10 h-10 rounded-xl bg-navy-700 flex items-center justify-center text-gold-400 font-extrabold text-xl shadow-md">Z</div>
-        <span class="font-extrabold text-xl"><span class="text-navy-700">Za</span><span class="text-gold-500">Sha</span><span class="text-navy-700">.Online</span></span>
-      </a>
-      <div class="hidden md:flex items-center gap-7">
-        <a href="{{ route('landing') }}#cara-kerja" class="text-sm font-medium text-slate-600 hover:text-navy-700 transition">Cara Kerja</a>
-        <a href="{{ route('landing') }}#kategori" class="text-sm font-medium text-slate-600 hover:text-navy-700 transition">Kategori</a>
-        <a href="{{ route('about') }}" class="text-sm font-medium text-slate-600 hover:text-navy-700 transition {{ request()->routeIs('about') ? 'text-navy-700 font-semibold' : '' }}">Tentang</a>
-        <a href="{{ route('faq') }}" class="text-sm font-medium text-slate-600 hover:text-navy-700 transition {{ request()->routeIs('faq') ? 'text-navy-700 font-semibold' : '' }}">FAQ</a>
-        <a href="{{ route('contact') }}" class="text-sm font-medium text-slate-600 hover:text-navy-700 transition {{ request()->routeIs('contact') ? 'text-navy-700 font-semibold' : '' }}">Kontak</a>
-      </div>
-      <div class="flex items-center gap-3">
-        <a href="#" class="hidden sm:inline-block text-sm font-semibold text-slate-700 hover:text-navy-700 transition">Masuk</a>
-        <a href="#" class="text-sm font-semibold bg-navy-700 text-white px-4 py-2 rounded-full hover:bg-navy-800 transition shadow-md shadow-navy-700/20">Daftar</a>
-      </div>
-    </div>
-  </div>
-</nav>
+<div class="hidden md:flex items-center gap-7">
+  <a href="{{ route('landing') }}" class="text-sm font-medium text-slate-600 hover:text-navy-700 transition {{ request()->routeIs('landing') ? 'text-navy-700 font-semibold' : '' }}">Beranda</a>
+  <a href="https://blog.zasha.online" target="_blank" rel="noopener" class="text-sm font-medium text-slate-600 hover:text-navy-700 transition">Blog</a>
+  <a href="{{ route('about') }}" class="text-sm font-medium text-slate-600 hover:text-navy-700 transition {{ request()->routeIs('about') ? 'text-navy-700 font-semibold' : '' }}">Tentang</a>
+  <a href="{{ route('faq') }}" class="text-sm font-medium text-slate-600 hover:text-navy-700 transition {{ request()->routeIs('faq') ? 'text-navy-700 font-semibold' : '' }}">FAQ</a>
+  <a href="{{ route('contact') }}" class="text-sm font-medium text-slate-600 hover:text-navy-700 transition {{ request()->routeIs('contact') ? 'text-navy-700 font-semibold' : '' }}">Kontak</a>
+  <a href="#" class="text-sm font-medium text-slate-600 hover:text-navy-700 transition">Mitra</a>
+</div>
 
 {{-- MAIN CONTENT --}}
 @yield('content')
