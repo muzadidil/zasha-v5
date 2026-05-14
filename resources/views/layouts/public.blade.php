@@ -56,7 +56,7 @@
         <a href="{{ route('about') }}" class="text-sm font-medium text-slate-600 hover:text-navy-700 transition {{ request()->routeIs('about') ? 'text-navy-700 font-semibold' : '' }}">Tentang</a>
         <a href="{{ route('faq') }}" class="text-sm font-medium text-slate-600 hover:text-navy-700 transition {{ request()->routeIs('faq') ? 'text-navy-700 font-semibold' : '' }}">FAQ</a>
         <a href="{{ route('contact') }}" class="text-sm font-medium text-slate-600 hover:text-navy-700 transition {{ request()->routeIs('contact') ? 'text-navy-700 font-semibold' : '' }}">Kontak</a>
-        <a href="#" class="text-sm font-medium text-slate-600 hover:text-navy-700 transition">Mitra</a>
+        <a href="{{ route('mitra') }}" class="text-sm font-medium text-slate-600 hover:text-navy-700 transition {{ request()->routeIs('mitra') ? 'text-navy-700 font-semibold' : '' }}">Mitra</a>
       </div>
       <div class="flex items-center gap-3">
   @auth('pelanggan')
@@ -124,7 +124,7 @@
         <ul class="space-y-2 text-sm">
           <li><a href="{{ route('landing') }}#cara-kerja" class="hover:text-gold-400 transition">Cara Kerja</a></li>
           <li><a href="{{ route('landing') }}#kategori" class="hover:text-gold-400 transition">Kategori</a></li>
-          <li><a href="#" class="hover:text-gold-400 transition">Jadi Zasha</a></li>
+          <li><a href="{{ route('mitra') }}" class="hover:text-gold-400 transition">Jadi Zasha</a></li>
           <li><a href="{{ route('faq') }}" class="hover:text-gold-400 transition">FAQ</a></li>
         </ul>
       </div>

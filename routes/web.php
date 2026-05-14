@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::get('/', fn () => view('public.landing'))->name('landing');
+Route::get('/mitra', fn () => view('public.mitra'))->name('mitra');
 Route::get('/about', fn () => view('public.about'))->name('about');
 Route::get('/terms', fn () => view('public.terms'))->name('terms');
 Route::get('/privacy', fn () => view('public.privacy'))->name('privacy');
