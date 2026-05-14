@@ -37,9 +37,10 @@ class MuzadidilPanelProvider extends PanelProvider
             ->login()
 
             /* ---------- Branding ---------- */
-            ->brandName('Zasha Tower')
-            ->brandLogoHeight('2rem')
-            ->favicon(asset('favicon.ico'))
+            ->brandName('Zasha.Online')
+            ->brandLogo(asset('images/logo.png'))
+            ->brandLogoHeight('2.5rem')
+            ->favicon(asset('favicon.png'))
             ->theme(asset('css/filament/muzadidil/theme.css'))
 
             /* ---------- Color theme: Palette BCA Official ----------

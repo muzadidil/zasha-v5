@@ -69,19 +69,27 @@
     box-shadow: 2px 0 12px rgb(0 51 102 / 0.15);
 }
 
-/* Sidebar header (logo area) — sedikit lebih gelap utk kontras brand */
+/* Sidebar header (logo area) — putih agar logo PNG bg-putih nyatu seamless */
 .fi-sidebar-header {
-    background-color: rgb(var(--bca-navy-darker)) !important;
+    background-color: rgb(255 255 255) !important;
     background-image: none;
     border-bottom: 1px solid rgb(255 255 255 / 0.08);
-    padding-block: 1.25rem;
+    padding-block: 0.875rem;
+    box-shadow: 0 2px 4px rgb(0 0 0 / 0.06);
 }
 
-/* Brand text "Zasha Tower" */
-.fi-sidebar-header .fi-logo,
+/* Brand image (logo) */
+.fi-sidebar-header img,
+.fi-sidebar-header .fi-logo {
+    max-height: 2.5rem;
+    width: auto;
+    object-fit: contain;
+}
+
+/* Brand text "Zasha.Online" (kalau logo gagal load fallback ke text) */
 .fi-sidebar-header h1,
 .fi-sidebar-header span {
-    color: rgb(255 255 255) !important;
+    color: rgb(var(--bca-navy-dark)) !important;
     font-weight: 700;
     letter-spacing: 0.02em;
 }

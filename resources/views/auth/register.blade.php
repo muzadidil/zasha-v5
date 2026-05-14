@@ -12,7 +12,7 @@
       
       {{-- Header --}}
       <div class="text-center mb-8">
-        <div class="w-14 h-14 rounded-2xl bg-navy-700 flex items-center justify-center text-gold-400 font-extrabold text-2xl mx-auto mb-4 shadow-md">Z</div>
+        <img src="{{ asset('images/logo.png') }}" alt="Zasha.Online" class="h-20 w-auto mx-auto mb-4" />
         <h1 class="text-2xl sm:text-3xl font-extrabold text-navy-800 mb-2">Daftar Akun Baru</h1>
         <p class="text-sm text-slate-600">Gratis, verifikasi via WhatsApp</p>
       </div>

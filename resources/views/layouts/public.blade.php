@@ -6,6 +6,8 @@
 <title>@yield('title', 'Zasha.online — Butuh apa aja, Zasha aja')</title>
 <meta name="description" content="@yield('description', 'Zasha.online adalah platform agregator jasa di Jember. Posting kebutuhanmu, atur sendiri harganya. Zasha lokal yang siap bantu.')">
 <meta name="robots" content="index, follow">
+<link rel="icon" type="image/png" href="{{ asset('favicon.png') }}">
+<link rel="apple-touch-icon" href="{{ asset('favicon.png') }}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -45,9 +47,8 @@
 <nav class="fixed top-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-100">
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
     <div class="flex items-center justify-between h-16">
-      <a href="{{ route('landing') }}" class="flex items-center gap-2">
-        <div class="w-10 h-10 rounded-xl bg-navy-700 flex items-center justify-center text-gold-400 font-extrabold text-xl shadow-md">Z</div>
-        <span class="font-extrabold text-xl"><span class="text-navy-700">Za</span><span class="text-gold-500">Sha</span><span class="text-navy-700">.Online</span></span>
+      <a href="{{ route('landing') }}" class="flex items-center" aria-label="Zasha.Online — Beranda">
+        <img src="{{ asset('images/logo.png') }}" alt="Zasha.Online" class="h-11 w-auto" />
       </a>
       <div class="hidden md:flex items-center gap-7">
         <a href="{{ route('landing') }}" class="text-sm font-medium text-slate-600 hover:text-navy-700 transition {{ request()->routeIs('landing') ? 'text-navy-700 font-semibold' : '' }}">Beranda</a>
@@ -112,9 +113,8 @@
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
     <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-8 mb-10">
       <div>
-        <div class="flex items-center gap-2 mb-4">
-          <div class="w-10 h-10 rounded-xl bg-navy-700 flex items-center justify-center text-gold-400 font-extrabold text-xl">Z</div>
-          <span class="font-extrabold text-xl"><span class="text-white">Za</span><span class="text-gold-400">Sha</span><span class="text-white">.Online</span></span>
+        <div class="inline-flex items-center bg-white rounded-xl px-3 py-2 mb-4 shadow-md">
+          <img src="{{ asset('images/logo.png') }}" alt="Zasha.Online" class="h-10 w-auto" />
         </div>
         <p class="text-sm text-slate-400 leading-relaxed mb-4">Platform agregator jasa lokal Jember. Butuh apa aja, Zasha aja.</p>
         <p class="text-xs text-slate-500">© {{ date('Y') }} Zasha.online</p>
