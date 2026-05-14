@@ -23,6 +23,7 @@ class DatabaseSeeder extends Seeder
             AdminSeeder::class,
             KategoriSeeder::class,
             ModerationKeywordSeeder::class,
+            SettingSeeder::class,
         ]);
     }
 }

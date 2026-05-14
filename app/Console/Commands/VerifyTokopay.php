@@ -29,15 +29,17 @@ class VerifyTokopay extends Command
         $this->info('=== Zasha — Tokopay Config Verifier ===');
         $this->newLine();
 
-        // 1. Cek env
-        $merchantId = config('services.tokopay.merchant_id');
-        $secret     = config('services.tokopay.secret');
-        $mode       = config('services.tokopay.mode', 'sandbox');
+        // 1. Cek setting (DB → fallback env)
+        $merchantId = \App\Models\Setting::get('tokopay.merchant_id') ?: config('services.tokopay.merchant_id');
+        $secret     = \App\Models\Setting::get('tokopay.secret') ?: config('services.tokopay.secret');
+        $mode       = \App\Models\Setting::get('tokopay.mode') ?: config('services.tokopay.mode', 'sandbox');
 
-        $this->components->info('1. Environment variables');
-        $this->components->twoColumnDetail('TOKOPAY_MERCHANT_ID', $merchantId ? '✓ set ('.strlen($merchantId).' chars)' : '<fg=red>✗ kosong</>');
-        $this->components->twoColumnDetail('TOKOPAY_SECRET',      $secret     ? '✓ set ('.strlen($secret).' chars)'     : '<fg=red>✗ kosong</>');
-        $this->components->twoColumnDetail('TOKOPAY_MODE',        $mode);
+        $source = \App\Models\Setting::get('tokopay.merchant_id') ? 'DB Setting' : 'env';
+
+        $this->components->info('1. Konfigurasi (source: '.$source.')');
+        $this->components->twoColumnDetail('Merchant ID', $merchantId ? '✓ set ('.strlen($merchantId).' chars)' : '<fg=red>✗ kosong</>');
+        $this->components->twoColumnDetail('Secret',      $secret     ? '✓ set ('.strlen($secret).' chars)'     : '<fg=red>✗ kosong</>');
+        $this->components->twoColumnDetail('Mode',        $mode);
 
         if (! $tokopay->isReal()) {
             $this->newLine();

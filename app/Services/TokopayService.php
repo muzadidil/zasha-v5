@@ -32,9 +32,12 @@ class TokopayService
 
     public function __construct()
     {
-        $this->merchantId = (string) config('services.tokopay.merchant_id', '');
-        $this->secret     = (string) config('services.tokopay.secret', '');
-        $this->mode       = (string) config('services.tokopay.mode', 'sandbox');
+        // Setting DB menang atas env — admin bisa edit via /muzadidil/pengaturan
+        // tanpa restart server / redeploy. Fallback ke env kalau Setting belum
+        // di-set (saat bootstrap awal, sebelum SettingSeeder).
+        $this->merchantId = (string) (\App\Models\Setting::get('tokopay.merchant_id') ?: config('services.tokopay.merchant_id', ''));
+        $this->secret     = (string) (\App\Models\Setting::get('tokopay.secret')      ?: config('services.tokopay.secret', ''));
+        $this->mode       = (string) (\App\Models\Setting::get('tokopay.mode')        ?: config('services.tokopay.mode', 'sandbox'));
         $this->apiUrl     = $this->mode === 'production'
             ? 'https://api.tokopay.id/v1'
             : 'https://api.tokopay.id/v1';  // sandbox/prod same base, beda merchant
