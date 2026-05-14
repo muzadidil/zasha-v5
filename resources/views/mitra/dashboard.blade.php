@@ -172,8 +172,8 @@
           </span>
         </a>
 
-        {{-- Topup placeholder --}}
-        <a href="#" onclick="alert('Fitur topup akan dibuka segera.'); return false;"
+        {{-- Topup Saldo --}}
+        <a href="{{ route('mitra.topup') }}"
            class="group bg-white border-2 border-slate-100 hover:border-amber-300 rounded-2xl p-6 transition relative overflow-hidden">
           <div class="w-12 h-12 bg-amber-50 rounded-2xl flex items-center justify-center mb-3">
             <svg class="w-6 h-6 text-amber-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
@@ -181,7 +181,7 @@
           <h3 class="text-lg font-extrabold text-navy-800 mb-1">Topup Saldo</h3>
           <p class="text-sm text-slate-600 leading-relaxed mb-3">Topup via QRIS Tokopay. Minimal Rp 10.000.</p>
           <span class="inline-flex items-center gap-1 text-sm font-semibold text-amber-700 group-hover:gap-2 transition-all">
-            Segera Hadir
+            Topup Sekarang
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
           </span>
         </a>

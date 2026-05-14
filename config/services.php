@@ -39,4 +39,10 @@ return [
         'api_url' => env('FONNTE_API_URL', 'https://api.fonnte.com/send'),
     ],
 
+    'tokopay' => [
+        'merchant_id' => env('TOKOPAY_MERCHANT_ID', ''),
+        'secret'      => env('TOKOPAY_SECRET', ''),
+        'mode'        => env('TOKOPAY_MODE', 'sandbox'),  // sandbox | production
+    ],
+
 ];

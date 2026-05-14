@@ -23,13 +23,22 @@ use Illuminate\Support\Facades\DB;
  */
 class TopupService
 {
+    public function __construct(protected ?TokopayService $tokopay = null)
+    {
+        // Resolve lazy supaya unit-test boleh inject mock
+        $this->tokopay ??= app(TokopayService::class);
+    }
+
     /* =========================================================================
      | 1. REQUEST TOPUP
      | =======================================================================*/
 
     /**
-     * Bikin request topup baru. Return TopupRequest dengan status pending +
-     * payment_url placeholder (akan diganti URL Tokopay asli saat integrasi).
+     * Bikin request topup baru + call Tokopay API untuk dapat payment URL.
+     *
+     * Mode FAKE (Tokopay belum dikonfigurasi): payment_url = URL halaman
+     * waiting kita sendiri, provider_ref pakai prefix FAKE-.
+     * Mode REAL: payment_url & provider_ref dari Tokopay response.
      *
      * @throws TopupException
      */
@@ -51,16 +60,34 @@ class TopupService
             throw TopupException::saldoAkanMelebihiMax($saldoSetelah, TopupRequest::MAX_SALDO);
         }
 
-        return TopupRequest::create([
+        // (d) Bikin record dulu (untuk dapat reference_id auto-generated)
+        $topup = TopupRequest::create([
             'zasha_id'    => $zasha->id,
             'amount'      => $amount,
             'provider'    => TopupRequest::PROVIDER_TOKOPAY,
             'status'      => TopupRequest::STATUS_PENDING,
             'expired_at'  => now()->addMinutes(TopupRequest::DEFAULT_TTL_MINUTES),
-            // payment_url akan diisi oleh Tokopay API saat integrasi real.
-            // Sekarang stub null — admin yang manual mark paid.
             'payment_url' => null,
         ]);
+
+        // (e) Call Tokopay (REAL atau FAKE) untuk dapat payment URL
+        try {
+            $result = $this->tokopay->createTransaction($topup);
+            $topup->forceFill([
+                'payment_url'  => $result['payment_url']  ?? null,
+                'provider_ref' => $result['provider_ref'] ?? null,
+            ])->save();
+        } catch (\Throwable $e) {
+            // Gagal call API → tandai failed, rethrow biar caller tahu
+            $topup->forceFill([
+                'status'        => TopupRequest::STATUS_FAILED,
+                'failed_at'     => now(),
+                'failed_reason' => 'Gagal koneksi ke payment gateway: ' . $e->getMessage(),
+            ])->save();
+            throw TopupException::gagalKoneksiGateway($e->getMessage());
+        }
+
+        return $topup->refresh();
     }
 
     /* =========================================================================

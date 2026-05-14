@@ -37,4 +37,9 @@ class TopupException extends RuntimeException
     {
         return new self('Request topup sudah expired.');
     }
+
+    public static function gagalKoneksiGateway(string $detail): self
+    {
+        return new self("Gagal koneksi ke payment gateway: {$detail}. Coba lagi atau hubungi admin.");
+    }
 }

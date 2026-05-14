@@ -68,7 +68,7 @@
               Topup untuk akses penuh ke semua order tersedia.
             </p>
           </div>
-          <a href="#" onclick="alert('Fitur topup akan dibuka segera.'); return false;"
+          <a href="{{ route('mitra.topup.create') }}"
              class="inline-flex items-center justify-center gap-2 bg-amber-600 text-white font-bold px-5 py-2.5 rounded-full hover:bg-amber-700 transition shadow-md text-sm whitespace-nowrap">
             Topup Saldo
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>

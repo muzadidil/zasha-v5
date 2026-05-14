@@ -291,7 +291,7 @@
               (saldo sekarang: Rp {{ number_format($zasha->balanceFloat ?? 0, 0, ',', '.') }}).
               Topup dulu untuk ambil order ini.
             </p>
-            <a href="#" onclick="alert('Fitur topup akan dibuka segera.'); return false;"
+            <a href="{{ route('mitra.topup.create') }}"
                class="inline-flex items-center gap-2 bg-amber-600 text-white font-bold px-4 py-2 rounded-full hover:bg-amber-700 transition shadow-md text-xs">
               Topup Saldo Sekarang
               <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>

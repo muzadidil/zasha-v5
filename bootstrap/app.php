@@ -11,7 +11,10 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        // Webhook endpoints — external callers tidak punya session/CSRF token
+        $middleware->validateCsrfTokens(except: [
+            'webhook/tokopay',
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

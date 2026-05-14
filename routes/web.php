@@ -10,8 +10,10 @@ use App\Http\Controllers\Mitra\BoardController as MitraBoardController;
 use App\Http\Controllers\Mitra\DashboardController as MitraDashboardController;
 use App\Http\Controllers\Mitra\OrderController as MitraOrderController;
 use App\Http\Controllers\Mitra\ProfileController as MitraProfileController;
+use App\Http\Controllers\Mitra\TopupController as MitraTopupController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\OrderRatingController;
+use App\Http\Controllers\TokopayWebhookController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -121,6 +123,21 @@ Route::prefix('mitra')->name('mitra.')->group(function () {
         // Riwayat order (yang sudah diambil mitra)
         Route::get('/orders',                 [MitraOrderController::class, 'index'])->name('orders');
 
+        // Topup saldo komisi via Tokopay QRIS
+        Route::get('/topup',                  [MitraTopupController::class, 'index'])->name('topup');
+        Route::get('/topup/create',           [MitraTopupController::class, 'create'])->name('topup.create');
+        Route::post('/topup',                 [MitraTopupController::class, 'store'])->name('topup.store');
+        Route::get('/topup/{id}',             [MitraTopupController::class, 'show'])->name('topup.show')->whereNumber('id');
+        Route::get('/topup/{id}/status',      [MitraTopupController::class, 'status'])->name('topup.status')->whereNumber('id');
+        Route::post('/topup/{id}/fake-pay',   [MitraTopupController::class, 'fakeMarkPaid'])->name('topup.fakePay')->whereNumber('id');
+
         Route::post('/logout',   [MitraLoginController::class, 'logout'])->name('logout');
     });
 });
+/*
+|--------------------------------------------------------------------------
+| Public Webhooks — Callback dari payment gateway (no auth, no CSRF)
+|--------------------------------------------------------------------------
+*/
+
+Route::post('/webhook/tokopay', [TokopayWebhookController::class, 'handle'])->name('webhook.tokopay');
