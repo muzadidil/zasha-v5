@@ -2,24 +2,27 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
+/**
+ * Master seeder — dipanggil oleh `php artisan db:seed`.
+ *
+ * Urutan penting:
+ *   1. Admin (user Filament) — paling dasar
+ *   2. Kategori (master data order)
+ *   3. Moderation keywords (filter konten lapis 1)
+ */
 class DatabaseSeeder extends Seeder
 {
     use WithoutModelEvents;
 
-    /**
-     * Seed the application's database.
-     */
     public function run(): void
     {
-        // User::factory(10)->create();
-
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
+        $this->call([
+            AdminSeeder::class,
+            KategoriSeeder::class,
+            ModerationKeywordSeeder::class,
         ]);
     }
 }
