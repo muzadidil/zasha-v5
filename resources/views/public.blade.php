@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>@yield('title', 'Zasha.online — Butuh apa aja, Zasha aja')</title>
+<meta name="description" content="@yield('description', 'Zasha.online adalah platform agregator jasa di Jember. Posting kebutuhanmu, atur sendiri harganya. Zasha lokal yang siap bantu.')">
+<meta name="robots" content="index, follow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = { theme: { extend: {
+    fontFamily: { sans: ['Plus Jakarta Sans', 'sans-serif'] },
+    colors: {
+      navy: { 50:'#f0f3fa', 100:'#dde4f3', 200:'#b8c5e3', 300:'#92a3d0', 400:'#5c70b3', 500:'#3a4f9d', 600:'#2a3d80', 700:'#1f2f65', 800:'#172548', 900:'#0f1a33' },
+      gold: { 50:'#fdf9ed', 100:'#fbeec9', 200:'#f6dc8e', 300:'#f0c453', 400:'#dba835', 500:'#c9a227', 600:'#a8841f', 700:'#85661c', 800:'#5f4914', 900:'#3e2f0d' },
+    },
+  }}};
+</script>
+<style>
+  body { font-family: 'Plus Jakarta Sans', sans-serif; -webkit-font-smoothing: antialiased; }
+  .gradient-text { background: linear-gradient(135deg, #1f2f65 0%, #c9a227 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+  .blob { position: absolute; border-radius: 50%; filter: blur(80px); opacity: 0.35; z-index: 0; }
+  .card-hover { transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+  .card-hover:hover { transform: translateY(-4px); box-shadow: 0 12px 24px -8px rgba(31, 47, 101, 0.15); }
+  .legal h2 { color:#172548; font-size:1.5rem; font-weight:800; margin-top:2rem; margin-bottom:1rem; }
+  .legal h3 { color:#1f2f65; font-size:1.125rem; font-weight:700; margin-top:1.5rem; margin-bottom:0.5rem; }
+  .legal p { color:#334155; line-height:1.75; margin-bottom:1rem; }
+  .legal ul { margin-bottom:1rem; padding-left:1.5rem; list-style:disc; }
+  .legal li { color:#334155; line-height:1.75; margin-bottom:0.5rem; }
+  .legal strong { color:#172548; }
+  .legal a { color:#1f2f65; text-decoration:underline; }
+  .legal a:hover { color:#c9a227; }
+  details[open] summary svg { transform: rotate(180deg); }
+  details summary { list-style: none; cursor: pointer; }
+  details summary::-webkit-details-marker { display: none; }
+</style>
+@stack('head')
+</head>
+<body class="bg-white text-slate-900">
+
+{{-- NAVBAR --}}
+<nav class="fixed top-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-100">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="flex items-center justify-between h-16">
+      <a href="{{ route('landing') }}" class="flex items-center gap-2">
+        <div class="w-10 h-10 rounded-xl bg-navy-700 flex items-center justify-center text-gold-400 font-extrabold text-xl shadow-md">Z</div>
+        <span class="font-extrabold text-xl"><span class="text-navy-700">Za</span><span class="text-gold-500">Sha</span><span class="text-navy-700">.Online</span></span>
+      </a>
+      <div class="hidden md:flex items-center gap-7">
+        <a href="{{ route('landing') }}#cara-kerja" class="text-sm font-medium text-slate-600 hover:text-navy-700 transition">Cara Kerja</a>
+        <a href="{{ route('landing') }}#kategori" class="text-sm font-medium text-slate-600 hover:text-navy-700 transition">Kategori</a>
+        <a href="{{ route('about') }}" class="text-sm font-medium text-slate-600 hover:text-navy-700 transition {{ request()->routeIs('about') ? 'text-navy-700 font-semibold' : '' }}">Tentang</a>
+        <a href="{{ route('faq') }}" class="text-sm font-medium text-slate-600 hover:text-navy-700 transition {{ request()->routeIs('faq') ? 'text-navy-700 font-semibold' : '' }}">FAQ</a>
+        <a href="{{ route('contact') }}" class="text-sm font-medium text-slate-600 hover:text-navy-700 transition {{ request()->routeIs('contact') ? 'text-navy-700 font-semibold' : '' }}">Kontak</a>
+      </div>
+      <div class="flex items-center gap-3">
+        <a href="#" class="hidden sm:inline-block text-sm font-semibold text-slate-700 hover:text-navy-700 transition">Masuk</a>
+        <a href="#" class="text-sm font-semibold bg-navy-700 text-white px-4 py-2 rounded-full hover:bg-navy-800 transition shadow-md shadow-navy-700/20">Daftar</a>
+      </div>
+    </div>
+  </div>
+</nav>
+
+{{-- MAIN CONTENT --}}
+@yield('content')
+
+{{-- FOOTER --}}
+<footer class="bg-navy-900 text-slate-300 py-12 sm:py-16">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-8 mb-10">
+      <div>
+        <div class="flex items-center gap-2 mb-4">
+          <div class="w-10 h-10 rounded-xl bg-navy-700 flex items-center justify-center text-gold-400 font-extrabold text-xl">Z</div>
+          <span class="font-extrabold text-xl"><span class="text-white">Za</span><span class="text-gold-400">Sha</span><span class="text-white">.Online</span></span>
+        </div>
+        <p class="text-sm text-slate-400 leading-relaxed mb-4">Platform agregator jasa lokal Jember. Butuh apa aja, Zasha aja.</p>
+        <p class="text-xs text-slate-500">© {{ date('Y') }} Zasha.online<br>Muzadidil Fuad — Perorangan</p>
+      </div>
+      <div>
+        <h4 class="font-bold text-white mb-3 text-sm">Layanan</h4>
+        <ul class="space-y-2 text-sm">
+          <li><a href="{{ route('landing') }}#cara-kerja" class="hover:text-gold-400 transition">Cara Kerja</a></li>
+          <li><a href="{{ route('landing') }}#kategori" class="hover:text-gold-400 transition">Kategori</a></li>
+          <li><a href="#" class="hover:text-gold-400 transition">Jadi Zasha</a></li>
+          <li><a href="{{ route('faq') }}" class="hover:text-gold-400 transition">FAQ</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4 class="font-bold text-white mb-3 text-sm">Legal</h4>
+        <ul class="space-y-2 text-sm">
+          <li><a href="{{ route('about') }}" class="hover:text-gold-400 transition">Tentang Kami</a></li>
+          <li><a href="{{ route('terms') }}" class="hover:text-gold-400 transition">Syarat & Ketentuan</a></li>
+          <li><a href="{{ route('privacy') }}" class="hover:text-gold-400 transition">Kebijakan Privasi</a></li>
+          <li><a href="{{ route('contact') }}" class="hover:text-gold-400 transition">Kontak</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4 class="font-bold text-white mb-3 text-sm">Hubungi Kami</h4>
+        <ul class="space-y-2 text-sm text-slate-400">
+          <li class="flex items-start gap-2"><span>📧</span><a href="mailto:cs@zasha.online" class="hover:text-gold-400 transition">cs@zasha.online</a></li>
+          <li class="flex items-start gap-2"><span>📱</span><a href="https://wa.me/6282232458226" class="hover:text-gold-400 transition">+62 822-3245-8226</a></li>
+          <li class="flex items-start gap-2"><span>📍</span><span>Jl. Soekarno Hatta, Dusun Krajan, Desa Karangsono, Kec. Bangsalsari, Kab. Jember</span></li>
+        </ul>
+      </div>
+    </div>
+    <div class="pt-8 border-t border-navy-800 flex flex-col sm:flex-row justify-between items-center gap-4">
+      <p class="text-sm text-slate-500">All rights reserved · Made with ❤️ in Jember</p>
+      <div class="flex gap-4 text-sm">
+        <a href="{{ route('terms') }}" class="text-slate-500 hover:text-gold-400 transition">Terms</a>
+        <a href="{{ route('privacy') }}" class="text-slate-500 hover:text-gold-400 transition">Privacy</a>
+        <a href="{{ route('contact') }}" class="text-slate-500 hover:text-gold-400 transition">Contact</a>
+      </div>
+    </div>
+  </div>
+</footer>
+
+@stack('scripts')
+</body>
+</html>
