@@ -2,6 +2,7 @@
 
 use App\Models\Pelanggan;
 use App\Models\User;
+use App\Models\Zasha;
 
 return [
 
@@ -23,6 +24,7 @@ return [
     |
     | 'web'       → untuk admin (tabel users, via Filament)
     | 'pelanggan' → untuk pelanggan publik (tabel pelanggans)
+    | 'zasha'     → untuk mitra/penyedia jasa (tabel zashas)
     |
     */
 
@@ -35,6 +37,11 @@ return [
         'pelanggan' => [
             'driver' => 'session',
             'provider' => 'pelanggans',
+        ],
+
+        'zasha' => [
+            'driver' => 'session',
+            'provider' => 'zashas',
         ],
     ],
 
@@ -54,6 +61,11 @@ return [
             'driver' => 'eloquent',
             'model' => Pelanggan::class,
         ],
+
+        'zashas' => [
+            'driver' => 'eloquent',
+            'model' => Zasha::class,
+        ],
     ],
 
     /*
@@ -72,6 +84,13 @@ return [
 
         'pelanggans' => [
             'provider' => 'pelanggans',
+            'table' => 'password_reset_tokens',
+            'expire' => 60,
+            'throttle' => 60,
+        ],
+
+        'zashas' => [
+            'provider' => 'zashas',
             'table' => 'password_reset_tokens',
             'expire' => 60,
             'throttle' => 60,

@@ -1,0 +1,131 @@
+@extends('layouts.public')
+
+@section('title', 'Dashboard Mitra — Zasha.online')
+@section('description', 'Dashboard mitra Zasha — board order, saldo komisi, rating.')
+
+@section('content')
+
+<section class="min-h-screen pt-24 pb-12 bg-gradient-to-br from-slate-50 to-emerald-50/30">
+  <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+
+    {{-- Flash messages --}}
+    @if (session('success'))
+      <div class="bg-emerald-50 border-l-4 border-emerald-500 text-emerald-800 p-4 rounded-r-lg mb-6 text-sm flex items-start gap-3">
+        <span class="text-lg">✓</span>
+        <div>{{ session('success') }}</div>
+      </div>
+    @endif
+
+    {{-- Header --}}
+    <div class="bg-white rounded-3xl shadow-sm border border-slate-100 p-6 sm:p-8 mb-6">
+      <div class="flex items-start justify-between gap-4 flex-wrap">
+        <div>
+          <p class="text-xs font-bold text-emerald-700 uppercase tracking-wider mb-1">Dashboard Mitra</p>
+          <h1 class="text-2xl sm:text-3xl font-extrabold text-navy-800">Halo, {{ $zasha->nama }} 👋</h1>
+          <p class="text-sm text-slate-600 mt-1">
+            @if ($zasha->isPending())
+              <span class="inline-flex items-center gap-1.5 bg-amber-50 text-amber-800 px-2.5 py-1 rounded-full text-xs font-semibold border border-amber-200">
+                <span class="w-1.5 h-1.5 bg-amber-500 rounded-full animate-pulse"></span>
+                Menunggu verifikasi admin
+              </span>
+            @elseif ($zasha->isActive())
+              <span class="inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-800 px-2.5 py-1 rounded-full text-xs font-semibold border border-emerald-200">
+                <span class="w-1.5 h-1.5 bg-emerald-500 rounded-full"></span>
+                Aktif · Bisa ambil order
+              </span>
+            @endif
+          </p>
+        </div>
+        <form action="{{ route('mitra.logout') }}" method="POST">
+          @csrf
+          <button type="submit" class="text-sm font-semibold text-slate-600 hover:text-red-600 transition px-3 py-2 rounded-lg hover:bg-red-50">
+            Keluar
+          </button>
+        </form>
+      </div>
+    </div>
+
+    {{-- Pending state: belum diverifikasi admin --}}
+    @if ($zasha->isPending())
+      <div class="bg-gradient-to-br from-amber-50 to-orange-50 border-2 border-amber-200 rounded-3xl p-6 sm:p-10 text-center mb-6">
+        <div class="w-20 h-20 bg-white rounded-2xl flex items-center justify-center mx-auto mb-5 shadow-md">
+          <svg class="w-10 h-10 text-amber-600" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        </div>
+        <h2 class="text-xl sm:text-2xl font-extrabold text-navy-800 mb-2">Dokumen Sedang Direview Admin</h2>
+        <p class="text-sm text-slate-700 mb-5 max-w-md mx-auto leading-relaxed">
+          Pendaftaran kamu sudah kami terima. Admin Zasha akan verifikasi KTP & selfie kamu
+          <strong>maksimal 1x24 jam</strong>. Notifikasi akan dikirim via WhatsApp saat verifikasi selesai.
+        </p>
+        <div class="bg-white rounded-2xl p-5 max-w-md mx-auto text-left space-y-3 mb-5">
+          <div class="flex items-start gap-3">
+            <span class="text-emerald-600 text-xl">✓</span>
+            <div>
+              <p class="text-sm font-semibold text-navy-800">Data dasar tersimpan</p>
+              <p class="text-xs text-slate-500">Nama, HP, NIK</p>
+            </div>
+          </div>
+          <div class="flex items-start gap-3">
+            <span class="text-emerald-600 text-xl">✓</span>
+            <div>
+              <p class="text-sm font-semibold text-navy-800">Nomor WhatsApp terverifikasi</p>
+              <p class="text-xs text-slate-500">{{ $zasha->hp_verified_at?->translatedFormat('d M Y, H:i') }}</p>
+            </div>
+          </div>
+          <div class="flex items-start gap-3">
+            <span class="text-emerald-600 text-xl">✓</span>
+            <div>
+              <p class="text-sm font-semibold text-navy-800">Dokumen KTP + Selfie tersimpan</p>
+              <p class="text-xs text-slate-500">Menunggu review admin</p>
+            </div>
+          </div>
+          <div class="flex items-start gap-3 opacity-50">
+            <span class="text-slate-400 text-xl">○</span>
+            <div>
+              <p class="text-sm font-semibold text-slate-600">Welcome bonus Rp 25.000</p>
+              <p class="text-xs text-slate-500">Aktif setelah disetujui admin</p>
+            </div>
+          </div>
+        </div>
+        <a href="https://wa.me/6282232458226?text=Halo%20admin%2C%20saya%20mau%20tanya%20status%20verifikasi%20mitra%20saya" target="_blank"
+           class="inline-flex items-center gap-2 text-sm font-semibold text-emerald-700 hover:text-emerald-800 transition">
+          💬 Tanya status ke admin
+        </a>
+      </div>
+    @endif
+
+    {{-- Active state placeholder --}}
+    @if ($zasha->isActive())
+      <div class="grid sm:grid-cols-3 gap-4 mb-6">
+        <div class="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm">
+          <p class="text-xs text-slate-500 font-semibold uppercase tracking-wide mb-1">Saldo Komisi</p>
+          <p class="text-2xl font-extrabold text-emerald-700">Rp {{ number_format($zasha->balanceFloat ?? 0, 0, ',', '.') }}</p>
+          <p class="text-xs text-slate-500 mt-1">Untuk bayar komisi 5%</p>
+        </div>
+        <div class="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm">
+          <p class="text-xs text-slate-500 font-semibold uppercase tracking-wide mb-1">Total Order</p>
+          <p class="text-2xl font-extrabold text-navy-800">{{ $zasha->total_order }}</p>
+          <p class="text-xs text-slate-500 mt-1">Order selesai</p>
+        </div>
+        <div class="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm">
+          <p class="text-xs text-slate-500 font-semibold uppercase tracking-wide mb-1">Rating</p>
+          <p class="text-2xl font-extrabold text-gold-600">⭐ {{ number_format($zasha->rating_avg, 1) }}</p>
+          <p class="text-xs text-slate-500 mt-1">Dari pelanggan</p>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-3xl shadow-sm border border-slate-100 p-6 sm:p-10 text-center">
+        <div class="w-20 h-20 bg-emerald-50 rounded-2xl flex items-center justify-center mx-auto mb-4">
+          <svg class="w-10 h-10 text-emerald-700" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+        </div>
+        <h2 class="text-xl font-extrabold text-navy-800 mb-2">Board Order — Coming Soon</h2>
+        <p class="text-sm text-slate-600 max-w-md mx-auto leading-relaxed">
+          Fitur board order tersedia (untuk ambil order pelanggan) sedang dalam pengembangan.
+          Pantau update di WhatsApp atau cek halaman ini berkala.
+        </p>
+      </div>
+    @endif
+
+  </div>
+</section>
+
+@endsection

@@ -6,10 +6,10 @@ use Bavix\Wallet\Interfaces\Wallet;
 use Bavix\Wallet\Interfaces\WalletFloat;
 use Bavix\Wallet\Traits\HasWalletFloat;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\HasApiTokens;
@@ -48,7 +48,7 @@ use Spatie\MediaLibrary\InteractsWithMedia;
  *
  * @property-read int|float $balance       Saldo wallet (dari trait HasWallet)
  */
-class Zasha extends Model implements HasMedia, Wallet, WalletFloat
+class Zasha extends Authenticatable implements HasMedia, Wallet, WalletFloat
 {
     use HasApiTokens;         // laravel/sanctum: API token untuk Zasha Web Mobile
     use HasFactory;
@@ -73,6 +73,10 @@ class Zasha extends Model implements HasMedia, Wallet, WalletFloat
         'email',
         'hp',
         'password',
+        'otp_code',
+        'otp_expired_at',
+        'hp_verified_at',
+        'last_login_at',
         'ktp_nik',
         'ktp_foto',
         'selfie_foto',
@@ -103,6 +107,9 @@ class Zasha extends Model implements HasMedia, Wallet, WalletFloat
             'bonus_expired_at'      => 'datetime',
             'suspended_at'          => 'datetime',
             'verified_at'           => 'datetime',
+            'otp_expired_at'        => 'datetime',
+            'hp_verified_at'        => 'datetime',
+            'last_login_at'         => 'datetime',
             'rating_avg'            => 'decimal:2',
             'total_komisi_dibayar'  => 'decimal:2',
             'password'              => 'hashed',

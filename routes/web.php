@@ -2,7 +2,11 @@
 
 use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\Mitra\ForgotPasswordController as MitraForgotPasswordController;
+use App\Http\Controllers\Auth\Mitra\LoginController as MitraLoginController;
+use App\Http\Controllers\Auth\Mitra\RegisterController as MitraRegisterController;
 use App\Http\Controllers\Auth\RegisterController;
+use App\Http\Controllers\Mitra\DashboardController as MitraDashboardController;
 use App\Http\Controllers\OrderController;
 use Illuminate\Support\Facades\Route;
 
@@ -62,4 +66,42 @@ Route::middleware('auth:pelanggan')->group(function () {
     Route::get('/order/create',       [OrderController::class, 'create'])->name('order.create');
     Route::post('/order',             [OrderController::class, 'store'])->name('order.store');
     Route::get('/order/{uuid}/success', [OrderController::class, 'success'])->name('order.success');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Mitra Auth Routes — Register (3 step), Login, Forgot Password (guard:zasha)
+|--------------------------------------------------------------------------
+*/
+
+Route::prefix('mitra')->name('mitra.')->group(function () {
+
+    // Guest only — belum login sebagai zasha
+    Route::middleware('guest:zasha')->group(function () {
+
+        // Login
+        Route::get('/login',  [MitraLoginController::class, 'showForm'])->name('login');
+        Route::post('/login', [MitraLoginController::class, 'login']);
+
+        // Register (3 step: data → otp → dokumen)
+        Route::get('/register',                    [MitraRegisterController::class, 'showForm'])->name('register');
+        Route::post('/register',                   [MitraRegisterController::class, 'register']);
+        Route::get('/register/otp',                [MitraRegisterController::class, 'showOtp'])->name('register.otp');
+        Route::post('/register/otp/verify',        [MitraRegisterController::class, 'verifyOtp'])->name('register.otp.verify');
+        Route::post('/register/otp/resend',        [MitraRegisterController::class, 'resendOtp'])->name('register.otp.resend');
+        Route::get('/register/dokumen',            [MitraRegisterController::class, 'showDokumen'])->name('register.dokumen');
+        Route::post('/register/dokumen',           [MitraRegisterController::class, 'uploadDokumen'])->name('register.dokumen.upload');
+
+        // Forgot Password
+        Route::get('/forgot-password',  [MitraForgotPasswordController::class, 'showRequestForm'])->name('password.forgot');
+        Route::post('/forgot-password', [MitraForgotPasswordController::class, 'sendOtp'])->name('password.forgot.send');
+        Route::get('/reset-password',   [MitraForgotPasswordController::class, 'showResetForm'])->name('password.reset.form');
+        Route::post('/reset-password',  [MitraForgotPasswordController::class, 'reset'])->name('password.reset');
+    });
+
+    // Auth zasha
+    Route::middleware('auth:zasha')->group(function () {
+        Route::get('/dashboard', [MitraDashboardController::class, 'index'])->name('dashboard');
+        Route::post('/logout',   [MitraLoginController::class, 'logout'])->name('logout');
+    });
 });
