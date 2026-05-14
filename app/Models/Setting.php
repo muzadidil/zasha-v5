@@ -84,9 +84,6 @@ class Setting extends Model
      */
     public static function flushCache(): void
     {
-        foreach (static::query()->pluck('key', 'group') as $group => $keyDoesntMatter) {
-            // Iterate to clear both individual + group cache
-        }
         foreach (static::query()->select('key', 'group')->get() as $row) {
             Cache::forget(self::CACHE_PREFIX.$row->key);
             Cache::forget(self::CACHE_GROUP_PREFIX.$row->group);

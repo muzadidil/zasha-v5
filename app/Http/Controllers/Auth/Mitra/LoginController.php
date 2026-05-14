@@ -69,7 +69,10 @@ class LoginController extends Controller
         $zasha->update(['last_login_at' => now()]);
         $request->session()->regenerate();
 
-        return redirect()->intended(route('mitra.dashboard'))
+        // Hard redirect ke dashboard mitra. Tidak pakai intended() karena
+        // session sebelumnya bisa menyimpan URL panel admin (/muzadidil)
+        // dan menyebabkan mitra terlempar ke login admin (double-login bug).
+        return redirect()->route('mitra.dashboard')
             ->with('success', "Selamat datang kembali, {$zasha->nama}! 👋");
     }
 

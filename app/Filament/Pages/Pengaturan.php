@@ -42,6 +42,18 @@ class Pengaturan extends Page implements HasForms
 
     protected static string $view = 'filament.pages.pengaturan';
 
+    /** Akses Pengaturan: hanya super_admin (kelola API keys & secret). */
+    public static function canAccess(): bool
+    {
+        $user = auth()->user();
+        return $user && $user->can('manage_settings');
+    }
+
+    public static function shouldRegisterNavigation(): bool
+    {
+        return static::canAccess();
+    }
+
     /** Bind data form state. */
     public ?array $data = [];
 

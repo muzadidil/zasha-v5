@@ -9,6 +9,7 @@ use App\Models\TopupRequest;
 use App\Models\Zasha;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * Dashboard widget: ringkasan health system Zasha.
@@ -23,34 +24,41 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
  */
 class OverviewStats extends BaseWidget
 {
-    /** Auto-refresh interval (cocok untuk dashboard live). */
-    protected static ?string $pollingInterval = '30s';
+    /** Auto-refresh tiap 2 menit (sebelumnya 30s — terlalu agresif di shared hosting). */
+    protected static ?string $pollingInterval = '120s';
 
     /** Urutan widget di dashboard. */
     protected static ?int $sort = 1;
 
     protected function getStats(): array
     {
-        // === Pelanggan ===
-        $pelangganActive = Pelanggan::where('status', 'active')->count();
+        // 7 query agregat di-cache selama 60 detik. Dashboard polling tiap
+        // 120s berarti maksimal 1 query batch per render (cache miss saja).
+        // Trade-off: data delay maks 60s, balasannya DB shared hosting tidak
+        // ke-spam tiap admin buka dashboard.
+        $s = Cache::remember('admin:overview-stats', 60, function () {
+            return [
+                'pelangganActive' => Pelanggan::where('status', 'active')->count(),
+                'zashaActive'     => Zasha::where('status', 'active')->count(),
+                'zashaPending'    => Zasha::where('status', 'pending')->count(),
+                'orderToday'      => Order::whereDate('created_at', today())->count(),
+                'orderYday'       => Order::whereDate('created_at', today()->subDay())->count(),
+                'komisiToday'     => (float) Order::whereDate('matched_at', today())
+                    ->where('status', '!=', 'pending')
+                    ->sum('komisi'),
+                'pendingReports'  => Report::pending()->count(),
+                'pendingTopups'   => TopupRequest::pending()->count(),
+            ];
+        });
 
-        // === Zasha ===
-        $zashaActive  = Zasha::where('status', 'active')->count();
-        $zashaPending = Zasha::where('status', 'pending')->count();
-
-        // === Order hari ini vs kemarin ===
-        $orderToday = Order::whereDate('created_at', today())->count();
-        $orderYday  = Order::whereDate('created_at', today()->subDay())->count();
-        $orderDelta = $orderToday - $orderYday;
-
-        // === Komisi hari ini ===
-        $komisiToday = (float) Order::whereDate('matched_at', today())
-            ->where('status', '!=', 'pending')
-            ->sum('komisi');
-
-        // === Antrian admin ===
-        $pendingReports = Report::pending()->count();
-        $pendingTopups  = TopupRequest::pending()->count();
+        $pelangganActive = $s['pelangganActive'];
+        $zashaActive     = $s['zashaActive'];
+        $zashaPending    = $s['zashaPending'];
+        $orderToday      = $s['orderToday'];
+        $orderDelta      = $orderToday - $s['orderYday'];
+        $komisiToday     = $s['komisiToday'];
+        $pendingReports  = $s['pendingReports'];
+        $pendingTopups   = $s['pendingTopups'];
 
         return [
             Stat::make('Pelanggan Aktif', number_format($pelangganActive, 0, ',', '.'))

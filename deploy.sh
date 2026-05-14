@@ -39,6 +39,7 @@ php artisan migrate --force
 #    jalankan manual: `php artisan db:seed --class=AdminSeeder`
 echo
 echo "[3/5] Seed master data (idempotent)..."
+php artisan db:seed --class=RoleSeeder --force
 php artisan db:seed --class=KategoriSeeder --force
 php artisan db:seed --class=ModerationKeywordSeeder --force
 php artisan db:seed --class=SettingSeeder --force

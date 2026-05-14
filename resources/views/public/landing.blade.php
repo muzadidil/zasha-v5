@@ -61,7 +61,7 @@
         @endauth
 
         <div class="flex flex-col sm:flex-row gap-3 justify-center lg:justify-start">
-          <a href="#" class="inline-flex items-center justify-center gap-2 bg-navy-700 text-white font-semibold px-7 py-4 rounded-full hover:bg-navy-800 transition shadow-lg shadow-navy-700/30 text-base">
+          <a href="{{ auth('pelanggan')->check() ? route('order.create') : route('register') }}" class="inline-flex items-center justify-center gap-2 bg-navy-700 text-white font-semibold px-7 py-4 rounded-full hover:bg-navy-800 transition shadow-lg shadow-navy-700/30 text-base">
             Posting Order Sekarang
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
           </a>
@@ -208,7 +208,7 @@
       </div>
     </div>
     <div class="text-center">
-      <a href="#" class="inline-flex items-center justify-center gap-2 bg-navy-700 text-white font-bold px-8 py-4 rounded-full hover:bg-navy-800 transition shadow-lg shadow-navy-700/30 text-base">
+      <a href="{{ route('mitra.register') }}" class="inline-flex items-center justify-center gap-2 bg-navy-700 text-white font-bold px-8 py-4 rounded-full hover:bg-navy-800 transition shadow-lg shadow-navy-700/30 text-base">
         Daftar Jadi Zasha Sekarang
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
       </a>
@@ -330,7 +330,7 @@
         <p class="text-xs text-slate-500 mt-0.5">HP, AC, kulkas</p>
       </div>
       {{-- Lihat Semua --}}
-      <a href="#" class="card-hover bg-gradient-to-br from-navy-700 to-navy-900 rounded-2xl p-4 sm:p-5 text-center cursor-pointer block">
+      <a href="{{ auth('pelanggan')->check() ? route('order.create') : route('register') }}" class="card-hover bg-gradient-to-br from-navy-700 to-navy-900 rounded-2xl p-4 sm:p-5 text-center cursor-pointer block">
         <div class="w-14 h-14 sm:w-16 sm:h-16 mx-auto mb-3 rounded-2xl bg-white/10 flex items-center justify-center border border-white/20">
           <svg class="w-7 h-7 sm:w-8 sm:h-8 text-gold-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
         </div>
@@ -489,7 +489,7 @@
         <p class="text-base sm:text-lg text-navy-100 mb-8 max-w-xl mx-auto">Gabung sekarang, posting order pertama dalam 1 menit.</p>
         <div class="flex flex-col sm:flex-row gap-3 justify-center">
           <a href="{{ route('register') }}" class="inline-flex items-center justify-center gap-2 bg-gold-500 text-navy-900 font-bold px-7 py-4 rounded-full hover:bg-gold-400 transition shadow-lg text-base">Daftar Gratis</a>
-          <a href="#" class="inline-flex items-center justify-center gap-2 bg-transparent text-white font-bold px-7 py-4 rounded-full border-2 border-white/30 hover:bg-white/10 transition text-base">Daftar Jadi Zasha</a>
+          <a href="{{ route('mitra.register') }}" class="inline-flex items-center justify-center gap-2 bg-transparent text-white font-bold px-7 py-4 rounded-full border-2 border-white/30 hover:bg-white/10 transition text-base">Daftar Jadi Zasha</a>
         </div>
       </div>
     </div>
