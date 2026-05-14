@@ -36,12 +36,18 @@
             @endif
           </p>
         </div>
-        <form action="{{ route('mitra.logout') }}" method="POST">
-          @csrf
-          <button type="submit" class="text-sm font-semibold text-slate-600 hover:text-red-600 transition px-3 py-2 rounded-lg hover:bg-red-50">
-            Keluar
-          </button>
-        </form>
+        <div class="flex items-center gap-1">
+          <a href="{{ route('mitra.profile') }}" class="text-sm font-semibold text-slate-600 hover:text-emerald-700 transition px-3 py-2 rounded-lg hover:bg-emerald-50 inline-flex items-center gap-1">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+            Profil
+          </a>
+          <form action="{{ route('mitra.logout') }}" method="POST">
+            @csrf
+            <button type="submit" class="text-sm font-semibold text-slate-600 hover:text-red-600 transition px-3 py-2 rounded-lg hover:bg-red-50">
+              Keluar
+            </button>
+          </form>
+        </div>
       </div>
     </div>
 
@@ -108,7 +114,7 @@
         </div>
         <div class="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm">
           <p class="text-xs text-slate-500 font-semibold uppercase tracking-wide mb-1">Rating</p>
-          <p class="text-2xl font-extrabold text-gold-600">⭐ {{ number_format($zasha->rating_avg, 1) }}</p>
+          <p class="text-2xl font-extrabold text-gold-600">⭐ {{ number_format((float) $zasha->rating_avg, 1) }}</p>
           <p class="text-xs text-slate-500 mt-1">Dari pelanggan</p>
         </div>
       </div>

@@ -7,6 +7,7 @@ use App\Http\Controllers\Auth\Mitra\LoginController as MitraLoginController;
 use App\Http\Controllers\Auth\Mitra\RegisterController as MitraRegisterController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Mitra\DashboardController as MitraDashboardController;
+use App\Http\Controllers\Mitra\ProfileController as MitraProfileController;
 use App\Http\Controllers\OrderController;
 use Illuminate\Support\Facades\Route;
 
@@ -103,6 +104,8 @@ Route::prefix('mitra')->name('mitra.')->group(function () {
     // Auth zasha
     Route::middleware('auth:zasha')->group(function () {
         Route::get('/dashboard', [MitraDashboardController::class, 'index'])->name('dashboard');
+        Route::get('/profile',   [MitraProfileController::class, 'show'])->name('profile');
+        Route::post('/profile',  [MitraProfileController::class, 'update'])->name('profile.update');
         Route::post('/logout',   [MitraLoginController::class, 'logout'])->name('logout');
     });
 });
