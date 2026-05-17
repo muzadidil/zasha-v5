@@ -149,6 +149,10 @@ class TopupService
                 'description'  => 'Topup saldo komisi Rp '.number_format((float) $locked->amount, 0, ',', '.'),
             ]);
 
+            // Topup pertama yang sukses = sinyal komitmen serius → bonus diselamatkan.
+            // matureWelcomeBonus idempotent: no-op kalau bonus sudah matured/expired.
+            $zasha->matureWelcomeBonus(Zasha::BONUS_MATURED_TOPUP_FIRST);
+
             $locked->forceFill([
                 'status'           => TopupRequest::STATUS_PAID,
                 'provider_ref'     => $providerRef,

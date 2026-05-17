@@ -62,7 +62,7 @@
       </div>
       <div class="flex items-center gap-3">
   @auth('pelanggan')
-    {{-- User sudah login --}}
+    {{-- Pelanggan sudah login --}}
     <div class="relative" x-data="{ open: false }">
       <button onclick="document.getElementById('user-menu').classList.toggle('hidden')" class="flex items-center gap-2 text-sm font-semibold text-navy-700 hover:text-gold-600 transition relative">
         <div class="w-9 h-9 rounded-full bg-navy-700 flex items-center justify-center text-gold-400 font-bold text-sm relative">
@@ -74,7 +74,7 @@
         <span class="hidden sm:inline">{{ Str::limit(auth('pelanggan')->user()->nama, 12) }}</span>
         <svg class="w-4 h-4 hidden sm:block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
       </button>
-      
+
       <div id="user-menu" class="hidden absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-xl border border-slate-100 py-2 z-50">
         <div class="px-4 py-3 border-b border-slate-100">
           <p class="text-xs text-slate-500">Masuk sebagai</p>
@@ -97,6 +97,48 @@
         </a>
         <div class="border-t border-slate-100 mt-2 pt-2">
           <form action="{{ route('logout') }}" method="POST">
+            @csrf
+            <button type="submit" class="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 transition">
+              🚪 Keluar
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  @elseauth('zasha')
+    {{-- Mitra sudah login.
+         Saldo & nama ditampilkan di trigger karena itu info paling sering
+         dicek (board view depend on saldo ≥ Rp 25.000 — MASTER SPEC § 8.1). --}}
+    @php($zashaUser = auth('zasha')->user())
+    <div class="relative">
+      <button onclick="document.getElementById('mitra-menu').classList.toggle('hidden')" class="flex items-center gap-2 text-sm font-semibold text-navy-700 hover:text-gold-600 transition">
+        <div class="w-9 h-9 rounded-full bg-emerald-700 flex items-center justify-center text-white font-bold text-sm">
+          {{ strtoupper(substr($zashaUser->nama, 0, 1)) }}
+        </div>
+        <span class="hidden sm:inline">{{ Str::limit($zashaUser->nama, 12) }}</span>
+        <svg class="w-4 h-4 hidden sm:block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+      </button>
+
+      <div id="mitra-menu" class="hidden absolute right-0 mt-2 w-60 bg-white rounded-xl shadow-xl border border-slate-100 py-2 z-50">
+        <div class="px-4 py-3 border-b border-slate-100">
+          <p class="text-xs text-slate-500">Masuk sebagai Mitra</p>
+          <p class="text-sm font-bold text-navy-800 truncate">{{ $zashaUser->nama }}</p>
+          <p class="text-xs text-emerald-700 font-semibold mt-1">Saldo: Rp {{ number_format((float) $zashaUser->balanceFloat, 0, ',', '.') }}</p>
+        </div>
+        <a href="{{ route('mitra.dashboard') }}" class="block px-4 py-2 text-sm text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 transition">
+          🏠 Dashboard
+        </a>
+        <a href="{{ route('mitra.board') }}" class="block px-4 py-2 text-sm text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 transition">
+          📋 Board Order
+        </a>
+        <a href="{{ route('mitra.topup') }}" class="block px-4 py-2 text-sm text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 transition">
+          💰 Topup Saldo
+        </a>
+        <a href="{{ route('mitra.profile') }}" class="block px-4 py-2 text-sm text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 transition">
+          ⚙️ Profil
+        </a>
+        <div class="border-t border-slate-100 mt-2 pt-2">
+          <form action="{{ route('mitra.logout') }}" method="POST">
             @csrf
             <button type="submit" class="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 transition">
               🚪 Keluar
