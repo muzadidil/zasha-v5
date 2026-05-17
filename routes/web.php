@@ -13,6 +13,9 @@ use App\Http\Controllers\Mitra\ProfileController as MitraProfileController;
 use App\Http\Controllers\Mitra\TopupController as MitraTopupController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\OrderRatingController;
+use App\Http\Controllers\Pelanggan\AkunController as PelangganAkunController;
+use App\Http\Controllers\Pelanggan\DashboardController as PelangganDashboardController;
+use App\Http\Controllers\Pelanggan\NotifikasiController as PelangganNotifikasiController;
 use App\Http\Controllers\TokopayWebhookController;
 use Illuminate\Routing\RouteRegistrar;
 use Illuminate\Support\Facades\Route;
@@ -84,11 +87,23 @@ $pelangganGroup = function () use ($useMultiDomain, $mitraDomain): void {
 
     // Order pelanggan
     Route::middleware('auth:pelanggan')->group(function () {
+        // Dashboard utama setelah login
+        Route::get('/dashboard',            [PelangganDashboardController::class, 'index'])->name('dashboard');
+
+        // Posting & tracking order
         Route::get('/order/create',         [OrderController::class, 'create'])->name('order.create');
         Route::post('/order',               [OrderController::class, 'store'])->name('order.store');
         Route::get('/order/saya',           [OrderController::class, 'saya'])->name('order.saya');
         Route::get('/order/{uuid}/success', [OrderController::class, 'success'])->name('order.success');
+        Route::get('/order/{uuid}/status',  [OrderController::class, 'statusJson'])->name('order.status');
+        Route::get('/order/{uuid}',         [OrderController::class, 'show'])->name('order.show');
+        Route::post('/order/{uuid}/cancel', [OrderController::class, 'cancel'])->name('order.cancel');
         Route::post('/order/{uuid}/rate',   [OrderRatingController::class, 'store'])->name('order.rate');
+
+        // Akun & notifikasi & jadi-zasha
+        Route::get('/notifikasi',           [PelangganNotifikasiController::class, 'index'])->name('notifikasi');
+        Route::get('/akun',                 [PelangganAkunController::class, 'index'])->name('akun');
+        Route::get('/jadi-zasha',           fn () => view('pelanggan.jadi-zasha'))->name('jadi-zasha');
     });
 
     // Webhook payment gateway (no auth, no CSRF — handled in bootstrap/app.php)

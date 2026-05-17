@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Events\OrderStatusChanged;
 use App\Exceptions\OrderException;
 use App\Models\Kategori;
 use App\Models\Order;
@@ -212,7 +213,10 @@ class OrderService
                 'matched_at' => now(),
             ])->save();
 
-            return $locked->refresh();
+            $fresh = $locked->refresh();
+            $this->broadcastStatus($fresh);
+
+            return $fresh;
         });
     }
 
@@ -238,7 +242,10 @@ class OrderService
                 $order->zasha->increment('total_order');
             }
 
-            return $order->refresh();
+            $fresh = $order->refresh();
+            $this->broadcastStatus($fresh);
+
+            return $fresh;
         });
     }
 
@@ -263,11 +270,52 @@ class OrderService
 
         $order->forceFill(['status' => 'expired'])->save();
 
-        return $order->refresh();
+        $fresh = $order->refresh();
+        $this->broadcastStatus($fresh);
+
+        return $fresh;
     }
 
     /* =========================================================================
-     | 5. TAG ZASHA UNTUK BOOKING ULANG
+     | 5. CANCEL ORDER (pelanggan only, pending only)
+     | =======================================================================*/
+
+    /**
+     * Pelanggan batal order. Hanya boleh saat status pending — setelah
+     * diambil zasha, cancel ditolak (MASTER SPEC § 7.5).
+     *
+     * Dispatch OrderStatusChanged event agar zasha yang lagi liat board
+     * dapat real-time signal kalau order ini hilang.
+     *
+     * @throws OrderException
+     */
+    public function cancelOrder(Order $order, Pelanggan $pelanggan): Order
+    {
+        if ($order->pelanggan_id !== $pelanggan->id) {
+            throw OrderException::bukanPemilik();
+        }
+        if (! $order->isPending()) {
+            throw OrderException::tidakBisaDicancel($order->status);
+        }
+
+        return DB::transaction(function () use ($order) {
+            $locked = Order::whereKey($order->id)->lockForUpdate()->first();
+
+            if (! $locked->isPending()) {
+                throw OrderException::tidakBisaDicancel($locked->status);
+            }
+
+            $locked->forceFill(['status' => 'cancelled'])->save();
+
+            $fresh = $locked->refresh();
+            $this->broadcastStatus($fresh);
+
+            return $fresh;
+        });
+    }
+
+    /* =========================================================================
+     | 6. TAG ZASHA UNTUK BOOKING ULANG
      | =======================================================================*/
 
     /**
@@ -324,6 +372,25 @@ class OrderService
     /* =========================================================================
      | Helpers Privat
      | =======================================================================*/
+
+    /**
+     * Dispatch OrderStatusChanged event untuk realtime push ke pelanggan.
+     * Silent fail kalau broadcasting belum di-set (BROADCAST_CONNECTION=null
+     * atau Pusher credentials kosong) — order tetap tersimpan, polling
+     * fallback di JS yang handle UI update.
+     */
+    private function broadcastStatus(Order $order): void
+    {
+        try {
+            event(new OrderStatusChanged($order));
+        } catch (\Throwable $e) {
+            // Jangan fail keseluruhan transaksi gara-gara broadcasting error
+            \Illuminate\Support\Facades\Log::warning('OrderStatusChanged broadcast failed', [
+                'order_uuid' => $order->uuid,
+                'error'      => $e->getMessage(),
+            ]);
+        }
+    }
 
     /**
      * Cari keyword blacklist di deskripsi (delegasi ke ModerasiService).

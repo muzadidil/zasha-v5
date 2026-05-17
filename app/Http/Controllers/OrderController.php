@@ -8,6 +8,7 @@ use App\Models\Kategori;
 use App\Models\Order;
 use App\Services\OrderService;
 use App\Services\RatingService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -82,17 +83,96 @@ class OrderController extends Controller
     }
 
     /**
-     * Halaman konfirmasi setelah posting.
+     * Halaman konfirmasi setelah posting (legacy entry — tetap dipertahankan
+     * untuk redirect dari order.store). Logic-nya sekarang sama dengan show().
      */
     public function success(string $uuid)
     {
+        return $this->show($uuid);
+    }
+
+    /**
+     * Detail order — halaman utama tracking real-time status untuk pelanggan.
+     *
+     * Status badge reactive lewat Pusher channel `order.{uuid}`. Kalau Pusher
+     * belum dikonfigurasi, JS akan fallback ke polling /order/{uuid}/status
+     * tiap 10 detik.
+     */
+    public function show(string $uuid)
+    {
         $pelanggan = Auth::guard('pelanggan')->user();
 
-        $order = Order::where('uuid', $uuid)
-            ->where('pelanggan_id', $pelanggan->id)
+        $order = Order::query()
+            ->where('uuid', $uuid)
+            ->with(['zasha:id,nama,hp,rating_avg,total_order', 'kategoriRef:id,nama,icon', 'ratings'])
             ->firstOrFail();
 
-        return view('order.success', compact('order'));
+        abort_unless($pelanggan->can('view', $order), 403);
+
+        // Cek apakah pelanggan sudah pernah rating untuk order ini.
+        $myRating = $order->ratings->first(
+            fn ($r) => $r->from_type === 'pelanggan' && $r->from_id === $pelanggan->id
+        );
+
+        return view('order.show', [
+            'order'     => $order,
+            'myRating'  => $myRating,
+            'canCancel' => $pelanggan->can('cancel', $order),
+            'canRate'   => $pelanggan->can('rate', $order),
+        ]);
+    }
+
+    /**
+     * Pelanggan batal order (hanya boleh saat status pending).
+     * MASTER SPEC § 7.5: cancel after matching = tidak boleh.
+     */
+    public function cancel(string $uuid)
+    {
+        $pelanggan = Auth::guard('pelanggan')->user();
+
+        $order = Order::where('uuid', $uuid)->firstOrFail();
+        abort_unless($pelanggan->can('cancel', $order), 403);
+
+        try {
+            $this->orderService->cancelOrder($order, $pelanggan);
+        } catch (OrderException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('order.show', ['uuid' => $uuid])
+            ->with('success', 'Order berhasil dibatalkan.');
+    }
+
+    /**
+     * Endpoint JSON untuk polling status — fallback kalau Pusher down /
+     * client tidak support websocket. Frontend polling tiap 10 detik.
+     *
+     * Response shape match dengan OrderStatusChanged::broadcastWith().
+     */
+    public function statusJson(string $uuid): JsonResponse
+    {
+        $pelanggan = Auth::guard('pelanggan')->user();
+
+        $order = Order::query()
+            ->where('uuid', $uuid)
+            ->with('zasha:id,nama,hp,rating_avg,total_order')
+            ->firstOrFail();
+
+        abort_unless($pelanggan->can('view', $order), 403);
+
+        $zasha = $order->zasha;
+
+        return response()->json([
+            'status'     => $order->status,
+            'matched_at' => $order->matched_at?->toIso8601String(),
+            'updated_at' => $order->updated_at?->toIso8601String(),
+            'zasha'      => $zasha ? [
+                'nama'       => $zasha->nama,
+                'hp'         => $zasha->hp,
+                'rating_avg' => (float) ($zasha->rating_avg ?? 0),
+                'total_order'=> (int) ($zasha->total_order ?? 0),
+            ] : null,
+        ]);
     }
 
     /**

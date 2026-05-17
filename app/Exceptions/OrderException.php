@@ -39,4 +39,20 @@ class OrderException extends RuntimeException
     {
         return new self("Transisi status tidak valid: {$from} → {$to}.");
     }
+
+    public static function bukanPemilik(): self
+    {
+        return new self('Order ini bukan milik kamu.');
+    }
+
+    public static function tidakBisaDicancel(string $status): self
+    {
+        return new self(match ($status) {
+            'diambil'   => 'Order yang sudah diambil zasha tidak bisa dibatalkan (MASTER SPEC § 7.5).',
+            'selesai'   => 'Order yang sudah selesai tidak bisa dibatalkan.',
+            'expired'   => 'Order sudah kadaluarsa, tidak perlu dibatalkan.',
+            'cancelled' => 'Order sudah dibatalkan sebelumnya.',
+            default     => "Order dengan status '{$status}' tidak bisa dibatalkan.",
+        });
+    }
 }

@@ -2,14 +2,26 @@
 
 namespace App\Providers;
 
+use App\Models\Order;
+use App\Policies\OrderPolicy;
 use App\Services\RatingService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
+    /**
+     * Model → Policy mapping.
+     * Laravel 12 tidak auto-discover policy kalau kita pakai guard non-default
+     * (pelanggan). Daftarkan explicit di sini.
+     */
+    protected array $policies = [
+        Order::class => OrderPolicy::class,
+    ];
+
     public function register(): void
     {
         //
@@ -17,8 +29,16 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        $this->registerPolicies();
         $this->registerPublicLayoutComposer();
         $this->registerAuthRouteDirective();
+    }
+
+    protected function registerPolicies(): void
+    {
+        foreach ($this->policies as $model => $policy) {
+            Gate::policy($model, $policy);
+        }
     }
 
     /**
