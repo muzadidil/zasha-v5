@@ -106,9 +106,10 @@
       </div>
     </div>
   @else
-    {{-- Belum login --}}
-    <a href="{{ route('login') }}" class="hidden sm:inline-block text-sm font-semibold text-slate-700 hover:text-navy-700 transition">Masuk</a>
-    <a href="{{ route('register') }}" class="text-sm font-semibold bg-navy-700 text-white px-4 py-2 rounded-full hover:bg-navy-800 transition shadow-md shadow-navy-700/20">Daftar</a>
+    {{-- Belum login. @authRoute auto-prefix `mitra.` saat host = mitra_domain
+         supaya tombol Masuk/Daftar mengarah ke domain yang sedang dibuka. --}}
+    <a href="@authRoute('login')" class="hidden sm:inline-block text-sm font-semibold text-slate-700 hover:text-navy-700 transition">Masuk</a>
+    <a href="@authRoute('register')" class="text-sm font-semibold bg-navy-700 text-white px-4 py-2 rounded-full hover:bg-navy-800 transition shadow-md shadow-navy-700/20">Daftar</a>
   @endauth
 </div>
     </div>
