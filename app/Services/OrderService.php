@@ -327,12 +327,31 @@ class OrderService
             throw OrderException::invalidTransition('pending (belum timeout)', 'expired');
         }
 
-        $order->forceFill(['status' => 'expired'])->save();
+        $order->forceFill(['status' => 'expired', 'expired_at' => now()])->save();
 
         $fresh = $order->refresh();
         $this->broadcastStatus($fresh);
 
         return $fresh;
+    }
+
+    /**
+     * Lazy expire — panggil di polling endpoint. Return true kalau order baru saja di-expire.
+     * Silent fail jika order bukan pending atau belum timeout.
+     */
+    public function expireIfTimeout(Order $order): bool
+    {
+        if (! $order->isPending() || ! $order->isExpiredByTime()) {
+            return false;
+        }
+
+        try {
+            $this->expireOrder($order);
+        } catch (\Throwable) {
+            return false;
+        }
+
+        return true;
     }
 
     /* =========================================================================

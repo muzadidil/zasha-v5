@@ -17,3 +17,13 @@ Schedule::command('bonus:expire')
     ->dailyAt('02:00')
     ->withoutOverlapping()
     ->runInBackground();
+
+/**
+ * Expire order pending yang timeout_at sudah lewat tiap menit.
+ * Safety net untuk order yang tidak di-poll (pelanggan tutup tab).
+ * Lazy expire di statusJson() sudah handle kasus real-time.
+ */
+Schedule::command('order:expire')
+    ->everyMinute()
+    ->withoutOverlapping()
+    ->runInBackground();

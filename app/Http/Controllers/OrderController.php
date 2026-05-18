@@ -163,6 +163,10 @@ class OrderController extends Controller
 
         abort_unless($pelanggan->can('view', $order), 403);
 
+        // Lazy expire: kalau timeout sudah lewat dan masih pending, expire sekarang
+        $this->orderService->expireIfTimeout($order);
+        $order->refresh();
+
         $zasha = $order->zasha;
 
         return response()->json([
