@@ -7,14 +7,25 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 /**
- * Validasi posting order oleh pelanggan.
+ * Validasi posting order oleh pelanggan (form rebuild prototype React).
  *
  * Tidak memvalidasi field internal (status, zasha_id, komisi, dll) —
  * mereka di-set oleh OrderService, bukan input user.
+ *
+ * Field yang tidak lagi di-validate dari form (di-set di service):
+ *  - metode_bayar / metode_bayar_detail  → default `cash`
+ *  - is_fisik / is_luar_kota             → default true / false
+ *  - lokasi_lat / lokasi_lng             → tidak diminta di form baru
  */
 class StoreOrderRequest extends FormRequest
 {
-    /** Metode bayar yang didukung (sumber kebenaran). */
+    /**
+     * Metode bayar yang didukung (sumber kebenaran).
+     *
+     * Form posting baru tidak meminta metode_bayar — service set default `cash`.
+     * Const ini tetap di-export karena UpdateOrderRequest & Filament admin
+     * masih pakai untuk dropdown edit order.
+     */
     public const METODE_BAYAR = [
         'cash',
         'transfer_bca',
@@ -29,10 +40,14 @@ class StoreOrderRequest extends FormRequest
     ];
 
     /** Batas timeout per tipe urgensi (detik dari sekarang). */
-    public const TIMEOUT_SINGKAT_MIN = 30;           // 30 detik
-    public const TIMEOUT_SINGKAT_MAX = 3600;         // 1 jam
-    public const TIMEOUT_PANJANG_MIN = 3600;         // 1 jam
+    public const TIMEOUT_SINGKAT_MIN = 30;             // 30 detik
+    public const TIMEOUT_SINGKAT_MAX = 3600;           // 1 jam
+    public const TIMEOUT_PANJANG_MIN = 3600;           // 1 jam
     public const TIMEOUT_PANJANG_MAX = 30 * 24 * 3600; // 30 hari
+
+    /** Batas budget (sesuai magic slider 10rb – 1jt). */
+    public const BUDGET_MIN = 10_000;
+    public const BUDGET_MAX = 1_000_000;
 
     public function authorize(): bool
     {
@@ -42,18 +57,17 @@ class StoreOrderRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'kategori_id'   => ['required', 'integer', 'exists:kategoris,id'],
-            'deskripsi'     => ['required', 'string', 'min:10', 'max:1000'],
-            'budget'        => ['required', 'numeric', 'min:1000', 'max:50000000'],
+            'kategori_id'  => ['required', 'integer', 'exists:kategoris,id'],
+            'title'        => ['required', 'string', 'min:4', 'max:100'],
+            'deskripsi'    => ['required', 'string', 'min:5', 'max:1000'],
+            'alamat'       => ['required', 'string', 'min:5', 'max:500'],
+            'budget'       => ['required', 'numeric', 'min:'.self::BUDGET_MIN, 'max:'.self::BUDGET_MAX],
 
-            'alamat'        => ['required', 'string', 'min:10', 'max:500'],
-            'lokasi_lat'    => ['nullable', 'numeric', 'between:-90,90'],
-            'lokasi_lng'    => ['nullable', 'numeric', 'between:-180,180'],
+            // Rincian dikirim sebagai JSON string dari form. Validasi format
+            // JSON-nya di service (decode), di sini cukup string nullable.
+            'rincian'      => ['nullable', 'string'],
 
-            'metode_bayar'  => ['required', Rule::in(self::METODE_BAYAR)],
-            'metode_bayar_detail' => ['nullable', 'array'],
-
-            'timeout_type'  => ['required', Rule::in(['singkat', 'panjang'])],
+            'timeout_type' => ['required', Rule::in(['singkat', 'panjang'])],
 
             // Cross-validation: timeout_at harus sesuai dengan timeout_type.
             // Singkat: 30 detik – 1 jam | Panjang: 1 jam – 30 hari
@@ -66,36 +80,30 @@ class StoreOrderRequest extends FormRequest
                     $type    = $this->input('timeout_type');
 
                     if ($type === 'singkat') {
-                        if ($seconds < self::TIMEOUT_SINGKAT_MIN) {
-                            return $fail('Urgensi singkat: minimal 30 detik dari sekarang.');
-                        }
-                        if ($seconds > self::TIMEOUT_SINGKAT_MAX) {
-                            return $fail('Urgensi singkat: maksimal 1 jam dari sekarang.');
+                        if ($seconds < self::TIMEOUT_SINGKAT_MIN || $seconds > self::TIMEOUT_SINGKAT_MAX) {
+                            return $fail('Urgensi singkat: 30 detik – 1 jam.');
                         }
                     }
 
                     if ($type === 'panjang') {
-                        if ($seconds < self::TIMEOUT_PANJANG_MIN) {
-                            return $fail('Urgensi panjang: minimal 1 jam dari sekarang.');
-                        }
-                        if ($seconds > self::TIMEOUT_PANJANG_MAX) {
-                            return $fail('Urgensi panjang: maksimal 30 hari dari sekarang.');
+                        if ($seconds < self::TIMEOUT_PANJANG_MIN || $seconds > self::TIMEOUT_PANJANG_MAX) {
+                            return $fail('Urgensi panjang: 1 jam – 30 hari.');
                         }
                     }
                 },
             ],
-
-            // Optional hint dari client form
-            'is_fisik'      => ['nullable', 'boolean'],
-            'is_luar_kota'  => ['nullable', 'boolean'],
         ];
     }
 
     public function messages(): array
     {
         return [
-            'deskripsi.min'    => 'Deskripsi terlalu pendek (minimal 10 karakter).',
-            'budget.min'       => 'Budget minimal Rp 1.000.',
+            'title.min'        => 'Judul terlalu pendek (minimal 4 karakter).',
+            'title.max'        => 'Judul terlalu panjang (maksimal 100 karakter).',
+            'deskripsi.min'    => 'Deskripsi terlalu pendek (minimal 5 karakter).',
+            'alamat.min'       => 'Alamat terlalu pendek (minimal 5 karakter).',
+            'budget.min'       => 'Budget minimal Rp 10.000.',
+            'budget.max'       => 'Budget maksimal Rp 1.000.000.',
             'timeout_at.after' => 'Waktu timeout harus di masa depan.',
         ];
     }

@@ -43,9 +43,10 @@ class OrderService
     public function createOrder(array $data, Pelanggan $pelanggan): Order
     {
         $deskripsi = (string) ($data['deskripsi'] ?? '');
+        $title     = (string) ($data['title'] ?? '');
 
-        // 1. Cek blacklist keyword (lapis 1 moderasi)
-        if ($hit = $this->detectBlacklistKeyword($deskripsi)) {
+        // 1. Cek blacklist keyword di title + deskripsi (lapis 1 moderasi)
+        if ($hit = $this->detectBlacklistKeyword($title.' '.$deskripsi)) {
             throw OrderException::moderationBlocked($hit);
         }
 
@@ -57,47 +58,107 @@ class OrderService
         //    - Tidak ada keduanya          → throw exception
         [$kategoriId, $kategoriNama, $masterSensitif] = $this->resolveKategori($data);
 
-        // 3. Auto-detect attribut order
+        // 3. Decode rincian JSON string → array (form kirim sebagai string)
+        $rincian = $this->normalizeRincian($data['rincian'] ?? null);
+
+        // 4. Form baru tidak meminta is_fisik / is_luar_kota / metode_bayar —
+        //    set default sesuai use-case dominan: order fisik dalam kota, cash.
         $isFisik    = (bool) ($data['is_fisik'] ?? true);
+        $isLuarKota = (bool) ($data['is_luar_kota'] ?? false);
         $isMalam    = $this->detectMalam($data['timeout_at'] ?? null);
         // is_sensitif: prioritaskan flag master, lalu fallback ke keyword scan
-        $isSensitif = $masterSensitif || $this->detectKategoriSensitif($kategoriNama, $deskripsi);
+        $isSensitif = $masterSensitif || $this->detectKategoriSensitif($kategoriNama, $title.' '.$deskripsi);
 
-        // 4. Hitung tier_required (lihat MASTER SPEC § 6)
+        // 5. Hitung tier_required (lihat MASTER SPEC § 6)
         $tier = $this->resolveTierRequired(
             budget: (float) $data['budget'],
             isFisik: $isFisik,
             isMalam: $isMalam,
-            isLuarKota: (bool) ($data['is_luar_kota'] ?? false),
+            isLuarKota: $isLuarKota,
             isSensitif: $isSensitif,
         );
 
-        // 5. Tentukan moderation_status awal — sensitif masuk review
+        // 6. Tentukan moderation_status awal — sensitif masuk review
         $moderationStatus = $isSensitif ? 'review' : 'clean';
 
-        return DB::transaction(function () use ($data, $pelanggan, $kategoriId, $kategoriNama, $isFisik, $isMalam, $isSensitif, $tier, $moderationStatus) {
-            return Order::create([
+        return DB::transaction(function () use ($data, $pelanggan, $kategoriId, $kategoriNama, $title, $rincian, $isFisik, $isLuarKota, $isMalam, $isSensitif, $tier, $moderationStatus) {
+            $order = Order::create([
                 'pelanggan_id'         => $pelanggan->id,
                 'kategori_id'          => $kategoriId,
                 'kategori'             => $kategoriNama,
+                'title'                => $title !== '' ? $title : null,
                 'deskripsi'            => $data['deskripsi'],
+                'rincian'              => $rincian,
                 'budget'               => $data['budget'],
                 'lokasi_lat'           => $data['lokasi_lat'] ?? null,
                 'lokasi_lng'           => $data['lokasi_lng'] ?? null,
                 'alamat'               => $data['alamat'],
-                'metode_bayar'         => $data['metode_bayar'],
+                'metode_bayar'         => $data['metode_bayar'] ?? 'cash',
                 'metode_bayar_detail'  => $data['metode_bayar_detail'] ?? null,
                 'timeout_type'         => $data['timeout_type'] ?? 'singkat',
                 'timeout_at'           => $data['timeout_at'],
                 'tier_required'        => (string) $tier,
                 'is_fisik'             => $isFisik,
                 'is_malam'             => $isMalam,
-                'is_luar_kota'         => (bool) ($data['is_luar_kota'] ?? false),
+                'is_luar_kota'         => $isLuarKota,
                 'is_kategori_sensitif' => $isSensitif,
                 'moderation_status'    => $moderationStatus,
                 'status'               => 'pending',
             ]);
+
+            // Simpan alamat sebagai default pelanggan untuk pre-fill order berikutnya.
+            // Update silent — tidak fail seluruh transaksi kalau update ini gagal.
+            $pelanggan->forceFill(['alamat_default' => $data['alamat']])->save();
+
+            return $order;
         });
+    }
+
+    /**
+     * Normalize input rincian.
+     *
+     * Form kirim sebagai JSON string (hasil JSON.stringify dari Alpine state).
+     * Bisa juga sudah berupa array (mis. dari API client). Return null kalau
+     * input kosong / tidak valid — kolom DB nullable.
+     *
+     * @param  mixed  $raw  string JSON | array | null
+     * @return ?array<int, array{keterangan: string, nominal: float}>
+     */
+    protected function normalizeRincian(mixed $raw): ?array
+    {
+        if ($raw === null || $raw === '' || $raw === '[]') {
+            return null;
+        }
+
+        // Sudah array (dari API client / test)
+        if (is_array($raw)) {
+            $items = $raw;
+        } else {
+            $decoded = json_decode((string) $raw, true);
+            if (! is_array($decoded)) {
+                return null;
+            }
+            $items = $decoded;
+        }
+
+        // Sanitize tiap row — buang yang keterangan kosong / nominal non-numeric.
+        $clean = [];
+        foreach ($items as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            $ket = trim((string) ($row['keterangan'] ?? ''));
+            $nom = $row['nominal'] ?? null;
+            if ($ket === '' || ! is_numeric($nom)) {
+                continue;
+            }
+            $clean[] = [
+                'keterangan' => $ket,
+                'nominal'    => (float) $nom,
+            ];
+        }
+
+        return $clean === [] ? null : $clean;
     }
 
     /**

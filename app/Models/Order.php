@@ -27,7 +27,9 @@ use Spatie\Activitylog\Traits\LogsActivity;
  * @property string   $uuid
  * @property int      $pelanggan_id
  * @property string   $kategori
+ * @property ?string  $title
  * @property string   $deskripsi
+ * @property ?array   $rincian
  * @property float    $budget
  * @property float    $komisi
  * @property ?float   $lokasi_lat
@@ -78,7 +80,9 @@ class Order extends Model
         'pelanggan_id',
         'kategori_id',
         'kategori',
+        'title',
         'deskripsi',
+        'rincian',
         'budget',
         'komisi',
         'lokasi_lat',
@@ -111,6 +115,7 @@ class Order extends Model
             'budget'              => 'decimal:2',
             'komisi'              => 'decimal:2',
             'metode_bayar_detail' => 'array',
+            'rincian'             => 'array',
             'timeout_at'          => 'datetime',
             'tag_expired_at'      => 'datetime',
             'matched_at'          => 'datetime',
