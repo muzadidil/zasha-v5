@@ -72,8 +72,8 @@
       {{-- Header --}}
       <div class="p-6 sm:p-8 border-b border-slate-100">
         <div class="flex items-start gap-4 mb-4">
-          <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-50 to-emerald-100 flex items-center justify-center text-3xl flex-shrink-0">
-            {{ $order->kategoriRef->icon ?? '📦' }}
+          <div class="w-14 h-14 rounded-2xl bg-emerald-50 flex items-center justify-center flex-shrink-0">
+            <x-cat-icon :icon="$order->kategoriRef->icon ?? null" class="w-8 h-8 text-emerald-700"/>
           </div>
           <div class="flex-1 min-w-0">
             <p class="text-xs font-bold text-emerald-700 uppercase tracking-wide">{{ $order->kategori }}</p>

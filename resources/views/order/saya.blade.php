@@ -127,8 +127,8 @@
 
               {{-- Icon kategori --}}
               <div class="flex-shrink-0">
-                <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-navy-50 to-gold-50 flex items-center justify-center text-2xl">
-                  {{ $order->kategoriRef->icon ?? '📦' }}
+                <div class="w-12 h-12 rounded-xl bg-navy-50 flex items-center justify-center flex-shrink-0">
+                  <x-cat-icon :icon="$order->kategoriRef->icon ?? null" class="w-6 h-6 text-navy-700"/>
                 </div>
               </div>
 

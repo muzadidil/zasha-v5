@@ -58,8 +58,8 @@
             <a href="{{ route('order.show', ['uuid' => $order->uuid]) }}"
                class="block bg-white rounded-2xl shadow-sm border border-slate-100 hover:border-navy-200 hover:shadow-md transition p-4">
               <div class="flex items-start gap-3">
-                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-navy-50 to-gold-50 flex items-center justify-center text-xl flex-shrink-0">
-                  {{ $order->kategoriRef->icon ?? '📦' }}
+                <div class="w-12 h-12 rounded-xl bg-navy-50 flex items-center justify-center flex-shrink-0">
+                  <x-cat-icon :icon="$order->kategoriRef->icon ?? null" class="w-6 h-6 text-navy-700"/>
                 </div>
                 <div class="flex-1 min-w-0">
                   <div class="flex items-center gap-2 mb-1 flex-wrap">
@@ -105,7 +105,7 @@
           @foreach ($kategoris as $k)
             <a href="{{ route('order.create', ['kategori_id' => $k->id]) }}"
                class="flex flex-col items-center justify-center gap-1 p-3 rounded-2xl border border-slate-100 hover:border-navy-200 hover:bg-navy-50 transition text-center">
-              <span class="text-2xl">{{ $k->icon ?? '📦' }}</span>
+              <x-cat-icon :icon="$k->icon ?? null" class="w-7 h-7 text-navy-700"/>
               <span class="text-[11px] font-semibold text-navy-800 leading-tight line-clamp-2">{{ $k->nama }}</span>
             </a>
           @endforeach

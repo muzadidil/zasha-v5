@@ -164,8 +164,9 @@
         <div class="space-y-3 text-sm">
           <div>
             <p class="text-xs text-slate-500 mb-0.5">Kategori</p>
-            <p class="font-semibold text-navy-800">
-              {{ $order->kategoriRef->icon ?? '📦' }} {{ $order->kategori }}
+            <p class="font-semibold text-navy-800 flex items-center gap-1.5">
+              <x-cat-icon :icon="$order->kategoriRef->icon ?? null" class="w-4 h-4 text-navy-700 flex-shrink-0"/>
+              {{ $order->kategori }}
             </p>
           </div>
           <div>
