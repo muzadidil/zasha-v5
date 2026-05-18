@@ -77,7 +77,7 @@
 
       {{-- Radar + countdown (status pending = mencari zasha) --}}
       @if ($order->status === 'pending')
-        <div x-data="orderRadar({{ $order->timeout_at->timestamp }})"
+        <div x-data="orderRadar('{{ $order->uuid }}', {{ $order->timeout_at->timestamp }}, '{{ $order->status }}')"
              class="rounded-3xl p-8 text-center text-white overflow-hidden relative"
              style="background:linear-gradient(135deg,#1f2f65 0%,#0f1729 100%);">
 
@@ -293,8 +293,8 @@
         if (payload.zasha) {
           this.zasha = payload.zasha;
         }
-        // Reload page kalau transition ke selesai/cancelled supaya UI lengkap muncul (rating form, dll)
-        if (prev !== this.status && (this.status === 'selesai' || this.status === 'cancelled')) {
+        // Reload page kalau transition ke selesai/cancelled/expired supaya UI lengkap muncul (rating form, dll)
+        if (prev !== this.status && (this.status === 'selesai' || this.status === 'cancelled' || this.status === 'expired')) {
           clearInterval(this.pollInterval);
           window.location.reload();
         }
@@ -334,22 +334,42 @@
 </script>
 
 <script>
-  function orderRadar(timeoutTimestamp) {
+  function orderRadar(orderUuid, timeoutTimestamp, currentStatus) {
     return {
       secondsLeft: 0,
-      interval: null,
+      status: currentStatus,
+      zashaName: null,
+      timerInterval: null,
+      pollInterval: null,
 
       init() {
         this.tick();
-        this.interval = setInterval(() => this.tick(), 1000);
+        this.timerInterval = setInterval(() => this.tick(), 1000);
+        this.pollInterval  = setInterval(() => this.poll(), 10000);
       },
 
       tick() {
         const now = Math.floor(Date.now() / 1000);
         this.secondsLeft = Math.max(0, timeoutTimestamp - now);
-        if (this.secondsLeft === 0) {
-          clearInterval(this.interval);
-          setTimeout(() => location.reload(), 1500);
+        // Timer berhenti di 00:00 — poll() yang handle reload saat status berubah
+      },
+
+      async poll() {
+        try {
+          const res = await fetch(`/order/${orderUuid}/status`, {
+            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+          });
+          if (!res.ok) return;
+          const data = await res.json();
+          if (data.status !== this.status) {
+            this.status = data.status;
+            this.zashaName = data.zasha?.nama ?? null;
+            clearInterval(this.pollInterval);
+            clearInterval(this.timerInterval);
+            setTimeout(() => location.reload(), 800);
+          }
+        } catch (e) {
+          // silent fail, retry next interval
         }
       },
 
