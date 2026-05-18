@@ -63,7 +63,7 @@ class LoginController extends Controller
         $pelanggan->update(['last_login_at' => now()]);
         $request->session()->regenerate();
 
-        return redirect()->intended(route('landing'))
+        return redirect()->intended(route('dashboard'))
             ->with('success', "Selamat datang kembali, {$pelanggan->nama}! 👋");
     }
 

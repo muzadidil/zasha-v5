@@ -6,8 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\Kategori;
 use App\Models\Order;
 use App\Models\Rating;
+use App\Models\Zasha;
 use App\Services\OrderService;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * Dashboard pelanggan — landing page setelah login.
@@ -16,6 +18,8 @@ use Illuminate\Support\Facades\Auth;
  *  - Order aktif (status pending atau diambil)
  *  - Grid kategori cepat untuk posting order
  *  - Banner peringatan kalau ada order selesai yang belum di-rating
+ *  - Alamat default pelanggan (kalau ada) di hero
+ *  - Stats publik (Zasha aktif, jumlah kategori, rating rata-rata) — cached 10 menit
  */
 class DashboardController extends Controller
 {
@@ -38,7 +42,6 @@ class DashboardController extends Controller
         $kategoris = Kategori::query()
             ->where('is_active', true)
             ->orderBy('urutan')
-            ->limit(8)
             ->get();
 
         $canPostNewOrder = $this->orderService->canPostNewOrder($pelanggan);
@@ -53,12 +56,22 @@ class DashboardController extends Controller
             ->with('zasha:id,nama')
             ->first();
 
+        $alamatDefault = $pelanggan->alamatDefault;
+
+        $stats = Cache::remember('dashboard.stats', 600, fn () => [
+            'zasha_aktif' => Zasha::where('status', 'active')->count(),
+            'kategori'    => Kategori::where('is_active', true)->count(),
+            'rating_avg'  => round((float) (Rating::avg('bintang') ?? 4.9), 1),
+        ]);
+
         return view('pelanggan.dashboard', compact(
             'pelanggan',
             'activeOrders',
             'kategoris',
             'canPostNewOrder',
             'orderSelesaiBelumDirating',
+            'alamatDefault',
+            'stats',
         ));
     }
 }
