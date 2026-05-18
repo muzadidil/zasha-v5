@@ -45,4 +45,10 @@ return [
         'mode'        => env('TOKOPAY_MODE', 'sandbox'),  // sandbox | production
     ],
 
+    'google_maps' => [
+        'key'      => env('GOOGLE_MAPS_API_KEY'),
+        'region'   => env('GOOGLE_MAPS_REGION', 'ID'),
+        'language' => env('GOOGLE_MAPS_LANGUAGE', 'id'),
+    ],
+
 ];

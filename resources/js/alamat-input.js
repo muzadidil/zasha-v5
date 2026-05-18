@@ -1,0 +1,203 @@
+/**
+ * Alpine component handler untuk <x-alamat-input>.
+ *
+ * Tanggung jawab:
+ *  - Autocomplete via /api/places/autocomplete (debounced)
+ *  - Detail place via /api/places/details (isi lat/lng saat user pilih saran)
+ *  - Modal map: load Maps JavaScript API on-demand, klik/drag marker untuk pin,
+ *    reverse geocode lewat /api/places/reverse untuk dapat formatted address.
+ *
+ * Session token (UUID v4) di-share antara autocomplete → details supaya Google
+ * bundle jadi 1 billing session. Reset ke UUID baru setelah user pilih saran.
+ *
+ * API key Maps JavaScript di-load dari `window.GOOGLE_MAPS_KEY` (di-set di
+ * layouts.pelanggan). Keynya di-restrict by HTTP referrer di Cloud Console.
+ *
+ * Catatan: file ini adalah SUMBER kebenaran. Diembed di blade component
+ * <x-alamat-input> via @push('scripts') karena project belum pakai Vite
+ * untuk asset bundling.
+ */
+window.alamatInput = function (config) {
+    return {
+        address: config.initialAddress || '',
+        lat: config.initialLat || '',
+        lng: config.initialLng || '',
+        predictions: [],
+        showPredictions: false,
+        loading: false,
+
+        // Map modal state
+        mapOpen: false,
+        map: null,
+        marker: null,
+        pickedLat: null,
+        pickedLng: null,
+        pickedAddress: '',
+
+        sessionToken: null,
+
+        init() {
+            this.sessionToken = this.generateSessionToken();
+        },
+
+        async fetchPredictions() {
+            if (this.address.length < 3) {
+                this.predictions = [];
+                this.showPredictions = false;
+                return;
+            }
+            this.loading = true;
+            try {
+                const url = `/api/places/autocomplete?q=${encodeURIComponent(this.address)}&session=${this.sessionToken}`;
+                const r = await fetch(url, { headers: { Accept: 'application/json' } });
+                if (!r.ok) throw new Error(`HTTP ${r.status}`);
+                const j = await r.json();
+                this.predictions = j.predictions || [];
+                this.showPredictions = this.predictions.length > 0;
+            } catch (e) {
+                console.error('Places autocomplete error', e);
+                this.predictions = [];
+                this.showPredictions = false;
+            } finally {
+                this.loading = false;
+            }
+        },
+
+        async selectPrediction(pred) {
+            this.showPredictions = false;
+            this.address = pred.description;
+            this.loading = true;
+            try {
+                const url = `/api/places/details?place_id=${encodeURIComponent(pred.place_id)}&session=${this.sessionToken}`;
+                const r = await fetch(url, { headers: { Accept: 'application/json' } });
+                if (!r.ok) throw new Error(`HTTP ${r.status}`);
+                const j = await r.json();
+                const loc = j.result?.geometry?.location;
+                if (loc) {
+                    this.lat = loc.lat;
+                    this.lng = loc.lng;
+                }
+                // Reset session token — sesi berikut harus pakai UUID baru
+                this.sessionToken = this.generateSessionToken();
+            } catch (e) {
+                console.error('Places details error', e);
+            } finally {
+                this.loading = false;
+            }
+        },
+
+        async openMap() {
+            this.mapOpen = true;
+            await this.loadMapsScript();
+            // Tunggu Alpine selesai render modal sebelum init map
+            this.$nextTick(() => this.initMap());
+        },
+
+        closeMap() {
+            this.mapOpen = false;
+        },
+
+        loadMapsScript() {
+            return new Promise((resolve, reject) => {
+                if (window.google?.maps) return resolve();
+                const key = window.GOOGLE_MAPS_KEY;
+                if (!key) {
+                    console.error('GOOGLE_MAPS_KEY not set on window');
+                    return reject(new Error('Maps key missing'));
+                }
+                // Reuse script tag kalau sudah ada (mencegah double-load di SPA-like nav)
+                const existing = document.querySelector('script[data-google-maps]');
+                if (existing) {
+                    existing.addEventListener('load', resolve);
+                    return;
+                }
+                const script = document.createElement('script');
+                script.src = `https://maps.googleapis.com/maps/api/js?key=${key}&libraries=places&language=id&region=ID`;
+                script.async = true;
+                script.defer = true;
+                script.dataset.googleMaps = '1';
+                script.onload = resolve;
+                script.onerror = reject;
+                document.head.appendChild(script);
+            });
+        },
+
+        initMap() {
+            const container = this.$el.querySelector('[data-map-container]');
+            if (!container) return;
+
+            const hasInitial = this.lat && this.lng;
+            const initialPos = hasInitial
+                ? { lat: parseFloat(this.lat), lng: parseFloat(this.lng) }
+                : { lat: -8.1844, lng: 113.6681 }; // Jember default
+
+            this.map = new google.maps.Map(container, {
+                center: initialPos,
+                zoom: 15,
+                mapTypeControl: false,
+                streetViewControl: false,
+                fullscreenControl: false,
+                gestureHandling: 'greedy',
+            });
+
+            this.marker = new google.maps.Marker({
+                position: initialPos,
+                map: this.map,
+                draggable: true,
+            });
+
+            if (hasInitial) {
+                this.pickedLat = parseFloat(this.lat);
+                this.pickedLng = parseFloat(this.lng);
+                this.reverseGeocode(this.pickedLat, this.pickedLng);
+            }
+
+            this.map.addListener('click', (e) => {
+                this.marker.setPosition(e.latLng);
+                this.pickedLat = e.latLng.lat();
+                this.pickedLng = e.latLng.lng();
+                this.reverseGeocode(this.pickedLat, this.pickedLng);
+            });
+
+            this.marker.addListener('dragend', () => {
+                const pos = this.marker.getPosition();
+                this.pickedLat = pos.lat();
+                this.pickedLng = pos.lng();
+                this.reverseGeocode(this.pickedLat, this.pickedLng);
+            });
+        },
+
+        async reverseGeocode(lat, lng) {
+            try {
+                const r = await fetch(`/api/places/reverse?lat=${lat}&lng=${lng}`, {
+                    headers: { Accept: 'application/json' },
+                });
+                if (!r.ok) throw new Error(`HTTP ${r.status}`);
+                const j = await r.json();
+                this.pickedAddress = j.address || '';
+            } catch (e) {
+                console.error('Reverse geocode error', e);
+            }
+        },
+
+        confirmMapPick() {
+            if (this.pickedLat == null || this.pickedLng == null) return;
+            this.lat = this.pickedLat;
+            this.lng = this.pickedLng;
+            this.address = this.pickedAddress || `${this.pickedLat}, ${this.pickedLng}`;
+            this.mapOpen = false;
+        },
+
+        generateSessionToken() {
+            if (window.crypto?.randomUUID) {
+                return window.crypto.randomUUID();
+            }
+            // Fallback untuk older browser
+            return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+                const r = (Math.random() * 16) | 0;
+                const v = c === 'x' ? r : (r & 0x3) | 0x8;
+                return v.toString(16);
+            });
+        },
+    };
+};

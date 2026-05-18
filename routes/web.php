@@ -17,6 +17,7 @@ use App\Http\Controllers\Pelanggan\AkunController as PelangganAkunController;
 use App\Http\Controllers\Pelanggan\AlamatController as PelangganAlamatController;
 use App\Http\Controllers\Pelanggan\DashboardController as PelangganDashboardController;
 use App\Http\Controllers\Pelanggan\NotifikasiController as PelangganNotifikasiController;
+use App\Http\Controllers\Pelanggan\PlacesController as PelangganPlacesController;
 use App\Http\Controllers\TokopayWebhookController;
 use Illuminate\Routing\RouteRegistrar;
 use Illuminate\Support\Facades\Route;
@@ -113,6 +114,13 @@ $pelangganGroup = function () use ($useMultiDomain, $mitraDomain): void {
             Route::put('/{id}',      [PelangganAlamatController::class, 'update'])->name('update')->whereNumber('id');
             Route::delete('/{id}',   [PelangganAlamatController::class, 'destroy'])->name('destroy')->whereNumber('id');
             Route::post('/{id}/default', [PelangganAlamatController::class, 'setDefault'])->name('default')->whereNumber('id');
+        });
+
+        // Proxy Google Places + Geocoding (cached + rate-limited per user)
+        Route::middleware('throttle:60,1')->prefix('api/places')->name('places.')->group(function () {
+            Route::get('/autocomplete', [PelangganPlacesController::class, 'autocomplete'])->name('autocomplete');
+            Route::get('/details',      [PelangganPlacesController::class, 'details'])->name('details');
+            Route::get('/reverse',      [PelangganPlacesController::class, 'reverse'])->name('reverse');
         });
     });
 
