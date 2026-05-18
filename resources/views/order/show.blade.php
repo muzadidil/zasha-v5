@@ -78,35 +78,79 @@
       {{-- Radar + countdown (status pending = mencari zasha) --}}
       @if ($order->status === 'pending')
         <div x-data="orderRadar({{ $order->timeout_at->timestamp }})"
-             class="bg-gradient-to-br from-navy-800 to-navy-950 rounded-2xl p-8 text-center text-white relative overflow-hidden">
+             class="rounded-3xl p-8 text-center text-white overflow-hidden relative"
+             style="background:linear-gradient(135deg,#1f2f65 0%,#0f1729 100%);">
 
-          {{-- 3 pulse rings --}}
-          <div class="relative w-48 h-48 mx-auto mb-6">
-            <div class="absolute inset-0 rounded-full border-2 border-gold-500/30 animate-radar-pulse"></div>
-            <div class="absolute inset-0 rounded-full border-2 border-gold-500/40 animate-radar-pulse" style="animation-delay:1s"></div>
-            <div class="absolute inset-0 rounded-full border-2 border-gold-500/50 animate-radar-pulse" style="animation-delay:2s"></div>
+          <p class="text-[11px] font-medium tracking-[3px] uppercase mb-6" style="color:#d4af37;">
+            Mencari Zasha...
+          </p>
 
-            {{-- Sweep line --}}
-            <div class="absolute inset-0 animate-radar-sweep">
-              <div class="absolute top-1/2 left-1/2 w-1/2 h-px origin-left"
-                   style="background:linear-gradient(90deg,rgba(201,162,39,.8),transparent)"></div>
+          {{-- ═══ RADAR CANVAS 260×260 ═══ --}}
+          <div class="relative w-[260px] h-[260px] mx-auto mb-6">
+
+            {{-- Background glow --}}
+            <div class="absolute inset-0 rounded-full"
+                 style="background:radial-gradient(circle,rgba(212,175,55,.08) 0%,transparent 70%);"></div>
+
+            {{-- 4 grid rings --}}
+            <div class="absolute inset-0 rounded-full"    style="border:1px solid rgba(212,175,55,.15);"></div>
+            <div class="absolute rounded-full"            style="inset:32px; border:1px solid rgba(212,175,55,.12);"></div>
+            <div class="absolute rounded-full"            style="inset:64px; border:1px solid rgba(212,175,55,.10);"></div>
+            <div class="absolute rounded-full"            style="inset:96px; border:1px solid rgba(212,175,55,.08);"></div>
+
+            {{-- Cross axis --}}
+            <div class="absolute top-0 bottom-0 left-1/2 w-px -translate-x-1/2"
+                 style="background:rgba(212,175,55,.08);"></div>
+            <div class="absolute left-0 right-0 top-1/2 h-px -translate-y-1/2"
+                 style="background:rgba(212,175,55,.08);"></div>
+
+            {{-- 3 pulse rings --}}
+            <div class="absolute inset-0 rounded-full radar-pulse" style="border:2px solid #d4af37;"></div>
+            <div class="absolute inset-0 rounded-full radar-pulse" style="border:2px solid #d4af37; animation-delay:1s;"></div>
+            <div class="absolute inset-0 rounded-full radar-pulse" style="border:2px solid #d4af37; animation-delay:2s;"></div>
+
+            {{-- Sweep cone --}}
+            <div class="absolute inset-0 rounded-full radar-sweep">
+              <div class="absolute top-0 left-1/2 bottom-1/2 w-[130px]"
+                   style="transform-origin:bottom left;
+                          background:conic-gradient(from 0deg,transparent 0deg,rgba(212,175,55,.5) 60deg,rgba(212,175,55,.85) 90deg);
+                          clip-path:polygon(0 100%,100% 100%,100% 0);"></div>
             </div>
 
-            {{-- Center dot --}}
-            <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-gold-500 shadow-[0_0_20px_rgba(201,162,39,.8)]"></div>
+            {{-- 4 scanned dots --}}
+            <div class="absolute radar-dot" style="top:22%;left:68%;width:8px;height:8px;border-radius:50%;background:#d4af37;box-shadow:0 0 12px #d4af37;animation-delay:1.5s;"></div>
+            <div class="absolute radar-dot" style="top:65%;left:35%;width:6px;height:6px;border-radius:50%;background:#d4af37;box-shadow:0 0 10px #d4af37;animation-delay:3.2s;"></div>
+            <div class="absolute radar-dot" style="top:45%;left:78%;width:7px;height:7px;border-radius:50%;background:#d4af37;box-shadow:0 0 10px #d4af37;animation-delay:5s;"></div>
+            <div class="absolute radar-dot" style="top:78%;left:60%;width:6px;height:6px;border-radius:50%;background:#d4af37;box-shadow:0 0 10px #d4af37;animation-delay:6.5s;"></div>
+
+            {{-- Center dot + ping ring --}}
+            <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-3.5 h-3.5 rounded-full z-10"
+                 style="background:#d4af37;box-shadow:0 0 20px rgba(212,175,55,.8),0 0 40px rgba(212,175,55,.4);"></div>
+            <div class="absolute top-1/2 left-1/2 w-3.5 h-3.5 rounded-full radar-center-pulse"
+                 style="border:2px solid #d4af37;"></div>
           </div>
 
-          <p class="text-sm text-gold-300 font-semibold tracking-widest uppercase mb-2">Mencari Zasha...</p>
-          <div class="text-5xl font-extrabold text-gold-400 tracking-tight mb-2" x-text="formattedTime"></div>
-          <p class="text-xs text-white/60">Batas waktu pencarian</p>
+          {{-- Timer --}}
+          <div class="font-extrabold tracking-tight leading-none mb-1.5 tabular-nums"
+               style="font-size:56px;color:#d4af37;"
+               x-text="formattedTime"></div>
+          <p class="text-xs mb-0" style="color:rgba(255,255,255,.55);">Batas waktu pencarian</p>
 
+          {{-- Online status pill --}}
+          <div class="inline-flex items-center gap-1.5 mt-5 px-4 py-2 rounded-full" style="background:rgba(255,255,255,.05);">
+            <div class="w-1.5 h-1.5 rounded-full bg-green-400 status-dot-pulse"></div>
+            <span class="text-[11px] font-medium" style="color:rgba(255,255,255,.7);">Sedang mencari Zasha terdekat</span>
+          </div>
+
+          {{-- Cancel button --}}
           @if ($canCancel)
             <form action="{{ route('order.cancel', ['uuid' => $order->uuid]) }}" method="POST"
-                  class="mt-6"
+                  class="mt-5"
                   onsubmit="return confirm('Yakin batalkan order ini?');">
               @csrf
               <button type="submit"
-                      class="px-6 py-2 rounded-xl border border-white/20 text-white/80 text-sm font-semibold hover:bg-white/10 transition">
+                      class="px-6 py-2.5 rounded-xl text-sm font-medium transition hover:bg-white/10"
+                      style="background:transparent;border:1px solid rgba(255,255,255,.2);color:rgba(255,255,255,.7);">
                 Batalkan Order
               </button>
             </form>
@@ -323,22 +367,38 @@
   }
 </script>
 
+@push('head')
 <style>
-  @keyframes radar-pulse {
+  @keyframes radar-pulse-anim {
     0%   { transform: scale(0.3); opacity: 1; }
-    100% { transform: scale(1.3); opacity: 0; }
+    100% { transform: scale(1.05); opacity: 0; }
   }
-  .animate-radar-pulse {
-    animation: radar-pulse 3s ease-out infinite;
-  }
+  .radar-pulse { animation: radar-pulse-anim 3s cubic-bezier(.4,0,.6,1) infinite; }
 
-  @keyframes radar-sweep {
+  @keyframes radar-sweep-anim {
     from { transform: rotate(0deg); }
     to   { transform: rotate(360deg); }
   }
-  .animate-radar-sweep {
-    animation: radar-sweep 8s linear infinite;
+  .radar-sweep { animation: radar-sweep-anim 4s linear infinite; }
+
+  @keyframes radar-dot-anim {
+    0%,100% { opacity: 0; }
+    10%,20% { opacity: 1; }
   }
+  .radar-dot { animation: radar-dot-anim 8s ease-out infinite; }
+
+  @keyframes radar-center-pulse-anim {
+    0%,100% { transform: translate(-50%,-50%) scale(1); opacity: .6; }
+    50%     { transform: translate(-50%,-50%) scale(1.8); opacity: 0; }
+  }
+  .radar-center-pulse { animation: radar-center-pulse-anim 2s ease-out infinite; }
+
+  @keyframes status-dot-pulse-anim {
+    0%,100% { opacity: 1; transform: scale(1); }
+    50%     { opacity: .5; transform: scale(.7); }
+  }
+  .status-dot-pulse { animation: status-dot-pulse-anim 1.5s ease-in-out infinite; }
 </style>
+@endpush
 
 @endsection
