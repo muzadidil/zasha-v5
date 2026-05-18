@@ -90,15 +90,22 @@ class OrderFlowTest extends TestCase
         $pelanggan = $this->makePelanggan();
         $kategori = $this->makeKategori();
 
-        $payload = [
-            'kategori_id'  => $kategori->id,
-            'deskripsi'    => 'Tolong beli rokok surya 12 di warung pak Anton.',
-            'budget'       => 50000,
+        // Form v3 wajib alamat_id (referensi ke pelanggan_alamats).
+        $alamat = \App\Models\PelangganAlamat::create([
+            'pelanggan_id' => $pelanggan->id,
+            'label'        => 'Rumah',
             'alamat'       => 'Jl. Mawar no 12, Bangsalsari Jember',
-            'metode_bayar' => 'cash',
-            'timeout_type' => 'singkat',
-            'timeout_at'   => now()->addHour()->format('Y-m-d\TH:i'),
-            'is_fisik'     => 1,
+            'is_default'   => true,
+        ]);
+
+        $payload = [
+            'kategori_id'     => $kategori->id,
+            'title'           => 'Beli rokok',
+            'deskripsi'       => 'Tolong beli rokok surya 12 di warung pak Anton.',
+            'budget'          => 50000,
+            'alamat_id'       => $alamat->id,
+            'timeout_type'    => 'singkat',
+            'timeout_seconds' => 1800,   // 30 menit
         ];
 
         $response = $this->actingAs($pelanggan, 'pelanggan')

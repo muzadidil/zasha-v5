@@ -27,3 +27,13 @@ Schedule::command('order:expire')
     ->everyMinute()
     ->withoutOverlapping()
     ->runInBackground();
+
+/**
+ * Sweep topup requests yang sudah lewat expired_at (default 30 menit) tiap
+ * 10 menit. Idempotent — markExpired skip non-pending. Closure form supaya
+ * tidak perlu nambah Artisan command terpisah.
+ */
+Schedule::call(fn () => app(\App\Services\TopupService::class)->sweepExpired())
+    ->everyTenMinutes()
+    ->name('topup.sweep-expired')
+    ->withoutOverlapping();

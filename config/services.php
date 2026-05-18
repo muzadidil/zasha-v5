@@ -40,9 +40,12 @@ return [
     ],
 
     'tokopay' => [
-        'merchant_id' => env('TOKOPAY_MERCHANT_ID', ''),
-        'secret'      => env('TOKOPAY_SECRET', ''),
-        'mode'        => env('TOKOPAY_MODE', 'sandbox'),  // sandbox | production
+        'merchant_id'  => env('TOKOPAY_MERCHANT_ID', ''),
+        'secret'       => env('TOKOPAY_SECRET', ''),
+        'mode'         => env('TOKOPAY_MODE', 'sandbox'),  // sandbox | production
+        'base_url'     => env('TOKOPAY_BASE_URL', 'https://api.tokopay.id/v1'),
+        'callback_ips' => array_filter(array_map('trim', explode(',', (string) env('TOKOPAY_CALLBACK_IPS', '178.128.104.179')))),
+        'channel'      => env('TOKOPAY_DEFAULT_CHANNEL', 'QRIS'),
     ],
 
     'google_maps' => [

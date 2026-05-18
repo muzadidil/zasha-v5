@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\TokopayException;
 use App\Models\TopupRequest;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -14,33 +15,34 @@ use Illuminate\Support\Str;
  * reference. Dipanggil juga dari webhook untuk verify signature callback.
  *
  * Mode operasi:
- *  - REAL    : config('services.tokopay.merchant_id') terisi → call Tokopay HTTP API
- *  - FAKE    : config kosong → generate URL dummy + ref dummy (dev tanpa Tokopay)
+ *  - REAL : config('services.tokopay.merchant_id') + secret terisi
+ *           → call Tokopay HTTP API + verify webhook signature
+ *  - FAKE : credentials kosong → generate URL dummy + ref dummy
+ *           → bypass IP check + bypass signature verify (untuk dev/sandbox)
  *
- * Mode FAKE dipakai saat development supaya tidak butuh kredensial real.
- * Mode REAL diaktifkan otomatis kalau env Tokopay diisi.
+ * Signature algorithm (sesuai docs Tokopay https://docs.tokopay.id/callback):
+ *   md5("{merchant_id}:{secret}:{reff_id}")
  *
- * Dokumentasi Tokopay API: https://docs.tokopay.id (saat integrasi real,
- * verifikasi endpoint & response shape dengan dokumentasi terbaru).
+ * Webhook payload shape:
+ *   { reff_id, reference, signature, status, data: { ... } }
  */
 class TokopayService
 {
     protected string $merchantId;
     protected string $secret;
-    protected string $mode;            // sandbox | production
-    protected string $apiUrl;
+    protected string $mode;
+    protected string $baseUrl;
+    protected string $channel;
 
     public function __construct()
     {
         // Setting DB menang atas env — admin bisa edit via /muzadidil/pengaturan
-        // tanpa restart server / redeploy. Fallback ke env kalau Setting belum
-        // di-set (saat bootstrap awal, sebelum SettingSeeder).
+        // tanpa restart server. Fallback ke env kalau Setting belum di-seed.
         $this->merchantId = (string) (\App\Models\Setting::get('tokopay.merchant_id') ?: config('services.tokopay.merchant_id', ''));
         $this->secret     = (string) (\App\Models\Setting::get('tokopay.secret')      ?: config('services.tokopay.secret', ''));
         $this->mode       = (string) (\App\Models\Setting::get('tokopay.mode')        ?: config('services.tokopay.mode', 'sandbox'));
-        $this->apiUrl     = $this->mode === 'production'
-            ? 'https://api.tokopay.id/v1'
-            : 'https://api.tokopay.id/v1';  // sandbox/prod same base, beda merchant
+        $this->baseUrl    = rtrim((string) config('services.tokopay.base_url', 'https://api.tokopay.id/v1'), '/');
+        $this->channel    = (string) config('services.tokopay.channel', 'QRIS');
     }
 
     /**
@@ -52,17 +54,75 @@ class TokopayService
         return $this->merchantId !== '' && $this->secret !== '';
     }
 
+    public function isSandbox(): bool
+    {
+        return $this->mode !== 'production';
+    }
+
     /* =========================================================================
-     | 1. CREATE TRANSACTION — dipanggil dari TopupService::request()
+     | 1. SIGNATURE
+     | =======================================================================*/
+
+    /**
+     * Generate signature outgoing/incoming: md5(merchant_id:secret:reff_id).
+     *
+     * Per Tokopay docs: signature di-generate dari 3 komponen di-join dengan
+     * colon, lalu di-MD5. Tokopay sign callback dengan formula yang sama.
+     */
+    public function signature(string $reffId): string
+    {
+        return md5("{$this->merchantId}:{$this->secret}:{$reffId}");
+    }
+
+    /**
+     * Verify signature callback Tokopay.
+     *
+     * Mode FAKE: selalu return true (untuk dev test via Postman).
+     * Mode REAL: compare md5(merchant:secret:reff_id) timing-safe.
+     */
+    public function verifyCallbackSignature(string $reffId, string $receivedSignature): bool
+    {
+        if (! $this->isReal()) {
+            return true;
+        }
+
+        return hash_equals($this->signature($reffId), strtolower($receivedSignature));
+    }
+
+    /* =========================================================================
+     | 2. IP WHITELIST
+     | =======================================================================*/
+
+    /**
+     * Check IP webhook caller diizinkan.
+     *
+     * Sandbox/dev mode: bypass (true) supaya bisa test dari mana saja.
+     * Production: only IPs di TOKOPAY_CALLBACK_IPS allowed.
+     */
+    public function isCallbackIpAllowed(string $ip): bool
+    {
+        if ($this->isSandbox()) {
+            return true;
+        }
+
+        $allowed = (array) config('services.tokopay.callback_ips', []);
+
+        return in_array($ip, $allowed, true);
+    }
+
+    /* =========================================================================
+     | 3. CREATE TRANSACTION — dipanggil dari TopupService::request()
      | =======================================================================*/
 
     /**
      * Bikin transaksi QRIS di Tokopay. Return array:
-     *   - payment_url : URL untuk display QRIS / redirect pelanggan
-     *   - provider_ref: reference ID dari Tokopay
+     *   - payment_url  : URL untuk display QRIS (qr_link dari Tokopay)
+     *   - provider_ref : reference ID Tokopay (trx_id)
      *
-     * Mode FAKE: generate URL dummy dengan reference_id internal.
-     * Mode REAL: HTTP POST ke Tokopay.
+     * Mode FAKE: generate URL ke halaman show kita sendiri.
+     * Mode REAL: HTTP POST ke /order endpoint Tokopay.
+     *
+     * @throws TokopayException
      */
     public function createTransaction(TopupRequest $topup): array
     {
@@ -70,87 +130,80 @@ class TokopayService
             return $this->fakeCreateTransaction($topup);
         }
 
-        // === MODE REAL ===
-        $signature = hash('sha256', $this->merchantId . $this->secret . $topup->reference_id);
+        $reffId = $topup->reference_id;
+
+        $payload = [
+            'merchant'       => $this->merchantId,
+            'signature'      => $this->signature($reffId),
+            'ref_id'         => $reffId,
+            'nominal'        => (int) $topup->amount,
+            'metode'         => $this->channel,
+        ];
 
         try {
             $response = Http::timeout(15)
-                ->post($this->apiUrl . '/order', [
-                    'merchant'    => $this->merchantId,
-                    'signature'   => $signature,
-                    'ref_id'      => $topup->reference_id,
-                    'nominal'     => (int) $topup->amount,
-                    'metode'      => 'QRIS',
-                ]);
-
-            Log::info('[Tokopay] Create transaction', [
-                'topup_id' => $topup->id,
-                'ref_id'   => $topup->reference_id,
-                'status'   => $response->status(),
-                'body'     => $response->json(),
-            ]);
-
-            if (! $response->successful()) {
-                throw new \RuntimeException('Tokopay API error: HTTP ' . $response->status());
-            }
-
-            $body = $response->json();
-
-            // Tokopay response (sesuai docs):
-            //   { status: 'Success', data: { pay_url: '...', trx_id: '...', qr_link: '...' } }
-            if (($body['status'] ?? null) !== 'Success') {
-                throw new \RuntimeException('Tokopay reject: ' . ($body['reason'] ?? 'unknown'));
-            }
-
-            return [
-                'payment_url'  => $body['data']['pay_url']  ?? $body['data']['qr_link'] ?? '',
-                'provider_ref' => $body['data']['trx_id']   ?? '',
-            ];
+                ->retry(2, 500, throw: false)
+                ->acceptJson()
+                ->post("{$this->baseUrl}/order", $payload);
         } catch (\Throwable $e) {
-            Log::error('[Tokopay] Create transaction failed', [
+            Log::error('[Tokopay] createTransaction connection failed', [
                 'topup_id' => $topup->id,
                 'error'    => $e->getMessage(),
             ]);
-            throw $e;
+            throw TokopayException::httpFailed(0, $e->getMessage());
         }
+
+        Log::info('[Tokopay] createTransaction response', [
+            'topup_id' => $topup->id,
+            'ref_id'   => $reffId,
+            'status'   => $response->status(),
+            'body'     => $response->json(),
+        ]);
+
+        if ($response->failed()) {
+            throw TokopayException::httpFailed($response->status(), (string) $response->body());
+        }
+
+        $body = (array) $response->json();
+
+        // Tokopay sukses response (per docs):
+        //   { status: 'Success', data: { pay_url: '...', qr_link: '...', trx_id: '...' } }
+        if (strcasecmp((string) ($body['status'] ?? ''), 'Success') !== 0) {
+            throw TokopayException::orderRejected((string) ($body['reason'] ?? $body['error_msg'] ?? 'unknown'));
+        }
+
+        $data = (array) ($body['data'] ?? []);
+
+        return [
+            'payment_url'  => (string) ($data['qr_link'] ?? $data['pay_url'] ?? ''),
+            'provider_ref' => (string) ($data['trx_id'] ?? ''),
+        ];
     }
 
     /* =========================================================================
-     | 2. VERIFY SIGNATURE — untuk webhook callback
+     | Fake driver — placeholder QRIS untuk dev tanpa credentials
      | =======================================================================*/
 
-    /**
-     * Verifikasi signature callback Tokopay.
-     *
-     * Tokopay sign callback dengan: sha256(merchant_id + secret + ref_id + status)
-     * Kita reproduce signature dengan secret kita, lalu compare.
-     *
-     * Mode FAKE: selalu accept (untuk testing dev).
-     */
-    public function verifyWebhookSignature(string $refId, string $status, string $receivedSignature): bool
-    {
-        if (! $this->isReal()) {
-            return true;
-        }
-
-        $expected = hash('sha256', $this->merchantId . $this->secret . $refId . $status);
-        return hash_equals($expected, $receivedSignature);
-    }
-
-    /* =========================================================================
-     | Fake driver
-     | =======================================================================*/
-
-    /**
-     * Fake: return URL dummy yang point ke halaman waiting kita sendiri.
-     * Provider_ref pakai prefix `FAKE-` untuk eksplisit ini bukan transaksi
-     * real (terlihat di admin Filament & audit log).
-     */
     protected function fakeCreateTransaction(TopupRequest $topup): array
     {
         return [
             'payment_url'  => route('mitra.topup.show', ['id' => $topup->id]) . '?fake=1',
             'provider_ref' => 'FAKE-' . strtoupper(Str::random(12)),
         ];
+    }
+
+    /* =========================================================================
+     | DEPRECATED — kept for backward compat dengan call site lama
+     | =======================================================================*/
+
+    /**
+     * @deprecated Pakai verifyCallbackSignature($reffId, $signature) — algoritma
+     *             baru tidak include status. Method ini delegate ke yang baru
+     *             untuk mencegah breakage dari pemanggil lama; argumen $status
+     *             diabaikan.
+     */
+    public function verifyWebhookSignature(string $refId, string $status, string $receivedSignature): bool
+    {
+        return $this->verifyCallbackSignature($refId, $receivedSignature);
     }
 }
