@@ -264,7 +264,7 @@
         </div>
 
         <input type="hidden" name="timeout_type" :value="timeoutType">
-        <input type="hidden" name="timeout_at" :value="timeoutAt">
+        <input type="hidden" name="timeout_seconds" :value="timeoutSeconds">
       </div>
 
       {{-- ═══════════════════════════════════════════════════════
@@ -507,11 +507,6 @@
         if (s < 3600)  return Math.round(s/60) + ' menit';
         if (s < 86400) return (s/3600).toFixed(s%3600===0 ? 0 : 1) + ' jam';
         return Math.round(s/86400) + ' hari';
-      },
-      get timeoutAt() {
-        const d = new Date(Date.now() + this.timeoutSeconds * 1000);
-        const p = n => String(n).padStart(2, '0');
-        return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
       },
 
       get rincianTotal() { return this.rincian.reduce((s,r) => s + (Number(r.nominal)||0), 0); },

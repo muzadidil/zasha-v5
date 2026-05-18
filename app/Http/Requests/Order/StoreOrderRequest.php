@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests\Order;
 
-use Carbon\Carbon;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -74,24 +73,24 @@ class StoreOrderRequest extends FormRequest
 
             'timeout_type' => ['required', Rule::in(['singkat', 'panjang'])],
 
-            // Cross-validation: timeout_at harus sesuai dengan timeout_type.
+            // Form kirim durasi detik (bukan timestamp absolut) — server hitung
+            // timeout_at = now() + timeout_seconds. Cara ini eliminate clock skew
+            // antara client/server + race condition saat user idle di form.
             // Singkat: 30 detik – 1 jam | Panjang: 1 jam – 30 hari
-            'timeout_at' => [
+            'timeout_seconds' => [
                 'required',
-                'date',
-                'after:now',
+                'integer',
                 function ($attribute, $value, $fail) {
-                    $seconds = now()->diffInSeconds(Carbon::parse($value), false);
-                    $type    = $this->input('timeout_type');
+                    $type = $this->input('timeout_type');
 
                     if ($type === 'singkat') {
-                        if ($seconds < self::TIMEOUT_SINGKAT_MIN || $seconds > self::TIMEOUT_SINGKAT_MAX) {
+                        if ($value < self::TIMEOUT_SINGKAT_MIN || $value > self::TIMEOUT_SINGKAT_MAX) {
                             return $fail('Urgensi singkat: 30 detik – 1 jam.');
                         }
                     }
 
                     if ($type === 'panjang') {
-                        if ($seconds < self::TIMEOUT_PANJANG_MIN || $seconds > self::TIMEOUT_PANJANG_MAX) {
+                        if ($value < self::TIMEOUT_PANJANG_MIN || $value > self::TIMEOUT_PANJANG_MAX) {
                             return $fail('Urgensi panjang: 1 jam – 30 hari.');
                         }
                     }
@@ -110,7 +109,8 @@ class StoreOrderRequest extends FormRequest
             'alamat_id.exists'   => 'Alamat tidak ditemukan atau bukan milikmu.',
             'budget.min'       => 'Budget minimal Rp 10.000.',
             'budget.max'       => 'Budget maksimal Rp 1.000.000.',
-            'timeout_at.after' => 'Waktu timeout harus di masa depan.',
+            'timeout_seconds.required' => 'Atur batas waktu order dulu.',
+            'timeout_seconds.integer'  => 'Format batas waktu tidak valid.',
         ];
     }
 }

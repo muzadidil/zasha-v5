@@ -69,7 +69,10 @@ class OrderService
         //    set default sesuai use-case dominan: order fisik dalam kota, cash.
         $isFisik    = (bool) ($data['is_fisik'] ?? true);
         $isLuarKota = (bool) ($data['is_luar_kota'] ?? false);
-        $isMalam    = $this->detectMalam($data['timeout_at'] ?? null);
+        // Hitung timeout_at di server (bukan client) — eliminate clock skew.
+        // Form kirim timeout_seconds (durasi), kita anchor ke now() di sini.
+        $timeoutAt  = now()->addSeconds((int) ($data['timeout_seconds'] ?? 900));
+        $isMalam    = $this->detectMalam(null);
         // is_sensitif: prioritaskan flag master, lalu fallback ke keyword scan
         $isSensitif = $masterSensitif || $this->detectKategoriSensitif($kategoriNama, $title.' '.$deskripsi);
 
@@ -85,7 +88,7 @@ class OrderService
         // 6. Tentukan moderation_status awal — sensitif masuk review
         $moderationStatus = $isSensitif ? 'review' : 'clean';
 
-        return DB::transaction(function () use ($data, $pelanggan, $kategoriId, $kategoriNama, $title, $rincian, $alamatRecord, $isFisik, $isLuarKota, $isMalam, $isSensitif, $tier, $moderationStatus) {
+        return DB::transaction(function () use ($data, $pelanggan, $kategoriId, $kategoriNama, $title, $rincian, $alamatRecord, $isFisik, $isLuarKota, $isMalam, $isSensitif, $tier, $moderationStatus, $timeoutAt) {
             return Order::create([
                 'pelanggan_id'         => $pelanggan->id,
                 'kategori_id'          => $kategoriId,
@@ -100,7 +103,7 @@ class OrderService
                 'metode_bayar'         => $data['metode_bayar'] ?? 'cash',
                 'metode_bayar_detail'  => $data['metode_bayar_detail'] ?? null,
                 'timeout_type'         => $data['timeout_type'] ?? 'singkat',
-                'timeout_at'           => $data['timeout_at'],
+                'timeout_at'           => $timeoutAt,
                 'tier_required'        => (string) $tier,
                 'is_fisik'             => $isFisik,
                 'is_malam'             => $isMalam,
