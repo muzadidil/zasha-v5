@@ -1,4 +1,6 @@
-{{-- Partial: field label + alamat + is_default (dipakai di form tambah) --}}
+{{-- Partial: field label + alamat + is_default (dipakai di form tambah).
+     Form edit ada inline di index.blade.php pakai Alpine alamatManager. --}}
+
 <div>
   <label class="block text-sm font-bold text-navy-800 mb-1.5">Label <span class="text-red-500">*</span></label>
   <input type="text" name="label" maxlength="50" required
@@ -7,12 +9,17 @@
          class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-navy-600 focus:ring-2 focus:ring-navy-100 transition outline-none text-sm">
 </div>
 
-<div>
-  <label class="block text-sm font-bold text-navy-800 mb-1.5">Alamat <span class="text-red-500">*</span></label>
-  <textarea name="alamat" rows="3" maxlength="500" required minlength="5"
-            placeholder="Jl. Mawar no 12, Krajan, Bangsalsari, Jember"
-            class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-navy-600 focus:ring-2 focus:ring-navy-100 transition outline-none resize-none text-sm">{{ old('alamat') }}</textarea>
-</div>
+<x-alamat-input
+    name="alamat"
+    label="Alamat Lengkap"
+    lat-name="lokasi_lat"
+    lng-name="lokasi_lng"
+    :value="old('alamat')"
+    :lat="old('lokasi_lat')"
+    :lng="old('lokasi_lng')"
+    placeholder="Ketik nama jalan, kelurahan, atau tempat..."
+    required
+/>
 
 <label class="flex items-center gap-2 cursor-pointer">
   <input type="checkbox" name="is_default" value="1" {{ old('is_default') ? 'checked' : '' }}
