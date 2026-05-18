@@ -5,8 +5,9 @@
 
 @section('content')
 
+{{-- Container width: standardized to /akun (max-w-2xl mx-auto px-4 sm:px-6, pt-24 pb-12). --}}
 <section class="min-h-screen pt-24 pb-12 bg-slate-50">
-  <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+  <div class="max-w-2xl mx-auto px-4 sm:px-6">
 
     {{-- Header --}}
     <div class="flex items-start justify-between gap-4 mb-6 flex-wrap">

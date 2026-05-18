@@ -5,6 +5,8 @@
 
 @section('content')
 
+{{-- INTENTIONALLY narrower than standard (max-w-2xl di /akun): single
+     confirmation message, focused layout. --}}
 <section class="min-h-screen pt-24 pb-12 bg-gradient-to-br from-emerald-50/60 via-white to-gold-50/40 flex items-center">
   <div class="max-w-xl mx-auto px-4 sm:px-6 w-full">
 

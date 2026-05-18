@@ -5,6 +5,8 @@
 
 @section('content')
 
+{{-- INTENTIONALLY wider than standard (max-w-2xl di /akun): board mitra
+     ada untuk scan banyak order sekaligus, butuh space horizontal. --}}
 <section class="min-h-screen pt-24 pb-12 bg-gradient-to-br from-slate-50 to-emerald-50/30">
   <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
 

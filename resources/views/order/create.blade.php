@@ -45,8 +45,10 @@
 
   {{-- ============================================================
        FORM CONTENT
+       Container width: standardized to /akun (max-w-2xl mx-auto px-4 sm:px-6).
+       Hero di atas sengaja full-width — text di dalamnya pakai max-w-3xl/xl.
        ============================================================ --}}
-  <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 -mt-8 relative z-10">
+  <div class="max-w-2xl mx-auto px-4 sm:px-6 -mt-8 relative z-10">
 
     {{-- Flash error --}}
     @if (session('error'))

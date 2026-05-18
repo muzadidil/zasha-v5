@@ -4,6 +4,8 @@
 
 @section('content')
 
+{{-- INTENTIONALLY narrower than standard (max-w-2xl di /akun): form topup
+     single-purpose, fokus ke nominal + tombol bayar. --}}
 <section class="min-h-screen pt-24 pb-12 bg-gradient-to-br from-slate-50 to-emerald-50/30">
   <div class="max-w-xl mx-auto px-4 sm:px-6 lg:px-8">
 

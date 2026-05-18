@@ -4,6 +4,8 @@
 
 @section('content')
 
+{{-- INTENTIONALLY narrower than standard (max-w-2xl di /akun): focused
+     single-form auth layout. --}}
 <section class="min-h-screen pt-24 pb-12 bg-gradient-to-br from-navy-50 to-gold-50 flex items-center">
   <div class="max-w-md mx-auto w-full px-4 sm:px-6">
 
