@@ -21,7 +21,6 @@
         $isModerasiError = str_contains($errMsg, 'kata terlarang') || str_contains($errMsg, 'ditolak');
       @endphp
       @if ($isModerasiError)
-        {{-- Error moderasi: tampilan khusus dengan saran rephrase --}}
         <div class="bg-orange-50 border-l-4 border-orange-500 rounded-r-lg mb-5 overflow-hidden">
           <div class="p-4 flex items-start gap-3">
             <div class="w-10 h-10 rounded-xl bg-orange-100 flex items-center justify-center flex-shrink-0">
@@ -62,34 +61,7 @@
 
     {{-- Form Card --}}
     <form action="{{ route('order.store') }}" method="POST" class="bg-white rounded-3xl shadow-xl border border-slate-100 p-6 sm:p-10 space-y-6"
-          x-data="{
-            budget: {{ old('budget', 0) }},
-            isFisik: {{ old('is_fisik', '1') == '0' ? 'false' : 'true' }},
-            deskripsi: @js(old('deskripsi', '')),
-            /*
-             * Heuristik blacklist sisi-klien: subset kata paling umum agar user
-             * dapat hint sebelum submit. Server tetap sumber kebenaran (lihat
-             * ModerasiService::detectBlacklist). Daftar ini tidak rahasia — full
-             * list diatur admin di Filament.
-             */
-            blacklistHints: ['open bo', 'teman tidur', 'teman ngobrol', 'teman curhat', 'teman jalan', 'esek-esek', 'narkoba', 'sabu', 'ganja', 'jaga bayi', 'baby sitter', 'senjata', 'pistol', 'airsoft'],
-            get blacklistHit() {
-              if (!this.deskripsi || this.deskripsi.length < 3) return null;
-              const lower = this.deskripsi.toLowerCase();
-              for (const kw of this.blacklistHints) {
-                if (lower.includes(kw)) return kw;
-              }
-              return null;
-            },
-            get komisi() { return Math.round(this.budget * 0.05); },
-            get formattedKomisi() { return new Intl.NumberFormat('id-ID').format(this.komisi); },
-            get formattedBudget() { return new Intl.NumberFormat('id-ID').format(this.budget); },
-            get needsTier2() {
-              if (this.isFisik && this.budget > 250000) return true;
-              if (!this.isFisik && this.budget > 5000000) return true;
-              return false;
-            }
-          }">
+          x-data="orderForm()">
       @csrf
 
       {{-- 1. Kategori --}}
@@ -121,7 +93,6 @@
                     ? 'w-full px-4 py-3 rounded-xl border border-orange-400 focus:border-orange-500 focus:ring-2 focus:ring-orange-200 transition outline-none resize-none'
                     : 'w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-navy-600 focus:ring-2 focus:ring-navy-200 transition outline-none resize-none'">{{ old('deskripsi') }}</textarea>
 
-        {{-- Live moderation hint --}}
         <div x-show="blacklistHit" x-cloak class="mt-2 bg-orange-50 border border-orange-200 rounded-lg p-3 text-xs">
           <div class="flex items-start gap-2">
             <span class="text-orange-600 text-base flex-shrink-0">⚠️</span>
@@ -156,7 +127,6 @@
           </span>
         </p>
 
-        {{-- Banner tier 2 warning --}}
         <div x-show="needsTier2" x-cloak class="mt-3 bg-amber-50 border-l-4 border-amber-500 text-amber-900 p-3 rounded-r-lg text-xs">
           <strong>⚠️ Order ini butuh akun Tier 2.</strong>
           Karena budget di atas batas standar, kamu perlu upload dokumen verifikasi
@@ -174,13 +144,11 @@
         </label>
 
         @if ($gmapsKey)
-          {{-- Mode autocomplete: input single-line + dropdown saran Google Places --}}
           <input id="alamat-autocomplete" type="text"
                  placeholder="Ketik nama jalan / desa / patokan…"
                  value="{{ old('alamat') }}"
                  autocomplete="off"
                  class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-navy-600 focus:ring-2 focus:ring-navy-200 transition outline-none">
-          {{-- Field asli untuk submit (sinkron dari autocomplete) --}}
           <textarea name="alamat" id="alamat-detail" rows="2" required minlength="10" maxlength="500"
                     placeholder="Tambahkan patokan / detail tambahan (opsional)"
                     class="w-full mt-2 px-4 py-3 rounded-xl border border-slate-300 focus:border-navy-600 focus:ring-2 focus:ring-navy-200 transition outline-none resize-none">{{ old('alamat') }}</textarea>
@@ -190,7 +158,6 @@
             <span id="lokasi-status" class="text-amber-600">📍 Pilih dari saran agar lokasi presisi.</span>
           </p>
         @else
-          {{-- Fallback: textarea biasa (admin belum set API key) --}}
           <textarea name="alamat" rows="2" required minlength="10" maxlength="500"
                     placeholder="Jl. Mawar no 12, Krajan, Bangsalsari, Jember"
                     class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-navy-600 focus:ring-2 focus:ring-navy-200 transition outline-none resize-none">{{ old('alamat') }}</textarea>
@@ -213,27 +180,57 @@
         <p class="mt-1.5 text-xs text-slate-500">Info untuk Zasha. Pembayaran tetap langsung antara kamu dan Zasha.</p>
       </div>
 
-      {{-- 6. Tipe Order + Timeout --}}
-      <div class="grid sm:grid-cols-2 gap-4">
-        <div>
-          <label class="block text-sm font-bold text-navy-800 mb-2">
-            Urgensi <span class="text-red-500">*</span>
-          </label>
-          <select name="timeout_type" required
-                  class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-navy-600 focus:ring-2 focus:ring-navy-200 transition outline-none">
-            <option value="singkat" {{ old('timeout_type', 'singkat') == 'singkat' ? 'selected' : '' }}>Singkat (30 detik – 1 jam)</option>
-            <option value="panjang" {{ old('timeout_type') == 'panjang' ? 'selected' : '' }}>Panjang (1 jam – 30 hari)</option>
-          </select>
+      {{-- 6. Urgensi + Timeout Slider --}}
+      <div>
+        <label class="block text-sm font-bold text-navy-800 mb-3">
+          Batas Waktu Order <span class="text-red-500">*</span>
+        </label>
+
+        {{-- Toggle Singkat / Panjang --}}
+        <div class="grid grid-cols-2 gap-2 mb-4">
+          <button type="button" @click="setType('singkat')"
+                  :class="timeoutType === 'singkat'
+                    ? 'border-2 border-emerald-500 bg-emerald-50 text-emerald-900 font-bold'
+                    : 'border-2 border-slate-200 bg-white text-slate-600 hover:border-slate-300'"
+                  class="px-4 py-3 rounded-xl transition text-sm">
+            🟢 Singkat
+            <span class="block text-xs font-normal opacity-75">30 detik – 1 jam</span>
+          </button>
+          <button type="button" @click="setType('panjang')"
+                  :class="timeoutType === 'panjang'
+                    ? 'border-2 border-blue-500 bg-blue-50 text-blue-900 font-bold'
+                    : 'border-2 border-slate-200 bg-white text-slate-600 hover:border-slate-300'"
+                  class="px-4 py-3 rounded-xl transition text-sm">
+            🔵 Panjang
+            <span class="block text-xs font-normal opacity-75">1 jam – 30 hari</span>
+          </button>
         </div>
-        <div>
-          <label class="block text-sm font-bold text-navy-800 mb-2">
-            Batas Waktu <span class="text-red-500">*</span>
-          </label>
-          <input type="datetime-local" name="timeout_at" required
-                 value="{{ old('timeout_at', now()->addMinutes(30)->format('Y-m-d\TH:i')) }}"
-                 min="{{ now()->format('Y-m-d\TH:i') }}"
-                 class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-navy-600 focus:ring-2 focus:ring-navy-200 transition outline-none">
+
+        {{-- Slider --}}
+        <div class="bg-slate-50 rounded-xl p-4">
+          <div class="flex items-baseline justify-between mb-3">
+            <span class="text-xs font-semibold text-slate-500 uppercase">Order kedaluwarsa dalam:</span>
+            <span class="text-2xl font-extrabold text-navy-800" x-text="formattedDuration"></span>
+          </div>
+
+          <input type="range" min="0" :max="maxIndex" step="1" x-model.number="sliderIndex"
+                 :class="timeoutType === 'singkat' ? 'slider-singkat' : 'slider-panjang'"
+                 class="w-full h-2 rounded-full appearance-none cursor-pointer">
+
+          <div class="flex justify-between mt-2 text-xs text-slate-500">
+            <span x-text="minLabel"></span>
+            <span x-text="maxLabel"></span>
+          </div>
+
+          <p class="mt-3 text-xs text-slate-500">
+            <span x-show="timeoutType === 'singkat'">⚡ Singkat = urgent. Zasha online akan langsung lihat.</span>
+            <span x-show="timeoutType === 'panjang'">📅 Panjang = non-urgent. Cocok untuk order yang bisa nego waktu.</span>
+          </p>
         </div>
+
+        {{-- Hidden inputs untuk submit --}}
+        <input type="hidden" name="timeout_type" :value="timeoutType">
+        <input type="hidden" name="timeout_at" :value="timeoutAt">
       </div>
 
       {{-- 7. Tipe Order: Fisik vs Digital --}}
@@ -289,11 +286,81 @@
       </div>
     </form>
 
-    {{-- Alpine js --}}
+    <script>
+      // Alpine.js component for the order form
+      function orderForm() {
+        // Preset values (seconds) for non-linear slider
+        const PRESETS_SINGKAT = [30, 60, 120, 300, 600, 900, 1800, 2700, 3600]; // 30s -> 1h
+        const PRESETS_PANJANG = [3600, 7200, 10800, 21600, 43200, 86400, 172800, 259200, 432000, 604800, 1209600, 2592000]; // 1h -> 30d
+
+        return {
+          deskripsi: @js(old('deskripsi', '')),
+          budget: {{ old('budget', 0) }},
+          isFisik: {{ old('is_fisik', '1') == '0' ? 'false' : 'true' }},
+
+          timeoutType: 'singkat',
+          sliderIndex: 0,
+
+          blacklistHints: ['open bo', 'teman tidur', 'teman ngobrol', 'teman curhat', 'teman jalan', 'esek-esek', 'narkoba', 'sabu', 'ganja', 'jaga bayi', 'baby sitter', 'senjata', 'pistol', 'airsoft'],
+
+          get presets() {
+            return this.timeoutType === 'singkat' ? PRESETS_SINGKAT : PRESETS_PANJANG;
+          },
+          get maxIndex() { return this.presets.length - 1; },
+          get currentSeconds() { return this.presets[this.sliderIndex] || this.presets[0]; },
+          get minLabel() { return this.formatDuration(this.presets[0]); },
+          get maxLabel() { return this.formatDuration(this.presets[this.maxIndex]); },
+          get formattedDuration() { return this.formatDuration(this.currentSeconds); },
+          get timeoutAt() {
+            const d = new Date(Date.now() + this.currentSeconds * 1000);
+            // Format: YYYY-MM-DDTHH:MM:SS (datetime format Laravel-compatible)
+            const pad = n => String(n).padStart(2, '0');
+            return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+          },
+
+          get komisi() { return Math.round(this.budget * 0.05); },
+          get formattedKomisi() { return new Intl.NumberFormat('id-ID').format(this.komisi); },
+          get formattedBudget() { return new Intl.NumberFormat('id-ID').format(this.budget); },
+          get needsTier2() {
+            if (this.isFisik && this.budget > 250000) return true;
+            if (!this.isFisik && this.budget > 5000000) return true;
+            return false;
+          },
+          get blacklistHit() {
+            if (!this.deskripsi || this.deskripsi.length < 3) return null;
+            const lower = this.deskripsi.toLowerCase();
+            for (const kw of this.blacklistHints) {
+              if (lower.includes(kw)) return kw;
+            }
+            return null;
+          },
+
+          setType(t) {
+            this.timeoutType = t;
+            // Reset slider ke index 0 saat ganti mode
+            this.sliderIndex = 0;
+          },
+
+          formatDuration(seconds) {
+            if (seconds < 60) return seconds + ' detik';
+            if (seconds < 3600) {
+              const m = Math.round(seconds / 60);
+              return m + ' menit';
+            }
+            if (seconds < 86400) {
+              const h = Math.round(seconds / 3600);
+              return h + ' jam';
+            }
+            const d = Math.round(seconds / 86400);
+            return d + ' hari';
+          },
+        };
+      }
+    </script>
+
     <script src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
 
     @if ($gmapsKey)
-      {{-- Google Maps Places Autocomplete --}}
       <script>
         function initZashaAutocomplete() {
           const input = document.getElementById('alamat-autocomplete');
@@ -319,7 +386,6 @@
             const lng = place.geometry.location.lng();
             latEl.value = lat.toFixed(7);
             lngEl.value = lng.toFixed(7);
-            // Auto-isi textarea kalau masih kosong, biar minlength 10 lolos
             if (!detail.value || detail.value.length < 10) {
               detail.value = place.formatted_address || input.value;
             }
@@ -335,5 +401,47 @@
   </div>
 </section>
 
-<style>[x-cloak]{display:none!important}</style>
+<style>
+  [x-cloak]{display:none!important}
+
+  /* Custom slider styling */
+  input[type="range"].slider-singkat {
+    background: linear-gradient(to right, #10b981 0%, #10b981 var(--val, 0%), #e2e8f0 var(--val, 0%), #e2e8f0 100%);
+  }
+  input[type="range"].slider-panjang {
+    background: linear-gradient(to right, #3b82f6 0%, #3b82f6 var(--val, 0%), #e2e8f0 var(--val, 0%), #e2e8f0 100%);
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: white;
+    border: 3px solid currentColor;
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+  }
+  input[type="range"].slider-singkat::-webkit-slider-thumb { border-color: #10b981; }
+  input[type="range"].slider-panjang::-webkit-slider-thumb { border-color: #3b82f6; }
+  input[type="range"]::-moz-range-thumb {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: white;
+    border: 3px solid #10b981;
+    cursor: pointer;
+  }
+</style>
+
+<script>
+  // Sync slider fill color (CSS var --val) berdasarkan posisi thumb
+  document.addEventListener('input', e => {
+    if (e.target.type === 'range') {
+      const pct = ((e.target.value - e.target.min) / (e.target.max - e.target.min)) * 100;
+      e.target.style.setProperty('--val', pct + '%');
+    }
+  });
+</script>
+
 @endsection
