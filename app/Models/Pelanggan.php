@@ -23,7 +23,6 @@ use Laravel\Sanctum\HasApiTokens;
  * @property string  $nama
  * @property ?string $email
  * @property string  $hp
- * @property ?string $alamat_default
  * @property ?string $ktp_nik
  * @property int     $tier               1 = standar, 2 = verifikasi penuh
  * @property string  $status             pending|active|suspended
@@ -42,7 +41,6 @@ class Pelanggan extends Authenticatable
         'nama',
         'email',
         'hp',
-        'alamat_default',
         'password',
         'ktp_nik',
         'ktp_foto',
@@ -135,6 +133,22 @@ class Pelanggan extends Authenticatable
     public function orders(): HasMany
     {
         return $this->hasMany(Order::class);
+    }
+
+    /**
+     * Semua alamat tersimpan pelanggan ini.
+     */
+    public function alamats(): HasMany
+    {
+        return $this->hasMany(PelangganAlamat::class)->orderByDesc('is_default')->orderBy('created_at');
+    }
+
+    /**
+     * Alamat default pelanggan (hasOne shortcut — relasi ke is_default = true).
+     */
+    public function alamatDefault(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(PelangganAlamat::class)->where('is_default', true);
     }
 
     /**

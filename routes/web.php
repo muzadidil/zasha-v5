@@ -14,6 +14,7 @@ use App\Http\Controllers\Mitra\TopupController as MitraTopupController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\OrderRatingController;
 use App\Http\Controllers\Pelanggan\AkunController as PelangganAkunController;
+use App\Http\Controllers\Pelanggan\AlamatController as PelangganAlamatController;
 use App\Http\Controllers\Pelanggan\DashboardController as PelangganDashboardController;
 use App\Http\Controllers\Pelanggan\NotifikasiController as PelangganNotifikasiController;
 use App\Http\Controllers\TokopayWebhookController;
@@ -104,6 +105,15 @@ $pelangganGroup = function () use ($useMultiDomain, $mitraDomain): void {
         Route::get('/notifikasi',           [PelangganNotifikasiController::class, 'index'])->name('notifikasi');
         Route::get('/akun',                 [PelangganAkunController::class, 'index'])->name('akun');
         Route::get('/jadi-zasha',           fn () => view('pelanggan.jadi-zasha'))->name('jadi-zasha');
+
+        // CRUD alamat tersimpan pelanggan
+        Route::prefix('profil/alamat')->name('pelanggan.alamat.')->group(function () {
+            Route::get('/',          [PelangganAlamatController::class, 'index'])->name('index');
+            Route::post('/',         [PelangganAlamatController::class, 'store'])->name('store');
+            Route::put('/{id}',      [PelangganAlamatController::class, 'update'])->name('update')->whereNumber('id');
+            Route::delete('/{id}',   [PelangganAlamatController::class, 'destroy'])->name('destroy')->whereNumber('id');
+            Route::post('/{id}/default', [PelangganAlamatController::class, 'setDefault'])->name('default')->whereNumber('id');
+        });
     });
 
     // Webhook payment gateway (no auth, no CSRF — handled in bootstrap/app.php)
