@@ -96,16 +96,21 @@
     </p>
 
     {{-- MAP MODAL
+         Tinggi modal di-cap di min(90vh, 700px) — sebelumnya pakai h-[90vh]
+         polos bikin di laptop kecil (e.g. 768px height) footer ke-cut karena
+         modal terlalu tinggi. 700px cap bikin tetap nyaman di laptop, 90vh
+         tetep responsive di layar yang lebih kecil dari itu.
+
          Struktur flexbox: header & footer flex-shrink-0, map flex-1 dengan
-         min-height:0 supaya flexbox kalkulasi sisa space-nya dengan benar.
-         Outer pakai h-[90vh] (bukan max-h) supaya tinggi modal stabil — kalau
-         pakai max-h, tinggi bisa shrink ke konten footer doang dan map jadi 0. --}}
+         min-height:0 supaya flex-1 bisa shrink di bawah content-height-nya
+         (default min-height: auto pada flex item bikin map ngeluarin parent). --}}
     <div x-show="mapOpen"
          x-transition.opacity
          @@keydown.escape.window="closeMap"
          class="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
          style="display: none;">
-        <div class="bg-white rounded-2xl w-full max-w-3xl h-[90vh] flex flex-col overflow-hidden">
+        <div class="bg-white rounded-2xl w-full max-w-3xl flex flex-col overflow-hidden"
+             style="height: min(90vh, 700px);">
 
             {{-- HEADER (fixed height) --}}
             <div class="flex-shrink-0 flex items-center justify-between p-4 border-b border-slate-100">
@@ -120,20 +125,19 @@
                 </button>
             </div>
 
-            {{-- MAP (fill available). Pakai data-map-container="{name}" sebagai
-                 selector unique per instance — JS pakai document.querySelector
-                 (bukan this.$el.querySelector) supaya gak terikat scope Alpine
-                 kalau-kalau modal di-teleport / di-render di luar root x-data.
-                 min-height: 400px fallback kalau flex sizing belum resolve. --}}
+            {{-- MAP — data-map-container="{name}" sebagai selector unik per
+                 instance (JS pakai document.querySelector). min-height: 0 wajib
+                 untuk flex-1 sizing di parent height-bound. --}}
             <div id="map-container-{{ $name }}"
                  data-map-container="{{ $name }}"
                  class="flex-1 w-full bg-slate-100"
-                 style="min-height: 400px;"></div>
+                 style="min-height: 0;"></div>
 
-            {{-- FOOTER (fixed height) --}}
+            {{-- FOOTER (fixed height) — alamat preview pakai line-clamp-2
+                 supaya alamat panjang gak push tombol keluar viewport. --}}
             <div class="flex-shrink-0 p-4 border-t border-slate-100 bg-slate-50">
                 <p class="text-xs text-slate-500 mb-1">Alamat dari peta:</p>
-                <p class="text-sm font-semibold text-navy-800 mb-3 min-h-[1.25rem]"
+                <p class="text-sm font-semibold text-navy-800 mb-3 min-h-[1.25rem] line-clamp-2"
                    x-text="pickedAddress || 'Belum ada lokasi dipilih'"></p>
                 <div class="flex gap-2">
                     <button type="button" @@click="closeMap"

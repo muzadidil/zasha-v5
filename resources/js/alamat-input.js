@@ -219,15 +219,20 @@ window.alamatInput = function (config) {
                 this.reverseGeocode(this.pickedLat, this.pickedLng);
             });
 
-            // Force redraw setelah 100ms — kalau modal animasi pakai transition
-            // ada race dengan tile render. Trigger 'resize' bikin map re-fetch
-            // tile dengan dimensi container yang sudah stable.
+            // Force redraw setelah 200ms — kasih waktu modal animasi (Alpine
+            // x-transition.opacity ~150ms) + browser layout pass settle dulu
+            // sebelum trigger resize. Tile re-fetch dengan dimensi container
+            // yang sudah final.
             setTimeout(() => {
                 if (this.map) {
                     google.maps.event.trigger(this.map, 'resize');
-                    this.map.setCenter(initialPos);
+                    if (this.marker) {
+                        this.map.setCenter(this.marker.getPosition());
+                    } else {
+                        this.map.setCenter(initialPos);
+                    }
                 }
-            }, 100);
+            }, 200);
         },
 
         async reverseGeocode(lat, lng) {
