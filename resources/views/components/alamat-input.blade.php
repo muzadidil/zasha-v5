@@ -94,14 +94,20 @@
         📍 <span x-text="`${parseFloat(lat).toFixed(5)}, ${parseFloat(lng).toFixed(5)}`"></span>
     </p>
 
-    {{-- MAP MODAL --}}
+    {{-- MAP MODAL
+         Struktur flexbox: header & footer flex-shrink-0, map flex-1 dengan
+         min-height:0 supaya flexbox kalkulasi sisa space-nya dengan benar.
+         Outer pakai h-[90vh] (bukan max-h) supaya tinggi modal stabil — kalau
+         pakai max-h, tinggi bisa shrink ke konten footer doang dan map jadi 0. --}}
     <div x-show="mapOpen"
          x-transition.opacity
          @@keydown.escape.window="closeMap"
          class="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
          style="display: none;">
-        <div class="bg-white rounded-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
-            <div class="flex items-center justify-between p-4 border-b border-slate-100">
+        <div class="bg-white rounded-2xl w-full max-w-3xl h-[90vh] flex flex-col overflow-hidden">
+
+            {{-- HEADER (fixed height) --}}
+            <div class="flex-shrink-0 flex items-center justify-between p-4 border-b border-slate-100">
                 <div>
                     <h3 class="font-bold text-navy-800">Pilih Lokasi</h3>
                     <p class="text-xs text-slate-500">Geser peta atau tap untuk pin lokasi</p>
@@ -113,9 +119,13 @@
                 </button>
             </div>
 
-            <div data-map-container class="flex-1 min-h-[400px] bg-slate-100"></div>
+            {{-- MAP (fill available — min-height:0 wajib untuk flexbox sizing) --}}
+            <div data-map-container
+                 class="flex-1 w-full bg-slate-100"
+                 style="min-height: 0;"></div>
 
-            <div class="p-4 border-t border-slate-100 bg-slate-50">
+            {{-- FOOTER (fixed height) --}}
+            <div class="flex-shrink-0 p-4 border-t border-slate-100 bg-slate-50">
                 <p class="text-xs text-slate-500 mb-1">Alamat dari peta:</p>
                 <p class="text-sm font-semibold text-navy-800 mb-3 min-h-[1.25rem]"
                    x-text="pickedAddress || 'Belum ada lokasi dipilih'"></p>

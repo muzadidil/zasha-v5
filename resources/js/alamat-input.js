@@ -88,9 +88,31 @@ window.alamatInput = function (config) {
 
         async openMap() {
             this.mapOpen = true;
-            await this.loadMapsScript();
-            // Tunggu Alpine selesai render modal sebelum init map
-            this.$nextTick(() => this.initMap());
+            try {
+                await this.loadMapsScript();
+
+                // Tunggu Alpine render modal + dua paint cycle supaya container
+                // sudah punya dimensi real (display: none -> visible -> layout).
+                // new google.maps.Map() pada container 0x0 menghasilkan blank tile.
+                await new Promise((resolve) => {
+                    requestAnimationFrame(() => requestAnimationFrame(resolve));
+                });
+
+                this.initMap();
+
+                // Defensive redraw — kalau modal animasi resize, panggil resize
+                // event Google Maps supaya tile re-render dengan dimensi baru.
+                if (this.map) {
+                    google.maps.event.trigger(this.map, 'resize');
+                    if (this.marker) {
+                        this.map.setCenter(this.marker.getPosition());
+                    }
+                }
+            } catch (e) {
+                console.error('Map init error:', e);
+                alert('Gagal memuat peta. Cek koneksi internet atau hubungi admin.');
+                this.mapOpen = false;
+            }
         },
 
         closeMap() {
@@ -100,24 +122,34 @@ window.alamatInput = function (config) {
         loadMapsScript() {
             return new Promise((resolve, reject) => {
                 if (window.google?.maps) return resolve();
+
                 const key = window.GOOGLE_MAPS_KEY;
                 if (!key) {
-                    console.error('GOOGLE_MAPS_KEY not set on window');
-                    return reject(new Error('Maps key missing'));
+                    console.error('GOOGLE_MAPS_KEY tidak terdefinisi di window. Cek config services.google_maps.key + .env');
+                    return reject(new Error('Maps API key missing'));
                 }
-                // Reuse script tag kalau sudah ada (mencegah double-load di SPA-like nav)
-                const existing = document.querySelector('script[data-google-maps]');
+
+                // Reuse script tag kalau sudah ada (mencegah double-load saat
+                // modal di-open ulang atau component dipakai beberapa kali).
+                const existing = document.querySelector('script[data-google-maps]')
+                    || document.querySelector('script[src*="maps.googleapis.com/maps/api/js"]');
                 if (existing) {
+                    if (window.google?.maps) return resolve();
                     existing.addEventListener('load', resolve);
+                    existing.addEventListener('error', () => reject(new Error('Maps script failed to load')));
                     return;
                 }
+
                 const script = document.createElement('script');
                 script.src = `https://maps.googleapis.com/maps/api/js?key=${key}&libraries=places&language=id&region=ID`;
                 script.async = true;
                 script.defer = true;
                 script.dataset.googleMaps = '1';
                 script.onload = resolve;
-                script.onerror = reject;
+                script.onerror = () => {
+                    console.error('Google Maps script gagal load. Kemungkinan: API key salah, referrer tidak di-whitelist, atau Maps JS API belum di-enable.');
+                    reject(new Error('Maps script load failed'));
+                };
                 document.head.appendChild(script);
             });
         },
