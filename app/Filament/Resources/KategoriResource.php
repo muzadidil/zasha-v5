@@ -72,7 +72,7 @@ class KategoriResource extends Resource
                     Forms\Components\TextInput::make('icon')
                         ->maxLength(80)
                         ->placeholder('heroicon-o-shopping-bag')
-                        ->helperText('Nama heroicon (opsional, untuk UI dropdown).'),
+                        ->helperText('Heroicons name (e.g. heroicon-o-bolt) atau emoji (e.g. ⚡). Kosong = fallback cube.'),
 
                     Forms\Components\TextInput::make('urutan')
                         ->numeric()
