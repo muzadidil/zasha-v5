@@ -6,6 +6,7 @@ use App\Http\Controllers\Auth\Mitra\ForgotPasswordController as MitraForgotPassw
 use App\Http\Controllers\Auth\Mitra\LoginController as MitraLoginController;
 use App\Http\Controllers\Auth\Mitra\RegisterController as MitraRegisterController;
 use App\Http\Controllers\Auth\RegisterController;
+use App\Http\Controllers\Mitra\AlamatController as MitraAlamatController;
 use App\Http\Controllers\Mitra\BoardController as MitraBoardController;
 use App\Http\Controllers\Mitra\DashboardController as MitraDashboardController;
 use App\Http\Controllers\Mitra\OrderController as MitraOrderController;
@@ -181,6 +182,15 @@ $mitraGroup = function (): void {
         Route::get('/topup/{id}',            [MitraTopupController::class, 'show'])->name('topup.show')->whereNumber('id');
         Route::get('/topup/{id}/status',     [MitraTopupController::class, 'status'])->name('topup.status')->whereNumber('id');
         Route::post('/topup/{id}/fake-pay',  [MitraTopupController::class, 'fakeMarkPaid'])->name('topup.fakePay')->whereNumber('id');
+
+        // CRUD alamat tersimpan zasha (mirror pelanggan side)
+        Route::prefix('profil/alamat')->name('alamat.')->group(function () {
+            Route::get('/',              [MitraAlamatController::class, 'index'])->name('index');
+            Route::post('/',             [MitraAlamatController::class, 'store'])->name('store');
+            Route::put('/{id}',          [MitraAlamatController::class, 'update'])->name('update')->whereNumber('id');
+            Route::delete('/{id}',       [MitraAlamatController::class, 'destroy'])->name('destroy')->whereNumber('id');
+            Route::post('/{id}/default', [MitraAlamatController::class, 'setDefault'])->name('default')->whereNumber('id');
+        });
 
         Route::post('/logout', [MitraLoginController::class, 'logout'])->name('logout');
     });

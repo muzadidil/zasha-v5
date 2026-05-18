@@ -159,6 +159,23 @@ class Zasha extends Authenticatable implements HasMedia, Wallet, WalletFloat
     }
 
     /**
+     * Semua alamat tersimpan zasha ini.
+     * Default di-urut depan supaya iterasi pertama selalu alamat aktif.
+     */
+    public function alamats(): HasMany
+    {
+        return $this->hasMany(ZashaAlamat::class)->orderByDesc('is_default')->orderBy('created_at');
+    }
+
+    /**
+     * Alamat default zasha (hasOne shortcut — relasi ke is_default = true).
+     */
+    public function alamatDefault(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(ZashaAlamat::class)->where('is_default', true);
+    }
+
+    /**
      * Rating yang DITERIMA zasha ini (dari pelanggan).
      */
     public function ratingsReceived(): HasMany
