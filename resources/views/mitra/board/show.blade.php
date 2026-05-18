@@ -1,6 +1,6 @@
-@extends('layouts.public')
+﻿@extends('layouts.mitra')
 
-@section('title', 'Detail Order — Mitra Zasha.online')
+@section('title', 'Detail Order â€” Mitra Zasha.online')
 
 @section('content')
 
@@ -31,13 +31,13 @@
     {{-- Flash --}}
     @if (session('success'))
       <div class="bg-emerald-50 border-l-4 border-emerald-500 text-emerald-800 p-4 rounded-r-lg mb-6 text-sm flex items-start gap-3">
-        <span class="text-lg">✓</span>
+        <span class="text-lg">âœ“</span>
         <div>{{ session('success') }}</div>
       </div>
     @endif
     @if (session('error'))
       <div class="bg-red-50 border-l-4 border-red-500 text-red-800 p-4 rounded-r-lg mb-6 text-sm flex items-start gap-3">
-        <span class="text-lg">⚠</span>
+        <span class="text-lg">âš </span>
         <div>{{ session('error') }}</div>
       </div>
     @endif
@@ -47,7 +47,7 @@
       @if ($order->isSelesai())
         <div class="bg-gradient-to-r from-navy-700 to-navy-800 rounded-2xl p-5 mb-6 text-white shadow-lg shadow-navy-700/30">
           <div class="flex items-center gap-3">
-            <div class="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center text-2xl">✓</div>
+            <div class="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center text-2xl">âœ“</div>
             <div>
               <p class="font-bold text-lg">Order Selesai</p>
               <p class="text-sm text-navy-100">Order ditandai selesai pada {{ $order->updated_at->translatedFormat('d M Y, H:i') }}.</p>
@@ -57,7 +57,7 @@
       @elseif ($order->isDiambil())
         <div class="bg-gradient-to-r from-emerald-500 to-emerald-600 rounded-2xl p-5 mb-6 text-white shadow-lg shadow-emerald-500/30">
           <div class="flex items-center gap-3">
-            <div class="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center text-2xl">🎉</div>
+            <div class="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center text-2xl">ðŸŽ‰</div>
             <div>
               <p class="font-bold text-lg">Order ini sudah kamu ambil</p>
               <p class="text-sm text-emerald-50">Kontak pelanggan via WhatsApp, koordinasi langsung untuk eksekusi.</p>
@@ -131,16 +131,16 @@
         <div>
           <p class="text-xs text-slate-500 font-semibold uppercase tracking-wide mb-1">Lokasi</p>
           @if ($showSensitiveData)
-            <p class="text-sm text-navy-800">{{ $order->alamat ?: '—' }}</p>
+            <p class="text-sm text-navy-800">{{ $order->alamat ?: 'â€”' }}</p>
             @if ($order->lokasi_lat && $order->lokasi_lng)
               <a href="https://www.google.com/maps?q={{ $order->lokasi_lat }},{{ $order->lokasi_lng }}" target="_blank" rel="noopener"
                  class="inline-flex items-center gap-1 text-xs text-emerald-700 font-semibold hover:text-emerald-800 transition mt-1">
-                🗺️ Buka di Google Maps
+                ðŸ—ºï¸ Buka di Google Maps
               </a>
             @endif
           @else
             <p class="text-sm text-slate-600">{{ \Illuminate\Support\Str::limit($order->alamat, 60, '...') }}</p>
-            <p class="text-xs text-slate-400 mt-0.5 italic">🔒 Alamat lengkap muncul setelah kamu ambil order</p>
+            <p class="text-xs text-slate-400 mt-0.5 italic">ðŸ”’ Alamat lengkap muncul setelah kamu ambil order</p>
           @endif
         </div>
 
@@ -156,13 +156,13 @@
               @if ($showSensitiveData && $order->pelanggan?->hp)
                 <p class="text-xs text-slate-600 font-mono">{{ $order->pelanggan->hp }}</p>
               @else
-                <p class="text-xs text-slate-400 italic">🔒 Nomor WhatsApp muncul setelah ambil order</p>
+                <p class="text-xs text-slate-400 italic">ðŸ”’ Nomor WhatsApp muncul setelah ambil order</p>
               @endif
             </div>
             @if ($showSensitiveData && $waLink)
               <a href="{{ $waLink }}" target="_blank" rel="noopener"
                  class="inline-flex items-center gap-1.5 bg-emerald-600 text-white font-bold px-4 py-2 rounded-full hover:bg-emerald-700 transition shadow-md text-xs whitespace-nowrap flex-shrink-0">
-                💬 Chat WA
+                ðŸ’¬ Chat WA
               </a>
             @endif
           </div>
@@ -171,7 +171,7 @@
         {{-- Tag eksklusif info --}}
         @if ($order->isTagAktif() && $order->tag_zasha_id === $zasha->id)
           <div class="bg-amber-50 border-l-4 border-amber-500 text-amber-900 p-3 rounded-r-lg text-xs leading-relaxed">
-            <strong>⭐ Order eksklusif untuk kamu.</strong>
+            <strong>â­ Order eksklusif untuk kamu.</strong>
             Pelanggan pernah pakai jasa kamu dan ingin booking ulang. Kamu punya
             <strong>{{ $order->tag_expired_at?->diffForHumans() }}</strong> untuk ambil.
             Setelah itu order masuk board terbuka.
@@ -183,7 +183,7 @@
       <div class="bg-slate-50 px-6 sm:px-8 py-5 border-t border-slate-100">
 
         @if ($isMine && $order->isDiambil())
-          {{-- Status: diambil, belum selesai → tombol Tandai Selesai --}}
+          {{-- Status: diambil, belum selesai â†’ tombol Tandai Selesai --}}
           <div class="space-y-4">
             <p class="text-sm text-slate-600 leading-relaxed">
               Sudah selesai koordinasi & eksekusi dengan pelanggan?
@@ -201,7 +201,7 @@
           </div>
 
         @elseif ($isMine && $order->isSelesai())
-          {{-- Status: selesai → form rating ATAU tampil rating yang sudah dikirim --}}
+          {{-- Status: selesai â†’ form rating ATAU tampil rating yang sudah dikirim --}}
           @if ($hasRated)
             <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-5 text-center">
               <div class="w-12 h-12 mx-auto bg-emerald-100 rounded-full flex items-center justify-center mb-3">
@@ -215,7 +215,7 @@
                   <p class="text-xs text-slate-500 font-semibold uppercase tracking-wide mb-1">Pelanggan kasih kamu</p>
                   <div class="flex items-center gap-1 mb-1">
                     @for ($i = 1; $i <= 5; $i++)
-                      <span class="text-lg {{ $i <= $ratingFromPelanggan->bintang ? 'text-gold-500' : 'text-slate-200' }}">★</span>
+                      <span class="text-lg {{ $i <= $ratingFromPelanggan->bintang ? 'text-gold-500' : 'text-slate-200' }}">â˜…</span>
                     @endfor
                     <span class="text-sm font-bold text-navy-800 ml-2">{{ $ratingFromPelanggan->bintang }}/5</span>
                   </div>
@@ -227,7 +227,7 @@
 
               <div class="mt-4 pt-4 border-t border-emerald-200">
                 <a href="{{ route('mitra.board') }}" class="inline-flex items-center gap-1 text-sm font-semibold text-emerald-700 hover:text-emerald-800 transition">
-                  Cari order baru →
+                  Cari order baru â†’
                 </a>
               </div>
             </div>
@@ -242,7 +242,7 @@
                 @for ($i = 1; $i <= 5; $i++)
                   <button type="button" @click="bintang = {{ $i }}" @mouseover="hover = {{ $i }}" @mouseleave="hover = 0"
                           class="text-3xl transition-transform hover:scale-110">
-                    <span :class="(hover || bintang) >= {{ $i }} ? 'text-gold-500' : 'text-slate-200'">★</span>
+                    <span :class="(hover || bintang) >= {{ $i }} ? 'text-gold-500' : 'text-slate-200'">â˜…</span>
                   </button>
                 @endfor
                 <span class="text-sm text-slate-500 ml-3" x-text="bintang ? bintang + '/5' : 'Pilih bintang'"></span>
@@ -251,7 +251,7 @@
               @error('bintang') <p class="text-xs text-red-600 mb-2">{{ $message }}</p> @enderror
 
               <textarea name="komentar" rows="3" maxlength="500"
-                        placeholder="Komentar (opsional) — misal: pelanggan ramah, pembayaran lancar..."
+                        placeholder="Komentar (opsional) â€” misal: pelanggan ramah, pembayaran lancar..."
                         class="w-full px-4 py-3 rounded-xl border @error('komentar') border-red-300 @else border-slate-200 @enderror focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition text-sm resize-none">{{ old('komentar') }}</textarea>
               @error('komentar') <p class="text-xs text-red-600 mt-1">{{ $message }}</p> @enderror
 
@@ -269,13 +269,13 @@
           {{-- Status lain (cancelled, dst) untuk order yang pernah kita ambil --}}
           <div class="text-sm text-slate-600 text-center">
             Status order: <strong>{{ $order->status }}</strong>.
-            <a href="{{ route('mitra.board') }}" class="text-emerald-700 font-semibold hover:text-emerald-800 transition ml-2">Kembali ke Board →</a>
+            <a href="{{ route('mitra.board') }}" class="text-emerald-700 font-semibold hover:text-emerald-800 transition ml-2">Kembali ke Board â†’</a>
           </div>
 
         @elseif (!$order->isPending())
           <div class="text-sm text-slate-600 text-center">
-            Order ini sudah {{ $order->status }} — tidak bisa diambil lagi.
-            <a href="{{ route('mitra.board') }}" class="text-emerald-700 font-semibold hover:text-emerald-800 transition ml-2">Lihat order lain →</a>
+            Order ini sudah {{ $order->status }} â€” tidak bisa diambil lagi.
+            <a href="{{ route('mitra.board') }}" class="text-emerald-700 font-semibold hover:text-emerald-800 transition ml-2">Lihat order lain â†’</a>
           </div>
 
         @elseif (!$zasha->isActive())

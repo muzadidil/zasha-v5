@@ -1,6 +1,6 @@
-@extends('layouts.public')
+﻿@extends('layouts.mitra')
 
-@section('title', 'Riwayat Order — Mitra Zasha.online')
+@section('title', 'Riwayat Order â€” Mitra Zasha.online')
 @section('description', 'Daftar order yang sudah kamu ambil di Zasha.')
 
 @section('content')
@@ -54,7 +54,7 @@
     {{-- Flash --}}
     @if (session('success'))
       <div class="bg-emerald-50 border-l-4 border-emerald-500 text-emerald-800 p-4 rounded-r-lg mb-6 text-sm flex items-start gap-3">
-        <span class="text-lg">✓</span>
+        <span class="text-lg">âœ“</span>
         <div>{{ session('success') }}</div>
       </div>
     @endif
@@ -117,9 +117,9 @@
         @foreach ($orders as $order)
           @php
             $statusConfig = [
-              'diambil'   => ['bg' => 'bg-sky-50',     'text' => 'text-sky-800',     'border' => 'border-sky-200',     'label' => '🤝 Aktif',         'pulse' => true],
-              'selesai'   => ['bg' => 'bg-emerald-50', 'text' => 'text-emerald-800', 'border' => 'border-emerald-200', 'label' => '✓ Selesai',        'pulse' => false],
-              'cancelled' => ['bg' => 'bg-red-50',     'text' => 'text-red-800',     'border' => 'border-red-200',     'label' => '✗ Dibatalkan',     'pulse' => false],
+              'diambil'   => ['bg' => 'bg-sky-50',     'text' => 'text-sky-800',     'border' => 'border-sky-200',     'label' => 'ðŸ¤ Aktif',         'pulse' => true],
+              'selesai'   => ['bg' => 'bg-emerald-50', 'text' => 'text-emerald-800', 'border' => 'border-emerald-200', 'label' => 'âœ“ Selesai',        'pulse' => false],
+              'cancelled' => ['bg' => 'bg-red-50',     'text' => 'text-red-800',     'border' => 'border-red-200',     'label' => 'âœ— Dibatalkan',     'pulse' => false],
             ][$order->status] ?? ['bg' => 'bg-slate-50', 'text' => 'text-slate-700', 'border' => 'border-slate-200', 'label' => $order->status, 'pulse' => false];
 
             $waLink = null;
@@ -166,11 +166,11 @@
                   </div>
                   <div>
                     <p class="text-slate-500">Pelanggan</p>
-                    <p class="font-semibold text-navy-800 truncate">{{ $order->pelanggan?->nama ?? '—' }}</p>
+                    <p class="font-semibold text-navy-800 truncate">{{ $order->pelanggan?->nama ?? 'â€”' }}</p>
                   </div>
                   <div>
                     <p class="text-slate-500">Diambil</p>
-                    <p class="font-semibold text-navy-800">{{ $order->matched_at?->diffForHumans() ?? '—' }}</p>
+                    <p class="font-semibold text-navy-800">{{ $order->matched_at?->diffForHumans() ?? 'â€”' }}</p>
                   </div>
                 </div>
 
@@ -182,14 +182,14 @@
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
                   </a>
                   @if ($waLink)
-                    <span class="text-slate-300">·</span>
+                    <span class="text-slate-300">Â·</span>
                     <a href="{{ $waLink }}" target="_blank" rel="noopener"
                        class="text-xs font-semibold text-emerald-700 hover:text-emerald-800 transition inline-flex items-center gap-1">
-                      💬 Chat Pelanggan
+                      ðŸ’¬ Chat Pelanggan
                     </a>
                   @endif
                   @if ($order->isSelesai())
-                    <span class="text-slate-300">·</span>
+                    <span class="text-slate-300">Â·</span>
                     <span class="text-xs text-slate-500">Selesai {{ $order->updated_at->diffForHumans() }}</span>
                   @endif
                 </div>

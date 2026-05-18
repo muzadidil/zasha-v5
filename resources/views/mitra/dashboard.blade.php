@@ -1,7 +1,7 @@
-@extends('layouts.public')
+﻿@extends('layouts.mitra')
 
-@section('title', 'Dashboard Mitra — Zasha.online')
-@section('description', 'Dashboard mitra Zasha — board order, saldo komisi, rating.')
+@section('title', 'Dashboard Mitra â€” Zasha.online')
+@section('description', 'Dashboard mitra Zasha â€” board order, saldo komisi, rating.')
 
 @section('content')
 
@@ -12,7 +12,7 @@
     {{-- Flash messages --}}
     @if (session('success'))
       <div class="bg-emerald-50 border-l-4 border-emerald-500 text-emerald-800 p-4 rounded-r-lg mb-6 text-sm flex items-start gap-3">
-        <span class="text-lg">✓</span>
+        <span class="text-lg">âœ“</span>
         <div>{{ session('success') }}</div>
       </div>
     @endif
@@ -22,7 +22,7 @@
       <div class="flex items-start justify-between gap-4 flex-wrap">
         <div>
           <p class="text-xs font-bold text-emerald-700 uppercase tracking-wider mb-1">Dashboard Mitra</p>
-          <h1 class="text-2xl sm:text-3xl font-extrabold text-navy-800">Halo, {{ $zasha->nama }} 👋</h1>
+          <h1 class="text-2xl sm:text-3xl font-extrabold text-navy-800">Halo, {{ $zasha->nama }} ðŸ‘‹</h1>
           <p class="text-sm text-slate-600 mt-1">
             @if ($zasha->isPending())
               <span class="inline-flex items-center gap-1.5 bg-amber-50 text-amber-800 px-2.5 py-1 rounded-full text-xs font-semibold border border-amber-200">
@@ -32,7 +32,7 @@
             @elseif ($zasha->isActive())
               <span class="inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-800 px-2.5 py-1 rounded-full text-xs font-semibold border border-emerald-200">
                 <span class="w-1.5 h-1.5 bg-emerald-500 rounded-full"></span>
-                Aktif · Bisa ambil order
+                Aktif Â· Bisa ambil order
               </span>
             @endif
           </p>
@@ -56,7 +56,7 @@
     @if ($pendingRatings->isNotEmpty())
       <div class="bg-gradient-to-r from-red-500 to-amber-500 rounded-2xl p-5 mb-6 text-white shadow-lg shadow-red-500/30 animate-pulse">
         <div class="flex items-start gap-3 flex-wrap">
-          <div class="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center text-2xl flex-shrink-0">⚠️</div>
+          <div class="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center text-2xl flex-shrink-0">âš ï¸</div>
           <div class="flex-1 min-w-[200px]">
             <p class="font-bold text-lg leading-tight">{{ $pendingRatings->count() }} order belum kamu rating</p>
             <p class="text-sm text-red-50 mt-1">
@@ -85,28 +85,28 @@
         </p>
         <div class="bg-white rounded-2xl p-5 max-w-md mx-auto text-left space-y-3 mb-5">
           <div class="flex items-start gap-3">
-            <span class="text-emerald-600 text-xl">✓</span>
+            <span class="text-emerald-600 text-xl">âœ“</span>
             <div>
               <p class="text-sm font-semibold text-navy-800">Data dasar tersimpan</p>
               <p class="text-xs text-slate-500">Nama, HP, NIK</p>
             </div>
           </div>
           <div class="flex items-start gap-3">
-            <span class="text-emerald-600 text-xl">✓</span>
+            <span class="text-emerald-600 text-xl">âœ“</span>
             <div>
               <p class="text-sm font-semibold text-navy-800">Nomor WhatsApp terverifikasi</p>
               <p class="text-xs text-slate-500">{{ $zasha->hp_verified_at?->translatedFormat('d M Y, H:i') }}</p>
             </div>
           </div>
           <div class="flex items-start gap-3">
-            <span class="text-emerald-600 text-xl">✓</span>
+            <span class="text-emerald-600 text-xl">âœ“</span>
             <div>
               <p class="text-sm font-semibold text-navy-800">Dokumen KTP + Selfie tersimpan</p>
               <p class="text-xs text-slate-500">Menunggu review admin</p>
             </div>
           </div>
           <div class="flex items-start gap-3 opacity-50">
-            <span class="text-slate-400 text-xl">○</span>
+            <span class="text-slate-400 text-xl">â—‹</span>
             <div>
               <p class="text-sm font-semibold text-slate-600">Welcome bonus Rp 25.000</p>
               <p class="text-xs text-slate-500">Aktif setelah disetujui admin</p>
@@ -115,7 +115,7 @@
         </div>
         <a href="https://wa.me/6282232458226?text=Halo%20admin%2C%20saya%20mau%20tanya%20status%20verifikasi%20mitra%20saya" target="_blank"
            class="inline-flex items-center gap-2 text-sm font-semibold text-emerald-700 hover:text-emerald-800 transition">
-          💬 Tanya status ke admin
+          ðŸ’¬ Tanya status ke admin
         </a>
       </div>
     @endif
@@ -135,7 +135,7 @@
         </div>
         <div class="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm">
           <p class="text-xs text-slate-500 font-semibold uppercase tracking-wide mb-1">Rating</p>
-          <p class="text-2xl font-extrabold text-gold-600">⭐ {{ number_format((float) $zasha->rating_avg, 1) }}</p>
+          <p class="text-2xl font-extrabold text-gold-600">â­ {{ number_format((float) $zasha->rating_avg, 1) }}</p>
           <p class="text-xs text-slate-500 mt-1">Dari pelanggan</p>
         </div>
       </div>
@@ -151,7 +151,7 @@
               <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
             </div>
             <h3 class="text-lg font-extrabold mb-1">Lihat Board Order</h3>
-            <p class="text-sm text-emerald-50 leading-relaxed mb-3">Order tersedia siap diambil. FCFS — siapa cepat dia dapat.</p>
+            <p class="text-sm text-emerald-50 leading-relaxed mb-3">Order tersedia siap diambil. FCFS â€” siapa cepat dia dapat.</p>
             <span class="inline-flex items-center gap-1 text-sm font-semibold group-hover:gap-2 transition-all">
               Buka Board
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
@@ -166,7 +166,7 @@
             <svg class="w-6 h-6 text-navy-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m0 5l-3 3-1.5-1.5"/></svg>
           </div>
           <h3 class="text-lg font-extrabold text-navy-800 mb-1">Riwayat Order</h3>
-          <p class="text-sm text-slate-600 leading-relaxed mb-3">Order yang sudah kamu ambil — aktif, selesai, dibatalkan.</p>
+          <p class="text-sm text-slate-600 leading-relaxed mb-3">Order yang sudah kamu ambil â€” aktif, selesai, dibatalkan.</p>
           <span class="inline-flex items-center gap-1 text-sm font-semibold text-navy-700 group-hover:gap-2 transition-all">
             Lihat Riwayat
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>

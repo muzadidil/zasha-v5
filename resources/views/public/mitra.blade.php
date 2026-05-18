@@ -1,6 +1,6 @@
-@extends('layouts.public')
+﻿@extends('layouts.mitra')
 
-@section('title', 'Jadi Mitra Zasha — Dapat penghasilan dari skill kamu')
+@section('title', 'Jadi Mitra Zasha â€” Dapat penghasilan dari skill kamu')
 @section('description', 'Bergabung jadi Mitra Zasha. Welcome bonus Rp 25.000, komisi cuma 5%, kerja fleksibel di Jember & sekitarnya.')
 
 @section('content')
@@ -124,7 +124,7 @@
           </div>
 
           <div class="mt-4 pt-4 border-t border-slate-100 text-center">
-            <span class="text-xs text-slate-500">Tangkapan ilustrasi · data dummy</span>
+            <span class="text-xs text-slate-500">Tangkapan ilustrasi Â· data dummy</span>
           </div>
         </div>
       </div>
@@ -145,7 +145,7 @@
       {{-- Step 1 --}}
       <div class="relative">
         <div class="bg-white rounded-2xl p-6 border border-slate-100 shadow-sm card-hover h-full">
-          <div class="w-12 h-12 rounded-2xl bg-navy-100 flex items-center justify-center text-2xl mb-4">📝</div>
+          <div class="w-12 h-12 rounded-2xl bg-navy-100 flex items-center justify-center text-2xl mb-4">ðŸ“</div>
           <div class="text-xs font-bold text-gold-600 mb-1">LANGKAH 1</div>
           <h3 class="font-bold text-navy-800 mb-2">Daftar & Upload KTP</h3>
           <p class="text-sm text-slate-600 leading-relaxed">Isi data dasar, upload KTP + selfie pegang KTP. Verifikasi instant via WhatsApp.</p>
@@ -155,7 +155,7 @@
       {{-- Step 2 --}}
       <div class="relative">
         <div class="bg-white rounded-2xl p-6 border border-slate-100 shadow-sm card-hover h-full">
-          <div class="w-12 h-12 rounded-2xl bg-emerald-100 flex items-center justify-center text-2xl mb-4">✅</div>
+          <div class="w-12 h-12 rounded-2xl bg-emerald-100 flex items-center justify-center text-2xl mb-4">âœ…</div>
           <div class="text-xs font-bold text-gold-600 mb-1">LANGKAH 2</div>
           <h3 class="font-bold text-navy-800 mb-2">Diverifikasi Admin</h3>
           <p class="text-sm text-slate-600 leading-relaxed">Admin cek dokumen. Setelah disetujui, kamu dapat <strong class="text-emerald-700">welcome bonus Rp 25.000</strong> langsung di saldo.</p>
@@ -165,7 +165,7 @@
       {{-- Step 3 --}}
       <div class="relative">
         <div class="bg-white rounded-2xl p-6 border border-slate-100 shadow-sm card-hover h-full">
-          <div class="w-12 h-12 rounded-2xl bg-gold-100 flex items-center justify-center text-2xl mb-4">🎯</div>
+          <div class="w-12 h-12 rounded-2xl bg-gold-100 flex items-center justify-center text-2xl mb-4">ðŸŽ¯</div>
           <div class="text-xs font-bold text-gold-600 mb-1">LANGKAH 3</div>
           <h3 class="font-bold text-navy-800 mb-2">Pilih Order di Board</h3>
           <p class="text-sm text-slate-600 leading-relaxed">Lihat order yang masuk. Pilih yang kamu sanggupi. Kontak pelanggan langsung via WhatsApp.</p>
@@ -175,7 +175,7 @@
       {{-- Step 4 --}}
       <div class="relative">
         <div class="bg-white rounded-2xl p-6 border border-slate-100 shadow-sm card-hover h-full">
-          <div class="w-12 h-12 rounded-2xl bg-navy-100 flex items-center justify-center text-2xl mb-4">💰</div>
+          <div class="w-12 h-12 rounded-2xl bg-navy-100 flex items-center justify-center text-2xl mb-4">ðŸ’°</div>
           <div class="text-xs font-bold text-gold-600 mb-1">LANGKAH 4</div>
           <h3 class="font-bold text-navy-800 mb-2">Selesai & Dibayar</h3>
           <p class="text-sm text-slate-600 leading-relaxed">Pelanggan bayar langsung ke kamu (cash/transfer). Komisi 5% dipotong otomatis dari saldo.</p>
@@ -196,37 +196,37 @@
 
     <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
       <div class="bg-white rounded-2xl p-6 border border-slate-100 shadow-sm">
-        <div class="w-14 h-14 rounded-2xl bg-emerald-100 flex items-center justify-center text-3xl mb-4">💵</div>
+        <div class="w-14 h-14 rounded-2xl bg-emerald-100 flex items-center justify-center text-3xl mb-4">ðŸ’µ</div>
         <h3 class="font-bold text-navy-800 mb-2 text-lg">Komisi cuma 5%</h3>
         <p class="text-sm text-slate-600 leading-relaxed">Paling kecil di industri. Platform sebelah biasa 15-30%. Sisanya 95% buat kamu.</p>
       </div>
 
       <div class="bg-white rounded-2xl p-6 border border-slate-100 shadow-sm">
-        <div class="w-14 h-14 rounded-2xl bg-gold-100 flex items-center justify-center text-3xl mb-4">🎁</div>
+        <div class="w-14 h-14 rounded-2xl bg-gold-100 flex items-center justify-center text-3xl mb-4">ðŸŽ</div>
         <h3 class="font-bold text-navy-800 mb-2 text-lg">Welcome bonus Rp 25.000</h3>
         <p class="text-sm text-slate-600 leading-relaxed">Bisa langsung dipakai bayar komisi 5x order pertama. Aktif 30 hari.</p>
       </div>
 
       <div class="bg-white rounded-2xl p-6 border border-slate-100 shadow-sm">
-        <div class="w-14 h-14 rounded-2xl bg-navy-100 flex items-center justify-center text-3xl mb-4">⏰</div>
+        <div class="w-14 h-14 rounded-2xl bg-navy-100 flex items-center justify-center text-3xl mb-4">â°</div>
         <h3 class="font-bold text-navy-800 mb-2 text-lg">Kerja fleksibel</h3>
         <p class="text-sm text-slate-600 leading-relaxed">Ambil order yang kamu mau. Tolak yang nggak cocok. Kerja jadi side-hustle atau full-time.</p>
       </div>
 
       <div class="bg-white rounded-2xl p-6 border border-slate-100 shadow-sm">
-        <div class="w-14 h-14 rounded-2xl bg-emerald-100 flex items-center justify-center text-3xl mb-4">📱</div>
+        <div class="w-14 h-14 rounded-2xl bg-emerald-100 flex items-center justify-center text-3xl mb-4">ðŸ“±</div>
         <h3 class="font-bold text-navy-800 mb-2 text-lg">Cuma butuh HP</h3>
         <p class="text-sm text-slate-600 leading-relaxed">Tidak perlu app khusus. Buka browser di HP, login, langsung lihat order.</p>
       </div>
 
       <div class="bg-white rounded-2xl p-6 border border-slate-100 shadow-sm">
-        <div class="w-14 h-14 rounded-2xl bg-gold-100 flex items-center justify-center text-3xl mb-4">🤝</div>
+        <div class="w-14 h-14 rounded-2xl bg-gold-100 flex items-center justify-center text-3xl mb-4">ðŸ¤</div>
         <h3 class="font-bold text-navy-800 mb-2 text-lg">Lokal Jember</h3>
         <p class="text-sm text-slate-600 leading-relaxed">Order dari tetangga sekitarmu. Bisa pakai motor sendiri, kenal jalan, hemat waktu.</p>
       </div>
 
       <div class="bg-white rounded-2xl p-6 border border-slate-100 shadow-sm">
-        <div class="w-14 h-14 rounded-2xl bg-navy-100 flex items-center justify-center text-3xl mb-4">🛡️</div>
+        <div class="w-14 h-14 rounded-2xl bg-navy-100 flex items-center justify-center text-3xl mb-4">ðŸ›¡ï¸</div>
         <h3 class="font-bold text-navy-800 mb-2 text-lg">Aman & Terverifikasi</h3>
         <p class="text-sm text-slate-600 leading-relaxed">Semua pelanggan terverifikasi. Tier 2 wajib KTP untuk order besar. Kamu kerja tenang.</p>
       </div>
@@ -355,7 +355,7 @@
     <div class="bg-white rounded-3xl shadow-lg border border-slate-100 p-6 sm:p-10">
       <div class="space-y-5">
         <div class="flex items-start gap-4">
-          <div class="w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center flex-shrink-0 text-emerald-700">✓</div>
+          <div class="w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center flex-shrink-0 text-emerald-700">âœ“</div>
           <div class="flex-1">
             <h3 class="font-bold text-navy-800 mb-1">KTP & Selfie pegang KTP</h3>
             <p class="text-sm text-slate-600">Diperlukan untuk verifikasi identitas. Data kamu aman dan tidak dibagikan ke pelanggan.</p>
@@ -363,7 +363,7 @@
         </div>
 
         <div class="flex items-start gap-4">
-          <div class="w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center flex-shrink-0 text-emerald-700">✓</div>
+          <div class="w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center flex-shrink-0 text-emerald-700">âœ“</div>
           <div class="flex-1">
             <h3 class="font-bold text-navy-800 mb-1">Nomor WhatsApp aktif</h3>
             <p class="text-sm text-slate-600">Untuk verifikasi OTP dan komunikasi dengan pelanggan.</p>
@@ -371,7 +371,7 @@
         </div>
 
         <div class="flex items-start gap-4">
-          <div class="w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center flex-shrink-0 text-emerald-700">✓</div>
+          <div class="w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center flex-shrink-0 text-emerald-700">âœ“</div>
           <div class="flex-1">
             <h3 class="font-bold text-navy-800 mb-1">Usia minimal 17 tahun</h3>
             <p class="text-sm text-slate-600">Sesuai dengan ketentuan KTP. Tidak ada batas maksimum.</p>
@@ -379,7 +379,7 @@
         </div>
 
         <div class="flex items-start gap-4">
-          <div class="w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center flex-shrink-0 text-emerald-700">✓</div>
+          <div class="w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center flex-shrink-0 text-emerald-700">âœ“</div>
           <div class="flex-1">
             <h3 class="font-bold text-navy-800 mb-1">Domisili Jember & sekitarnya</h3>
             <p class="text-sm text-slate-600">Sementara wilayah operasi di Jember. Tahap berikutnya akan diperluas ke kabupaten tetangga.</p>
@@ -387,7 +387,7 @@
         </div>
 
         <div class="flex items-start gap-4">
-          <div class="w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center flex-shrink-0 text-emerald-700">✓</div>
+          <div class="w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center flex-shrink-0 text-emerald-700">âœ“</div>
           <div class="flex-1">
             <h3 class="font-bold text-navy-800 mb-1">Skill / alat untuk order</h3>
             <p class="text-sm text-slate-600">Sesuai kategori yang kamu pilih. Bisa motor (ojek/jastip), tools tukang, laptop (koder/desain), dll.</p>
@@ -424,7 +424,7 @@
           <svg class="w-5 h-5 transition-transform text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
         </summary>
         <p class="mt-3 text-sm text-slate-600 leading-relaxed">
-          Pelanggan bayar <strong>langsung ke kamu</strong> (cash di tempat, transfer bank, atau e-wallet — tergantung kesepakatan).
+          Pelanggan bayar <strong>langsung ke kamu</strong> (cash di tempat, transfer bank, atau e-wallet â€” tergantung kesepakatan).
           Zasha.online <strong>tidak megang uang pelanggan</strong>. Kamu cuma bayar komisi 5% ke platform dari saldo internal.
         </p>
       </details>
@@ -436,7 +436,7 @@
         </summary>
         <p class="mt-3 text-sm text-slate-600 leading-relaxed">
           Dari saldo komisi kamu (yang kamu topup atau dari welcome bonus). Komisi dipotong <strong>di depan</strong>
-          saat kamu klik "Ambil Order". Kalau saldo kurang, kamu nggak bisa ambil order — topup dulu.
+          saat kamu klik "Ambil Order". Kalau saldo kurang, kamu nggak bisa ambil order â€” topup dulu.
           Saldo bisa di-topup via QRIS (Tokopay) minimal Rp 10.000.
         </p>
       </details>
@@ -458,8 +458,8 @@
           <svg class="w-5 h-5 transition-transform text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
         </summary>
         <p class="mt-3 text-sm text-slate-600 leading-relaxed">
-          Maksimal 1×24 jam setelah upload dokumen. Biasanya admin proses dalam beberapa jam pada jam kerja
-          (08:00–17:00 WIB). Kamu akan dapat notifikasi WhatsApp saat verifikasi selesai.
+          Maksimal 1Ã—24 jam setelah upload dokumen. Biasanya admin proses dalam beberapa jam pada jam kerja
+          (08:00â€“17:00 WIB). Kamu akan dapat notifikasi WhatsApp saat verifikasi selesai.
         </p>
       </details>
 
@@ -471,7 +471,7 @@
         <p class="mt-3 text-sm text-slate-600 leading-relaxed">
           (1) Kamu <strong>pilih order</strong>, bukan di-auto-assign. (2) Harga ditentukan pelanggan, bukan algoritma.
           (3) Multi-kategori (bukan cuma ride/food). (4) Komisi cuma <strong>5%</strong> (platform sebelah biasa 15-30%).
-          (5) Lokal — fokus Jember, kenal jalan, kenal pelanggan.
+          (5) Lokal â€” fokus Jember, kenal jalan, kenal pelanggan.
         </p>
       </details>
     </div>
@@ -498,7 +498,7 @@
       <span class="text-gold-400">penghasilan tambahan?</span>
     </h2>
     <p class="text-base sm:text-lg text-navy-100 mb-8 max-w-xl mx-auto leading-relaxed">
-      Daftar sekarang. Verifikasi 1×24 jam. Welcome bonus Rp 25.000 langsung masuk saldo.
+      Daftar sekarang. Verifikasi 1Ã—24 jam. Welcome bonus Rp 25.000 langsung masuk saldo.
     </p>
 
     <div class="flex flex-col sm:flex-row gap-3 justify-center">
@@ -518,7 +518,7 @@
       <a href="https://wa.me/6282232458226?text=Halo%20admin%20Zasha%2C%20saya%20mau%20tanya%20soal%20daftar%20mitra"
          target="_blank" rel="noopener"
          class="inline-flex items-center justify-center gap-2 bg-white/10 text-white font-semibold px-8 py-4 rounded-full border-2 border-white/20 hover:bg-white/20 transition text-base">
-        <span>💬</span> Tanya Admin Dulu
+        <span>ðŸ’¬</span> Tanya Admin Dulu
       </a>
     </div>
 

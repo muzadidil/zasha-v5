@@ -1,6 +1,6 @@
-@extends('layouts.public')
+﻿@extends('layouts.mitra')
 
-@section('title', 'Topup Saldo — Mitra Zasha.online')
+@section('title', 'Topup Saldo â€” Mitra Zasha.online')
 
 @section('content')
 
@@ -34,9 +34,9 @@
     {{-- FAKE mode warning --}}
     @if ($isFake)
       <div class="bg-amber-50 border-l-4 border-amber-500 text-amber-900 p-4 rounded-r-lg mb-6 text-sm">
-        <p class="font-bold mb-1">⚠️ Mode Development (Tokopay belum dikonfigurasi)</p>
+        <p class="font-bold mb-1">âš ï¸ Mode Development (Tokopay belum dikonfigurasi)</p>
         <p class="text-xs leading-relaxed">
-          Saat ini topup pakai <strong>FAKE driver</strong> — tidak ada QRIS real, tidak ada pembayaran real.
+          Saat ini topup pakai <strong>FAKE driver</strong> â€” tidak ada QRIS real, tidak ada pembayaran real.
           Halaman waiting akan punya tombol "Simulasi Bayar" untuk testing flow.
           Atur <code class="bg-amber-100 px-1 rounded">TOKOPAY_MERCHANT_ID</code> & <code class="bg-amber-100 px-1 rounded">TOKOPAY_SECRET</code> di .env untuk aktifkan mode REAL.
         </p>
@@ -46,7 +46,7 @@
     {{-- Flash --}}
     @if (session('success'))
       <div class="bg-emerald-50 border-l-4 border-emerald-500 text-emerald-800 p-4 rounded-r-lg mb-6 text-sm flex items-start gap-3">
-        <span class="text-lg">✓</span>
+        <span class="text-lg">âœ“</span>
         <div>{{ session('success') }}</div>
       </div>
     @endif
@@ -72,10 +72,10 @@
         @foreach ($topups as $t)
           @php
             $cfg = [
-              'pending' => ['bg' => 'bg-amber-50', 'text' => 'text-amber-800', 'border' => 'border-amber-200', 'label' => '⏳ Menunggu', 'pulse' => true],
-              'paid'    => ['bg' => 'bg-emerald-50', 'text' => 'text-emerald-800', 'border' => 'border-emerald-200', 'label' => '✓ Berhasil', 'pulse' => false],
-              'failed'  => ['bg' => 'bg-red-50', 'text' => 'text-red-800', 'border' => 'border-red-200', 'label' => '✗ Gagal', 'pulse' => false],
-              'expired' => ['bg' => 'bg-slate-100', 'text' => 'text-slate-700', 'border' => 'border-slate-200', 'label' => '⌛ Kadaluarsa', 'pulse' => false],
+              'pending' => ['bg' => 'bg-amber-50', 'text' => 'text-amber-800', 'border' => 'border-amber-200', 'label' => 'â³ Menunggu', 'pulse' => true],
+              'paid'    => ['bg' => 'bg-emerald-50', 'text' => 'text-emerald-800', 'border' => 'border-emerald-200', 'label' => 'âœ“ Berhasil', 'pulse' => false],
+              'failed'  => ['bg' => 'bg-red-50', 'text' => 'text-red-800', 'border' => 'border-red-200', 'label' => 'âœ— Gagal', 'pulse' => false],
+              'expired' => ['bg' => 'bg-slate-100', 'text' => 'text-slate-700', 'border' => 'border-slate-200', 'label' => 'âŒ› Kadaluarsa', 'pulse' => false],
             ][$t->status] ?? ['bg' => 'bg-slate-50', 'text' => 'text-slate-700', 'border' => 'border-slate-200', 'label' => $t->status, 'pulse' => false];
           @endphp
 
@@ -113,7 +113,7 @@
                   @elseif ($t->failed_at)
                     {{ $t->failed_at->diffForHumans() }}
                   @else
-                    —
+                    â€”
                   @endif
                 </p>
               </div>

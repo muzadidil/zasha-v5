@@ -1,6 +1,6 @@
-@extends('layouts.public')
+﻿@extends('layouts.mitra')
 
-@section('title', 'Alamat Tersimpan — Mitra Zasha.online')
+@section('title', 'Alamat Tersimpan â€” Mitra Zasha.online')
 
 @section('content')
 
@@ -23,7 +23,7 @@
       @endif
     </div>
 
-    {{-- Flash messages — banner inline (toast auto-fire via layouts.public juga) --}}
+    {{-- Flash messages â€” banner inline (toast auto-fire via layouts.public juga) --}}
     @if (session('success'))
       <div class="bg-emerald-50 border-l-4 border-emerald-500 text-emerald-800 p-4 rounded-r-lg mb-5 text-sm font-medium">
         {{ session('success') }}
@@ -80,7 +80,7 @@
                 </div>
                 <p class="text-sm text-slate-600 mt-0.5 leading-snug">{{ $al->alamat }}</p>
                 @if ($al->lokasi_lat && $al->lokasi_lng)
-                  <p class="text-[10px] text-slate-400 mt-1">📍 {{ number_format($al->lokasi_lat, 5) }}, {{ number_format($al->lokasi_lng, 5) }}</p>
+                  <p class="text-[10px] text-slate-400 mt-1">ðŸ“ {{ number_format($al->lokasi_lat, 5) }}, {{ number_format($al->lokasi_lng, 5) }}</p>
                 @endif
               </div>
 
@@ -122,11 +122,11 @@
 
     {{-- Back link --}}
     <div class="mt-6 text-center">
-      <a href="{{ route('mitra.profile') }}" class="text-sm text-emerald-700 hover:text-emerald-900 font-semibold">← Kembali ke Profil</a>
+      <a href="{{ route('mitra.profile') }}" class="text-sm text-emerald-700 hover:text-emerald-900 font-semibold">â† Kembali ke Profil</a>
     </div>
 
     {{-- =====================================================================
-         MODAL — Tambah / Edit Alamat
+         MODAL â€” Tambah / Edit Alamat
          ===================================================================== --}}
     <div x-show="showModal" x-cloak
          x-transition.opacity
@@ -162,7 +162,7 @@
 
         {{-- Form Edit (submit ke route update dengan method PUT).
              Edit pakai textarea biasa (bukan x-alamat-input) karena Alpine
-             scope conflict — sama seperti pelanggan side. --}}
+             scope conflict â€” sama seperti pelanggan side. --}}
         <div x-show="editId" class="px-5 py-5 space-y-4">
           <div>
             <label class="block text-sm font-bold text-navy-800 mb-1.5">Label <span class="text-red-500">*</span></label>
@@ -188,7 +188,7 @@
           </div>
           {{-- Hidden form for edit submission. Action di-set dinamis via JS
                supaya kompatibel single-domain (/mitra/profil/alamat/{id}) vs
-               subdomain (/profil/alamat/{id}) — pakai placeholder string. --}}
+               subdomain (/profil/alamat/{id}) â€” pakai placeholder string. --}}
           <form id="form-edit-submit" method="POST" class="hidden"
                 data-action-template="{{ route('mitra.alamat.update', ['id' => '__ID__']) }}">
             @csrf @method('PUT')

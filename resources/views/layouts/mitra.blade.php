@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>@yield('title', 'Zasha Mitra — Dashboard')</title>
+<meta name="description" content="@yield('description', 'Portal mitra Zasha.online — Board order, topup saldo, dan kelola profil mitra.')">
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" type="image/png" href="{{ asset('favicon.png') }}">
+<link rel="apple-touch-icon" href="{{ asset('favicon.png') }}">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = { theme: { extend: {
+    fontFamily: { sans: ['Plus Jakarta Sans', 'sans-serif'] },
+    colors: {
+      navy: { 50:'#f0f3fa', 100:'#dde4f3', 200:'#b8c5e3', 300:'#92a3d0', 400:'#5c70b3', 500:'#3a4f9d', 600:'#2a3d80', 700:'#1f2f65', 800:'#172548', 900:'#0f1a33' },
+      gold: { 50:'#fdf9ed', 100:'#fbeec9', 200:'#f6dc8e', 300:'#f0c453', 400:'#dba835', 500:'#c9a227', 600:'#a8841f', 700:'#85661c', 800:'#5f4914', 900:'#3e2f0d' },
+    },
+  }}};
+</script>
+<style>
+  body { font-family: 'Plus Jakarta Sans', sans-serif; -webkit-font-smoothing: antialiased; }
+  .gradient-text { background: linear-gradient(135deg, #1f2f65 0%, #047857 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+  .card-hover { transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+  .card-hover:hover { transform: translateY(-4px); box-shadow: 0 12px 24px -8px rgba(4, 120, 87, 0.15); }
+  details[open] summary svg { transform: rotate(180deg); }
+  details summary { list-style: none; cursor: pointer; }
+  details summary::-webkit-details-marker { display: none; }
+</style>
+{{-- Alpine.js untuk interaktivitas ringan --}}
+<script defer src="https://unpkg.com/alpinejs@3.13.3/dist/cdn.min.js"></script>
+@stack('head')
+</head>
+<body class="bg-white text-slate-900">
+
+{{-- NAVBAR mitra-specific (semua link route('mitra.*')) --}}
+<x-nav.mitra />
+
+{{-- MAIN CONTENT --}}
+@yield('content')
+
+{{-- FOOTER variant=mitra --}}
+<x-footer variant="mitra" />
+
+{{-- Global toast + confirm-modal — sama dengan layouts.public --}}
+<x-toast />
+<x-confirm-modal />
+
+@if (session('success'))
+  @push('scripts')
+    <script>
+      window.addEventListener('load', () => window.toast?.success(@json(session('success'))));
+    </script>
+  @endpush
+@endif
+@if (session('error'))
+  @push('scripts')
+    <script>
+      window.addEventListener('load', () => window.toast?.error(@json(session('error'))));
+    </script>
+  @endpush
+@endif
+@if ($errors->any())
+  @push('scripts')
+    <script>
+      window.addEventListener('load', () => window.toast?.error(
+        @json($errors->first()),
+        { title: 'Validasi gagal' }
+      ));
+    </script>
+  @endpush
+@endif
+
+@stack('scripts')
+</body>
+</html>

@@ -1,6 +1,6 @@
-@extends('layouts.public')
+﻿@extends('layouts.mitra')
 
-@section('title', 'Pembayaran Topup — Mitra Zasha.online')
+@section('title', 'Pembayaran Topup â€” Mitra Zasha.online')
 
 @section('content')
 
@@ -21,12 +21,12 @@
 
     @if (session('success'))
       <div class="bg-emerald-50 border-l-4 border-emerald-500 text-emerald-800 p-4 rounded-r-lg mb-4 text-sm flex items-start gap-3">
-        <span class="text-lg">✓</span><div>{{ session('success') }}</div>
+        <span class="text-lg">âœ“</span><div>{{ session('success') }}</div>
       </div>
     @endif
     @if (session('error'))
       <div class="bg-red-50 border-l-4 border-red-500 text-red-800 p-4 rounded-r-lg mb-4 text-sm flex items-start gap-3">
-        <span class="text-lg">⚠</span><div>{{ session('error') }}</div>
+        <span class="text-lg">âš </span><div>{{ session('error') }}</div>
       </div>
     @endif
 
@@ -40,9 +40,9 @@
                                          'bg-gradient-to-br from-amber-400 to-amber-600 text-white'">
 
         {{-- Icon by state --}}
-        <div class="w-20 h-20 mx-auto rounded-3xl flex items-center justify-center mb-4 text-4xl bg-white/20" x-cloak x-show="state === 'paid'">✓</div>
-        <div class="w-20 h-20 mx-auto rounded-3xl flex items-center justify-center mb-4 text-4xl bg-white/20" x-cloak x-show="state === 'failed'">✗</div>
-        <div class="w-20 h-20 mx-auto rounded-3xl flex items-center justify-center mb-4 text-4xl bg-white/20" x-cloak x-show="state === 'expired'">⌛</div>
+        <div class="w-20 h-20 mx-auto rounded-3xl flex items-center justify-center mb-4 text-4xl bg-white/20" x-cloak x-show="state === 'paid'">âœ“</div>
+        <div class="w-20 h-20 mx-auto rounded-3xl flex items-center justify-center mb-4 text-4xl bg-white/20" x-cloak x-show="state === 'failed'">âœ—</div>
+        <div class="w-20 h-20 mx-auto rounded-3xl flex items-center justify-center mb-4 text-4xl bg-white/20" x-cloak x-show="state === 'expired'">âŒ›</div>
         <div class="w-20 h-20 mx-auto rounded-3xl flex items-center justify-center mb-4 text-4xl bg-white/20" x-cloak x-show="state === 'pending'">
           <svg class="w-10 h-10 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
         </div>
@@ -68,7 +68,7 @@
         <div x-show="state === 'pending'" x-cloak>
           @if ($isFake)
             <div class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-5 mb-5 text-center">
-              <p class="text-sm font-bold text-amber-900 mb-2">🔧 Mode FAKE (Dev)</p>
+              <p class="text-sm font-bold text-amber-900 mb-2">ðŸ”§ Mode FAKE (Dev)</p>
               <p class="text-xs text-amber-800 mb-4 leading-relaxed">
                 Tokopay belum dikonfigurasi. Tidak ada QRIS real.
                 Klik tombol di bawah untuk simulasi pembayaran berhasil:
@@ -77,7 +77,7 @@
                 @csrf
                 <button type="submit"
                         class="inline-flex items-center gap-2 bg-emerald-600 text-white font-bold px-6 py-3 rounded-full hover:bg-emerald-700 transition shadow-md text-sm">
-                  ✓ Simulasi Bayar Sekarang
+                  âœ“ Simulasi Bayar Sekarang
                 </button>
               </form>
             </div>
@@ -164,7 +164,7 @@
   function topupPoll(id, initialState) {
     return {
       state: initialState,
-      countdown: '—',
+      countdown: 'â€”',
       pollInterval: null,
       countdownInterval: null,
 
