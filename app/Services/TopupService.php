@@ -70,12 +70,18 @@ class TopupService
             'payment_url' => null,
         ]);
 
-        // (e) Call Tokopay (REAL atau FAKE) untuk dapat payment URL
+        // (e) Call Tokopay (REAL atau FAKE) untuk dapat payment URL.
+        //     Simpan raw response ke provider_payload untuk audit kalau Tokopay
+        //     dispute / debug response shape divergence.
         try {
             $result = $this->tokopay->createTransaction($topup);
             $topup->forceFill([
-                'payment_url'  => $result['payment_url']  ?? null,
-                'provider_ref' => $result['provider_ref'] ?? null,
+                'payment_url'      => $result['payment_url']  ?? null,
+                'provider_ref'     => $result['provider_ref'] ?? null,
+                'provider_payload' => array_merge(
+                    (array) ($topup->provider_payload ?? []),
+                    ['create_response' => $result['raw'] ?? $result],
+                ),
             ])->save();
         } catch (\Throwable $e) {
             // Gagal call API → tandai failed, rethrow biar caller tahu

@@ -118,9 +118,14 @@ class TokopayService
      * Bikin transaksi QRIS di Tokopay. Return array:
      *   - payment_url  : URL untuk display QRIS (qr_link dari Tokopay)
      *   - provider_ref : reference ID Tokopay (trx_id)
+     *   - raw          : full response Tokopay untuk audit/debug
      *
      * Mode FAKE: generate URL ke halaman show kita sendiri.
-     * Mode REAL: HTTP POST ke /order endpoint Tokopay.
+     * Mode REAL: HTTP GET ke /order endpoint Tokopay (Simple Order pakai
+     *            query string, BUKAN POST JSON — server tolak body JSON
+     *            dengan error "JSON not valid").
+     *
+     * Status response Tokopay: 1 = sukses, 0 = error.
      *
      * @throws TokopayException
      */
@@ -132,19 +137,17 @@ class TokopayService
 
         $reffId = $topup->reference_id;
 
-        $payload = [
-            'merchant'       => $this->merchantId,
-            'signature'      => $this->signature($reffId),
-            'ref_id'         => $reffId,
-            'nominal'        => (int) $topup->amount,
-            'metode'         => $this->channel,
-        ];
-
         try {
             $response = Http::timeout(15)
                 ->retry(2, 500, throw: false)
                 ->acceptJson()
-                ->post("{$this->baseUrl}/order", $payload);
+                ->get("{$this->baseUrl}/order", [
+                    'merchant' => $this->merchantId,
+                    'secret'   => $this->secret,
+                    'ref_id'   => $reffId,
+                    'nominal'  => (int) $topup->amount,
+                    'metode'   => $this->channel,
+                ]);
         } catch (\Throwable $e) {
             Log::error('[Tokopay] createTransaction connection failed', [
                 'topup_id' => $topup->id,
@@ -166,17 +169,25 @@ class TokopayService
 
         $body = (array) $response->json();
 
-        // Tokopay sukses response (per docs):
-        //   { status: 'Success', data: { pay_url: '...', qr_link: '...', trx_id: '...' } }
-        if (strcasecmp((string) ($body['status'] ?? ''), 'Success') !== 0) {
-            throw TokopayException::orderRejected((string) ($body['reason'] ?? $body['error_msg'] ?? 'unknown'));
+        // Tokopay Simple Order: status 1 = sukses, 0 = error.
+        // Toleransi: terima juga string "Success" / "1" untuk forward-compat.
+        $statusRaw = $body['status'] ?? null;
+        $isSuccess = $statusRaw === 1
+            || $statusRaw === '1'
+            || (is_string($statusRaw) && strcasecmp($statusRaw, 'Success') === 0);
+
+        if (! $isSuccess) {
+            $errorMsg = (string) ($body['error_msg'] ?? $body['message'] ?? $body['reason'] ?? 'Unknown error');
+            Log::error('[Tokopay] order rejected', ['response' => $body]);
+            throw TokopayException::orderRejected($errorMsg);
         }
 
         $data = (array) ($body['data'] ?? []);
 
         return [
             'payment_url'  => (string) ($data['qr_link'] ?? $data['pay_url'] ?? ''),
-            'provider_ref' => (string) ($data['trx_id'] ?? ''),
+            'provider_ref' => (string) ($data['trx_id'] ?? $data['reference_id'] ?? ''),
+            'raw'          => $body,
         ];
     }
 
