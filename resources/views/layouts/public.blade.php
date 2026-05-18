@@ -134,6 +134,9 @@
         <a href="{{ route('mitra.topup') }}" class="block px-4 py-2 text-sm text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 transition">
           💰 Topup Saldo
         </a>
+        <a href="{{ route('mitra.alamat.index') }}" class="block px-4 py-2 text-sm text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 transition">
+          📍 Alamat Tersimpan
+        </a>
         <a href="{{ route('mitra.profile') }}" class="block px-4 py-2 text-sm text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 transition">
           ⚙️ Profil
         </a>
