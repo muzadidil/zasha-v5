@@ -75,6 +75,45 @@
         </template>
       </div>
 
+      {{-- Radar + countdown (status pending = mencari zasha) --}}
+      @if ($order->status === 'pending')
+        <div x-data="orderRadar({{ $order->timeout_at->timestamp }})"
+             class="bg-gradient-to-br from-navy-800 to-navy-950 rounded-2xl p-8 text-center text-white relative overflow-hidden">
+
+          {{-- 3 pulse rings --}}
+          <div class="relative w-48 h-48 mx-auto mb-6">
+            <div class="absolute inset-0 rounded-full border-2 border-gold-500/30 animate-radar-pulse"></div>
+            <div class="absolute inset-0 rounded-full border-2 border-gold-500/40 animate-radar-pulse" style="animation-delay:1s"></div>
+            <div class="absolute inset-0 rounded-full border-2 border-gold-500/50 animate-radar-pulse" style="animation-delay:2s"></div>
+
+            {{-- Sweep line --}}
+            <div class="absolute inset-0 animate-radar-sweep">
+              <div class="absolute top-1/2 left-1/2 w-1/2 h-px origin-left"
+                   style="background:linear-gradient(90deg,rgba(201,162,39,.8),transparent)"></div>
+            </div>
+
+            {{-- Center dot --}}
+            <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-gold-500 shadow-[0_0_20px_rgba(201,162,39,.8)]"></div>
+          </div>
+
+          <p class="text-sm text-gold-300 font-semibold tracking-widest uppercase mb-2">Mencari Zasha...</p>
+          <div class="text-5xl font-extrabold text-gold-400 tracking-tight mb-2" x-text="formattedTime"></div>
+          <p class="text-xs text-white/60">Batas waktu pencarian</p>
+
+          @if ($canCancel)
+            <form action="{{ route('order.cancel', ['uuid' => $order->uuid]) }}" method="POST"
+                  class="mt-6"
+                  onsubmit="return confirm('Yakin batalkan order ini?');">
+              @csrf
+              <button type="submit"
+                      class="px-6 py-2 rounded-xl border border-white/20 text-white/80 text-sm font-semibold hover:bg-white/10 transition">
+                Batalkan Order
+              </button>
+            </form>
+          @endif
+        </div>
+      @endif
+
       {{-- Detail order --}}
       <div class="bg-white rounded-3xl shadow-sm border border-slate-100 p-5">
         <h2 class="text-sm font-bold text-navy-800 uppercase tracking-wider mb-3">Detail Order</h2>
@@ -109,19 +148,6 @@
           </div>
         </div>
       </div>
-
-      {{-- Cancel button (only show when pending) --}}
-      @if ($canCancel)
-        <form action="{{ route('order.cancel', ['uuid' => $order->uuid]) }}" method="POST"
-              x-show="status === 'pending'"
-              onsubmit="return confirm('Yakin batalkan order ini? Setelah dibatalkan tidak bisa di-undo.');">
-          @csrf
-          <button type="submit"
-                  class="w-full bg-red-50 text-red-700 border border-red-200 font-bold py-3 rounded-xl hover:bg-red-100 transition">
-            ✗ Batalkan Order
-          </button>
-        </form>
-      @endif
 
       {{-- Rating form (only when selesai + belum dirating) --}}
       @if ($canRate)
@@ -262,5 +288,57 @@
     };
   }
 </script>
+
+<script>
+  function orderRadar(timeoutTimestamp) {
+    return {
+      secondsLeft: 0,
+      interval: null,
+
+      init() {
+        this.tick();
+        this.interval = setInterval(() => this.tick(), 1000);
+      },
+
+      tick() {
+        const now = Math.floor(Date.now() / 1000);
+        this.secondsLeft = Math.max(0, timeoutTimestamp - now);
+        if (this.secondsLeft === 0) {
+          clearInterval(this.interval);
+          setTimeout(() => location.reload(), 1500);
+        }
+      },
+
+      get formattedTime() {
+        const s = this.secondsLeft;
+        const h = Math.floor(s / 3600);
+        const m = Math.floor((s % 3600) / 60);
+        const sec = s % 60;
+        const pad = n => String(n).padStart(2, '0');
+        return h > 0
+          ? `${pad(h)}:${pad(m)}:${pad(sec)}`
+          : `${pad(m)}:${pad(sec)}`;
+      },
+    };
+  }
+</script>
+
+<style>
+  @keyframes radar-pulse {
+    0%   { transform: scale(0.3); opacity: 1; }
+    100% { transform: scale(1.3); opacity: 0; }
+  }
+  .animate-radar-pulse {
+    animation: radar-pulse 3s ease-out infinite;
+  }
+
+  @keyframes radar-sweep {
+    from { transform: rotate(0deg); }
+    to   { transform: rotate(360deg); }
+  }
+  .animate-radar-sweep {
+    animation: radar-sweep 8s linear infinite;
+  }
+</style>
 
 @endsection
