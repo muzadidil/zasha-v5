@@ -35,7 +35,7 @@ return [
         ],
     ],
     'fonnte' => [
-        'token' => env('oLBs++-XF2WdftELXq+a'),
+        'token' => env('FONNTE_TOKEN'),
         'api_url' => env('FONNTE_API_URL', 'https://api.fonnte.com/send'),
     ],
 
