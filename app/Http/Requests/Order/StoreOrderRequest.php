@@ -60,7 +60,12 @@ class StoreOrderRequest extends FormRequest
             'kategori_id'  => ['required', 'integer', 'exists:kategoris,id'],
             'title'        => ['required', 'string', 'min:4', 'max:100'],
             'deskripsi'    => ['required', 'string', 'min:5', 'max:1000'],
-            'alamat'       => ['required', 'string', 'min:5', 'max:500'],
+            'alamat_id'    => [
+                'required',
+                'integer',
+                Rule::exists('pelanggan_alamats', 'id')
+                    ->where('pelanggan_id', auth('pelanggan')->id()),
+            ],
             'budget'       => ['required', 'numeric', 'min:'.self::BUDGET_MIN, 'max:'.self::BUDGET_MAX],
 
             // Rincian dikirim sebagai JSON string dari form. Validasi format
@@ -101,7 +106,8 @@ class StoreOrderRequest extends FormRequest
             'title.min'        => 'Judul terlalu pendek (minimal 4 karakter).',
             'title.max'        => 'Judul terlalu panjang (maksimal 100 karakter).',
             'deskripsi.min'    => 'Deskripsi terlalu pendek (minimal 5 karakter).',
-            'alamat.min'       => 'Alamat terlalu pendek (minimal 5 karakter).',
+            'alamat_id.required' => 'Pilih salah satu alamat tersimpan.',
+            'alamat_id.exists'   => 'Alamat tidak ditemukan atau bukan milikmu.',
             'budget.min'       => 'Budget minimal Rp 10.000.',
             'budget.max'       => 'Budget maksimal Rp 1.000.000.',
             'timeout_at.after' => 'Waktu timeout harus di masa depan.',

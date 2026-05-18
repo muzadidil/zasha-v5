@@ -11,6 +11,7 @@ use App\Services\RatingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use App\Models\PelangganAlamat;
 
 /**
  * OrderController — handle posting & lihat order untuk pelanggan publik.
@@ -40,17 +41,19 @@ class OrderController extends Controller
                 ->with('error', 'Selesaikan rating order sebelumnya dulu sebelum posting order baru.');
         }
 
+        // Pelanggan wajib punya minimal 1 alamat tersimpan.
+        $alamats = $pelanggan->alamats()->get();
+        if ($alamats->isEmpty()) {
+            return redirect()->route('pelanggan.alamat.index')
+                ->with('error', 'Tambah minimal 1 alamat dulu sebelum posting order.');
+        }
+
         $kategoris = Kategori::query()->active()->ordered()->get();
 
-        // Metode bayar dari single-source-of-truth FormRequest
-        $metodeBayarOptions = collect(StoreOrderRequest::METODE_BAYAR)
-            ->mapWithKeys(fn (string $v): array => [$v => str_replace('_', ' ', strtoupper($v))])
-            ->all();
-
         return view('order.create', [
-            'kategoris'      => $kategoris,
-            'metodeOptions'  => $metodeBayarOptions,
-            'pelanggan'      => $pelanggan,
+            'kategoris' => $kategoris,
+            'alamats'   => $alamats,
+            'pelanggan' => $pelanggan,
         ]);
     }
 
