@@ -18,6 +18,7 @@
 @endphp
 
 <div x-data="alamatInput({
+        name: @js($name),
         initialAddress: @js($resolvedValue),
         initialLat: @js($resolvedLat),
         initialLng: @js($resolvedLng),
@@ -119,12 +120,13 @@
                 </button>
             </div>
 
-            {{-- MAP (fill available). min-height: 400px sebagai fallback kalau
-                 flex-1 sizing belum resolve (race condition saat modal baru open
-                 — display:none → block butuh 1-2 paint cycle). Tanpa min-height
-                 eksplisit, new google.maps.Map() pada container 0x0 = blank tile. --}}
+            {{-- MAP (fill available). Pakai data-map-container="{name}" sebagai
+                 selector unique per instance — JS pakai document.querySelector
+                 (bukan this.$el.querySelector) supaya gak terikat scope Alpine
+                 kalau-kalau modal di-teleport / di-render di luar root x-data.
+                 min-height: 400px fallback kalau flex sizing belum resolve. --}}
             <div id="map-container-{{ $name }}"
-                 data-map-container
+                 data-map-container="{{ $name }}"
                  class="flex-1 w-full bg-slate-100"
                  style="min-height: 400px;"></div>
 

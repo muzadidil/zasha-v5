@@ -19,6 +19,11 @@
  */
 window.alamatInput = function (config) {
     return {
+        // Nama field — dipakai sebagai value [data-map-container="..."] selector
+        // supaya kalau component dipakai beberapa kali di satu halaman, masing-
+        // masing instance bisa cari container map miliknya sendiri.
+        name: config.name || 'alamat',
+
         address: config.initialAddress || '',
         lat: config.initialLat || '',
         lng: config.initialLng || '',
@@ -155,12 +160,15 @@ window.alamatInput = function (config) {
         },
 
         initMap() {
-            // Cari container relative ke root component supaya kalau component
-            // dipakai berkali-kali di satu halaman, gak ambil container lain.
-            const container = this.$el.querySelector('[data-map-container]');
+            // Pakai document.querySelector dengan name-scoped attribute
+            // (bukan this.$el.querySelector) — Alpine kadang teleport / re-parent
+            // child element saat x-show transition, bikin $el.querySelector
+            // return null. document level + value unik per instance lebih aman.
+            const selector = `[data-map-container="${this.name}"]`;
+            const container = document.querySelector(selector);
 
             if (!container) {
-                console.error('[alamat-input] Map container [data-map-container] tidak ditemukan di scope component');
+                console.error(`[alamat-input] Map container ${selector} tidak ditemukan di DOM`);
                 return;
             }
 
