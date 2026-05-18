@@ -18,7 +18,7 @@
 
   State Alpine (orderForm):
     kategoriId, title, deskripsi, alamatId, budget, rincian[],
-    timeoutSeconds, showRincianModal, blacklistHit, canSubmit
+    timeoutSeconds, showRincian, blacklistHit, canSubmit
 --}}
 
 <section class="min-h-screen pb-12 bg-gradient-to-br from-navy-50/60 via-white to-gold-50/40">
@@ -106,7 +106,6 @@
               </option>
             @endforeach
           </select>
-          {{-- Icon prefix —rendered via Alpine (emoji) or fallback --}}
           <div class="absolute left-3 top-1/2 -translate-y-1/2 w-7 h-7 rounded-md bg-gradient-to-br from-navy-100 to-gold-50 flex items-center justify-center pointer-events-none overflow-hidden">
             <span x-text="kategoriEmoji" class="text-base leading-none"></span>
           </div>
@@ -163,7 +162,6 @@
           </span>
         </label>
 
-        {{-- Display --}}
         <div class="bg-gradient-to-br from-navy-700 to-navy-900 rounded-2xl p-5 text-white mb-3 shadow-lg shadow-navy-700/30">
           <p class="text-xs font-semibold uppercase tracking-wider opacity-75 mb-1">Budget kamu</p>
           <p class="text-3xl sm:text-4xl font-extrabold">Rp <span x-text="formattedBudget">0</span></p>
@@ -180,7 +178,6 @@
           <span>Rp 10rb</span><span>Rp 1jt</span>
         </div>
 
-        {{-- Tier preset chips --}}
         <div class="grid grid-cols-4 gap-2">
           <template x-for="p in budgetPresets" :key="p.value">
             <button type="button" @click="budget = p.value"
@@ -202,47 +199,34 @@
            SECTION 4 — Rincian (card prominent, opsional)
            ═══════════════════════════════════════════════════════ --}}
       <div>
-        <label class="block text-sm font-bold text-navy-800 mb-2">
-          <span class="inline-flex items-center gap-2">
-            <span class="w-7 h-7 rounded-lg bg-navy-100 text-navy-700 flex items-center justify-center text-sm font-bold">4</span>
-            Rincian Item
-            <span class="text-xs font-normal text-slate-400">(opsional)</span>
-          </span>
-        </label>
-
-        <button type="button" @click="openRincianModal()"
-                class="w-full rounded-2xl border-2 transition p-5 text-left group"
-                :class="rincian.length > 0
-                  ? 'border-gold-400 bg-gold-50 hover:border-gold-500'
-                  : 'border-dashed border-slate-300 bg-slate-50 hover:border-gold-400 hover:bg-gold-50/50'">
-          <div class="flex items-center gap-4">
-            {{-- Icon --}}
-            <div class="w-12 h-12 rounded-xl flex-shrink-0 flex items-center justify-center shadow-sm"
-                 :class="rincian.length > 0 ? 'bg-gradient-to-br from-gold-400 to-gold-600' : 'bg-gradient-to-br from-slate-200 to-slate-300 group-hover:from-gold-300 group-hover:to-gold-500'">
-              <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/></svg>
+        <button type="button" @click="showRincian = true"
+                class="w-full text-left rounded-2xl p-4 shadow-sm border-2 border-dashed transition group"
+                :class="rincian.length > 0 ? 'border-gold-500 bg-gold-50/40' : 'border-slate-200 bg-white hover:border-gold-400'">
+          <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-gold-400 to-gold-600 flex items-center justify-center flex-shrink-0 shadow-md">
+              <svg class="w-6 h-6 text-navy-900" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
+              </svg>
             </div>
-            {{-- Label --}}
             <div class="flex-1 min-w-0">
-              <p class="font-bold text-sm"
-                 :class="rincian.length > 0 ? 'text-gold-900' : 'text-slate-700 group-hover:text-gold-800'">
-                RINCIAN ITEM
-              </p>
-              <p class="text-xs mt-0.5"
-                 :class="rincian.length > 0 ? 'text-gold-700' : 'text-slate-500'">
-                <span x-show="rincian.length === 0">Detail belanja seperti nota kasir — opsional, tapi membantu Zasha</span>
-                <span x-show="rincian.length > 0"
-                      x-text="rincian.length + ' item · Rp ' + formattedRincianTotal"></span>
-              </p>
+              <div class="flex items-center gap-2 mb-0.5">
+                <span class="w-5 h-5 rounded-md bg-navy-700 text-white text-[10px] font-bold flex items-center justify-center">4</span>
+                <span class="text-xs font-bold text-slate-700 tracking-wider uppercase">Rincian Item</span>
+                <span class="text-[10px] text-slate-400 font-semibold">(opsional)</span>
+              </div>
+              <div class="text-sm font-bold text-slate-800" x-show="rincian.length === 0">
+                Tambah rincian belanja
+              </div>
+              <div class="text-sm font-bold text-slate-800" x-show="rincian.length > 0" x-cloak>
+                <span x-text="rincian.length"></span> item · Rp <span x-text="rincianTotal.toLocaleString('id-ID')"></span>
+              </div>
+              <div class="text-xs text-slate-500 mt-0.5">Detail belanja seperti nota kasir</div>
             </div>
-            {{-- Chevron --}}
-            <svg class="w-5 h-5 flex-shrink-0 transition"
-                 :class="rincian.length > 0 ? 'text-gold-600' : 'text-slate-400 group-hover:text-gold-500'"
-                 fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+            <svg class="w-5 h-5 text-slate-400 group-hover:text-navy-700 transition flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
             </svg>
           </div>
         </button>
-
         <input type="hidden" name="rincian" :value="rincianJson">
       </div>
 
@@ -282,7 +266,7 @@
       </div>
 
       {{-- ═══════════════════════════════════════════════════════
-           SECTION 6 — Alamat (dropdown dari tersimpan)
+           SECTION 6 — Alamat (radio dari tersimpan)
            ═══════════════════════════════════════════════════════ --}}
       <div>
         <div class="flex items-center justify-between mb-2">
@@ -351,12 +335,12 @@
       {{-- ═══════════════════════════════════════════════════════
            MODAL — Rincian
            ═══════════════════════════════════════════════════════ --}}
-      <div x-show="showRincianModal" x-cloak
+      <div x-show="showRincian" x-cloak
            x-transition.opacity
-           @keydown.escape.window="closeRincianModal()"
+           @keydown.escape.window="showRincian = false"
            class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-4">
 
-        <div @click.outside="closeRincianModal()"
+        <div @click.outside="showRincian = false"
              x-transition:enter="transition ease-out duration-200"
              x-transition:enter-start="opacity-0 translate-y-4 scale-95"
              x-transition:enter-end="opacity-100 translate-y-0 scale-100"
@@ -367,7 +351,7 @@
               <h3 class="font-extrabold text-navy-800 text-lg">Rincian Order</h3>
               <p class="text-xs text-slate-500">Breakdown item + nominal (seperti nota kasir)</p>
             </div>
-            <button type="button" @click="closeRincianModal()"
+            <button type="button" @click="showRincian = false"
                     class="w-9 h-9 rounded-lg hover:bg-slate-100 flex items-center justify-center transition">
               <svg class="w-5 h-5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
@@ -399,7 +383,7 @@
                              class="w-full px-2 py-1.5 rounded-lg border border-slate-200 focus:border-navy-500 outline-none text-sm text-right font-semibold">
                     </td>
                     <td class="py-2 text-center">
-                      <button type="button" @click="removeRincian(idx)"
+                      <button type="button" @click="rincian.splice(idx, 1)"
                               class="w-7 h-7 rounded-lg hover:bg-red-50 text-slate-400 hover:text-red-500 inline-flex items-center justify-center">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                       </button>
@@ -415,13 +399,13 @@
               <tfoot x-show="rincian.length > 0">
                 <tr class="font-bold text-navy-800">
                   <td colspan="2" class="pt-3 text-right pr-2">Total:</td>
-                  <td class="pt-3 text-right">Rp <span x-text="formattedRincianTotal"></span></td>
+                  <td class="pt-3 text-right">Rp <span x-text="rincianTotal.toLocaleString('id-ID')"></span></td>
                   <td></td>
                 </tr>
               </tfoot>
             </table>
 
-            <button type="button" @click="addRincian()"
+            <button type="button" @click="rincian.push({keterangan:'',nominal:0,nominalFormatted:''})"
                     class="mt-3 w-full px-4 py-2.5 rounded-xl border-2 border-dashed border-navy-300 text-navy-700 hover:bg-navy-50 hover:border-navy-500 transition text-sm font-semibold flex items-center justify-center gap-2">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
               Tambah Item
@@ -429,7 +413,7 @@
           </div>
 
           <div class="px-5 py-4 border-t border-slate-100 flex gap-3 flex-shrink-0 bg-slate-50/50 rounded-b-3xl">
-            <button type="button" @click="closeRincianModal()"
+            <button type="button" @click="showRincian = false"
                     class="flex-1 px-4 py-3 rounded-xl border-2 border-slate-200 text-slate-600 hover:bg-slate-50 transition text-sm font-bold">
               Tutup
             </button>
@@ -462,22 +446,21 @@
     const TIMEOUT_PRESETS = [{value:900,label:'15m'},{value:1800,label:'30m'},
                               {value:3600,label:'1j'},{value:7200,label:'2j'},{value:14400,label:'4j'}];
 
-    // Emoji fallback untuk heroicon (client-side tidak bisa render Blade icons)
     const ICON_FALLBACK = '📋';
 
     return {
       // ── STATE ──
-      kategoriId:      @js(old('kategori_id', '')),
-      kategoriEmoji:   ICON_FALLBACK,
-      title:           @js(old('title', '')),
-      deskripsi:       @js(old('deskripsi', '')),
-      alamatId:        @js(old('alamat_id', '')),
-      budget:          {{ (int) old('budget', 25000) }},
-      timeoutSeconds:  900,
-      rincian:         [],
-      showRincianModal: false,
-      budgetPresets:   BUDGET_PRESETS,
-      timeoutPresets:  TIMEOUT_PRESETS,
+      kategoriId:     @js(old('kategori_id', '')),
+      kategoriEmoji:  ICON_FALLBACK,
+      title:          @js(old('title', '')),
+      deskripsi:      @js(old('deskripsi', '')),
+      alamatId:       @js(old('alamat_id', '')),
+      budget:         {{ (int) old('budget', 25000) }},
+      timeoutSeconds: 900,
+      rincian:        [],
+      showRincian:    false,
+      budgetPresets:  BUDGET_PRESETS,
+      timeoutPresets: TIMEOUT_PRESETS,
 
       // ── INIT ──
       init() {
@@ -493,8 +476,6 @@
         if (!sel) return;
         const opt  = sel.options[sel.selectedIndex];
         const icon = opt?.dataset?.icon || '';
-        // Heroicons cannot render as text — show generic emoji instead.
-        // The actual SVG icon is rendered server-side via <x-cat-icon> (kategori list pages).
         this.kategoriEmoji = icon.startsWith('heroicon') ? '📋' : (icon || ICON_FALLBACK);
       },
 
@@ -506,10 +487,10 @@
       },
 
       // ── COMPUTED ──
-      get komisi()             { return Math.round(this.budget * 0.05); },
-      get formattedBudget()    { return new Intl.NumberFormat('id-ID').format(this.budget); },
-      get formattedKomisi()    { return new Intl.NumberFormat('id-ID').format(this.komisi); },
-      get needsTier2()         { return this.budget > 250000; },
+      get komisi()          { return Math.round(this.budget * 0.05); },
+      get formattedBudget() { return new Intl.NumberFormat('id-ID').format(this.budget); },
+      get formattedKomisi() { return new Intl.NumberFormat('id-ID').format(this.komisi); },
+      get needsTier2()      { return this.budget > 250000; },
 
       get blacklistHit() {
         const h = (this.title + ' ' + this.deskripsi).toLowerCase();
@@ -517,7 +498,7 @@
         return BLACKLIST.find(kw => h.includes(kw)) || null;
       },
 
-      get timeoutType()        { return this.timeoutSeconds <= 3600 ? 'singkat' : 'panjang'; },
+      get timeoutType()      { return this.timeoutSeconds <= 3600 ? 'singkat' : 'panjang'; },
       get formattedDuration() {
         const s = this.timeoutSeconds;
         if (s < 60)    return s + ' detik';
@@ -531,8 +512,7 @@
         return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
       },
 
-      get rincianTotal()       { return this.rincian.reduce((s,r) => s + (Number(r.nominal)||0), 0); },
-      get formattedRincianTotal() { return new Intl.NumberFormat('id-ID').format(this.rincianTotal); },
+      get rincianTotal() { return this.rincian.reduce((s,r) => s + (Number(r.nominal)||0), 0); },
       get rincianJson() {
         const clean = this.rincian
           .filter(r => r.keterangan.trim() !== '' && Number(r.nominal) > 0)
@@ -550,14 +530,7 @@
         return true;
       },
 
-      // ── RINCIAN MODAL ──
-      openRincianModal() {
-        if (this.rincian.length === 0) this.addRincian();
-        this.showRincianModal = true;
-      },
-      closeRincianModal() { this.showRincianModal = false; },
-      addRincian()        { this.rincian.push({keterangan:'', nominal:0, nominalFormatted:''}); },
-      removeRincian(idx)  { this.rincian.splice(idx, 1); },
+      // ── ACTIONS ──
       onNominalInput(ev, idx) {
         const raw = ev.target.value.replace(/\D+/g, '');
         const num = raw === '' ? 0 : parseInt(raw, 10);
@@ -565,11 +538,12 @@
         this.rincian[idx].nominalFormatted = num === 0 ? '' : new Intl.NumberFormat('id-ID').format(num);
         ev.target.value = this.rincian[idx].nominalFormatted;
       },
+
       useTotalAsBudget() {
         const t = this.rincianTotal;
         if (t < 10000) return;
         this.budget = Math.min(1000000, Math.max(10000, t));
-        this.closeRincianModal();
+        this.showRincian = false;
       },
 
       prepareSubmit(ev) {
