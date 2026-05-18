@@ -155,8 +155,21 @@ window.alamatInput = function (config) {
         },
 
         initMap() {
+            // Cari container relative ke root component supaya kalau component
+            // dipakai berkali-kali di satu halaman, gak ambil container lain.
             const container = this.$el.querySelector('[data-map-container]');
-            if (!container) return;
+
+            if (!container) {
+                console.error('[alamat-input] Map container [data-map-container] tidak ditemukan di scope component');
+                return;
+            }
+
+            // Defensive: kalau flexbox sizing belum resolve dan offsetHeight masih
+            // 0, force min-height 400px supaya map punya tile area untuk render.
+            if (container.offsetHeight === 0) {
+                console.warn('[alamat-input] Map container offsetHeight = 0, force min-height 400px');
+                container.style.minHeight = '400px';
+            }
 
             const hasInitial = this.lat && this.lng;
             const initialPos = hasInitial
@@ -197,6 +210,16 @@ window.alamatInput = function (config) {
                 this.pickedLng = pos.lng();
                 this.reverseGeocode(this.pickedLat, this.pickedLng);
             });
+
+            // Force redraw setelah 100ms — kalau modal animasi pakai transition
+            // ada race dengan tile render. Trigger 'resize' bikin map re-fetch
+            // tile dengan dimensi container yang sudah stable.
+            setTimeout(() => {
+                if (this.map) {
+                    google.maps.event.trigger(this.map, 'resize');
+                    this.map.setCenter(initialPos);
+                }
+            }, 100);
         },
 
         async reverseGeocode(lat, lng) {

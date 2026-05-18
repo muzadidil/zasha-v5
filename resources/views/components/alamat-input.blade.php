@@ -119,10 +119,14 @@
                 </button>
             </div>
 
-            {{-- MAP (fill available — min-height:0 wajib untuk flexbox sizing) --}}
-            <div data-map-container
+            {{-- MAP (fill available). min-height: 400px sebagai fallback kalau
+                 flex-1 sizing belum resolve (race condition saat modal baru open
+                 — display:none → block butuh 1-2 paint cycle). Tanpa min-height
+                 eksplisit, new google.maps.Map() pada container 0x0 = blank tile. --}}
+            <div id="map-container-{{ $name }}"
+                 data-map-container
                  class="flex-1 w-full bg-slate-100"
-                 style="min-height: 0;"></div>
+                 style="min-height: 400px;"></div>
 
             {{-- FOOTER (fixed height) --}}
             <div class="flex-shrink-0 p-4 border-t border-slate-100 bg-slate-50">
