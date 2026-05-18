@@ -115,7 +115,11 @@ window.alamatInput = function (config) {
                 }
             } catch (e) {
                 console.error('Map init error:', e);
-                alert('Gagal memuat peta. Cek koneksi internet atau hubungi admin.');
+                if (window.toast?.error) {
+                    window.toast.error('Cek koneksi internet atau hubungi admin.', {
+                        title: 'Gagal memuat peta',
+                    });
+                }
                 this.mapOpen = false;
             }
         },

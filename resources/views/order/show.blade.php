@@ -146,7 +146,7 @@
           @if ($canCancel)
             <form action="{{ route('order.cancel', ['uuid' => $order->uuid]) }}" method="POST"
                   class="mt-5"
-                  onsubmit="return confirm('Yakin batalkan order ini?');">
+                  onsubmit="event.preventDefault(); window.confirmDialog('Yakin batalkan order ini? Tindakan ini tidak bisa dibatalkan.', { title: 'Batalkan Order', type: 'danger', confirmText: 'Ya, Batalkan', cancelText: 'Tidak' }).then(ok => ok && event.target.submit());">
               @csrf
               <button type="submit"
                       class="px-6 py-2.5 rounded-xl text-sm font-medium transition hover:bg-white/10"

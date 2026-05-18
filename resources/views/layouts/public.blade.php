@@ -210,6 +210,39 @@
   </div>
 </footer>
 
+{{-- Global toast + confirm-modal — dipakai semua page lewat
+     window.toast.* dan window.confirmDialog() helper. --}}
+<x-toast />
+<x-confirm-modal />
+
+{{-- Auto-fire toast dari session flash. Banner inline di view masing-masing
+     tetap dipertahankan (redundancy intentional: toast untuk perhatian instan,
+     banner untuk persistent reminder kalau user baru buka page). --}}
+@if (session('success'))
+  @push('scripts')
+    <script>
+      window.addEventListener('load', () => window.toast?.success(@json(session('success'))));
+    </script>
+  @endpush
+@endif
+@if (session('error'))
+  @push('scripts')
+    <script>
+      window.addEventListener('load', () => window.toast?.error(@json(session('error'))));
+    </script>
+  @endpush
+@endif
+@if ($errors->any())
+  @push('scripts')
+    <script>
+      window.addEventListener('load', () => window.toast?.error(
+        @json($errors->first()),
+        { title: 'Validasi gagal' }
+      ));
+    </script>
+  @endpush
+@endif
+
 @stack('scripts')
 </body>
 </html>

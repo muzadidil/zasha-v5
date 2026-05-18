@@ -190,7 +190,7 @@
               Tandai selesai di sini biar bisa kasih rating & ambil order baru.
             </p>
             <form action="{{ route('mitra.board.complete', ['uuid' => $order->uuid]) }}" method="POST"
-                  onsubmit="return confirm('Yakin order sudah selesai? Tindakan ini tidak bisa dibatalkan.');">
+                  onsubmit="event.preventDefault(); window.confirmDialog('Yakin order sudah selesai? Tindakan ini tidak bisa dibatalkan.', { title: 'Tandai Selesai', type: 'warning', confirmText: 'Ya, Selesai', cancelText: 'Belum' }).then(ok => ok && event.target.submit());">
               @csrf
               <button type="submit"
                       class="w-full inline-flex items-center justify-center gap-2 bg-gradient-to-r from-emerald-600 to-emerald-700 text-white font-bold py-3.5 rounded-xl hover:from-emerald-700 hover:to-emerald-800 transition shadow-lg shadow-emerald-600/30">
@@ -301,7 +301,7 @@
 
         @else
           <form action="{{ route('mitra.board.take', ['uuid' => $order->uuid]) }}" method="POST"
-                onsubmit="return confirm('Ambil order ini? Komisi Rp {{ number_format($order->komisi, 0, ',', '.') }} akan dipotong dari saldomu (hangus kalau order cancel).');">
+                onsubmit="event.preventDefault(); window.confirmDialog('Komisi Rp {{ number_format($order->komisi, 0, ',', '.') }} akan dipotong dari saldomu sekarang (hangus kalau order cancel). Lanjut?', { title: 'Ambil Order', type: 'warning', confirmText: 'Ya, Ambil', cancelText: 'Batal' }).then(ok => ok && event.target.submit());">
             @csrf
             <button type="submit"
                     class="w-full inline-flex items-center justify-center gap-2 bg-gradient-to-r from-emerald-600 to-emerald-700 text-white font-bold py-3.5 rounded-xl hover:from-emerald-700 hover:to-emerald-800 transition shadow-lg shadow-emerald-600/30">

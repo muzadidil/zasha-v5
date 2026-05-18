@@ -56,7 +56,8 @@
       <p class="text-slate-600">Isi form di bawah, kami akan balas via email kamu.</p>
     </div>
 
-    <form class="bg-white rounded-3xl p-6 sm:p-10 border border-slate-100 space-y-5" onsubmit="event.preventDefault(); alert('Terima kasih! Pesan kamu sudah terkirim. Kami akan balas dalam 1x24 jam.'); this.reset();">
+    <form class="bg-white rounded-3xl p-6 sm:p-10 border border-slate-100 space-y-5"
+          onsubmit="event.preventDefault(); window.toast?.success('Pesan kamu sudah terkirim. Kami akan balas dalam 1x24 jam.', { title: 'Terima kasih!' }); this.reset();">
       <div class="grid sm:grid-cols-2 gap-5">
         <div>
           <label class="block text-sm font-semibold text-navy-800 mb-2">Nama Lengkap</label>

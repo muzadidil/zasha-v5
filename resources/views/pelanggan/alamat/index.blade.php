@@ -101,7 +101,7 @@
                 </button>
                 @if ($alamats->count() > 1 || ! $al->is_default)
                   <form method="POST" action="{{ route('pelanggan.alamat.destroy', $al->id) }}" class="inline"
-                        onsubmit="return confirm('Hapus alamat ini?')">
+                        onsubmit="event.preventDefault(); window.confirmDialog('Hapus alamat &quot;{{ addslashes($al->label) }}&quot;? Tidak bisa di-undo.', { title: 'Hapus Alamat', type: 'danger', confirmText: 'Ya, Hapus', cancelText: 'Batal' }).then(ok => ok && event.target.submit());">
                     @csrf @method('DELETE')
                     <button type="submit" title="Hapus"
                             class="w-8 h-8 rounded-lg hover:bg-red-50 text-slate-400 hover:text-red-500 inline-flex items-center justify-center transition">
