@@ -33,9 +33,110 @@
 @endif
 
 {{-- HERO --}}
-<section class="relative pt-24 pb-12 sm:pt-32 sm:pb-20 overflow-hidden">
+<section class="relative pt-24 pb-12 sm:pt-32 sm:pb-20 overflow-hidden bg-gradient-to-br from-gold-50 via-slate-50 to-navy-50">
   <div class="blob bg-navy-300" style="width: 500px; height: 500px; top: -100px; right: -150px;"></div>
   <div class="blob bg-gold-200" style="width: 400px; height: 400px; bottom: -100px; left: -100px;"></div>
+
+  {{-- Worker silhouette background — 8 figures (ojek, kurir, tukang, helper,
+       painter) + wave bawah. Warna ikut brand: navy-700 (#1f2f65) + gold-500
+       (#c9a227). Tinggi: 11rem mobile → 14rem desktop, posisi absolute bottom
+       supaya jadi visual transition ke section TRUST BAR di bawah. --}}
+  <div class="absolute inset-x-0 bottom-0 pointer-events-none z-0" aria-hidden="true">
+    <svg viewBox="0 0 1440 200" preserveAspectRatio="xMidYMax slice" class="w-full h-44 sm:h-52 lg:h-56" xmlns="http://www.w3.org/2000/svg">
+      {{-- Ojek 1 (kiri) --}}
+      <g transform="translate(20, 60)">
+        <circle cx="35" cy="25" r="14" fill="#1f2f65" fill-opacity="0.12"/>
+        <path d="M 25 38 L 25 60 L 18 90 L 32 90 L 38 65 L 40 65 L 46 90 L 60 90 L 53 60 L 53 38 Z" fill="#1f2f65" fill-opacity="0.12"/>
+        <ellipse cx="30" cy="100" rx="22" ry="5" fill="#1f2f65" fill-opacity="0.12"/>
+        <ellipse cx="55" cy="100" rx="6" ry="5" fill="#1f2f65" fill-opacity="0.12"/>
+        <circle cx="22" cy="115" r="12" fill="none" stroke="#1f2f65" stroke-opacity="0.18" stroke-width="3"/>
+        <circle cx="62" cy="115" r="12" fill="none" stroke="#1f2f65" stroke-opacity="0.18" stroke-width="3"/>
+      </g>
+
+      {{-- Kurir bawa box (gold accent) --}}
+      <g transform="translate(200, 55)">
+        <circle cx="25" cy="20" r="13" fill="#1f2f65" fill-opacity="0.14"/>
+        <path d="M 15 33 L 15 80 L 35 80 L 35 33 Z" fill="#1f2f65" fill-opacity="0.14"/>
+        <rect x="0" y="40" width="22" height="22" rx="2" fill="#c9a227" fill-opacity="0.4"/>
+        <line x1="11" y1="40" x2="11" y2="62" stroke="#c9a227" stroke-opacity="0.6" stroke-width="2"/>
+        <line x1="0" y1="51" x2="22" y2="51" stroke="#c9a227" stroke-opacity="0.6" stroke-width="2"/>
+        <path d="M 15 80 L 13 115 L 18 115 L 22 85 Z" fill="#1f2f65" fill-opacity="0.14"/>
+        <path d="M 30 85 L 30 115 L 35 115 L 35 80 Z" fill="#1f2f65" fill-opacity="0.14"/>
+      </g>
+
+      {{-- Tukang dengan helm gold + kunci --}}
+      <g transform="translate(390, 45)">
+        <path d="M 18 18 Q 18 8 30 8 Q 42 8 42 18 L 44 22 L 16 22 Z" fill="#c9a227" fill-opacity="0.45"/>
+        <circle cx="30" cy="28" r="10" fill="#1f2f65" fill-opacity="0.14"/>
+        <path d="M 20 40 L 20 85 L 40 85 L 40 40 Z" fill="#1f2f65" fill-opacity="0.14"/>
+        <rect x="18" y="60" width="24" height="4" fill="#1f2f65" fill-opacity="0.2"/>
+        <g transform="translate(-8, 50) rotate(-30)">
+          <rect x="0" y="0" width="22" height="4" rx="1" fill="#1f2f65" fill-opacity="0.18"/>
+          <circle cx="22" cy="2" r="4" fill="none" stroke="#1f2f65" stroke-opacity="0.18" stroke-width="2"/>
+        </g>
+        <path d="M 20 85 L 18 120 L 25 120 L 28 90 Z" fill="#1f2f65" fill-opacity="0.14"/>
+        <path d="M 32 90 L 35 120 L 42 120 L 40 85 Z" fill="#1f2f65" fill-opacity="0.14"/>
+      </g>
+
+      {{-- Helper dengan tas gold --}}
+      <g transform="translate(580, 55)">
+        <circle cx="25" cy="18" r="12" fill="#1f2f65" fill-opacity="0.13"/>
+        <path d="M 14 30 L 14 78 L 36 78 L 36 30 Z" fill="#1f2f65" fill-opacity="0.13"/>
+        <path d="M 14 32 Q 5 50 8 70" fill="none" stroke="#c9a227" stroke-opacity="0.5" stroke-width="2.5"/>
+        <ellipse cx="6" cy="72" rx="9" ry="11" fill="#c9a227" fill-opacity="0.4"/>
+        <path d="M 14 78 L 12 115 L 19 115 L 22 80 Z" fill="#1f2f65" fill-opacity="0.13"/>
+        <path d="M 28 80 L 31 115 L 38 115 L 36 78 Z" fill="#1f2f65" fill-opacity="0.13"/>
+      </g>
+
+      {{-- Ojek 2 dengan box --}}
+      <g transform="translate(770, 60)">
+        <circle cx="35" cy="25" r="14" fill="#1f2f65" fill-opacity="0.12"/>
+        <path d="M 25 38 L 25 60 L 18 90 L 32 90 L 38 65 L 40 65 L 46 90 L 60 90 L 53 60 L 53 38 Z" fill="#1f2f65" fill-opacity="0.12"/>
+        <ellipse cx="30" cy="100" rx="22" ry="5" fill="#1f2f65" fill-opacity="0.12"/>
+        <ellipse cx="55" cy="100" rx="6" ry="5" fill="#1f2f65" fill-opacity="0.12"/>
+        <circle cx="22" cy="115" r="12" fill="none" stroke="#1f2f65" stroke-opacity="0.18" stroke-width="3"/>
+        <circle cx="62" cy="115" r="12" fill="none" stroke="#1f2f65" stroke-opacity="0.18" stroke-width="3"/>
+        <rect x="20" y="60" width="20" height="22" rx="2" fill="#c9a227" fill-opacity="0.45"/>
+      </g>
+
+      {{-- Painter dengan ember gold --}}
+      <g transform="translate(960, 50)">
+        <path d="M 18 18 L 18 12 L 38 12 L 38 18 L 42 18 L 42 22 L 14 22 Z" fill="#c9a227" fill-opacity="0.45"/>
+        <circle cx="28" cy="28" r="10" fill="#1f2f65" fill-opacity="0.13"/>
+        <path d="M 18 40 L 18 82 L 38 82 L 38 40 Z" fill="#1f2f65" fill-opacity="0.13"/>
+        <g transform="translate(40, 55)">
+          <path d="M 0 0 L 18 0 L 16 18 L 2 18 Z" fill="#c9a227" fill-opacity="0.4"/>
+          <path d="M 2 -2 Q 9 -8 16 -2" fill="none" stroke="#c9a227" stroke-opacity="0.6" stroke-width="2"/>
+        </g>
+        <path d="M 18 82 L 16 115 L 22 115 L 26 85 Z" fill="#1f2f65" fill-opacity="0.13"/>
+        <path d="M 30 85 L 34 115 L 40 115 L 38 82 Z" fill="#1f2f65" fill-opacity="0.13"/>
+      </g>
+
+      {{-- Kurir 2 --}}
+      <g transform="translate(1150, 55)">
+        <circle cx="25" cy="20" r="13" fill="#1f2f65" fill-opacity="0.14"/>
+        <path d="M 15 33 L 15 80 L 35 80 L 35 33 Z" fill="#1f2f65" fill-opacity="0.14"/>
+        <rect x="2" y="42" width="22" height="22" rx="2" fill="#c9a227" fill-opacity="0.4"/>
+        <line x1="13" y1="42" x2="13" y2="64" stroke="#c9a227" stroke-opacity="0.6" stroke-width="2"/>
+        <line x1="2" y1="53" x2="24" y2="53" stroke="#c9a227" stroke-opacity="0.6" stroke-width="2"/>
+        <path d="M 15 80 L 13 115 L 18 115 L 22 85 Z" fill="#1f2f65" fill-opacity="0.14"/>
+        <path d="M 30 85 L 30 115 L 35 115 L 35 80 Z" fill="#1f2f65" fill-opacity="0.14"/>
+      </g>
+
+      {{-- Tukang kanan edge --}}
+      <g transform="translate(1330, 60)">
+        <path d="M 18 18 Q 18 8 30 8 Q 42 8 42 18 L 44 22 L 16 22 Z" fill="#c9a227" fill-opacity="0.45"/>
+        <circle cx="30" cy="28" r="10" fill="#1f2f65" fill-opacity="0.13"/>
+        <path d="M 20 40 L 20 80 L 40 80 L 40 40 Z" fill="#1f2f65" fill-opacity="0.13"/>
+        <path d="M 20 80 L 18 115 L 25 115 L 28 85 Z" fill="#1f2f65" fill-opacity="0.13"/>
+        <path d="M 32 85 L 35 115 L 42 115 L 40 80 Z" fill="#1f2f65" fill-opacity="0.13"/>
+      </g>
+
+      {{-- Wave bawah --}}
+      <path d="M0,150 C240,180 480,130 720,150 C960,170 1200,130 1440,150 L1440,200 L0,200 Z" fill="#c9a227" fill-opacity="0.08"/>
+      <path d="M0,170 C240,195 480,155 720,170 C960,185 1200,155 1440,170 L1440,200 L0,200 Z" fill="#1f2f65" fill-opacity="0.05"/>
+    </svg>
+  </div>
 
   <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 z-10">
     <div class="grid lg:grid-cols-2 gap-10 lg:gap-16 items-center">
