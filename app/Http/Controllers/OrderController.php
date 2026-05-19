@@ -29,8 +29,13 @@ class OrderController extends Controller
 
     /**
      * Form posting order baru.
+     *
+     * Menerima query string `?kategori_id={id}` dari card kategori di
+     * dashboard untuk pre-select kategori di form (validasi: id harus
+     * exist di list active, kalau invalid di-drop silent → fallback ke
+     * "belum pilih" supaya pelanggan tetap bisa pilih manual).
      */
-    public function create()
+    public function create(Request $request)
     {
         $pelanggan = Auth::guard('pelanggan')->user();
 
@@ -50,10 +55,19 @@ class OrderController extends Controller
 
         $kategoris = Kategori::query()->active()->ordered()->get();
 
+        // Pre-select dari query (?kategori_id=). Validasi: id harus ada di
+        // list kategori active — kalau tidak ditemukan, di-null-kan supaya
+        // form tetap render normal (pelanggan pilih manual).
+        $queryKategoriId = $request->integer('kategori_id') ?: null;
+        $selectedKategoriId = $queryKategoriId && $kategoris->contains('id', $queryKategoriId)
+            ? $queryKategoriId
+            : null;
+
         return view('order.create', [
-            'kategoris' => $kategoris,
-            'alamats'   => $alamats,
-            'pelanggan' => $pelanggan,
+            'kategoris'          => $kategoris,
+            'alamats'            => $alamats,
+            'pelanggan'          => $pelanggan,
+            'selectedKategoriId' => $selectedKategoriId,
         ]);
     }
 
