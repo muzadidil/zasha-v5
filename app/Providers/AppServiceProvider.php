@@ -36,8 +36,30 @@ class AppServiceProvider extends ServiceProvider
         $this->registerPublicLayoutComposer();
         $this->registerAuthRouteDirective();
 
-        // Laravel 12 minimal tidak auto-discover listener — register manual
-        Event::listen(NotifikasiBaru::class, PersistNotifikasiToDatabase::class);
+        // Closure listener dengan debug log (class reference tidak ke-trigger di L12 minimal)
+        Event::listen(NotifikasiBaru::class, function (NotifikasiBaru $event) {
+            \Illuminate\Support\Facades\Log::info('[NotifikasiBaru] listener fired', [
+                'pelanggan_id' => $event->pelangganId,
+                'title'        => $event->title,
+            ]);
+
+            try {
+                \App\Models\Notifikasi::create([
+                    'pelanggan_id' => $event->pelangganId,
+                    'type'         => $event->type ?? 'order',
+                    'title'        => $event->title,
+                    'body'         => $event->body,
+                    'url'          => $event->url ?? null,
+                ]);
+
+                \Illuminate\Support\Facades\Log::info('[NotifikasiBaru] persisted to DB');
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::error('[NotifikasiBaru] persist failed', [
+                    'pelanggan_id' => $event->pelangganId,
+                    'error'        => $e->getMessage(),
+                ]);
+            }
+        });
     }
 
     protected function registerPolicies(): void
