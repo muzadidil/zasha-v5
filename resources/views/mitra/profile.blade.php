@@ -43,11 +43,39 @@
     @endif
 
     {{-- Card: Info Akun --}}
-    <div class="bg-white rounded-3xl shadow-sm border border-slate-100 p-6 sm:p-8 mb-6">
+    <div class="bg-white rounded-3xl shadow-sm border border-slate-100 p-6 sm:p-8 mb-6" x-data="{ uploading: false }">
       <div class="flex items-center gap-4 mb-6 pb-6 border-b border-slate-100">
-        <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-500 to-emerald-700 flex items-center justify-center text-white font-extrabold text-2xl shadow-md">
-          {{ strtoupper(substr($zasha->nama, 0, 1)) }}
+
+        {{-- Avatar dengan edit overlay --}}
+        <div class="relative flex-shrink-0">
+          @if ($zasha->avatar_url)
+            <img src="{{ $zasha->avatar_url }}"
+                 alt="{{ $zasha->nama }}"
+                 loading="lazy"
+                 class="w-16 h-16 rounded-2xl object-cover border-2 border-emerald-100">
+          @else
+            <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-500 to-emerald-700 flex items-center justify-center text-white font-extrabold text-2xl shadow-md">
+              {{ $zasha->initial }}
+            </div>
+          @endif
+
+          {{-- Edit button overlay --}}
+          <label for="avatar-input"
+                 class="absolute -bottom-1 -right-1 w-7 h-7 bg-white rounded-full border border-slate-200 flex items-center justify-center cursor-pointer hover:bg-slate-50 transition shadow"
+                 title="Ganti foto profil">
+            <x-zicon name="pencil" class="w-3.5 h-3.5 text-emerald-700" stroke="2"/>
+          </label>
+
+          {{-- Loading spinner --}}
+          <div x-show="uploading" x-cloak
+               class="absolute inset-0 bg-black/40 rounded-2xl flex items-center justify-center">
+            <svg class="animate-spin w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" class="opacity-25"></circle>
+              <path fill="currentColor" class="opacity-75" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+            </svg>
+          </div>
         </div>
+
         <div class="flex-1 min-w-0">
           <h2 class="font-bold text-navy-800 text-lg truncate">{{ $zasha->nama }}</h2>
           <p class="text-sm text-slate-500">{{ $zasha->hp }}</p>
@@ -68,8 +96,41 @@
               </span>
             @endif
           </p>
+
+          @if ($zasha->avatar)
+            <form method="POST" action="{{ route('mitra.profile.avatar.delete') }}" class="mt-1.5"
+                  @submit.prevent="window.confirmDialog('Hapus foto profil?', {
+                      title: 'Hapus Foto',
+                      type: 'danger',
+                      confirmText: 'Ya, Hapus',
+                  }).then(ok => ok && $event.target.submit())">
+              @csrf
+              @method('DELETE')
+              <button type="submit" class="text-xs font-semibold text-red-600 hover:underline">
+                Hapus foto
+              </button>
+            </form>
+          @endif
         </div>
       </div>
+
+      {{-- Hidden upload form — auto-submit on file pick --}}
+      <form id="avatar-form"
+            method="POST"
+            action="{{ route('mitra.profile.avatar.upload') }}"
+            enctype="multipart/form-data"
+            class="hidden">
+        @csrf
+        <input type="file"
+               id="avatar-input"
+               name="avatar"
+               accept="image/jpeg,image/png,image/webp"
+               @change="uploading = true; document.getElementById('avatar-form').submit()">
+      </form>
+
+      @error('avatar')
+        <p class="mb-4 text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{{ $message }}</p>
+      @enderror
 
       {{-- Stats ringkas --}}
       <div class="grid grid-cols-3 gap-3 mb-6">

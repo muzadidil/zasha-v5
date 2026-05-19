@@ -169,6 +169,8 @@ $mitraGroup = function (): void {
         Route::get('/dashboard',             [MitraDashboardController::class, 'index'])->name('dashboard');
         Route::get('/profile',               [MitraProfileController::class, 'show'])->name('profile');
         Route::post('/profile',              [MitraProfileController::class, 'update'])->name('profile.update');
+        Route::post('/profile/avatar',       [MitraProfileController::class, 'uploadAvatar'])->name('profile.avatar.upload');
+        Route::delete('/profile/avatar',     [MitraProfileController::class, 'deleteAvatar'])->name('profile.avatar.delete');
 
         Route::get('/board',                 [MitraBoardController::class, 'index'])->name('board');
         Route::get('/board/{uuid}',          [MitraBoardController::class, 'show'])->name('board.show');

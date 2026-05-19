@@ -3,8 +3,11 @@
 namespace App\Http\Controllers\Mitra;
 
 use App\Http\Controllers\Controller;
+use App\Services\AvatarService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 
 /**
@@ -61,5 +64,51 @@ class ProfileController extends Controller
 
         return redirect()->route('mitra.profile')
             ->with('success', 'Profil berhasil diupdate.');
+    }
+
+    /**
+     * Upload foto profil baru. Max 5MB, MIME jpg/jpeg/png/webp.
+     * Mirror dari Pelanggan\AkunController — reuse AvatarService generic.
+     */
+    public function uploadAvatar(Request $request, AvatarService $avatarService): RedirectResponse
+    {
+        $request->validate([
+            'avatar' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+        ], [
+            'avatar.required' => 'Pilih foto dulu.',
+            'avatar.image'    => 'File harus berupa gambar.',
+            'avatar.mimes'    => 'Format harus JPG, PNG, atau WebP.',
+            'avatar.max'      => 'Ukuran maksimal 5 MB.',
+        ]);
+
+        $zasha = Auth::guard('zasha')->user();
+
+        try {
+            $path = $avatarService->store($request->file('avatar'), $zasha->avatar);
+            $zasha->update(['avatar' => $path]);
+        } catch (\Throwable $e) {
+            Log::error('[AvatarUpload mitra] failed', [
+                'zasha_id' => $zasha->id,
+                'error'    => $e->getMessage(),
+            ]);
+            return back()->withErrors(['avatar' => 'Gagal memproses foto. Coba lagi atau pakai foto lain.']);
+        }
+
+        return back()->with('success', 'Foto profil berhasil diperbarui.');
+    }
+
+    /**
+     * Hapus foto profil — kembali ke tampilan inisial.
+     */
+    public function deleteAvatar(AvatarService $avatarService): RedirectResponse
+    {
+        $zasha = Auth::guard('zasha')->user();
+
+        if ($zasha->avatar !== null) {
+            $avatarService->delete($zasha->avatar);
+            $zasha->update(['avatar' => null]);
+        }
+
+        return back()->with('success', 'Foto profil dihapus.');
     }
 }

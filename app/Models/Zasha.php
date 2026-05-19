@@ -5,12 +5,14 @@ namespace App\Models;
 use Bavix\Wallet\Interfaces\Wallet;
 use Bavix\Wallet\Interfaces\WalletFloat;
 use Bavix\Wallet\Traits\HasWalletFloat;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\HasApiTokens;
 use Spatie\Activitylog\LogOptions;
@@ -79,6 +81,7 @@ class Zasha extends Authenticatable implements HasMedia, Wallet, WalletFloat
         'nama',
         'email',
         'hp',
+        'avatar',
         'password',
         'otp_code',
         'otp_expired_at',
@@ -222,6 +225,32 @@ class Zasha extends Authenticatable implements HasMedia, Wallet, WalletFloat
     public function isBlacklisted(): bool
     {
         return $this->status === 'blacklisted';
+    }
+
+    /* =========================================================================
+     | Accessors — avatar (mirror dari Pelanggan model)
+     | =======================================================================*/
+
+    /**
+     * URL public foto profil. Null kalau belum upload (UI fallback ke inisial).
+     * Path tersimpan di kolom `avatar` (relatif ke disk 'public').
+     */
+    protected function avatarUrl(): Attribute
+    {
+        return Attribute::get(function (): ?string {
+            return $this->avatar
+                ? Storage::disk('public')->url($this->avatar)
+                : null;
+        });
+    }
+
+    /**
+     * Huruf inisial nama (untuk avatar fallback).
+     * mb_substr supaya aman untuk multibyte (Unicode).
+     */
+    protected function initial(): Attribute
+    {
+        return Attribute::get(fn (): string => mb_strtoupper(mb_substr($this->nama ?? '', 0, 1)));
     }
 
     /**

@@ -36,8 +36,15 @@
         @auth('zasha')
           <div class="relative">
             <button onclick="document.getElementById('mitra-menu').classList.toggle('hidden')" class="flex items-center gap-2 text-sm font-semibold text-navy-700 hover:text-emerald-700 transition">
-              <div class="w-9 h-9 rounded-full bg-emerald-700 flex items-center justify-center text-white font-bold text-sm">
-                {{ strtoupper(substr($zashaUser->nama, 0, 1)) }}
+              <div class="w-9 h-9 rounded-full bg-emerald-700 flex items-center justify-center text-white font-bold text-sm overflow-hidden">
+                @if ($zashaUser->avatar_url)
+                  <img src="{{ $zashaUser->avatar_url }}"
+                       alt="{{ $zashaUser->nama }}"
+                       loading="lazy"
+                       class="w-full h-full object-cover">
+                @else
+                  {{ $zashaUser->initial }}
+                @endif
               </div>
               <span class="hidden sm:inline">{{ Str::limit($zashaUser->nama, 12) }}</span>
               <svg class="w-4 h-4 hidden sm:block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
