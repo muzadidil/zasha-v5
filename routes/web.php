@@ -9,6 +9,7 @@ use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Mitra\AlamatController as MitraAlamatController;
 use App\Http\Controllers\Mitra\BoardController as MitraBoardController;
 use App\Http\Controllers\Mitra\DashboardController as MitraDashboardController;
+use App\Http\Controllers\Mitra\MutasiController as MitraMutasiController;
 use App\Http\Controllers\Mitra\NotifikasiController as MitraNotifikasiController;
 use App\Http\Controllers\Mitra\OrderController as MitraOrderController;
 use App\Http\Controllers\Mitra\ProfileController as MitraProfileController;
@@ -187,6 +188,10 @@ $mitraGroup = function (): void {
         Route::get('/notifikasi',                  [MitraNotifikasiController::class, 'index'])->name('notifikasi');
         Route::post('/notifikasi/{id}/read',       [MitraNotifikasiController::class, 'markRead'])->name('notifikasi.read')->whereNumber('id');
         Route::post('/notifikasi/mark-all-read',   [MitraNotifikasiController::class, 'markAllRead'])->name('notifikasi.markAllRead');
+
+        // Mutasi saldo (audit trail dari bavix-wallet transactions)
+        Route::get('/mutasi',           [MitraMutasiController::class, 'index'])->name('mutasi');
+        Route::get('/mutasi/export',    [MitraMutasiController::class, 'export'])->name('mutasi.export');
 
         Route::get('/topup',                 [MitraTopupController::class, 'index'])->name('topup');
         Route::get('/topup/create',          [MitraTopupController::class, 'create'])->name('topup.create');
