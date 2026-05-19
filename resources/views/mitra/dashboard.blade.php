@@ -12,7 +12,7 @@
     {{-- Flash messages --}}
     @if (session('success'))
       <div class="bg-emerald-50 border-l-4 border-emerald-500 text-emerald-800 p-4 rounded-r-lg mb-6 text-sm flex items-start gap-3">
-        <span class="text-lg">✓</span>
+        <x-zicon name="check-circle" class="w-5 h-5 flex-shrink-0 mt-0.5"/>
         <div>{{ session('success') }}</div>
       </div>
     @endif
@@ -39,7 +39,7 @@
         </div>
         <div class="flex items-center gap-1">
           <a href="{{ route('mitra.profile') }}" class="text-sm font-semibold text-slate-600 hover:text-emerald-700 transition px-3 py-2 rounded-lg hover:bg-emerald-50 inline-flex items-center gap-1">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+            <x-zicon name="user" class="w-4 h-4" stroke="2"/>
             Profil
           </a>
           <form action="{{ route('mitra.logout') }}" method="POST">
@@ -56,7 +56,9 @@
     @if ($pendingRatings->isNotEmpty())
       <div class="bg-gradient-to-r from-red-500 to-amber-500 rounded-2xl p-5 mb-6 text-white shadow-lg shadow-red-500/30 animate-pulse">
         <div class="flex items-start gap-3 flex-wrap">
-          <div class="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center text-2xl flex-shrink-0">⚠️</div>
+          <div class="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center flex-shrink-0">
+            <x-zicon name="exclamation-triangle" class="w-7 h-7 text-white"/>
+          </div>
           <div class="flex-1 min-w-[200px]">
             <p class="font-bold text-lg leading-tight">{{ $pendingRatings->count() }} order belum kamu rating</p>
             <p class="text-sm text-red-50 mt-1">
@@ -66,7 +68,7 @@
           <a href="{{ route('mitra.orders', ['status' => 'selesai']) }}"
              class="inline-flex items-center justify-center gap-2 bg-white text-red-700 font-bold px-5 py-2.5 rounded-full hover:bg-red-50 transition shadow-md text-sm whitespace-nowrap">
             Rating Sekarang
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+            <x-zicon name="arrow-right" class="w-4 h-4" stroke="2"/>
           </a>
         </div>
       </div>
@@ -76,7 +78,7 @@
     @if ($zasha->isPending())
       <div class="bg-gradient-to-br from-amber-50 to-orange-50 border-2 border-amber-200 rounded-3xl p-6 sm:p-10 text-center mb-6">
         <div class="w-20 h-20 bg-white rounded-2xl flex items-center justify-center mx-auto mb-5 shadow-md">
-          <svg class="w-10 h-10 text-amber-600" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          <x-zicon name="clock" class="w-10 h-10 text-amber-600"/>
         </div>
         <h2 class="text-xl sm:text-2xl font-extrabold text-navy-800 mb-2">Dokumen Sedang Direview Admin</h2>
         <p class="text-sm text-slate-700 mb-5 max-w-md mx-auto leading-relaxed">
@@ -85,28 +87,28 @@
         </p>
         <div class="bg-white rounded-2xl p-5 max-w-md mx-auto text-left space-y-3 mb-5">
           <div class="flex items-start gap-3">
-            <span class="text-emerald-600 text-xl">✓</span>
+            <x-zicon name="check" class="w-6 h-6 text-emerald-600 flex-shrink-0 mt-0.5" stroke="2"/>
             <div>
               <p class="text-sm font-semibold text-navy-800">Data dasar tersimpan</p>
               <p class="text-xs text-slate-500">Nama, HP, NIK</p>
             </div>
           </div>
           <div class="flex items-start gap-3">
-            <span class="text-emerald-600 text-xl">✓</span>
+            <x-zicon name="check" class="w-6 h-6 text-emerald-600 flex-shrink-0 mt-0.5" stroke="2"/>
             <div>
               <p class="text-sm font-semibold text-navy-800">Nomor WhatsApp terverifikasi</p>
               <p class="text-xs text-slate-500">{{ $zasha->hp_verified_at?->translatedFormat('d M Y, H:i') }}</p>
             </div>
           </div>
           <div class="flex items-start gap-3">
-            <span class="text-emerald-600 text-xl">✓</span>
+            <x-zicon name="check" class="w-6 h-6 text-emerald-600 flex-shrink-0 mt-0.5" stroke="2"/>
             <div>
               <p class="text-sm font-semibold text-navy-800">Dokumen KTP + Selfie tersimpan</p>
               <p class="text-xs text-slate-500">Menunggu review admin</p>
             </div>
           </div>
           <div class="flex items-start gap-3 opacity-50">
-            <span class="text-slate-400 text-xl">○</span>
+            <x-zicon name="clock" class="w-6 h-6 text-slate-400 flex-shrink-0 mt-0.5"/>
             <div>
               <p class="text-sm font-semibold text-slate-600">Welcome bonus Rp 25.000</p>
               <p class="text-xs text-slate-500">Aktif setelah disetujui admin</p>
@@ -115,7 +117,8 @@
         </div>
         <a href="https://wa.me/6282232458226?text=Halo%20admin%2C%20saya%20mau%20tanya%20status%20verifikasi%20mitra%20saya" target="_blank"
            class="inline-flex items-center gap-2 text-sm font-semibold text-emerald-700 hover:text-emerald-800 transition">
-          💬 Tanya status ke admin
+          <x-zicon name="chat-bubble" class="w-5 h-5"/>
+          Tanya status ke admin
         </a>
       </div>
     @endif
@@ -148,13 +151,13 @@
           <div class="absolute -top-4 -right-4 w-24 h-24 bg-white/10 rounded-full"></div>
           <div class="relative">
             <div class="w-12 h-12 bg-white/20 rounded-2xl flex items-center justify-center mb-3">
-              <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+              <x-zicon name="clipboard-list" class="w-6 h-6 text-white"/>
             </div>
             <h3 class="text-lg font-extrabold mb-1">Lihat Board Order</h3>
             <p class="text-sm text-emerald-50 leading-relaxed mb-3">Order tersedia siap diambil. FCFS — siapa cepat dia dapat.</p>
             <span class="inline-flex items-center gap-1 text-sm font-semibold group-hover:gap-2 transition-all">
               Buka Board
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+              <x-zicon name="arrow-right" class="w-4 h-4" stroke="2"/>
             </span>
           </div>
         </a>
@@ -163,13 +166,13 @@
         <a href="{{ route('mitra.orders') }}"
            class="group bg-white border-2 border-slate-100 hover:border-navy-300 rounded-2xl p-6 transition relative overflow-hidden">
           <div class="w-12 h-12 bg-navy-50 rounded-2xl flex items-center justify-center mb-3">
-            <svg class="w-6 h-6 text-navy-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m0 5l-3 3-1.5-1.5"/></svg>
+            <x-zicon name="clipboard-check" class="w-6 h-6 text-navy-700"/>
           </div>
           <h3 class="text-lg font-extrabold text-navy-800 mb-1">Riwayat Order</h3>
           <p class="text-sm text-slate-600 leading-relaxed mb-3">Order yang sudah kamu ambil — aktif, selesai, dibatalkan.</p>
           <span class="inline-flex items-center gap-1 text-sm font-semibold text-navy-700 group-hover:gap-2 transition-all">
             Lihat Riwayat
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+            <x-zicon name="arrow-right" class="w-4 h-4" stroke="2"/>
           </span>
         </a>
 
@@ -177,13 +180,13 @@
         <a href="{{ route('mitra.topup') }}"
            class="group bg-white border-2 border-slate-100 hover:border-amber-300 rounded-2xl p-6 transition relative overflow-hidden">
           <div class="w-12 h-12 bg-amber-50 rounded-2xl flex items-center justify-center mb-3">
-            <svg class="w-6 h-6 text-amber-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <x-zicon name="currency-dollar" class="w-6 h-6 text-amber-700"/>
           </div>
           <h3 class="text-lg font-extrabold text-navy-800 mb-1">Topup Saldo</h3>
           <p class="text-sm text-slate-600 leading-relaxed mb-3">Topup via QRIS Tokopay. Minimal Rp 10.000.</p>
           <span class="inline-flex items-center gap-1 text-sm font-semibold text-amber-700 group-hover:gap-2 transition-all">
             Topup Sekarang
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+            <x-zicon name="arrow-right" class="w-4 h-4" stroke="2"/>
           </span>
         </a>
       </div>
