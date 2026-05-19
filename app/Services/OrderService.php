@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Events\NotifikasiBaru;
 use App\Events\OrderStatusChanged;
 use App\Exceptions\OrderException;
 use App\Models\Kategori;
@@ -455,7 +456,10 @@ class OrderService
      | =======================================================================*/
 
     /**
-     * Dispatch OrderStatusChanged event untuk realtime push ke pelanggan.
+     * Dispatch OrderStatusChanged event untuk realtime push ke pelanggan
+     * pemilik order. Sekaligus fire NotifikasiBaru untuk badge bell di
+     * navbar pelanggan (channel terpisah, broadcastable).
+     *
      * Silent fail kalau broadcasting belum di-set (BROADCAST_CONNECTION=null
      * atau Pusher credentials kosong) — order tetap tersimpan, polling
      * fallback di JS yang handle UI update.
@@ -464,13 +468,47 @@ class OrderService
     {
         try {
             event(new OrderStatusChanged($order));
+
+            $notif = $this->buildNotifikasiPayload($order);
+            if ($notif !== null) {
+                event(new NotifikasiBaru(
+                    pelangganId: $order->pelanggan_id,
+                    title: $notif['title'],
+                    body:  $notif['body'],
+                    url:   $notif['url'],
+                ));
+            }
         } catch (\Throwable $e) {
             // Jangan fail keseluruhan transaksi gara-gara broadcasting error
-            \Illuminate\Support\Facades\Log::warning('OrderStatusChanged broadcast failed', [
+            \Illuminate\Support\Facades\Log::warning('Order broadcast failed', [
                 'order_uuid' => $order->uuid,
                 'error'      => $e->getMessage(),
             ]);
         }
+    }
+
+    /**
+     * Build payload notifikasi pelanggan berdasarkan status order baru.
+     * Return null kalau transisi tidak relevan untuk pelanggan
+     * (mis. pelanggan-cancel-sendiri tidak perlu di-notif balik).
+     *
+     * @return array{title:string, body:string, url:string}|null
+     */
+    private function buildNotifikasiPayload(Order $order): ?array
+    {
+        return match ($order->status) {
+            'diambil' => [
+                'title' => 'Order diambil!',
+                'body'  => 'Order ' . substr($order->uuid, 0, 8) . ' diambil oleh ' . ($order->zasha?->nama ?? 'Zasha') . '.',
+                'url'   => route('order.show', $order->uuid),
+            ],
+            'selesai' => [
+                'title' => 'Order selesai — kasih rating',
+                'body'  => 'Yuk kasih rating ke Zasha biar dia bisa terima order berikutnya.',
+                'url'   => route('order.show', $order->uuid),
+            ],
+            default => null,
+        };
     }
 
     /**

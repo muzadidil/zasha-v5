@@ -2,7 +2,7 @@
 
 @section('title', 'Notifikasi — Zasha.online')
 
-@section('pelanggan-content')
+@section('content')
 
 <section class="min-h-screen pt-24 pb-12 bg-slate-50">
   <div class="max-w-2xl mx-auto px-4 sm:px-6">

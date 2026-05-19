@@ -1,4 +1,4 @@
-@extends('layouts.public')
+@extends('layouts.pelanggan')
 
 @section('title', 'Order Terkirim — Zasha.online')
 @section('description', 'Order kamu sudah masuk ke board Zasha. Tunggu Zasha mengambil orderan.')

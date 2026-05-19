@@ -3,7 +3,7 @@
 @section('title', 'Jadi Zasha — Zasha.online')
 @section('description', 'Daftar jadi penyedia jasa di Zasha.online. Dapatkan welcome bonus Rp 25.000.')
 
-@section('pelanggan-content')
+@section('content')
 
 <section class="min-h-screen pt-24 pb-12 bg-gradient-to-br from-emerald-50 via-white to-gold-50">
   <div class="max-w-2xl mx-auto px-4 sm:px-6">

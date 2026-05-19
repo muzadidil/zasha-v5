@@ -42,13 +42,17 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * Inject `navPendingRatings` ke layout public untuk badge merah di navbar
-     * (banner peringatan pelanggan kalau ada order yang belum di-rating —
-     * MASTER SPEC § 9: wajib rating sebelum post order baru).
+     * Inject `navPendingRatings` ke layout pelanggan + public untuk badge
+     * merah di navbar (banner peringatan pelanggan kalau ada order yang belum
+     * di-rating — MASTER SPEC § 9: wajib rating sebelum post order baru).
+     *
+     * Compose untuk dua layout:
+     *   - layouts.public    → guest pages (landing/about/auth)
+     *   - layouts.pelanggan → halaman fitur pelanggan logged-in
      */
     protected function registerPublicLayoutComposer(): void
     {
-        View::composer('layouts.public', function ($view) {
+        View::composer(['layouts.public', 'layouts.pelanggan'], function ($view) {
             $count = 0;
             $pelanggan = Auth::guard('pelanggan')->user();
             if ($pelanggan) {
