@@ -6,6 +6,7 @@
 <title>@yield('title', 'Zasha Mitra — Dashboard')</title>
 <meta name="description" content="@yield('description', 'Portal mitra Zasha.online — Board order, topup saldo, dan kelola profil mitra.')">
 <meta name="robots" content="noindex, nofollow">
+<meta name="csrf-token" content="{{ csrf_token() }}">
 <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}">
 <link rel="apple-touch-icon" href="{{ asset('favicon.png') }}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -31,15 +32,24 @@
   details[open] summary svg { transform: rotate(180deg); }
   details summary { list-style: none; cursor: pointer; }
   details summary::-webkit-details-marker { display: none; }
+  [x-cloak] { display: none !important; }
 </style>
 {{-- Alpine.js untuk interaktivitas ringan --}}
 <script defer src="https://unpkg.com/alpinejs@3.13.3/dist/cdn.min.js"></script>
+
+{{-- Pusher + Echo (CDN, no Vite). Conditional load supaya kalau
+     PUSHER_APP_KEY kosong → no init, no crash. Mirror layouts.pelanggan. --}}
+@if (config('broadcasting.connections.pusher.key'))
+  <script src="https://js.pusher.com/8.0/pusher.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/laravel-echo@1.16.1/dist/echo.iife.js"></script>
+@endif
+
 @stack('head')
 </head>
 <body class="bg-white text-slate-900">
 
 {{-- NAVBAR mitra-specific (semua link route('mitra.*')) --}}
-<x-nav.mitra />
+<x-nav.mitra :pendingNotif="$navUnreadNotifZasha ?? 0" />
 
 {{-- MAIN CONTENT --}}
 @yield('content')
@@ -75,6 +85,56 @@
     </script>
   @endpush
 @endif
+
+{{-- Echo init + helper subscribe untuk nav mitra (mirror layouts.pelanggan).
+     - Subscribe ke private channel zasha.{id}.notifications
+     - Naikkan x-data.notifCount di nav saat event NotifikasiBaruZasha masuk
+     - Toast preview kalau body tersedia
+     Kalau Pusher creds belum ada, fungsi no-op (nav tetap render badge dari
+     server-side $navUnreadNotifZasha). --}}
+<script>
+(function () {
+  @auth('zasha')
+    const ZASHA_ID = {{ (int) auth('zasha')->id() }};
+  @else
+    const ZASHA_ID = null;
+  @endauth
+
+  @if (config('broadcasting.connections.pusher.key'))
+    // Hanya init Echo sekali (kalau layouts.pelanggan juga sudah init, share instance).
+    if (!window.Echo) {
+      try {
+        window.Pusher = Pusher;
+        window.Echo = new Echo({
+          broadcaster: 'pusher',
+          key: @json(config('broadcasting.connections.pusher.key')),
+          cluster: @json(config('broadcasting.connections.pusher.options.cluster')),
+          forceTLS: true,
+          authEndpoint: '/broadcasting/auth',
+          auth: {
+            headers: {
+              'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
+            }
+          }
+        });
+      } catch (e) {
+        console.warn('Echo init failed:', e);
+      }
+    }
+  @endif
+
+  window.zashaSubscribeMitraNotif = function (alpineData) {
+    if (!window.Echo || !ZASHA_ID) return;
+    window.Echo.private('zasha.' + ZASHA_ID + '.notifications')
+      .listen('.NotifikasiBaruZasha', function (e) {
+        alpineData.notifCount = (alpineData.notifCount || 0) + 1;
+        if (window.toast && e?.title) {
+          window.toast.info(e.body || e.title, { title: e.title });
+        }
+      });
+  };
+})();
+</script>
 
 @stack('scripts')
 </body>

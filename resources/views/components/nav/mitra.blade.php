@@ -3,13 +3,30 @@
 | Accent emerald (vs gold di pelanggan side) supaya visual cue jelas.
 |
 | Branch state:
-|   - @auth('zasha') → user dropdown emerald
+|   - @auth('zasha') → user dropdown emerald + bell notif badge
 |   - @else         → tombol Masuk/Daftar ke mitra login/register
+|
+| Realtime:
+|   - $navUnreadNotifZasha (server-side composer di AppServiceProvider)
+|   - Echo subscribe ke private channel zasha.{id}.notifications kalau
+|     window.Echo terinisialisasi (lihat layouts.mitra)
+|   - Event NotifikasiBaruZasha naikkan count + toast preview
 --}}
+
+@props(['pendingNotif' => 0])
 
 @php($zashaUser = auth('zasha')->user())
 
-<nav class="fixed top-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-100">
+<nav
+  @auth('zasha')
+    x-data="{
+      mobileOpen: false,
+      accountOpen: false,
+      notifCount: {{ (int) $pendingNotif }},
+    }"
+    x-init="$nextTick(() => window.zashaSubscribeMitraNotif && window.zashaSubscribeMitraNotif($data))"
+  @endauth
+  class="fixed top-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-100">
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
     <div class="flex items-center justify-between h-16">
       {{-- Logo → home mitra (atau dashboard kalau sudah login) --}}
@@ -25,6 +42,15 @@
           <a href="{{ route('mitra.board') }}" class="text-sm font-medium text-slate-600 hover:text-emerald-700 transition {{ request()->routeIs('mitra.board*') ? 'text-emerald-700 font-semibold' : '' }}">Board</a>
           <a href="{{ route('mitra.orders') }}" class="text-sm font-medium text-slate-600 hover:text-emerald-700 transition {{ request()->routeIs('mitra.orders') ? 'text-emerald-700 font-semibold' : '' }}">Order Saya</a>
           <a href="{{ route('mitra.topup') }}" class="text-sm font-medium text-slate-600 hover:text-emerald-700 transition {{ request()->routeIs('mitra.topup*') ? 'text-emerald-700 font-semibold' : '' }}">Topup</a>
+          <a href="{{ route('mitra.notifikasi') }}"
+             class="relative inline-flex items-center text-sm font-medium text-slate-600 hover:text-emerald-700 transition {{ request()->routeIs('mitra.notifikasi') ? 'text-emerald-700 font-semibold' : '' }}"
+             aria-label="Notifikasi">
+            <x-zicon name="bell" class="w-5 h-5"/>
+            <span x-show="notifCount > 0"
+                  x-text="notifCount > 99 ? '99+' : notifCount"
+                  x-cloak
+                  class="absolute -top-1 -right-2 min-w-[18px] h-[18px] px-1 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center border-2 border-white animate-pulse"></span>
+          </a>
         @else
           <a href="{{ route('mitra.home') }}" class="text-sm font-medium text-slate-600 hover:text-emerald-700 transition {{ request()->routeIs('mitra.home') ? 'text-emerald-700 font-semibold' : '' }}">Beranda</a>
           <a href="{{ route('faq') }}" class="text-sm font-medium text-slate-600 hover:text-emerald-700 transition">FAQ</a>
@@ -34,8 +60,12 @@
 
       <div class="flex items-center gap-3">
         @auth('zasha')
-          <div class="relative">
-            <button onclick="document.getElementById('mitra-menu').classList.toggle('hidden')" class="flex items-center gap-2 text-sm font-semibold text-navy-700 hover:text-emerald-700 transition">
+          <div class="relative" @click.outside="accountOpen = false">
+            <button @click="accountOpen = !accountOpen"
+                    type="button"
+                    class="flex items-center gap-2 text-sm font-semibold text-navy-700 hover:text-emerald-700 transition"
+                    aria-haspopup="menu"
+                    :aria-expanded="accountOpen.toString()">
               <div class="w-9 h-9 rounded-full bg-emerald-700 flex items-center justify-center text-white font-bold text-sm overflow-hidden">
                 @if ($zashaUser->avatar_url)
                   <img src="{{ $zashaUser->avatar_url }}"
@@ -50,7 +80,10 @@
               <svg class="w-4 h-4 hidden sm:block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
             </button>
 
-            <div id="mitra-menu" class="hidden absolute right-0 mt-2 w-60 bg-white rounded-xl shadow-xl border border-slate-100 py-2 z-50">
+            <div x-show="accountOpen"
+                 x-transition
+                 x-cloak
+                 class="absolute right-0 mt-2 w-60 bg-white rounded-xl shadow-xl border border-slate-100 py-2 z-50">
               <div class="px-4 py-3 border-b border-slate-100">
                 <p class="text-xs text-slate-500">Masuk sebagai Mitra</p>
                 <p class="text-sm font-bold text-navy-800 truncate">{{ $zashaUser->nama }}</p>
@@ -64,6 +97,13 @@
               </a>
               <a href="{{ route('mitra.orders') }}" class="block px-4 py-2 text-sm text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 transition">
                 📦 Order Saya
+              </a>
+              <a href="{{ route('mitra.notifikasi') }}" class="flex items-center justify-between px-4 py-2 text-sm text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 transition">
+                <span>🔔 Notifikasi</span>
+                <span x-show="notifCount > 0"
+                      x-text="notifCount > 99 ? '99+' : notifCount"
+                      x-cloak
+                      class="min-w-[20px] h-5 px-1.5 bg-red-500 text-white text-xs font-bold rounded-full flex items-center justify-center"></span>
               </a>
               <a href="{{ route('mitra.topup') }}" class="block px-4 py-2 text-sm text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 transition">
                 💰 Topup Saldo
