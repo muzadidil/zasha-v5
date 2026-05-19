@@ -60,6 +60,7 @@ class TopupRequest extends Model
         'provider_ref',
         'provider_payload',
         'payment_url',
+        'qr_link',
         'status',
         'expired_at',
         'paid_at',

@@ -77,6 +77,7 @@ class TopupService
             $result = $this->tokopay->createTransaction($topup);
             $topup->forceFill([
                 'payment_url'      => $result['payment_url']  ?? null,
+                'qr_link'          => $result['qr_link']      ?: null,
                 'provider_ref'     => $result['provider_ref'] ?? null,
                 'provider_payload' => array_merge(
                     (array) ($topup->provider_payload ?? []),
