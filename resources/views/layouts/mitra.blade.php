@@ -101,8 +101,12 @@
   @endauth
 
   @if (config('broadcasting.connections.pusher.key'))
-    // Hanya init Echo sekali (kalau layouts.pelanggan juga sudah init, share instance).
-    if (!window.Echo) {
+    // CATATAN: echo.iife.js auto-assign Echo class ke window.Echo saat
+    // bundle execute (var Echo = (function(){...})()). Jangan pakai
+    // `if (!window.Echo)` untuk guard — class-nya sudah ada, cek itu
+    // selalu false dan instance never created → .private() error.
+    // Pakai flag terpisah __echoInited supaya idempotent + eksplisit.
+    if (!window.__echoInited) {
       try {
         window.Pusher = Pusher;
         window.Echo = new Echo({
@@ -117,6 +121,7 @@
             }
           }
         });
+        window.__echoInited = true;
       } catch (e) {
         console.warn('Echo init failed:', e);
       }
@@ -124,7 +129,8 @@
   @endif
 
   window.zashaSubscribeMitraNotif = function (alpineData) {
-    if (!window.Echo || !ZASHA_ID) return;
+    // Cek __echoInited bukan window.Echo karena class auto-assign global.
+    if (!window.__echoInited || !ZASHA_ID) return;
     window.Echo.private('zasha.' + ZASHA_ID + '.notifications')
       .listen('.NotifikasiBaruZasha', function (e) {
         alpineData.notifCount = (alpineData.notifCount || 0) + 1;

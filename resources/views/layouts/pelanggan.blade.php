@@ -100,27 +100,34 @@
   @endauth
 
   @if (config('broadcasting.connections.pusher.key'))
-    try {
-      window.Pusher = Pusher;
-      window.Echo = new Echo({
-        broadcaster: 'pusher',
-        key: @json(config('broadcasting.connections.pusher.key')),
-        cluster: @json(config('broadcasting.connections.pusher.options.cluster')),
-        forceTLS: true,
-        authEndpoint: '/broadcasting/auth',
-        auth: {
-          headers: {
-            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
+    // CATATAN: echo.iife.js auto-assign Echo class ke window.Echo saat
+    // bundle execute. Init instance overwrite class via flag __echoInited
+    // (idempotent kalau script dipanggil 2x mis. dari layout berbeda).
+    if (!window.__echoInited) {
+      try {
+        window.Pusher = Pusher;
+        window.Echo = new Echo({
+          broadcaster: 'pusher',
+          key: @json(config('broadcasting.connections.pusher.key')),
+          cluster: @json(config('broadcasting.connections.pusher.options.cluster')),
+          forceTLS: true,
+          authEndpoint: '/broadcasting/auth',
+          auth: {
+            headers: {
+              'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
+            }
           }
-        }
-      });
-    } catch (e) {
-      console.warn('Echo init failed:', e);
+        });
+        window.__echoInited = true;
+      } catch (e) {
+        console.warn('Echo init failed:', e);
+      }
     }
   @endif
 
   window.zashaSubscribeNotif = function (alpineData) {
-    if (!window.Echo || !PELANGGAN_ID) return;
+    // Cek __echoInited bukan window.Echo karena class auto-assign global.
+    if (!window.__echoInited || !PELANGGAN_ID) return;
     window.Echo.private('pelanggan.' + PELANGGAN_ID + '.notifications')
       .listen('.NotifikasiBaru', function (e) {
         alpineData.notifCount = (alpineData.notifCount || 0) + 1;
