@@ -104,7 +104,9 @@ $pelangganGroup = function () use ($useMultiDomain, $mitraDomain): void {
         Route::post('/order/{uuid}/rate',   [OrderRatingController::class, 'store'])->name('order.rate');
 
         // Akun & notifikasi & jadi-zasha
-        Route::get('/notifikasi',           [PelangganNotifikasiController::class, 'index'])->name('notifikasi');
+        Route::get('/notifikasi',                        [PelangganNotifikasiController::class, 'index'])->name('notifikasi');
+        Route::post('/notifikasi/mark-all-read',         [PelangganNotifikasiController::class, 'markAllRead'])->name('notifikasi.markAllRead');
+        Route::post('/notifikasi/{id}/read',             [PelangganNotifikasiController::class, 'markRead'])->name('notifikasi.read');
         Route::get('/akun',                 [PelangganAkunController::class, 'index'])->name('akun');
         Route::post('/akun/avatar',         [PelangganAkunController::class, 'uploadAvatar'])->name('akun.avatar.upload');
         Route::delete('/akun/avatar',       [PelangganAkunController::class, 'deleteAvatar'])->name('akun.avatar.delete');

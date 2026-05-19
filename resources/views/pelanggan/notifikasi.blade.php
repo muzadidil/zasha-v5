@@ -1,66 +1,41 @@
 @extends('layouts.pelanggan')
 
 @section('title', 'Notifikasi — Zasha.online')
+@section('description', 'Notifikasi dan update order kamu di Zasha.')
 
 @section('content')
 
 <section class="min-h-screen pt-24 pb-12 bg-slate-50">
   <div class="max-w-2xl mx-auto px-4 sm:px-6">
 
-    <h1 class="text-2xl font-extrabold text-navy-800 mb-1">Notifikasi</h1>
-    <p class="text-sm text-slate-600 mb-6">Hal yang butuh perhatian kamu.</p>
+    {{-- Header --}}
+    <div class="flex items-start justify-between gap-4 mb-6 flex-wrap">
+      <div>
+        <h1 class="text-2xl font-extrabold text-navy-800">Notifikasi</h1>
+        <p class="text-sm text-slate-600 mt-0.5">Hal yang butuh perhatian kamu.</p>
+      </div>
 
-    {{-- Rating menggantung --}}
-    @if ($pendingRatings->isNotEmpty())
-      <div class="mb-4">
-        <h2 class="text-sm font-bold text-amber-900 uppercase tracking-wider mb-2 flex items-center gap-2">
-          <span class="inline-block w-2 h-2 bg-red-500 rounded-full animate-pulse"></span>
-          Belum Rating ({{ $pendingRatings->count() }})
-        </h2>
-        <div class="space-y-2">
-          @foreach ($pendingRatings as $order)
-            <a href="{{ route('order.show', ['uuid' => $order->uuid]) }}"
-               class="block bg-amber-50 border border-amber-200 rounded-2xl p-4 hover:bg-amber-100 transition">
-              <div class="flex items-start gap-3">
-                <div class="w-10 h-10 rounded-xl bg-amber-200 flex items-center justify-center text-xl flex-shrink-0">⭐</div>
-                <div class="flex-1 min-w-0">
-                  <p class="text-sm font-bold text-amber-900">Rating untuk {{ $order->zasha?->nama ?? 'zasha' }}</p>
-                  <p class="text-xs text-amber-800 line-clamp-1">{{ $order->deskripsi }}</p>
-                  <p class="text-[11px] text-amber-700 mt-1">{{ $order->updated_at->diffForHumans() }}</p>
-                </div>
-                <svg class="w-4 h-4 text-amber-700 mt-1" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
-              </div>
-            </a>
-          @endforeach
-        </div>
+      @if ($notifikasis->where('read_at', null)->count() > 0)
+        <form method="POST" action="{{ route('notifikasi.markAllRead') }}">
+          @csrf
+          <button type="submit"
+                  class="text-sm font-semibold text-navy-700 hover:text-navy-900 transition inline-flex items-center gap-1.5">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+            Tandai semua dibaca
+          </button>
+        </form>
+      @endif
+    </div>
+
+    {{-- Flash success --}}
+    @if (session('success'))
+      <div class="bg-emerald-50 border-l-4 border-emerald-500 text-emerald-800 p-4 rounded-r-lg mb-6 text-sm">
+        {{ session('success') }}
       </div>
     @endif
 
-    {{-- Order baru diambil --}}
-    @if ($recentMatched->isNotEmpty())
-      <div class="mb-4">
-        <h2 class="text-sm font-bold text-sky-900 uppercase tracking-wider mb-2">🤝 Order Diambil</h2>
-        <div class="space-y-2">
-          @foreach ($recentMatched as $order)
-            <a href="{{ route('order.show', ['uuid' => $order->uuid]) }}"
-               class="block bg-sky-50 border border-sky-200 rounded-2xl p-4 hover:bg-sky-100 transition">
-              <div class="flex items-start gap-3">
-                <div class="w-10 h-10 rounded-xl bg-sky-200 flex items-center justify-center text-xl flex-shrink-0">🤝</div>
-                <div class="flex-1 min-w-0">
-                  <p class="text-sm font-bold text-sky-900">{{ $order->zasha?->nama ?? 'Zasha' }} mengambil order</p>
-                  <p class="text-xs text-sky-800 line-clamp-1">{{ $order->deskripsi }}</p>
-                  <p class="text-[11px] text-sky-700 mt-1">{{ $order->matched_at?->diffForHumans() ?? '' }}</p>
-                </div>
-                <svg class="w-4 h-4 text-sky-700 mt-1" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
-              </div>
-            </a>
-          @endforeach
-        </div>
-      </div>
-    @endif
-
-    {{-- Empty state --}}
-    @if ($pendingRatings->isEmpty() && $recentMatched->isEmpty())
+    {{-- Daftar notifikasi --}}
+    @if ($notifikasis->isEmpty())
       <div class="bg-white rounded-3xl shadow-sm border border-slate-100 p-10 text-center">
         <div class="w-16 h-16 mx-auto bg-slate-100 rounded-2xl flex items-center justify-center mb-4">
           <span class="text-3xl">🔔</span>
@@ -68,7 +43,59 @@
         <p class="font-bold text-navy-800 mb-1">Belum ada notifikasi</p>
         <p class="text-sm text-slate-500">Kami akan kasih tahu kalau ada update order kamu.</p>
       </div>
+    @else
+      <div class="space-y-2">
+        @foreach ($notifikasis as $notif)
+          @php
+            $isUnread = $notif->isUnread();
+            $typeIcon = match($notif->type) {
+                'order'  => '🤝',
+                'promo'  => '🏷️',
+                'system' => 'ℹ️',
+                default  => '🔔',
+            };
+          @endphp
+
+          <form method="POST" action="{{ route('notifikasi.read', $notif->id) }}">
+            @csrf
+            <button type="submit"
+                    class="w-full text-left bg-white border rounded-2xl p-4 hover:border-navy-200 transition
+                           {{ $isUnread ? 'border-amber-200 bg-amber-50/40' : 'border-slate-100' }}">
+              <div class="flex items-start gap-3">
+                <div class="w-10 h-10 rounded-xl flex items-center justify-center text-xl flex-shrink-0
+                            {{ $isUnread ? 'bg-amber-100' : 'bg-slate-100' }}">
+                  {{ $typeIcon }}
+                </div>
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center gap-2 mb-0.5">
+                    <p class="font-bold text-navy-800 text-sm truncate">{{ $notif->title }}</p>
+                    @if ($isUnread)
+                      <span class="w-2 h-2 bg-red-500 rounded-full flex-shrink-0"></span>
+                    @endif
+                  </div>
+                  <p class="text-sm text-slate-600 line-clamp-2">{{ $notif->body }}</p>
+                  <p class="text-xs text-slate-400 mt-1">{{ $notif->created_at->diffForHumans() }}</p>
+                </div>
+                <svg class="w-4 h-4 text-slate-400 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+                </svg>
+              </div>
+            </button>
+          </form>
+        @endforeach
+      </div>
+
+      <div class="mt-6 text-center text-xs text-slate-400">
+        Menampilkan {{ $notifikasis->count() }} notifikasi terakhir
+      </div>
     @endif
+
+    <div class="mt-8 text-center">
+      <a href="{{ route('dashboard') }}" class="text-sm text-slate-500 hover:text-navy-700 transition inline-flex items-center gap-1">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+        Kembali ke Beranda
+      </a>
+    </div>
 
   </div>
 </section>
