@@ -2,11 +2,14 @@
 
 namespace App\Providers;
 
+use App\Events\NotifikasiBaru;
+use App\Listeners\PersistNotifikasiToDatabase;
 use App\Models\Order;
 use App\Policies\OrderPolicy;
 use App\Services\RatingService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
@@ -32,6 +35,9 @@ class AppServiceProvider extends ServiceProvider
         $this->registerPolicies();
         $this->registerPublicLayoutComposer();
         $this->registerAuthRouteDirective();
+
+        // Laravel 12 minimal tidak auto-discover listener — register manual
+        Event::listen(NotifikasiBaru::class, PersistNotifikasiToDatabase::class);
     }
 
     protected function registerPolicies(): void
