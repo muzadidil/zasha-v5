@@ -127,7 +127,7 @@ class TopupService
             throw TopupException::sudahExpired();
         }
 
-        return DB::transaction(function () use ($topup, $providerRef, $payload) {
+        $paidTopup = DB::transaction(function () use ($topup, $providerRef, $payload) {
             // Re-fetch with lock untuk anti race condition callback ganda
             $locked = TopupRequest::whereKey($topup->id)->lockForUpdate()->first();
 
@@ -169,6 +169,36 @@ class TopupService
 
             return $locked->refresh();
         });
+
+        // Notif ke mitra setelah commit (sync broadcastNow di luar transaksi
+        // supaya kalau Pusher gagal, topup tetap valid). Silent-fail aman.
+        $this->dispatchTopupNotifToZasha($paidTopup);
+
+        return $paidTopup;
+    }
+
+    /**
+     * Fire NotifikasiBaruZasha saat topup sukses. Silent-fail kalau gagal
+     * (sync ShouldBroadcastNow).
+     */
+    private function dispatchTopupNotifToZasha(TopupRequest $topup): void
+    {
+        try {
+            $jumlah = 'Rp '.number_format((float) $topup->amount, 0, ',', '.');
+            event(new \App\Events\NotifikasiBaruZasha(
+                zashaId: (int) $topup->zasha_id,
+                title: 'Topup sukses!',
+                body: "Saldomu bertambah {$jumlah}. Yuk ambil order baru di Board.",
+                url: route('mitra.topup.show', $topup->id),
+                type: 'topup',
+            ));
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('NotifikasiBaruZasha (topup) dispatch failed', [
+                'zasha_id' => $topup->zasha_id,
+                'topup_id' => $topup->id,
+                'error'    => $e->getMessage(),
+            ]);
+        }
     }
 
     /* =========================================================================

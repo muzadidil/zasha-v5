@@ -71,7 +71,7 @@ class RatingService
         }
 
         // (f) Insert + recalculate rating_avg dalam satu transaksi
-        return DB::transaction(function () use ($order, $fromType, $fromId, $toType, $toId, $bintang, $komentar) {
+        $rating = DB::transaction(function () use ($order, $fromType, $fromId, $toType, $toId, $bintang, $komentar) {
             $rating = Rating::create([
                 'order_id'  => $order->id,
                 'from_type' => $fromType,
@@ -88,6 +88,42 @@ class RatingService
 
             return $rating;
         });
+
+        // Dispatch notif ke mitra kalau pelanggan yg kasih rating ke zasha.
+        // Di luar transaksi (broadcastNow sync — kalau gagal, rating tetap valid).
+        if ($toType === Rating::TO_ZASHA) {
+            $this->dispatchRatingNotifToZasha($order, $bintang, $toId);
+        }
+
+        return $rating;
+    }
+
+    /**
+     * Fire NotifikasiBaruZasha saat zasha dapat rating baru. Silent-fail
+     * pada error broadcast (sync ShouldBroadcastNow) supaya tidak rollback
+     * data rating yang sudah commit.
+     */
+    private function dispatchRatingNotifToZasha(Order $order, int $bintang, int $zashaId): void
+    {
+        try {
+            $pelangganNama = $order->pelanggan?->nama ?? 'Pelanggan';
+            $orderLabel = $order->title ?: \Illuminate\Support\Str::limit($order->deskripsi, 40);
+            $stars = str_repeat('⭐', max(1, min(5, $bintang)));
+
+            event(new \App\Events\NotifikasiBaruZasha(
+                zashaId: $zashaId,
+                title: 'Kamu dapat rating baru!',
+                body: "{$pelangganNama} kasih {$bintang} bintang {$stars} untuk order: {$orderLabel}.",
+                url: route('mitra.board.show', $order->uuid),
+                type: 'rating',
+            ));
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('NotifikasiBaruZasha (rating) dispatch failed', [
+                'zasha_id' => $zashaId,
+                'order_uuid' => $order->uuid,
+                'error' => $e->getMessage(),
+            ]);
+        }
     }
 
     /* =========================================================================

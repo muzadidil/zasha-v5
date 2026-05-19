@@ -9,6 +9,7 @@ use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Mitra\AlamatController as MitraAlamatController;
 use App\Http\Controllers\Mitra\BoardController as MitraBoardController;
 use App\Http\Controllers\Mitra\DashboardController as MitraDashboardController;
+use App\Http\Controllers\Mitra\NotifikasiController as MitraNotifikasiController;
 use App\Http\Controllers\Mitra\OrderController as MitraOrderController;
 use App\Http\Controllers\Mitra\ProfileController as MitraProfileController;
 use App\Http\Controllers\Mitra\TopupController as MitraTopupController;
@@ -181,6 +182,11 @@ $mitraGroup = function (): void {
         Route::post('/board/{uuid}/rate',    [MitraBoardController::class, 'rate'])->name('board.rate');
 
         Route::get('/orders',                [MitraOrderController::class, 'index'])->name('orders');
+
+        // Notifikasi mitra (mirror pelanggan)
+        Route::get('/notifikasi',                  [MitraNotifikasiController::class, 'index'])->name('notifikasi');
+        Route::post('/notifikasi/{id}/read',       [MitraNotifikasiController::class, 'markRead'])->name('notifikasi.read')->whereNumber('id');
+        Route::post('/notifikasi/mark-all-read',   [MitraNotifikasiController::class, 'markAllRead'])->name('notifikasi.markAllRead');
 
         Route::get('/topup',                 [MitraTopupController::class, 'index'])->name('topup');
         Route::get('/topup/create',          [MitraTopupController::class, 'create'])->name('topup.create');

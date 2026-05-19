@@ -23,3 +23,11 @@ Broadcast::channel('order.{uuid}', function ($user, string $uuid) {
 Broadcast::channel('pelanggan.{id}.notifications', function ($user, $id) {
     return (int) $user->id === (int) $id;
 }, ['guards' => ['pelanggan']]);
+
+/**
+ * Private channel "zasha.{id}.notifications" — mirror untuk mitra/zasha
+ * side. Hanya zasha dgn id match yg boleh subscribe.
+ */
+Broadcast::channel('zasha.{id}.notifications', function ($zasha, $id) {
+    return (int) $zasha->id === (int) $id;
+}, ['guards' => ['zasha']]);

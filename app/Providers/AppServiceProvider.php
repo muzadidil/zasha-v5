@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Events\NotifikasiBaru;
+use App\Events\NotifikasiBaruZasha;
 use App\Listeners\PersistNotifikasiToDatabase;
 use App\Models\Order;
 use App\Policies\OrderPolicy;
@@ -60,6 +61,33 @@ class AppServiceProvider extends ServiceProvider
                 ]);
             }
         });
+
+        // Listener mirror untuk mitra/zasha — persist ke `notifikasi_zashas`.
+        Event::listen(NotifikasiBaruZasha::class, function (NotifikasiBaruZasha $event) {
+            \Illuminate\Support\Facades\Log::info('[NotifikasiBaruZasha] listener fired', [
+                'zasha_id' => $event->zashaId,
+                'title'    => $event->title,
+            ]);
+
+            try {
+                \App\Models\NotifikasiZasha::create([
+                    'zasha_id' => $event->zashaId,
+                    'type'     => $event->type ?? 'order',
+                    'title'    => $event->title,
+                    'body'     => $event->body,
+                    'url'      => $event->url ?? null,
+                ]);
+
+                \Illuminate\Support\Facades\Log::info('[NotifikasiBaruZasha] persisted to DB');
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::error('[NotifikasiBaruZasha] persist failed', [
+                    'zasha_id' => $event->zashaId,
+                    'error'    => $e->getMessage(),
+                ]);
+            }
+        });
+
+        $this->registerMitraLayoutComposer();
     }
 
     protected function registerPolicies(): void
@@ -89,6 +117,25 @@ class AppServiceProvider extends ServiceProvider
                     ->count();
             }
             $view->with('navPendingRatings', $count);
+        });
+    }
+
+    /**
+     * Inject `navUnreadNotifZasha` ke layouts.mitra untuk badge bell mitra.
+     * Counter unread notifikasi dari table notifikasi_zashas.
+     */
+    protected function registerMitraLayoutComposer(): void
+    {
+        View::composer('layouts.mitra', function ($view) {
+            $count = 0;
+            $zasha = Auth::guard('zasha')->user();
+            if ($zasha) {
+                $count = \App\Models\NotifikasiZasha::query()
+                    ->where('zasha_id', $zasha->id)
+                    ->whereNull('read_at')
+                    ->count();
+            }
+            $view->with('navUnreadNotifZasha', $count);
         });
     }
 
