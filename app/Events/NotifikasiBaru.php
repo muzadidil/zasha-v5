@@ -4,7 +4,7 @@ namespace App\Events;
 
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PrivateChannel;
-use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
+use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
@@ -22,7 +22,7 @@ use Illuminate\Queue\SerializesModels;
  * ke client. Badge tetap akurat saat next page load (server-side composer
  * baca pendingRatings dari DB).
  */
-class NotifikasiBaru implements ShouldBroadcast
+class NotifikasiBaru implements ShouldBroadcastNow
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
