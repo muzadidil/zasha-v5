@@ -268,9 +268,19 @@
       </div>
 
       {{-- ═══════════════════════════════════════════════════════
-           SECTION 6 — Alamat (quick-pick tersimpan + x-alamat-input)
+           SECTION 6 — Alamat tujuan
+           Pilihan: GPS realtime ATAU salah satu alamat tersimpan.
+           Default alamat selalu visible; alamat lain di dropdown.
+           Untuk tambah alamat baru → klik "Kelola Alamat" di header.
            ═══════════════════════════════════════════════════════ --}}
-      <div>
+      @php
+        $defaultAlamat = $alamats->firstWhere('is_default', true) ?? $alamats->first();
+        $otherAlamats  = $defaultAlamat
+            ? $alamats->where('id', '!=', $defaultAlamat->id)->values()
+            : collect();
+      @endphp
+
+      <div x-data="{ dropdownOpen: false }">
         <div class="flex items-center justify-between mb-2">
           <p class="text-sm font-bold text-navy-800 inline-flex items-center gap-2">
             <span class="w-7 h-7 rounded-lg bg-navy-100 text-navy-700 flex items-center justify-center text-sm font-bold">6</span>
@@ -283,39 +293,93 @@
           </a>
         </div>
 
-        {{-- Quick-pick dari alamat tersimpan --}}
+        {{-- GPS button (primary) --}}
+        <button type="button"
+                @click="getCurrentLocation()"
+                :disabled="gpsLoading"
+                :class="useGps && alamatFilled
+                    ? 'bg-gold-50 border-gold-400 ring-2 ring-gold-200'
+                    : 'bg-white border-slate-200 hover:border-navy-300'"
+                class="w-full flex items-center gap-3 p-4 rounded-2xl border-2 transition disabled:opacity-60 disabled:cursor-wait">
+          <span class="w-10 h-10 rounded-xl bg-navy-50 flex items-center justify-center flex-shrink-0">
+            <svg x-show="!gpsLoading" class="w-5 h-5 text-navy-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0zM15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+            <svg x-show="gpsLoading" x-cloak class="animate-spin w-5 h-5 text-navy-700" fill="none" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" class="opacity-25"/><path fill="currentColor" class="opacity-75" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"/></svg>
+          </span>
+          <div class="flex-1 text-left min-w-0">
+            <p class="font-semibold text-navy-800 text-sm">Gunakan Lokasi Saat Ini</p>
+            <p class="text-xs text-slate-500 truncate"
+               x-text="gpsLoading ? 'Mengambil lokasi…' : (useGps && alamatFilled ? alamatAddress : 'Otomatis dari GPS HP kamu')"></p>
+          </div>
+          <svg x-show="useGps && alamatFilled" x-cloak class="w-5 h-5 text-gold-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+        </button>
+
         @if ($alamats->isNotEmpty())
-          <div class="mb-3 space-y-1.5">
-            @foreach ($alamats as $al)
-              <button type="button"
-                      onclick="fillAlamatFromSaved(@js($al->alamat), @js($al->lokasi_lat), @js($al->lokasi_lng))"
-                      class="w-full text-left px-3.5 py-2.5 rounded-xl border-2 border-slate-200 hover:border-navy-400 hover:bg-navy-50 transition flex items-start gap-3 group">
-                <svg class="w-4 h-4 text-slate-400 mt-0.5 flex-shrink-0 group-hover:text-navy-600 transition" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0zM15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                <div class="min-w-0">
-                  <div class="flex items-center gap-1.5">
-                    <span class="text-xs font-bold text-navy-800">{{ $al->label }}</span>
-                    @if ($al->is_default)
-                      <span class="px-1.5 py-0.5 rounded-full bg-navy-100 text-navy-600 text-[10px] font-bold uppercase">Default</span>
-                    @endif
-                  </div>
-                  <p class="text-xs text-slate-600 mt-0.5 truncate">{{ $al->alamat }}</p>
+          {{-- Divider --}}
+          <div class="flex items-center gap-3 my-3">
+            <div class="flex-1 h-px bg-slate-200"></div>
+            <span class="text-xs text-slate-400 uppercase tracking-wider">atau pilih alamat tersimpan</span>
+            <div class="flex-1 h-px bg-slate-200"></div>
+          </div>
+
+          {{-- Default alamat card + dropdown for others --}}
+          <div class="relative">
+            <button type="button"
+                    @click="dropdownOpen = !dropdownOpen"
+                    :disabled="{{ $otherAlamats->count() === 0 ? 'true' : 'false' }}"
+                    :class="!useGps && alamatFilled && selectedSavedId === {{ (int) ($defaultAlamat?->id ?? 0) }}
+                        ? 'bg-gold-50 border-gold-400 ring-2 ring-gold-200'
+                        : 'bg-white border-slate-200 hover:border-navy-300'"
+                    class="w-full flex items-center gap-3 p-4 rounded-2xl border-2 transition">
+              <span class="w-10 h-10 rounded-xl bg-navy-50 flex items-center justify-center flex-shrink-0">
+                <svg class="w-5 h-5 text-navy-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0zM15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+              </span>
+              <div class="flex-1 text-left min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <p class="font-semibold text-navy-800 text-sm">{{ $defaultAlamat->label }}</p>
+                  @if ($defaultAlamat->is_default)
+                    <span class="px-1.5 py-0.5 rounded-full bg-navy-100 text-navy-600 text-[10px] font-bold uppercase">Default</span>
+                  @endif
                 </div>
-              </button>
-            @endforeach
+                <p class="text-xs text-slate-500 truncate">{{ $defaultAlamat->alamat }}</p>
+              </div>
+              @if ($otherAlamats->isNotEmpty())
+                <svg class="w-5 h-5 text-slate-400 flex-shrink-0 transition" :class="dropdownOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+              @endif
+            </button>
+
+            @if ($otherAlamats->isNotEmpty())
+              <div x-show="dropdownOpen"
+                   x-cloak
+                   x-transition
+                   @click.outside="dropdownOpen = false"
+                   class="absolute z-20 mt-2 w-full bg-white border-2 border-slate-200 rounded-2xl shadow-xl overflow-hidden">
+                @foreach ($otherAlamats as $al)
+                  <button type="button"
+                          @click="selectSavedAlamat({{ $al->id }}, @js($al->label), @js($al->alamat), @js((float) $al->lokasi_lat), @js((float) $al->lokasi_lng)); dropdownOpen = false"
+                          class="w-full flex items-center gap-3 p-3.5 hover:bg-navy-50 text-left border-b border-slate-100 last:border-b-0 transition">
+                    <svg class="w-5 h-5 text-slate-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0zM15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                    <div class="flex-1 min-w-0">
+                      <div class="flex items-center gap-1.5">
+                        <p class="font-semibold text-navy-800 text-sm">{{ $al->label }}</p>
+                        @if ($al->is_default)
+                          <span class="px-1.5 py-0.5 rounded-full bg-navy-100 text-navy-600 text-[10px] font-bold uppercase">Default</span>
+                        @endif
+                      </div>
+                      <p class="text-xs text-slate-500 truncate">{{ $al->alamat }}</p>
+                    </div>
+                  </button>
+                @endforeach
+              </div>
+            @endif
           </div>
         @endif
 
-        <x-alamat-input
-            name="alamat"
-            label="Atau cari alamat baru"
-            :value="old('alamat')"
-            :lat="old('lokasi_lat')"
-            :lng="old('lokasi_lng')"
-            placeholder="Ketik nama tempat, jalan, atau kelurahan..."
-            required
-        />
+        {{-- Hidden inputs untuk submit ke backend --}}
+        <input type="hidden" name="alamat"     :value="alamatAddress">
+        <input type="hidden" name="lokasi_lat" :value="alamatLat">
+        <input type="hidden" name="lokasi_lng" :value="alamatLng">
 
-        <p class="mt-2 text-xs text-slate-500">Alamat hanya terlihat Zasha setelah order diambil.</p>
+        <p class="mt-3 text-xs text-slate-500">Alamat hanya terlihat Zasha setelah order diambil.</p>
       </div>
 
       {{-- ═══════════════════════════════════════════════════════
@@ -460,7 +524,6 @@
       kategoriEmoji:  ICON_FALLBACK,
       title:          @js(old('title', '')),
       deskripsi:      @js(old('deskripsi', '')),
-      alamatFilled:   {{ old('alamat') ? 'true' : 'false' }},
       budget:         {{ (int) old('budget', 25000) }},
       timeoutSeconds: 900,
       rincian:        [],
@@ -468,22 +531,119 @@
       budgetPresets:  BUDGET_PRESETS,
       timeoutPresets: TIMEOUT_PRESETS,
 
+      // ── ALAMAT STATE (section 6) ──
+      // alamatAddress/Lat/Lng = nilai yg di-submit ke backend (lihat hidden inputs).
+      // selectedSavedId = id PelangganAlamat yg dipilih (null kalau GPS).
+      // useGps          = true kalau pilih "Gunakan Lokasi Saat Ini".
+      alamatAddress:   '',
+      alamatLat:       '',
+      alamatLng:       '',
+      alamatLabel:     '',
+      selectedSavedId: null,
+      useGps:          false,
+      gpsLoading:      false,
+
       // ── INIT ──
       init() {
         this.syncKategoriEmoji();
         this.$watch('kategoriId', () => this.syncKategoriEmoji());
-        this.$nextTick(() => {
-          this.refreshSliderFills();
-          // Watch alamat text input to keep alamatFilled in sync
-          const el = this.$el.querySelector('input[name="alamat"]');
-          if (el) {
-            const sync = () => { this.alamatFilled = el.value.trim().length > 0; };
-            el.addEventListener('input', sync);
-            sync();
-          }
-        });
+        this.$nextTick(() => this.refreshSliderFills());
         this.$watch('budget',         () => this.refreshSliderFills());
         this.$watch('timeoutSeconds', () => this.refreshSliderFills());
+
+        // Pre-select default alamat (atau alamat pertama). Kalau pelanggan
+        // re-submit form dengan validation error, prioritaskan old() values.
+        @php $defaultForInit = $alamats->firstWhere('is_default', true) ?? $alamats->first(); @endphp
+        const oldAlamat = @js(old('alamat'));
+        const oldLat    = @js(old('lokasi_lat'));
+        const oldLng    = @js(old('lokasi_lng'));
+        if (oldAlamat && oldLat && oldLng) {
+          this.alamatAddress = oldAlamat;
+          this.alamatLat     = oldLat;
+          this.alamatLng     = oldLng;
+          this.alamatLabel   = 'Alamat sebelumnya';
+        }
+        @if ($defaultForInit)
+          else {
+            this.selectSavedAlamat(
+              {{ (int) $defaultForInit->id }},
+              @js($defaultForInit->label),
+              @js($defaultForInit->alamat),
+              @js((float) $defaultForInit->lokasi_lat),
+              @js((float) $defaultForInit->lokasi_lng),
+            );
+          }
+        @endif
+      },
+
+      // ── ALAMAT ACTIONS ──
+      get alamatFilled() {
+        return !!(this.alamatAddress && this.alamatLat && this.alamatLng);
+      },
+
+      selectSavedAlamat(id, label, address, lat, lng) {
+        this.selectedSavedId = id;
+        this.useGps          = false;
+        this.alamatAddress   = address || '';
+        this.alamatLat       = lat || '';
+        this.alamatLng       = lng || '';
+        this.alamatLabel     = label || '';
+      },
+
+      async getCurrentLocation() {
+        if (!navigator.geolocation) {
+          window.toast?.error('Browser ini tidak mendukung GPS.') || alert('Browser ini tidak mendukung GPS.');
+          return;
+        }
+
+        this.gpsLoading = true;
+        try {
+          const position = await new Promise((resolve, reject) => {
+            navigator.geolocation.getCurrentPosition(resolve, reject, {
+              enableHighAccuracy: true,
+              timeout: 10000,
+              maximumAge: 0,
+            });
+          });
+
+          const lat = position.coords.latitude;
+          const lng = position.coords.longitude;
+
+          // Reverse geocode via backend (cached). Endpoint return { address: "..." }.
+          let address = '';
+          try {
+            const res = await fetch(`/api/places/reverse?lat=${lat}&lng=${lng}`, {
+              headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+              credentials: 'same-origin',
+            });
+            if (res.ok) {
+              const data = await res.json();
+              address = data.address || '';
+            }
+          } catch (e) {
+            console.warn('Reverse geocode failed:', e);
+          }
+
+          // Fallback ke koordinat kalau reverse geocode gagal.
+          if (!address) {
+            address = `Lokasi GPS (${lat.toFixed(5)}, ${lng.toFixed(5)})`;
+          }
+
+          this.useGps          = true;
+          this.selectedSavedId = null;
+          this.alamatAddress   = address;
+          this.alamatLat       = lat;
+          this.alamatLng       = lng;
+          this.alamatLabel     = 'Lokasi saat ini';
+        } catch (e) {
+          console.error('GPS error', e);
+          const msg = e?.code === 1
+            ? 'Izinkan akses lokasi di browser untuk pakai fitur ini.'
+            : 'Gagal mengambil lokasi GPS. Coba pilih alamat tersimpan.';
+          window.toast?.error(msg) || alert(msg);
+        } finally {
+          this.gpsLoading = false;
+        }
       },
 
       syncKategoriEmoji() {
@@ -570,21 +730,6 @@
       e.target.style.setProperty('--val', pct + '%');
     }
   });
-</script>
-
-<script>
-  function fillAlamatFromSaved(alamat, lat, lng) {
-    const input = document.querySelector('input[name="alamat"]');
-    if (!input) return;
-    const root = input.closest('[x-data]');
-    if (!root) return;
-    const data = Alpine.$data(root);
-    data.address = alamat;
-    data.lat = lat ?? null;
-    data.lng = lng ?? null;
-    // Trigger orderForm's alamatFilled watcher
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-  }
 </script>
 
 <style>
