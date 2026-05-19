@@ -3,30 +3,31 @@
 | Accent emerald (vs gold di pelanggan side) supaya visual cue jelas.
 |
 | Branch state:
-|   - @auth('zasha') → user dropdown emerald + bell notif badge
-|   - @else         → tombol Masuk/Daftar ke mitra login/register
+|   - Mitra logged-in → user dropdown emerald + bell notif badge
+|   - Guest           → tombol Masuk/Daftar ke mitra login/register
 |
 | Realtime:
-|   - $navUnreadNotifZasha (server-side composer di AppServiceProvider)
-|   - Echo subscribe ke private channel zasha.{id}.notifications kalau
+|   - Badge "Notifikasi" awal di-render dari unread count NotifikasiZasha
+|     (query langsung di Blade php block — fresh per request, no composer)
+|   - Echo subscribe ke private channel 'zasha.{id}.notifications' kalau
 |     window.Echo terinisialisasi (lihat layouts.mitra)
-|   - Event NotifikasiBaruZasha naikkan count + toast preview
+|   - Event '.NotifikasiBaruZasha' naikkan count + toast preview
 --}}
 
-@props(['pendingNotif' => 0])
+@php
+    $zashaUser = auth('zasha')->user();
+    $unreadCount = $zashaUser
+        ? \App\Models\NotifikasiZasha::where('zasha_id', $zashaUser->id)->whereNull('read_at')->count()
+        : 0;
+@endphp
 
-@php($zashaUser = auth('zasha')->user())
-
-<nav
-  @auth('zasha')
-    x-data="{
-      mobileOpen: false,
-      accountOpen: false,
-      notifCount: {{ (int) $pendingNotif }},
-    }"
-    x-init="$nextTick(() => window.zashaSubscribeMitraNotif && window.zashaSubscribeMitraNotif($data))"
-  @endauth
-  class="fixed top-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-100">
+<nav x-data="{
+        mobileOpen: false,
+        accountOpen: false,
+        notifCount: {{ (int) $unreadCount }},
+     }"
+     x-init="$nextTick(() => window.zashaSubscribeMitraNotif && window.zashaSubscribeMitraNotif($data))"
+     class="fixed top-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-100">
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
     <div class="flex items-center justify-between h-16">
       {{-- Logo → home mitra (atau dashboard kalau sudah login) --}}

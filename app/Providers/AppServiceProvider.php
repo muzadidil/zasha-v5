@@ -87,7 +87,6 @@ class AppServiceProvider extends ServiceProvider
             }
         });
 
-        $this->registerMitraLayoutComposer();
     }
 
     protected function registerPolicies(): void
@@ -117,25 +116,6 @@ class AppServiceProvider extends ServiceProvider
                     ->count();
             }
             $view->with('navPendingRatings', $count);
-        });
-    }
-
-    /**
-     * Inject `navUnreadNotifZasha` ke layouts.mitra untuk badge bell mitra.
-     * Counter unread notifikasi dari table notifikasi_zashas.
-     */
-    protected function registerMitraLayoutComposer(): void
-    {
-        View::composer('layouts.mitra', function ($view) {
-            $count = 0;
-            $zasha = Auth::guard('zasha')->user();
-            if ($zasha) {
-                $count = \App\Models\NotifikasiZasha::query()
-                    ->where('zasha_id', $zasha->id)
-                    ->whereNull('read_at')
-                    ->count();
-            }
-            $view->with('navUnreadNotifZasha', $count);
         });
     }
 

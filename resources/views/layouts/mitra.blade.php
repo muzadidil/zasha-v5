@@ -49,7 +49,7 @@
 <body class="bg-white text-slate-900">
 
 {{-- NAVBAR mitra-specific (semua link route('mitra.*')) --}}
-<x-nav.mitra :pendingNotif="$navUnreadNotifZasha ?? 0" />
+<x-nav.mitra />
 
 {{-- MAIN CONTENT --}}
 @yield('content')
