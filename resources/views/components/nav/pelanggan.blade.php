@@ -20,13 +20,15 @@
 
 @php
     $pelangganUser = auth('pelanggan')->user();
-    $pendingRatings = $navPendingRatings ?? 0;
+    $unreadCount = $pelangganUser
+        ? \App\Models\Notifikasi::where('pelanggan_id', $pelangganUser->id)->whereNull('read_at')->count()
+        : 0;
 @endphp
 
 <nav x-data="{
         mobileOpen: false,
         accountOpen: false,
-        notifCount: {{ (int) $pendingRatings }},
+        notifCount: {{ (int) $unreadCount }},
      }"
      x-init="$nextTick(() => window.zashaSubscribeNotif && window.zashaSubscribeNotif($data))"
      class="fixed top-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-100">

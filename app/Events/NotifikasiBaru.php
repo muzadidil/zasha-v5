@@ -31,6 +31,7 @@ class NotifikasiBaru implements ShouldBroadcastNow
         public string $title,
         public string $body,
         public ?string $url = null,
+        public string $type = 'order',
     ) {}
 
     public function broadcastOn(): array
