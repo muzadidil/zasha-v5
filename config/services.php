@@ -49,9 +49,10 @@ return [
     ],
 
     'google_maps' => [
-        'key'      => env('GOOGLE_MAPS_API_KEY'),
-        'region'   => env('GOOGLE_MAPS_REGION', 'ID'),
-        'language' => env('GOOGLE_MAPS_LANGUAGE', 'id'),
+        'key'        => env('GOOGLE_MAPS_API_KEY'),        // frontend (HTTP referrer restriction)
+        'server_key' => env('GOOGLE_MAPS_SERVER_KEY'),     // backend (IP address restriction)
+        'region'     => env('GOOGLE_MAPS_REGION', 'ID'),
+        'language'   => env('GOOGLE_MAPS_LANGUAGE', 'id'),
     ],
 
 ];
