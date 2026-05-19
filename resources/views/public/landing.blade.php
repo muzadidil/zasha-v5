@@ -41,7 +41,7 @@
        painter) + wave bawah. Warna ikut brand: navy-700 (#1f2f65) + gold-500
        (#c9a227). Tinggi: 11rem mobile → 14rem desktop, posisi absolute bottom
        supaya jadi visual transition ke section TRUST BAR di bawah. --}}
-  <div class="absolute inset-x-0 bottom-0 pointer-events-none z-0" aria-hidden="true">
+  <div class="absolute inset-x-0 bottom-0 pointer-events-none z-0 opacity-50" aria-hidden="true">
     <svg viewBox="0 0 1440 200" preserveAspectRatio="xMidYMax slice" class="w-full h-44 sm:h-52 lg:h-56" xmlns="http://www.w3.org/2000/svg">
       {{-- Ojek 1 (kiri) --}}
       <g transform="translate(20, 60)">
