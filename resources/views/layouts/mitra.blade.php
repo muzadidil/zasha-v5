@@ -24,6 +24,8 @@
 <style>
   body { font-family: 'Plus Jakarta Sans', sans-serif; -webkit-font-smoothing: antialiased; }
   .gradient-text { background: linear-gradient(135deg, #1f2f65 0%, #047857 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+  /* Blob = blur decoration di hero/CTA section. Tanpa rule ini, <div class="blob"> render sebagai persegi solid (tidak ada border-radius/blur/opacity). */
+  .blob { position: absolute; border-radius: 50%; filter: blur(80px); opacity: 0.35; z-index: 0; }
   .card-hover { transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
   .card-hover:hover { transform: translateY(-4px); box-shadow: 0 12px 24px -8px rgba(4, 120, 87, 0.15); }
   details[open] summary svg { transform: rotate(180deg); }
