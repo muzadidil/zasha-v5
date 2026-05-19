@@ -85,20 +85,11 @@
             <div class="text-center mb-5">
               @if ($topup->qr_link)
                 <p class="text-sm text-slate-500 mb-3">Scan QR di bawah dengan aplikasi pembayaran kamu:</p>
-                <div class="bg-white border-2 border-slate-200 rounded-2xl p-4 inline-block mb-3">
+                <div class="bg-white border-2 border-slate-200 rounded-2xl p-4 inline-block">
                   <img src="{{ $topup->qr_link }}"
                        alt="QRIS Pembayaran Rp {{ number_format((float) $topup->amount, 0, ',', '.') }}"
                        class="w-56 h-56 mx-auto object-contain">
                 </div>
-                @if ($topup->payment_url)
-                  <p class="text-xs text-slate-400">
-                    Atau
-                    <a href="{{ $topup->payment_url }}" target="_blank" rel="noopener"
-                       class="text-navy-700 underline hover:text-navy-900">
-                      buka halaman Tokopay
-                    </a>
-                  </p>
-                @endif
               @else
                 {{-- Fallback: tidak ada qr_link, hanya pay_url --}}
                 <a href="{{ $topup->payment_url }}" target="_blank" rel="noopener"
@@ -110,18 +101,10 @@
             </div>
           @endif
 
-          <div class="bg-slate-50 rounded-xl p-4 space-y-2 text-sm">
+          <div class="bg-slate-50 rounded-xl p-4 text-sm">
             <div class="flex justify-between">
-              <span class="text-slate-500">Reference ID</span>
-              <span class="font-mono text-navy-800">{{ \Illuminate\Support\Str::limit($topup->reference_id, 16) }}</span>
-            </div>
-            <div class="flex justify-between">
-              <span class="text-slate-500">Provider</span>
-              <span class="font-semibold text-navy-800 uppercase">{{ $topup->provider }}</span>
-            </div>
-            <div class="flex justify-between">
-              <span class="text-slate-500">Dibuat</span>
-              <span class="font-semibold text-navy-800">{{ $topup->created_at->translatedFormat('d M H:i') }}</span>
+              <span class="text-slate-500">Nominal Topup</span>
+              <span class="font-bold text-navy-800">Rp {{ number_format((float) $topup->amount, 0, ',', '.') }}</span>
             </div>
           </div>
 
