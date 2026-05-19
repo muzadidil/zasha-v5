@@ -8,7 +8,6 @@ use App\Exceptions\OrderException;
 use App\Models\Kategori;
 use App\Models\Order;
 use App\Models\Pelanggan;
-use App\Models\PelangganAlamat;
 use App\Models\Rating;
 use App\Models\Zasha;
 use Illuminate\Support\Carbon;
@@ -63,8 +62,7 @@ class OrderService
         // 3. Decode rincian JSON string → array (form kirim sebagai string)
         $rincian = $this->normalizeRincian($data['rincian'] ?? null);
 
-        // 4. Resolve alamat dari ID (sudah divalidasi di FormRequest: milik pelanggan ini)
-        $alamatRecord = PelangganAlamat::findOrFail((int) $data['alamat_id']);
+        // 4. Alamat dikirim langsung dari form (sudah divalidasi di FormRequest)
 
         // 5. Form baru tidak meminta is_fisik / is_luar_kota / metode_bayar —
         //    set default sesuai use-case dominan: order fisik dalam kota, cash.
@@ -89,7 +87,7 @@ class OrderService
         // 6. Tentukan moderation_status awal — sensitif masuk review
         $moderationStatus = $isSensitif ? 'review' : 'clean';
 
-        return DB::transaction(function () use ($data, $pelanggan, $kategoriId, $kategoriNama, $title, $rincian, $alamatRecord, $isFisik, $isLuarKota, $isMalam, $isSensitif, $tier, $moderationStatus, $timeoutAt) {
+        return DB::transaction(function () use ($data, $pelanggan, $kategoriId, $kategoriNama, $title, $rincian, $isFisik, $isLuarKota, $isMalam, $isSensitif, $tier, $moderationStatus, $timeoutAt) {
             return Order::create([
                 'pelanggan_id'         => $pelanggan->id,
                 'kategori_id'          => $kategoriId,
@@ -98,9 +96,9 @@ class OrderService
                 'deskripsi'            => $data['deskripsi'],
                 'rincian'              => $rincian,
                 'budget'               => $data['budget'],
-                'lokasi_lat'           => $alamatRecord->lokasi_lat,
-                'lokasi_lng'           => $alamatRecord->lokasi_lng,
-                'alamat'               => $alamatRecord->alamat,
+                'lokasi_lat'           => $data['lokasi_lat'],
+                'lokasi_lng'           => $data['lokasi_lng'],
+                'alamat'               => $data['alamat'],
                 'metode_bayar'         => $data['metode_bayar'] ?? 'cash',
                 'metode_bayar_detail'  => $data['metode_bayar_detail'] ?? null,
                 'timeout_type'         => $data['timeout_type'] ?? 'singkat',
