@@ -154,7 +154,7 @@
           </p>
         @else
           <h1 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold leading-tight text-navy-800 mb-5">
-            Butuh apa aja,<br/><span class="gradient-text">Zasha aja</span>
+            Butuh <span id="typer-hero">apa aja</span>,<br/><span class="gradient-text">Zasha aja</span>
           </h1>
           <p class="text-base sm:text-lg text-slate-600 mb-8 max-w-xl mx-auto lg:mx-0 leading-relaxed">
             Posting kebutuhanmu, atur sendiri harganya. Zasha yang sanggup akan langsung jawab. Cepat, mudah, lokal.
@@ -597,5 +597,73 @@
   </div>
 </section>
 @endguest
+
+{{-- Hero typer effect — rotate kategori populer di kata "apa aja".
+     Cuma jalan untuk guest (saat heading "Butuh apa aja..." di-render).
+     Auto no-op kalau #typer-hero tidak ada di DOM (mis. user sudah login). --}}
+@push('scripts')
+<style>
+  #typer-hero::after {
+    content: '|';
+    display: inline-block;
+    color: #c9a227; /* gold-500 — match brand */
+    margin-left: 2px;
+    animation: zasha-blink 0.8s infinite;
+    font-weight: 400;
+  }
+  @keyframes zasha-blink {
+    0%, 50%  { opacity: 1; }
+    51%, 100% { opacity: 0; }
+  }
+</style>
+<script>
+(function () {
+  const el = document.getElementById('typer-hero');
+  if (! el) return;
+
+  const words = [
+    'apa aja',
+    'makanan',
+    'belanja',
+    'antar barang',
+    'tukang',
+    'cuci motor',
+    'jasa bersih',
+    'jastip',
+  ];
+
+  let wordIdx = 0;
+  let charIdx = words[0].length; // mulai full "apa aja"
+  let deleting = true;           // langsung delete dulu setelah delay
+
+  function tick() {
+    const word = words[wordIdx];
+    if (! deleting) {
+      charIdx++;
+      el.textContent = word.slice(0, charIdx);
+      if (charIdx === word.length) {
+        deleting = true;
+        setTimeout(tick, 2000); // pause lebih lama saat full
+        return;
+      }
+      setTimeout(tick, 90);
+    } else {
+      charIdx--;
+      el.textContent = word.slice(0, charIdx);
+      if (charIdx === 0) {
+        deleting = false;
+        wordIdx = (wordIdx + 1) % words.length;
+        setTimeout(tick, 250);
+        return;
+      }
+      setTimeout(tick, 40);
+    }
+  }
+
+  // Delay 2 detik sebelum mulai — user baca "Butuh apa aja, Zasha aja" dulu.
+  setTimeout(tick, 2000);
+})();
+</script>
+@endpush
 
 @endsection
