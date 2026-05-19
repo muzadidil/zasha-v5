@@ -185,8 +185,11 @@ class TokopayService
         $data = (array) ($body['data'] ?? []);
 
         return [
-            'payment_url'  => (string) ($data['qr_link'] ?? $data['pay_url'] ?? ''),
-            'provider_ref' => (string) ($data['trx_id'] ?? $data['reference_id'] ?? ''),
+            // pay_url = redirect ke halaman pembayaran Tokopay (untuk fallback link)
+            // qr_link = URL gambar PNG QRIS (untuk render <img> inline)
+            'payment_url'  => (string) ($data['pay_url']  ?? $data['qr_link'] ?? ''),
+            'qr_link'      => (string) ($data['qr_link']  ?? ''),
+            'provider_ref' => (string) ($data['trx_id']   ?? $data['reference_id'] ?? ''),
             'raw'          => $body,
         ];
     }
