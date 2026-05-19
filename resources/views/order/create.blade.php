@@ -103,7 +103,7 @@
             @foreach ($kategoris as $k)
               <option value="{{ $k->id }}"
                       data-icon="{{ $k->icon ?? '' }}"
-                      {{ old('kategori_id') == $k->id ? 'selected' : '' }}>
+                      {{ old('kategori_id', $selectedKategoriId ?? '') == $k->id ? 'selected' : '' }}>
                 {{ $k->nama }}{{ $k->is_sensitif ? ' (verifikasi tier 2)' : '' }}
               </option>
             @endforeach
@@ -456,7 +456,7 @@
 
     return {
       // ── STATE ──
-      kategoriId:     @js(old('kategori_id', '')),
+      kategoriId:     @js((string) old('kategori_id', $selectedKategoriId ?? '')),
       kategoriEmoji:  ICON_FALLBACK,
       title:          @js(old('title', '')),
       deskripsi:      @js(old('deskripsi', '')),
