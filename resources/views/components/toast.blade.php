@@ -33,24 +33,16 @@
 
             <div class="flex-shrink-0 mt-0.5">
                 <template x-if="t.type === 'success'">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
-                    </svg>
+                    <x-zicon name="check-circle" class="w-5 h-5"/>
                 </template>
                 <template x-if="t.type === 'error'">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                    </svg>
+                    <x-zicon name="x-circle" class="w-5 h-5"/>
                 </template>
                 <template x-if="t.type === 'warning'">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M5.07 19h13.86a2 2 0 001.74-3L13.74 4a2 2 0 00-3.48 0L3.34 16a2 2 0 001.73 3z"/>
-                    </svg>
+                    <x-zicon name="exclamation-triangle" class="w-5 h-5"/>
                 </template>
                 <template x-if="t.type === 'info'">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                    </svg>
+                    <x-zicon name="information-circle" class="w-5 h-5"/>
                 </template>
             </div>
 
@@ -62,9 +54,7 @@
             <button type="button" @@click="remove(t.id)"
                     class="flex-shrink-0 hover:opacity-70 transition"
                     aria-label="Tutup notifikasi">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-                </svg>
+                <x-zicon name="x-mark" class="w-4 h-4" stroke="2"/>
             </button>
         </div>
     </template>

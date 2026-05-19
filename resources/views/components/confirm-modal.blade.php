@@ -36,22 +36,13 @@
                  }"
                  class="w-12 h-12 rounded-full flex items-center justify-center flex-shrink-0">
                 <template x-if="type === 'danger'">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                              d="M12 9v2m0 4h.01M5.07 19h13.86a2 2 0 001.74-3L13.74 4a2 2 0 00-3.48 0L3.34 16a2 2 0 001.73 3z"/>
-                    </svg>
+                    <x-zicon name="exclamation-triangle" class="w-6 h-6"/>
                 </template>
                 <template x-if="type === 'warning'">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                              d="M12 9v2m0 4h.01M5.07 19h13.86a2 2 0 001.74-3L13.74 4a2 2 0 00-3.48 0L3.34 16a2 2 0 001.73 3z"/>
-                    </svg>
+                    <x-zicon name="exclamation-triangle" class="w-6 h-6"/>
                 </template>
                 <template x-if="type === 'info'">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                              d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                    </svg>
+                    <x-zicon name="information-circle" class="w-6 h-6"/>
                 </template>
             </div>
             <div class="flex-1 min-w-0">
