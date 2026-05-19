@@ -28,8 +28,15 @@
         @auth('pelanggan')
           <div class="relative" x-data="{ open: false }">
             <button onclick="document.getElementById('user-menu').classList.toggle('hidden')" class="flex items-center gap-2 text-sm font-semibold text-navy-700 hover:text-gold-600 transition relative">
-              <div class="w-9 h-9 rounded-full bg-navy-700 flex items-center justify-center text-gold-400 font-bold text-sm relative">
-                {{ strtoupper(substr(auth('pelanggan')->user()->nama, 0, 1)) }}
+              <div class="w-9 h-9 rounded-full bg-navy-700 flex items-center justify-center text-gold-400 font-bold text-sm relative overflow-hidden">
+                @if (auth('pelanggan')->user()->avatar_url)
+                  <img src="{{ auth('pelanggan')->user()->avatar_url }}"
+                       alt="{{ auth('pelanggan')->user()->nama }}"
+                       loading="lazy"
+                       class="w-full h-full object-cover">
+                @else
+                  {{ auth('pelanggan')->user()->initial }}
+                @endif
                 @if (($navPendingRatings ?? 0) > 0)
                   <span class="absolute -top-1 -right-1 w-3 h-3 bg-red-500 rounded-full border-2 border-white animate-pulse"></span>
                 @endif

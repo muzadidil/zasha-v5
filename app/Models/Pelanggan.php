@@ -2,11 +2,13 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\HasApiTokens;
 
@@ -41,6 +43,7 @@ class Pelanggan extends Authenticatable
         'nama',
         'email',
         'hp',
+        'avatar',
         'password',
         'ktp_nik',
         'ktp_foto',
@@ -121,6 +124,32 @@ class Pelanggan extends Authenticatable
     public function isHpVerified(): bool
     {
         return !is_null($this->hp_verified_at);
+    }
+
+    /* =========================================================================
+     | Accessors
+     | =======================================================================*/
+
+    /**
+     * URL public foto profil. Null kalau belum upload (UI fallback ke inisial).
+     * Path tersimpan di kolom `avatar` (relatif ke disk 'public').
+     */
+    protected function avatarUrl(): Attribute
+    {
+        return Attribute::get(function (): ?string {
+            return $this->avatar
+                ? Storage::disk('public')->url($this->avatar)
+                : null;
+        });
+    }
+
+    /**
+     * Huruf inisial nama (untuk avatar fallback).
+     * Pakai mb_substr supaya aman untuk multibyte (Unicode).
+     */
+    protected function initial(): Attribute
+    {
+        return Attribute::get(fn (): string => mb_strtoupper(mb_substr($this->nama ?? '', 0, 1)));
     }
 
     /* =========================================================================

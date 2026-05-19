@@ -10,20 +10,82 @@
     <h1 class="text-2xl font-extrabold text-navy-800 mb-1">Akun Saya</h1>
     <p class="text-sm text-slate-600 mb-6">Info profil & statistik order kamu.</p>
 
-    {{-- Profil card --}}
-    <div class="bg-white rounded-3xl shadow-sm border border-slate-100 p-5 mb-4">
+    {{-- Profil card dengan avatar upload --}}
+    <div class="bg-white rounded-3xl shadow-sm border border-slate-100 p-5 mb-4" x-data="{ uploading: false }">
       <div class="flex items-center gap-4">
-        <div class="w-16 h-16 rounded-full bg-navy-700 flex items-center justify-center text-gold-400 text-2xl font-extrabold">
-          {{ strtoupper(substr($pelanggan->nama, 0, 1)) }}
+
+        {{-- Avatar dengan edit overlay --}}
+        <div class="relative flex-shrink-0">
+          @if ($pelanggan->avatar_url)
+            <img src="{{ $pelanggan->avatar_url }}"
+                 alt="{{ $pelanggan->nama }}"
+                 loading="lazy"
+                 class="w-20 h-20 rounded-full object-cover border-2 border-navy-100">
+          @else
+            <div class="w-20 h-20 rounded-full bg-navy-700 flex items-center justify-center text-gold-400 text-3xl font-extrabold">
+              {{ $pelanggan->initial }}
+            </div>
+          @endif
+
+          {{-- Edit button overlay --}}
+          <label for="avatar-input"
+                 class="absolute -bottom-1 -right-1 w-8 h-8 bg-white rounded-full border border-slate-200 flex items-center justify-center cursor-pointer hover:bg-slate-50 transition shadow"
+                 title="Ganti foto profil">
+            <x-zicon name="pencil" class="w-4 h-4 text-navy-700" stroke="2"/>
+          </label>
+
+          {{-- Loading spinner --}}
+          <div x-show="uploading" x-cloak
+               class="absolute inset-0 bg-black/40 rounded-full flex items-center justify-center">
+            <svg class="animate-spin w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" class="opacity-25"></circle>
+              <path fill="currentColor" class="opacity-75" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+            </svg>
+          </div>
         </div>
-        <div class="flex-1">
-          <p class="text-lg font-bold text-navy-800">{{ $pelanggan->nama }}</p>
+
+        {{-- Info --}}
+        <div class="flex-1 min-w-0">
+          <p class="text-lg font-bold text-navy-800 truncate">{{ $pelanggan->nama }}</p>
           <p class="text-sm text-slate-600">{{ $pelanggan->hp }}</p>
           @if ($pelanggan->email)
-            <p class="text-xs text-slate-500">{{ $pelanggan->email }}</p>
+            <p class="text-xs text-slate-500 truncate">{{ $pelanggan->email }}</p>
+          @endif
+
+          @if ($pelanggan->avatar)
+            <form method="POST" action="{{ route('akun.avatar.delete') }}" class="mt-1.5"
+                  @submit.prevent="window.confirmDialog('Hapus foto profil?', {
+                      title: 'Hapus Foto',
+                      type: 'danger',
+                      confirmText: 'Ya, Hapus',
+                  }).then(ok => ok && $event.target.submit())">
+              @csrf
+              @method('DELETE')
+              <button type="submit" class="text-xs font-semibold text-red-600 hover:underline">
+                Hapus foto
+              </button>
+            </form>
           @endif
         </div>
       </div>
+
+      {{-- Hidden upload form — auto-submit on file pick --}}
+      <form id="avatar-form"
+            method="POST"
+            action="{{ route('akun.avatar.upload') }}"
+            enctype="multipart/form-data"
+            class="hidden">
+        @csrf
+        <input type="file"
+               id="avatar-input"
+               name="avatar"
+               accept="image/jpeg,image/png,image/webp"
+               @change="uploading = true; document.getElementById('avatar-form').submit()">
+      </form>
+
+      @error('avatar')
+        <p class="mt-2 text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{{ $message }}</p>
+      @enderror
 
       <div class="grid grid-cols-2 gap-2 mt-4 pt-4 border-t border-slate-100 text-xs">
         <div>
