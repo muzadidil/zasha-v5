@@ -38,6 +38,7 @@ window.alamatInput = function (config) {
         pickedLat: null,
         pickedLng: null,
         pickedAddress: '',
+        geocodingInProgress: false,
 
         sessionToken: null,
 
@@ -240,23 +241,34 @@ window.alamatInput = function (config) {
         },
 
         async reverseGeocode(lat, lng) {
-            try {
-                const r = await fetch(`/api/places/reverse?lat=${lat}&lng=${lng}`, {
-                    headers: { Accept: 'application/json' },
-                });
-                if (!r.ok) throw new Error(`HTTP ${r.status}`);
-                const j = await r.json();
-                this.pickedAddress = j.address || '';
-            } catch (e) {
-                console.error('Reverse geocode error', e);
-            }
+            this.geocodingInProgress = true;
+            this.pickedAddress = 'Memuat alamat...';
+            const p = fetch(`/api/places/reverse?lat=${lat}&lng=${lng}`, {
+                headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            })
+                .then(async (r) => {
+                    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+                    const j = await r.json();
+                    this.pickedAddress = j.address || `Lokasi (${lat.toFixed(6)}, ${lng.toFixed(6)})`;
+                })
+                .catch((e) => {
+                    console.error('Reverse geocode error', e);
+                    this.pickedAddress = `Lokasi (${lat.toFixed(6)}, ${lng.toFixed(6)})`;
+                })
+                .finally(() => { this.geocodingInProgress = false; });
+            this._geocodePromise = p;
+            return p;
         },
 
-        confirmMapPick() {
+        async confirmMapPick() {
             if (this.pickedLat == null || this.pickedLng == null) return;
+            // Kalau geocoding masih jalan (user klik konfirmasi cepat), tunggu selesai dulu
+            if (this._geocodePromise) await this._geocodePromise;
             this.lat = this.pickedLat;
             this.lng = this.pickedLng;
-            this.address = this.pickedAddress || `${this.pickedLat}, ${this.pickedLng}`;
+            this.address = (this.pickedAddress && this.pickedAddress !== 'Memuat alamat...')
+                ? this.pickedAddress
+                : `Lokasi (${this.pickedLat.toFixed(6)}, ${this.pickedLng.toFixed(6)})`;
             this.mapOpen = false;
         },
 
