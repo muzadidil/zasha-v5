@@ -32,7 +32,9 @@ class GoogleMapsService
 
     public function __construct()
     {
-        $this->key      = (string) config('services.google_maps.key');
+        // Backend pakai server_key (IP restriction, aman untuk server-side call).
+        // Fallback ke key lama supaya dev environment yang belum set server_key tetap jalan.
+        $this->key      = (string) (config('services.google_maps.server_key') ?: config('services.google_maps.key'));
         $this->language = (string) config('services.google_maps.language', 'id');
         $this->region   = (string) config('services.google_maps.region', 'ID');
     }
