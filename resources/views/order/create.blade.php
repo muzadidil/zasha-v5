@@ -1,4 +1,4 @@
-@extends('layouts.public')
+@extends('layouts.pelanggan')
 
 @section('title', 'Posting Order — Zasha.online')
 @section('description', 'Posting kebutuhan kamu, atur sendiri budget-nya. Zasha lokal yang siap bantu.')

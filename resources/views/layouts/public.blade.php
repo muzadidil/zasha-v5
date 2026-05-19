@@ -45,8 +45,10 @@
 </head>
 <body class="bg-white text-slate-900">
 
-{{-- NAVBAR pelanggan + guest --}}
-<x-nav.pelanggan />
+{{-- NAVBAR guest — marketing menu (Beranda/Blog/Tentang/FAQ/Kontak/Mitra)
+     untuk landing, about, faq, contact, terms, privacy, auth pages.
+     Halaman pelanggan login pakai layouts.pelanggan dengan <x-nav.pelanggan>. --}}
+<x-nav.guest />
 
 {{-- MAIN CONTENT --}}
 @yield('content')
