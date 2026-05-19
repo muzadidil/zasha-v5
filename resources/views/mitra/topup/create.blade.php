@@ -1,6 +1,6 @@
-﻿@extends('layouts.mitra')
+@extends('layouts.mitra')
 
-@section('title', 'Topup Baru â€” Mitra Zasha.online')
+@section('title', 'Topup Baru — Mitra Zasha.online')
 
 @section('content')
 
@@ -82,7 +82,7 @@
                    class="w-full pl-12 pr-4 py-3 rounded-xl border-2 border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition font-semibold text-lg">
           </div>
           <p class="mt-1.5 text-xs text-slate-500">
-            Minimum Rp {{ number_format($minAmount, 0, ',', '.') }} Â· Saldo akhir tidak boleh melebihi Rp {{ number_format($maxSaldo, 0, ',', '.') }}
+            Minimum Rp {{ number_format($minAmount, 0, ',', '.') }} · Saldo akhir tidak boleh melebihi Rp {{ number_format($maxSaldo, 0, ',', '.') }}
           </p>
         </div>
 
@@ -108,7 +108,7 @@
                 :class="amount < {{ $minAmount }}
                   ? 'w-full bg-slate-300 text-white font-bold py-3.5 rounded-xl cursor-not-allowed'
                   : 'w-full bg-gradient-to-r from-emerald-600 to-emerald-700 text-white font-bold py-3.5 rounded-xl hover:from-emerald-700 hover:to-emerald-800 transition shadow-lg shadow-emerald-600/30'">
-          <span x-text="amount < {{ $minAmount }} ? 'Pilih nominal minimal Rp {{ number_format($minAmount, 0, ',', '.') }}' : 'Lanjut ke Pembayaran â†’'">Lanjut ke Pembayaran â†’</span>
+          <span x-text="amount < {{ $minAmount }} ? 'Pilih nominal minimal Rp {{ number_format($minAmount, 0, ',', '.') }}' : 'Lanjut ke Pembayaran →'">Lanjut ke Pembayaran →</span>
         </button>
       </form>
     </div>

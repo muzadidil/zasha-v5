@@ -1,6 +1,6 @@
-﻿@extends('layouts.mitra')
+@extends('layouts.mitra')
 
-@section('title', 'Upload Dokumen Mitra â€” Zasha.online')
+@section('title', 'Upload Dokumen Mitra — Zasha.online')
 
 @section('content')
 
@@ -12,12 +12,12 @@
     {{-- Progress Stepper --}}
     <div class="flex items-center justify-center gap-2 mb-6">
       <div class="flex flex-col items-center">
-        <div class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold flex items-center justify-center border-2 border-emerald-500">âœ“</div>
+        <div class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold flex items-center justify-center border-2 border-emerald-500">✓</div>
         <span class="text-xs font-semibold text-emerald-700 mt-1">Data</span>
       </div>
       <div class="flex-1 h-0.5 bg-emerald-500 max-w-[40px]"></div>
       <div class="flex flex-col items-center">
-        <div class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold flex items-center justify-center border-2 border-emerald-500">âœ“</div>
+        <div class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold flex items-center justify-center border-2 border-emerald-500">✓</div>
         <span class="text-xs font-semibold text-emerald-700 mt-1">OTP</span>
       </div>
       <div class="flex-1 h-0.5 bg-emerald-500 max-w-[40px]"></div>
@@ -34,7 +34,7 @@
           <svg class="w-10 h-10 text-emerald-700" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
         </div>
         <h1 class="text-2xl sm:text-3xl font-extrabold text-navy-800 mb-2">Upload Dokumen Verifikasi</h1>
-        <p class="text-sm text-slate-600">Langkah terakhir â€” admin akan review dokumen kamu</p>
+        <p class="text-sm text-slate-600">Langkah terakhir — admin akan review dokumen kamu</p>
       </div>
 
       @if (session('error'))
@@ -65,11 +65,11 @@
           <template x-if="ktpPreview">
             <div class="mt-3 rounded-xl overflow-hidden border-2 border-emerald-200 bg-emerald-50 p-2">
               <img :src="ktpPreview" alt="Preview KTP" class="w-full h-40 object-contain rounded-lg"/>
-              <p class="text-xs text-emerald-700 font-semibold mt-2 text-center">âœ“ Foto KTP siap dikirim</p>
+              <p class="text-xs text-emerald-700 font-semibold mt-2 text-center">✓ Foto KTP siap dikirim</p>
             </div>
           </template>
           @error('ktp_foto') <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
-          <p class="mt-2 text-xs text-slate-500">ðŸ“¸ Foto jelas, semua sudut terlihat, tidak silau, tidak buram.</p>
+          <p class="mt-2 text-xs text-slate-500">📸 Foto jelas, semua sudut terlihat, tidak silau, tidak buram.</p>
         </div>
 
         {{-- Upload Selfie --}}
@@ -86,16 +86,16 @@
           <template x-if="selfiePreview">
             <div class="mt-3 rounded-xl overflow-hidden border-2 border-emerald-200 bg-emerald-50 p-2">
               <img :src="selfiePreview" alt="Preview Selfie" class="w-full h-40 object-contain rounded-lg"/>
-              <p class="text-xs text-emerald-700 font-semibold mt-2 text-center">âœ“ Selfie siap dikirim</p>
+              <p class="text-xs text-emerald-700 font-semibold mt-2 text-center">✓ Selfie siap dikirim</p>
             </div>
           </template>
           @error('selfie_foto') <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
-          <p class="mt-2 text-xs text-slate-500">ðŸ¤³ Wajah + KTP harus terlihat jelas dalam satu foto.</p>
+          <p class="mt-2 text-xs text-slate-500">🤳 Wajah + KTP harus terlihat jelas dalam satu foto.</p>
         </div>
 
         {{-- Info Box --}}
         <div class="bg-blue-50 border-l-4 border-blue-500 text-blue-900 p-4 rounded-r-lg text-xs leading-relaxed">
-          <p class="font-bold mb-1">ðŸ“‹ Setelah upload:</p>
+          <p class="font-bold mb-1">📋 Setelah upload:</p>
           <ul class="list-disc list-inside space-y-1">
             <li>Admin akan review dokumen maksimal 1x24 jam</li>
             <li>Kamu akan dapat notifikasi WhatsApp saat verifikasi selesai</li>
@@ -105,7 +105,7 @@
         </div>
 
         <button type="submit" class="w-full bg-gradient-to-r from-emerald-600 to-emerald-700 text-white font-bold py-3.5 rounded-xl hover:from-emerald-700 hover:to-emerald-800 transition shadow-lg shadow-emerald-600/30">
-          Kirim & Selesai Pendaftaran âœ“
+          Kirim & Selesai Pendaftaran ✓
         </button>
 
         <p class="text-xs text-slate-500 text-center">

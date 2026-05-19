@@ -1,6 +1,6 @@
-﻿@extends('layouts.mitra')
+@extends('layouts.mitra')
 
-@section('title', 'Masuk Mitra â€” Zasha.online')
+@section('title', 'Masuk Mitra — Zasha.online')
 @section('description', 'Masuk ke akun Mitra Zasha.online.')
 
 @section('content')
@@ -51,7 +51,7 @@
           </div>
           <input type="password" name="password" required
             class="w-full px-4 py-3 border @error('password') border-red-300 @else border-slate-200 @enderror rounded-xl focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition"
-            placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢">
+            placeholder="••••••••">
           @error('password') <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
         </div>
 

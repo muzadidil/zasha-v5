@@ -1,6 +1,6 @@
-﻿@extends('layouts.mitra')
+@extends('layouts.mitra')
 
-@section('title', 'Profil Mitra â€” Zasha.online')
+@section('title', 'Profil Mitra — Zasha.online')
 
 @section('content')
 
@@ -26,7 +26,7 @@
     {{-- Flash --}}
     @if (session('success'))
       <div class="bg-emerald-50 border-l-4 border-emerald-500 text-emerald-800 p-4 rounded-r-lg mb-6 text-sm flex items-start gap-3">
-        <span class="text-lg">âœ“</span>
+        <span class="text-lg">✓</span>
         <div>{{ session('success') }}</div>
       </div>
     @endif
@@ -83,7 +83,7 @@
         </div>
         <div class="bg-slate-50 rounded-xl p-3 text-center">
           <p class="text-xs text-slate-500 font-semibold uppercase tracking-wide">Rating</p>
-          <p class="text-base font-extrabold text-gold-600 mt-1">â­ {{ number_format((float) $zasha->rating_avg, 1) }}</p>
+          <p class="text-base font-extrabold text-gold-600 mt-1">⭐ {{ number_format((float) $zasha->rating_avg, 1) }}</p>
         </div>
       </div>
 
@@ -129,7 +129,7 @@
             <p class="text-xs text-slate-500 font-semibold uppercase tracking-wide">Nomor WhatsApp</p>
             <p class="font-mono text-sm text-navy-800 mt-0.5">{{ $zasha->hp }}</p>
           </div>
-          <span class="text-xs text-slate-400 flex-shrink-0">ðŸ”’ Auth key</span>
+          <span class="text-xs text-slate-400 flex-shrink-0">🔒 Auth key</span>
         </div>
 
         <div class="flex items-start justify-between gap-3 p-3 bg-slate-50 rounded-xl">
@@ -137,7 +137,7 @@
             <p class="text-xs text-slate-500 font-semibold uppercase tracking-wide">NIK KTP</p>
             <p class="font-mono text-sm text-navy-800 mt-0.5">{{ substr($zasha->ktp_nik, 0, 6) }}xxxxxxxxxx</p>
           </div>
-          <span class="text-xs text-slate-400 flex-shrink-0">ðŸ”’ Anti-fraud</span>
+          <span class="text-xs text-slate-400 flex-shrink-0">🔒 Anti-fraud</span>
         </div>
 
         @if ($zasha->verified_at)
@@ -146,7 +146,7 @@
               <p class="text-xs text-emerald-700 font-semibold uppercase tracking-wide">Diverifikasi Admin</p>
               <p class="text-sm text-emerald-900 mt-0.5">{{ $zasha->verified_at->translatedFormat('d M Y, H:i') }}</p>
             </div>
-            <span class="text-xs text-emerald-600 flex-shrink-0">âœ“ Approved</span>
+            <span class="text-xs text-emerald-600 flex-shrink-0">✓ Approved</span>
           </div>
         @endif
       </div>

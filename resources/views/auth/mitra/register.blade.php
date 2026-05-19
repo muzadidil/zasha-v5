@@ -1,6 +1,6 @@
-﻿@extends('layouts.mitra')
+@extends('layouts.mitra')
 
-@section('title', 'Daftar Mitra â€” Zasha.online')
+@section('title', 'Daftar Mitra — Zasha.online')
 @section('description', 'Daftar jadi Mitra Zasha. Welcome bonus Rp 25.000, komisi cuma 5%.')
 
 @section('content')
@@ -79,7 +79,7 @@
           <label class="block text-sm font-semibold text-navy-800 mb-2">Password <span class="text-xs font-normal text-slate-500">(min 6 karakter)</span></label>
           <input type="password" name="password" required
             class="w-full px-4 py-3 border @error('password') border-red-300 @else border-slate-200 @enderror rounded-xl focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition"
-            placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢">
+            placeholder="••••••••">
           @error('password') <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
         </div>
 
@@ -87,7 +87,7 @@
           <label class="block text-sm font-semibold text-navy-800 mb-2">Konfirmasi Password</label>
           <input type="password" name="password_confirmation" required
             class="w-full px-4 py-3 border border-slate-200 rounded-xl focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition"
-            placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢">
+            placeholder="••••••••">
         </div>
 
         <div class="flex items-start gap-2">
@@ -104,7 +104,7 @@
         @error('agree') <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
 
         <button type="submit" class="w-full bg-gradient-to-r from-emerald-600 to-emerald-700 text-white font-bold py-3.5 rounded-xl hover:from-emerald-700 hover:to-emerald-800 transition shadow-lg shadow-emerald-600/30">
-          Lanjut Verifikasi OTP â†’
+          Lanjut Verifikasi OTP →
         </button>
       </form>
 

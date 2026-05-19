@@ -1,6 +1,6 @@
-﻿@extends('layouts.mitra')
+@extends('layouts.mitra')
 
-@section('title', 'Lupa Password Mitra â€” Zasha.online')
+@section('title', 'Lupa Password Mitra — Zasha.online')
 
 @section('content')
 

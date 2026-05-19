@@ -1,6 +1,6 @@
-﻿@extends('layouts.mitra')
+@extends('layouts.mitra')
 
-@section('title', 'Board Order â€” Mitra Zasha.online')
+@section('title', 'Board Order — Mitra Zasha.online')
 @section('description', 'Daftar order tersedia untuk Mitra Zasha.')
 
 @section('content')
@@ -35,9 +35,9 @@
         </p>
         <p class="text-xs text-slate-500 mt-0.5">
           @if ($saldoOk)
-            âœ“ Akses penuh board
+            ✓ Akses penuh board
           @else
-            âš  Akses terbatas â€” topup untuk akses penuh
+            ⚠ Akses terbatas — topup untuk akses penuh
           @endif
         </p>
       </div>
@@ -46,13 +46,13 @@
     {{-- Flash --}}
     @if (session('success'))
       <div class="bg-emerald-50 border-l-4 border-emerald-500 text-emerald-800 p-4 rounded-r-lg mb-6 text-sm flex items-start gap-3">
-        <span class="text-lg">âœ“</span>
+        <span class="text-lg">✓</span>
         <div>{{ session('success') }}</div>
       </div>
     @endif
     @if (session('error'))
       <div class="bg-red-50 border-l-4 border-red-500 text-red-800 p-4 rounded-r-lg mb-6 text-sm flex items-start gap-3">
-        <span class="text-lg">âš </span>
+        <span class="text-lg">⚠</span>
         <div>{{ session('error') }}</div>
       </div>
     @endif
@@ -61,7 +61,7 @@
     @if (!$saldoOk)
       <div class="bg-gradient-to-br from-amber-50 to-orange-50 border-2 border-amber-200 rounded-2xl p-5 mb-6">
         <div class="flex items-start gap-4 flex-wrap">
-          <div class="w-12 h-12 rounded-2xl bg-white flex items-center justify-center text-2xl flex-shrink-0 shadow-sm">âš ï¸</div>
+          <div class="w-12 h-12 rounded-2xl bg-white flex items-center justify-center text-2xl flex-shrink-0 shadow-sm">⚠️</div>
           <div class="flex-1 min-w-[200px]">
             <p class="font-bold text-amber-900 mb-1">Akses board terbatas</p>
             <p class="text-sm text-amber-800 leading-relaxed">
@@ -122,7 +122,7 @@
         </p>
         @if ($kategoriId)
           <a href="{{ route('mitra.board') }}" class="inline-block mt-4 text-sm font-semibold text-emerald-700 hover:text-emerald-800 transition">
-            â† Lihat semua kategori
+            ← Lihat semua kategori
           </a>
         @endif
       </div>
@@ -182,7 +182,7 @@
 
                 <div class="flex items-center gap-2 flex-wrap text-xs">
                   <span class="inline-flex items-center gap-1 text-slate-600">
-                    ðŸ“ {{ $areaSnippet }}
+                    📍 {{ $areaSnippet }}
                   </span>
                   @if ($needsTier2)
                     <span class="inline-flex items-center gap-1 bg-amber-50 text-amber-800 px-2 py-0.5 rounded-full font-semibold border border-amber-200">
@@ -191,7 +191,7 @@
                   @endif
                   @if ($order->isTagAktif() && $order->tag_zasha_id === $zasha->id)
                     <span class="inline-flex items-center gap-1 bg-emerald-50 text-emerald-800 px-2 py-0.5 rounded-full font-semibold border border-emerald-200">
-                      â­ Khusus kamu (5 mnt)
+                      ⭐ Khusus kamu (5 mnt)
                     </span>
                   @endif
                 </div>
@@ -211,7 +211,7 @@
 
     {{-- Footer info --}}
     <div class="mt-8 text-center text-xs text-slate-500 leading-relaxed">
-      <p>ðŸ’¡ Komisi dipotong dari saldo saat kamu klik "Ambil" â€” anti ngawur. Order yang sudah diambil tidak bisa di-cancel.</p>
+      <p>💡 Komisi dipotong dari saldo saat kamu klik "Ambil" — anti ngawur. Order yang sudah diambil tidak bisa di-cancel.</p>
     </div>
   </div>
 </section>

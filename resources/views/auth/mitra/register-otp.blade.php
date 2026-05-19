@@ -1,6 +1,6 @@
-﻿@extends('layouts.mitra')
+@extends('layouts.mitra')
 
-@section('title', 'Verifikasi OTP Mitra â€” Zasha.online')
+@section('title', 'Verifikasi OTP Mitra — Zasha.online')
 
 @section('content')
 
@@ -12,7 +12,7 @@
     {{-- Progress Stepper --}}
     <div class="flex items-center justify-center gap-2 mb-6">
       <div class="flex flex-col items-center">
-        <div class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold flex items-center justify-center border-2 border-emerald-500">âœ“</div>
+        <div class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold flex items-center justify-center border-2 border-emerald-500">✓</div>
         <span class="text-xs font-semibold text-emerald-700 mt-1">Data</span>
       </div>
       <div class="flex-1 h-0.5 bg-emerald-500 max-w-[40px]"></div>
@@ -56,7 +56,7 @@
           <label class="block text-sm font-semibold text-navy-800 mb-3 text-center">Masukkan Kode OTP</label>
           <input type="text" name="otp" id="otp-input" required autofocus maxlength="6" inputmode="numeric" pattern="[0-9]{6}"
             class="w-full px-4 py-4 text-center text-2xl font-bold tracking-[0.5em] border @error('otp') border-red-300 @else border-slate-200 @enderror rounded-xl focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition"
-            placeholder="Â·Â·Â·Â·Â·Â·">
+            placeholder="······">
           @error('otp') <p class="mt-2 text-xs text-red-600 text-center">{{ $message }}</p> @enderror
         </div>
 
@@ -65,7 +65,7 @@
         </div>
 
         <button type="submit" class="w-full bg-gradient-to-r from-emerald-600 to-emerald-700 text-white font-bold py-3.5 rounded-xl hover:from-emerald-700 hover:to-emerald-800 transition shadow-lg shadow-emerald-600/30">
-          Verifikasi & Lanjut Upload KTP â†’
+          Verifikasi & Lanjut Upload KTP →
         </button>
       </form>
 
