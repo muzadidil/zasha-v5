@@ -5,13 +5,22 @@
 @section('content')
 
 @php
-  // Helper: tentukan apakah pelanggan WA-nya boleh ditampilkan
-  $showSensitiveData = $isMine; // hanya kalau order ini diambil oleh kita
+  // Helper: tentukan apakah data sensitif pelanggan boleh ditampilkan.
+  // Hanya kalau order ini sudah diambil oleh mitra yang lagi buka halaman.
+  $showSensitiveData = $isMine;
+
+  // Build WA link dengan pesan template (otomatis ke chat dgn pesan ke-prefill).
+  // Normalisasi nomor: strip non-digit, ubah leading 0 → 62 (format wa.me).
   $waLink = null;
+  $telLink = null;
   if ($showSensitiveData && $order->pelanggan?->hp) {
       $hp = preg_replace('/\D/', '', $order->pelanggan->hp);
       if (str_starts_with($hp, '0')) $hp = '62' . substr($hp, 1);
-      $waLink = "https://wa.me/{$hp}";
+      $orderLabel = $order->title ?: \Illuminate\Support\Str::limit($order->deskripsi, 50);
+      $waMessage = "Halo Mas/Mbak {$order->pelanggan->nama}, saya Zasha untuk order: {$orderLabel}. "
+          . "Sudah saya ambil ya, untuk koordinasi detail bisa langsung di sini.";
+      $waLink  = "https://wa.me/{$hp}?text=" . rawurlencode($waMessage);
+      $telLink = 'tel:' . $order->pelanggan->hp;
   }
 @endphp
 
@@ -131,11 +140,15 @@
         <div>
           <p class="text-xs text-slate-500 font-semibold uppercase tracking-wide mb-1">Lokasi</p>
           @if ($showSensitiveData)
-            <p class="text-sm text-navy-800">{{ $order->alamat ?: '—' }}</p>
+            <p class="text-sm text-navy-800 mb-3">{{ $order->alamat ?: '—' }}</p>
             @if ($order->lokasi_lat && $order->lokasi_lng)
-              <a href="https://www.google.com/maps?q={{ $order->lokasi_lat }},{{ $order->lokasi_lng }}" target="_blank" rel="noopener"
-                 class="inline-flex items-center gap-1 text-xs text-emerald-700 font-semibold hover:text-emerald-800 transition mt-1">
-                🗺️ Buka di Google Maps
+              {{-- Tombol prominent: directions mode (api=1&destination=) → buka turn-by-turn navigation,
+                   bukan cuma pin. Mobile auto-redirect ke app Google Maps native. --}}
+              <a href="https://www.google.com/maps/dir/?api=1&destination={{ $order->lokasi_lat }},{{ $order->lokasi_lng }}"
+                 target="_blank" rel="noopener"
+                 class="inline-flex items-center justify-center gap-2 w-full bg-navy-700 hover:bg-navy-800 text-white font-semibold py-3 px-6 rounded-2xl transition shadow-md">
+                <x-zicon name="map-pin" class="w-5 h-5"/>
+                <span>Navigasi ke Lokasi</span>
               </a>
             @endif
           @else
@@ -146,8 +159,8 @@
 
         {{-- Pelanggan info --}}
         <div class="bg-slate-50 rounded-2xl p-4">
-          <p class="text-xs text-slate-500 font-semibold uppercase tracking-wide mb-2">Pelanggan</p>
-          <div class="flex items-center gap-3">
+          <p class="text-xs text-slate-500 font-semibold uppercase tracking-wide mb-3">Pelanggan</p>
+          <div class="flex items-center gap-3 mb-3">
             <div class="w-10 h-10 rounded-full bg-navy-200 flex items-center justify-center font-bold text-navy-700 flex-shrink-0">
               {{ strtoupper(substr($order->pelanggan?->nama ?? 'P', 0, 1)) }}
             </div>
@@ -159,13 +172,23 @@
                 <p class="text-xs text-slate-400 italic">🔒 Nomor WhatsApp muncul setelah ambil order</p>
               @endif
             </div>
-            @if ($showSensitiveData && $waLink)
-              <a href="{{ $waLink }}" target="_blank" rel="noopener"
-                 class="inline-flex items-center gap-1.5 bg-emerald-600 text-white font-bold px-4 py-2 rounded-full hover:bg-emerald-700 transition shadow-md text-xs whitespace-nowrap flex-shrink-0">
-                💬 Chat WA
-              </a>
-            @endif
           </div>
+
+          @if ($showSensitiveData && $waLink && $telLink)
+            {{-- Grid 2 tombol kontak — WA (pesan ter-prefill) + Telepon (device dial) --}}
+            <div class="grid grid-cols-2 gap-2">
+              <a href="{{ $waLink }}" target="_blank" rel="noopener"
+                 class="inline-flex items-center justify-center gap-2 bg-green-500 hover:bg-green-600 text-white font-semibold py-3 px-4 rounded-xl transition shadow-sm">
+                <x-zicon name="chat-bubble" class="w-5 h-5"/>
+                <span>WhatsApp</span>
+              </a>
+              <a href="{{ $telLink }}"
+                 class="inline-flex items-center justify-center gap-2 bg-slate-700 hover:bg-slate-800 text-white font-semibold py-3 px-4 rounded-xl transition shadow-sm">
+                <x-zicon name="phone" class="w-5 h-5"/>
+                <span>Telepon</span>
+              </a>
+            </div>
+          @endif
         </div>
 
         {{-- Tag eksklusif info --}}
