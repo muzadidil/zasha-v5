@@ -196,6 +196,13 @@ $mitraGroup = function (): void {
             Route::post('/{id}/default', [MitraAlamatController::class, 'setDefault'])->name('default')->whereNumber('id');
         });
 
+        // Proxy Google Places + Geocoding (reuse controller pelanggan — tidak user-specific)
+        Route::middleware('throttle:60,1')->prefix('api/places')->name('places.')->group(function () {
+            Route::get('/autocomplete', [PelangganPlacesController::class, 'autocomplete'])->name('autocomplete');
+            Route::get('/details',      [PelangganPlacesController::class, 'details'])->name('details');
+            Route::get('/reverse',      [PelangganPlacesController::class, 'reverse'])->name('reverse');
+        });
+
         Route::post('/logout', [MitraLoginController::class, 'logout'])->name('logout');
     });
 };
