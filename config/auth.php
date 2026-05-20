@@ -22,9 +22,17 @@ return [
     | Authentication Guards
     |--------------------------------------------------------------------------
     |
-    | 'web'       → untuk admin (tabel users, via Filament)
-    | 'pelanggan' → untuk pelanggan publik (tabel pelanggans)
-    | 'zasha'     → untuk mitra/penyedia jasa (tabel zashas)
+    | Session-based (web):
+    |   'web'       → admin Filament (tabel users)
+    |   'pelanggan' → pelanggan publik web (tabel pelanggans)
+    |   'zasha'     → mitra/penyedia jasa web (tabel zashas)
+    |
+    | Token-based (mobile Flutter via Sanctum, paralel dgn session web):
+    |   'sanctum_pelanggan' → token API untuk pelanggan
+    |   'sanctum_zasha'     → token API untuk mitra
+    |
+    | Token disertai ability `role:pelanggan` / `role:zasha` saat issued
+    | via createToken() di controller — supaya cross-guard token rejected.
     |
     */
 
@@ -41,6 +49,16 @@ return [
 
         'zasha' => [
             'driver' => 'session',
+            'provider' => 'zashas',
+        ],
+
+        'sanctum_pelanggan' => [
+            'driver' => 'sanctum',
+            'provider' => 'pelanggans',
+        ],
+
+        'sanctum_zasha' => [
+            'driver' => 'sanctum',
             'provider' => 'zashas',
         ],
     ],
