@@ -57,7 +57,9 @@ class StoreOrderRequest extends FormRequest
         return [
             'kategori_id'  => ['required', 'integer', 'exists:kategoris,id'],
             'title'        => ['required', 'string', 'min:4', 'max:100'],
-            'deskripsi'    => ['required', 'string', 'min:5', 'max:1000'],
+            // Form ringkas: deskripsi opsional (di balik tombol "+"). Service
+            // fallback ke title kalau kosong supaya kolom `deskripsi` tidak null.
+            'deskripsi'    => ['nullable', 'string', 'max:1000'],
             'alamat'     => ['required', 'string', 'min:5', 'max:500'],
             'lokasi_lat' => ['required', 'numeric', 'between:-90,90'],
             'lokasi_lng' => ['required', 'numeric', 'between:-180,180'],
@@ -66,6 +68,11 @@ class StoreOrderRequest extends FormRequest
             // Rincian dikirim sebagai JSON string dari form. Validasi format
             // JSON-nya di service (decode), di sini cukup string nullable.
             'rincian'      => ['nullable', 'string'],
+
+            // Form ringkas: metode_bayar opsional (default `cash` di service).
+            // Detail (rekening/akun e-money) dikirim sebagai string kalau dipilih.
+            'metode_bayar'        => ['nullable', 'string', Rule::in(self::METODE_BAYAR)],
+            'metode_bayar_detail' => ['nullable', 'string', 'max:200'],
 
             'timeout_type' => ['required', Rule::in(['singkat', 'panjang'])],
 
@@ -100,7 +107,8 @@ class StoreOrderRequest extends FormRequest
         return [
             'title.min'           => 'Judul terlalu pendek (minimal 4 karakter).',
             'title.max'           => 'Judul terlalu panjang (maksimal 100 karakter).',
-            'deskripsi.min'       => 'Deskripsi terlalu pendek (minimal 5 karakter).',
+            'deskripsi.max'       => 'Deskripsi terlalu panjang (maksimal 1000 karakter).',
+            'metode_bayar.in'     => 'Metode bayar tidak dikenali.',
             'alamat.required'     => 'Alamat tujuan wajib diisi.',
             'alamat.min'          => 'Alamat terlalu pendek.',
             'lokasi_lat.required' => 'Pilih lokasi dari Google Maps atau map picker.',

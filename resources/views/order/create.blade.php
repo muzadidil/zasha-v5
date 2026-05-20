@@ -6,19 +6,18 @@
 @section('content')
 
 {{--
-  Form Posting Order v3 — reorder + rincian card terpisah + alamat dropdown.
+  Form Posting Order v4 — 4 step ringkas (samakan dengan Flutter mobile).
 
-  Urutan section (FINAL LOCK):
-    1. Kategori   — dropdown + icon dinamis
-    2. Detail     — title (singkat) + deskripsi (panjang)
-    3. Budget     — magic slider 10rb-1jt + tier preset chips
-    4. Rincian    — card prominent opsional (nota kasir)
-    5. Batas Waktu — timeout slider 5m-4h + preset chips
-    6. Alamat     — radio pilih dari alamat tersimpan
+  Step:
+    1. Kategori & Detail   — dropdown kategori + judul + deskripsi opsional (tombol "+")
+    2. Budget              — slider Rp 10rb-1jt + icon rincian + icon metode bayar (logika last-wins)
+    3. Batas Waktu         — slider 5m-4h + chips
+    4. Alamat Tujuan       — default tersimpan (kiri) + GPS pulse (kanan)
 
   State Alpine (orderForm):
-    kategoriId, title, deskripsi, alamatId, budget, rincian[],
-    timeoutSeconds, showRincian, blacklistHit, canSubmit
+    kategoriId, title, deskripsi, showDeskripsi, budget, rincian[], showRincian,
+    metodeBayar, metodeBayarDetail, showMetodeBayar, timeoutSeconds, showChips,
+    alamatAddress/Lat/Lng, selectedSavedId, useGps, gpsLoading, blacklistHit, canSubmit
 --}}
 
 <section class="min-h-screen pb-12 bg-gradient-to-br from-navy-50/60 via-white to-gold-50/40">
@@ -43,17 +42,12 @@
     </div>
   </div>
 
-  {{-- ============================================================
-       FORM CONTENT
-       Container width: standardized to /akun (max-w-2xl mx-auto px-4 sm:px-6).
-       Hero di atas sengaja full-width — text di dalamnya pakai max-w-3xl/xl.
-       ============================================================ --}}
   <div class="max-w-2xl mx-auto px-4 sm:px-6 -mt-8 relative z-10">
 
     {{-- Flash error --}}
     @if (session('error'))
       @php
-        $errMsg       = (string) session('error');
+        $errMsg        = (string) session('error');
         $isModerasiErr = str_contains($errMsg, 'kata terlarang') || str_contains($errMsg, 'ditolak');
       @endphp
       @if ($isModerasiErr)
@@ -87,16 +81,18 @@
       @csrf
 
       {{-- ═══════════════════════════════════════════════════════
-           SECTION 1 — Kategori
+           STEP 1 — Kategori & Detail (gabung)
            ═══════════════════════════════════════════════════════ --}}
       <div>
         <label class="block text-sm font-bold text-navy-800 mb-2">
           <span class="inline-flex items-center gap-2">
             <span class="w-7 h-7 rounded-lg bg-navy-100 text-navy-700 flex items-center justify-center text-sm font-bold">1</span>
-            Kategori <span class="text-red-500">*</span>
+            Kategori &amp; Detail <span class="text-red-500">*</span>
           </span>
         </label>
-        <div class="relative">
+
+        {{-- Kategori dropdown --}}
+        <div class="relative mb-3">
           <select name="kategori_id" x-model="kategoriId" required
                   class="appearance-none w-full pl-12 pr-10 py-3.5 rounded-xl border-2 border-slate-200 focus:border-navy-600 focus:ring-2 focus:ring-navy-100 transition outline-none bg-white text-sm font-medium">
             <option value="">— Pilih kategori jasa —</option>
@@ -113,33 +109,43 @@
           </div>
           <svg class="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
         </div>
-        <p class="mt-1.5 text-xs text-slate-500">Pilih sesuai jenis jasa yang kamu butuhkan.</p>
-      </div>
 
-      {{-- ═══════════════════════════════════════════════════════
-           SECTION 2 — Detail Order (title + deskripsi)
-           ═══════════════════════════════════════════════════════ --}}
-      <div>
-        <label class="block text-sm font-bold text-navy-800 mb-2">
-          <span class="inline-flex items-center gap-2">
-            <span class="w-7 h-7 rounded-lg bg-navy-100 text-navy-700 flex items-center justify-center text-sm font-bold">2</span>
-            Detail Order <span class="text-red-500">*</span>
-          </span>
-        </label>
+        {{-- Judul + tombol "+" deskripsi --}}
+        <div class="flex items-stretch gap-2">
+          <input type="text" name="title" x-model="title" maxlength="100" required minlength="4"
+                 placeholder="Judul singkat (cth: Beli rokok + nasi padang)"
+                 value="{{ old('title') }}"
+                 :class="blacklistHit
+                   ? 'flex-1 px-4 py-3 rounded-xl border-2 border-orange-400 focus:border-orange-500 focus:ring-2 focus:ring-orange-100 transition outline-none text-sm font-semibold'
+                   : 'flex-1 px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-navy-600 focus:ring-2 focus:ring-navy-100 transition outline-none text-sm font-semibold'">
+          <button type="button" @click="showDeskripsi = !showDeskripsi"
+                  :class="showDeskripsi
+                    ? 'shrink-0 w-12 rounded-xl bg-navy-700 text-white flex items-center justify-center transition shadow'
+                    : 'shrink-0 w-12 rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200 flex items-center justify-center transition'"
+                  :aria-label="showDeskripsi ? 'Sembunyikan deskripsi' : 'Tambah deskripsi'">
+            <svg x-show="!showDeskripsi" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
+            <svg x-show="showDeskripsi" x-cloak class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M20 12H4"/></svg>
+          </button>
+        </div>
 
-        <input type="text" name="title" x-model="title" maxlength="100" required minlength="4"
-               placeholder="Judul singkat (cth: Beli rokok + nasi padang)"
-               value="{{ old('title') }}"
-               :class="blacklistHit
-                 ? 'w-full px-4 py-3 rounded-t-xl border-2 border-orange-400 focus:border-orange-500 focus:ring-2 focus:ring-orange-100 transition outline-none text-sm font-semibold'
-                 : 'w-full px-4 py-3 rounded-t-xl border-2 border-slate-200 border-b-slate-100 focus:border-navy-600 focus:ring-2 focus:ring-navy-100 transition outline-none text-sm font-semibold'">
+        {{-- Deskripsi (opsional, di balik tombol "+") --}}
+        <div x-show="showDeskripsi" x-cloak
+             x-transition:enter="transition ease-out duration-200"
+             x-transition:enter-start="opacity-0 -translate-y-1"
+             x-transition:enter-end="opacity-100 translate-y-0"
+             class="mt-2">
+          <textarea name="deskripsi" x-model="deskripsi" rows="3" maxlength="1000"
+                    placeholder="Detail tambahan: ukuran, warna, merk, patokan, dll. (opsional)"
+                    :class="blacklistHit
+                      ? 'w-full px-4 py-3 rounded-xl border-2 border-orange-400 focus:border-orange-500 focus:ring-2 focus:ring-orange-100 transition outline-none resize-none text-sm'
+                      : 'w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-navy-600 focus:ring-2 focus:ring-navy-100 transition outline-none resize-none text-sm'">{{ old('deskripsi') }}</textarea>
+          <div class="flex justify-between mt-1.5 text-xs text-slate-500">
+            <span>Deskripsi opsional, bantu Zasha paham order.</span>
+            <span x-text="deskripsi.length + '/1000'"></span>
+          </div>
+        </div>
 
-        <textarea name="deskripsi" x-model="deskripsi" rows="3" required minlength="5" maxlength="1000"
-                  placeholder="Detail lengkap: ukuran, warna, merk, patokan, dll."
-                  :class="blacklistHit
-                    ? 'w-full px-4 py-3 rounded-b-xl border-2 border-t-0 border-orange-400 focus:border-orange-500 focus:ring-2 focus:ring-orange-100 transition outline-none resize-none text-sm'
-                    : 'w-full px-4 py-3 rounded-b-xl border-2 border-t-0 border-slate-200 focus:border-navy-600 focus:ring-2 focus:ring-navy-100 transition outline-none resize-none text-sm'">{{ old('deskripsi') }}</textarea>
-
+        {{-- Blacklist warning --}}
         <div x-show="blacklistHit" x-cloak class="mt-2 bg-orange-50 border border-orange-200 rounded-lg p-3 text-xs flex items-start gap-2">
           <span class="text-orange-600 flex-shrink-0">⚠️</span>
           <div>
@@ -147,50 +153,69 @@
             <p class="text-orange-800 mt-0.5">Coba revisi pakai kata yang lebih netral.</p>
           </div>
         </div>
-        <div x-show="!blacklistHit" class="flex justify-between mt-1.5 text-xs text-slate-500">
-          <span>Judul min 4 karakter, deskripsi min 5.</span>
-          <span x-text="deskripsi.length + '/1000'"></span>
-        </div>
+        <p x-show="!blacklistHit && !showDeskripsi" class="mt-1.5 text-xs text-slate-500">Judul minimal 4 karakter. Klik <strong>+</strong> untuk tambah deskripsi.</p>
       </div>
 
       {{-- ═══════════════════════════════════════════════════════
-           SECTION 3 — Budget slider
+           STEP 2 — Budget
+           Slider + icon rincian + icon metode bayar.
+           Logika: nilai terakhir diisi MENANG (slider/total rincian).
            ═══════════════════════════════════════════════════════ --}}
       <div>
         <label class="block text-sm font-bold text-navy-800 mb-2">
           <span class="inline-flex items-center gap-2">
-            <span class="w-7 h-7 rounded-lg bg-navy-100 text-navy-700 flex items-center justify-center text-sm font-bold">3</span>
+            <span class="w-7 h-7 rounded-lg bg-navy-100 text-navy-700 flex items-center justify-center text-sm font-bold">2</span>
             Budget <span class="text-red-500">*</span>
           </span>
         </label>
 
+        {{-- Card budget display --}}
         <div class="bg-gradient-to-br from-navy-700 to-navy-900 rounded-2xl p-5 text-white mb-3 shadow-lg shadow-navy-700/30">
-          <p class="text-xs font-semibold uppercase tracking-wider opacity-75 mb-1">Budget kamu</p>
-          <p class="text-3xl sm:text-4xl font-extrabold">Rp <span x-text="formattedBudget">0</span></p>
-          <p class="text-xs mt-1.5 opacity-75">
-            Komisi platform 5%: Rp <span x-text="formattedKomisi">0</span>
-            <span class="opacity-60">(dibayar zasha)</span>
-          </p>
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex-1 min-w-0">
+              <p class="text-xs font-semibold uppercase tracking-wider opacity-75 mb-1">Budget kamu</p>
+              <p class="text-3xl sm:text-4xl font-extrabold">Rp <span x-text="formattedBudget">0</span></p>
+              <p class="text-xs mt-1.5 opacity-75">
+                Komisi platform 5%: Rp <span x-text="formattedKomisi">0</span>
+                <span class="opacity-60">(dibayar zasha)</span>
+              </p>
+            </div>
+            <div class="flex flex-col gap-2 shrink-0">
+              {{-- Icon "+" untuk Rincian --}}
+              <button type="button" @click="showRincian = true"
+                      class="w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-sm border border-white/20 flex items-center justify-center transition"
+                      aria-label="Rincian item">
+                <svg x-show="rincian.length === 0" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
+                <span x-show="rincian.length > 0" x-cloak class="text-xs font-bold" x-text="rincian.length"></span>
+              </button>
+              {{-- Icon bank untuk Metode Bayar --}}
+              <button type="button" @click="showMetodeBayar = true"
+                      class="w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-sm border border-white/20 flex items-center justify-center transition"
+                      aria-label="Metode bayar">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M5 6h14a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2z"/></svg>
+              </button>
+            </div>
+          </div>
         </div>
 
+        {{-- Slider --}}
         <input type="range" min="10000" max="1000000" step="5000"
                x-model.number="budget"
-               class="w-full h-2 rounded-full appearance-none cursor-pointer slider-budget mb-3">
-        <div class="flex justify-between text-xs text-slate-500 mb-3">
+               @input="budgetSource = 'slider'"
+               class="w-full h-2 rounded-full appearance-none cursor-pointer slider-budget mb-1">
+        <div class="flex justify-between text-xs text-slate-500 mb-2">
           <span>Rp 10rb</span><span>Rp 1jt</span>
         </div>
 
-        <div class="grid grid-cols-4 gap-2">
-          <template x-for="p in budgetPresets" :key="p.value">
-            <button type="button" @click="budget = p.value"
-                    :class="budget === p.value
-                      ? 'border-2 border-gold-500 bg-gold-50 text-gold-900 font-bold'
-                      : 'border-2 border-slate-200 bg-white text-slate-600 hover:border-slate-300'"
-                    class="py-2 rounded-lg transition text-xs" x-text="p.label"></button>
-          </template>
-        </div>
+        {{-- Label metode bayar di bawah slider --}}
+        <p class="text-xs text-slate-600">
+          <span class="font-semibold">Bayar via:</span>
+          <span x-text="metodeBayarLabel" class="text-navy-700 font-semibold">Tunai</span>
+        </p>
 
         <input type="hidden" name="budget" :value="budget">
+        <input type="hidden" name="metode_bayar" :value="metodeBayar">
+        <input type="hidden" name="metode_bayar_detail" :value="metodeBayarDetail">
 
         <div x-show="needsTier2" x-cloak class="mt-3 bg-amber-50 border-l-4 border-amber-500 text-amber-900 p-3 rounded-r-lg text-xs">
           <strong>⚠️ Order ini butuh akun Tier 2.</strong> Budget di atas batas standar — perlu verifikasi dokumen sebelum order diproses.
@@ -198,50 +223,22 @@
       </div>
 
       {{-- ═══════════════════════════════════════════════════════
-           SECTION 4 — Rincian (card prominent, opsional)
+           STEP 3 — Batas Waktu
            ═══════════════════════════════════════════════════════ --}}
       <div>
-        <button type="button" @click="showRincian = true"
-                class="w-full text-left rounded-2xl p-4 shadow-sm border-2 border-dashed transition group"
-                :class="rincian.length > 0 ? 'border-gold-500 bg-gold-50/40' : 'border-slate-200 bg-white hover:border-gold-400'">
-          <div class="flex items-center gap-3">
-            <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-gold-400 to-gold-600 flex items-center justify-center flex-shrink-0 shadow-md">
-              <svg class="w-6 h-6 text-navy-900" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
-              </svg>
-            </div>
-            <div class="flex-1 min-w-0">
-              <div class="flex items-center gap-2 mb-0.5">
-                <span class="w-5 h-5 rounded-md bg-navy-700 text-white text-[10px] font-bold flex items-center justify-center">4</span>
-                <span class="text-xs font-bold text-slate-700 tracking-wider uppercase">Rincian Item</span>
-                <span class="text-[10px] text-slate-400 font-semibold">(opsional)</span>
-              </div>
-              <div class="text-sm font-bold text-slate-800" x-show="rincian.length === 0">
-                Tambah rincian belanja
-              </div>
-              <div class="text-sm font-bold text-slate-800" x-show="rincian.length > 0" x-cloak>
-                <span x-text="rincian.length"></span> item · Rp <span x-text="rincianTotal.toLocaleString('id-ID')"></span>
-              </div>
-              <div class="text-xs text-slate-500 mt-0.5">Detail belanja seperti nota kasir</div>
-            </div>
-            <svg class="w-5 h-5 text-slate-400 group-hover:text-navy-700 transition flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
-            </svg>
-          </div>
-        </button>
-        <input type="hidden" name="rincian" :value="rincianJson">
-      </div>
-
-      {{-- ═══════════════════════════════════════════════════════
-           SECTION 5 — Batas Waktu
-           ═══════════════════════════════════════════════════════ --}}
-      <div>
-        <label class="block text-sm font-bold text-navy-800 mb-2">
-          <span class="inline-flex items-center gap-2">
-            <span class="w-7 h-7 rounded-lg bg-navy-100 text-navy-700 flex items-center justify-center text-sm font-bold">5</span>
-            Batas Waktu <span class="text-red-500">*</span>
-          </span>
-        </label>
+        <div class="flex items-center justify-between mb-2">
+          <label class="block text-sm font-bold text-navy-800">
+            <span class="inline-flex items-center gap-2">
+              <span class="w-7 h-7 rounded-lg bg-navy-100 text-navy-700 flex items-center justify-center text-sm font-bold">3</span>
+              Batas Waktu <span class="text-red-500">*</span>
+            </span>
+          </label>
+          <button type="button" @click="showChips = !showChips"
+                  class="text-xs text-slate-500 hover:text-navy-700 inline-flex items-center gap-1 transition">
+            <span x-text="showChips ? 'Sembunyikan preset' : 'Tampilkan preset'"></span>
+            <svg class="w-3.5 h-3.5 transition" :class="showChips ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+          </button>
+        </div>
 
         <div class="bg-slate-50 rounded-2xl p-4 border-2 border-slate-100">
           <div class="flex items-baseline justify-between mb-3">
@@ -252,7 +249,7 @@
                  x-model.number="timeoutSeconds"
                  class="w-full h-2 rounded-full appearance-none cursor-pointer slider-timeout mb-2">
           <div class="flex justify-between text-xs text-slate-500 mb-3"><span>5 menit</span><span>4 jam</span></div>
-          <div class="grid grid-cols-5 gap-2">
+          <div x-show="showChips" x-cloak class="grid grid-cols-5 gap-2">
             <template x-for="p in timeoutPresets" :key="p.value">
               <button type="button" @click="timeoutSeconds = p.value"
                       :class="timeoutSeconds === p.value
@@ -268,10 +265,8 @@
       </div>
 
       {{-- ═══════════════════════════════════════════════════════
-           SECTION 6 — Alamat tujuan
-           Pilihan: GPS realtime ATAU salah satu alamat tersimpan.
-           Default alamat selalu visible; alamat lain di dropdown.
-           Untuk tambah alamat baru → klik "Kelola Alamat" di header.
+           STEP 4 — Alamat Tujuan
+           Default: alamat tersimpan (kiri). GPS realtime (kanan, pulse).
            ═══════════════════════════════════════════════════════ --}}
       @php
         $defaultAlamat = $alamats->firstWhere('is_default', true) ?? $alamats->first();
@@ -283,7 +278,7 @@
       <div x-data="{ dropdownOpen: false }">
         <div class="flex items-center justify-between mb-2">
           <p class="text-sm font-bold text-navy-800 inline-flex items-center gap-2">
-            <span class="w-7 h-7 rounded-lg bg-navy-100 text-navy-700 flex items-center justify-center text-sm font-bold">6</span>
+            <span class="w-7 h-7 rounded-lg bg-navy-100 text-navy-700 flex items-center justify-center text-sm font-bold">4</span>
             Alamat Tujuan <span class="text-red-500">*</span>
           </p>
           <a href="{{ route('pelanggan.alamat.index') }}"
@@ -293,88 +288,88 @@
           </a>
         </div>
 
-        {{-- GPS button (primary) --}}
-        <button type="button"
-                @click="getCurrentLocation()"
-                :disabled="gpsLoading"
-                :class="useGps && alamatFilled
-                    ? 'bg-gold-50 border-gold-400 ring-2 ring-gold-200'
-                    : 'bg-white border-slate-200 hover:border-navy-300'"
-                class="w-full flex items-center gap-3 p-4 rounded-2xl border-2 transition disabled:opacity-60 disabled:cursor-wait">
-          <span class="w-10 h-10 rounded-xl bg-navy-50 flex items-center justify-center flex-shrink-0">
-            <svg x-show="!gpsLoading" class="w-5 h-5 text-navy-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0zM15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-            <svg x-show="gpsLoading" x-cloak class="animate-spin w-5 h-5 text-navy-700" fill="none" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" class="opacity-25"/><path fill="currentColor" class="opacity-75" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"/></svg>
-          </span>
-          <div class="flex-1 text-left min-w-0">
-            <p class="font-semibold text-navy-800 text-sm">Gunakan Lokasi Saat Ini</p>
-            <p class="text-xs text-slate-500 truncate"
-               x-text="gpsLoading ? 'Mengambil lokasi…' : (useGps && alamatFilled ? alamatAddress : 'Otomatis dari GPS HP kamu')"></p>
-          </div>
-          <svg x-show="useGps && alamatFilled" x-cloak class="w-5 h-5 text-gold-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
-        </button>
-
-        @if ($alamats->isNotEmpty())
-          {{-- Divider --}}
-          <div class="flex items-center gap-3 my-3">
-            <div class="flex-1 h-px bg-slate-200"></div>
-            <span class="text-xs text-slate-400 uppercase tracking-wider">atau pilih alamat tersimpan</span>
-            <div class="flex-1 h-px bg-slate-200"></div>
-          </div>
-
-          {{-- Default alamat card + dropdown for others --}}
-          <div class="relative">
-            <button type="button"
-                    @click="dropdownOpen = !dropdownOpen"
-                    :disabled="{{ $otherAlamats->count() === 0 ? 'true' : 'false' }}"
-                    :class="!useGps && alamatFilled && selectedSavedId === {{ (int) ($defaultAlamat?->id ?? 0) }}
-                        ? 'bg-gold-50 border-gold-400 ring-2 ring-gold-200'
-                        : 'bg-white border-slate-200 hover:border-navy-300'"
-                    class="w-full flex items-center gap-3 p-4 rounded-2xl border-2 transition">
-              <span class="w-10 h-10 rounded-xl bg-navy-50 flex items-center justify-center flex-shrink-0">
-                <svg class="w-5 h-5 text-navy-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0zM15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-              </span>
-              <div class="flex-1 text-left min-w-0">
-                <div class="flex items-center gap-1.5">
-                  <p class="font-semibold text-navy-800 text-sm">{{ $defaultAlamat->label }}</p>
-                  @if ($defaultAlamat->is_default)
-                    <span class="px-1.5 py-0.5 rounded-full bg-navy-100 text-navy-600 text-[10px] font-bold uppercase">Default</span>
+        <div class="grid grid-cols-2 gap-3">
+          {{-- KIRI — Alamat Tersimpan (default) --}}
+          @if ($defaultAlamat)
+            <div class="relative">
+              <button type="button"
+                      @click="dropdownOpen = !dropdownOpen"
+                      :disabled="{{ $otherAlamats->count() === 0 ? 'true' : 'false' }}"
+                      :class="!useGps && alamatFilled
+                          ? 'bg-gold-50 border-gold-400 ring-2 ring-gold-200'
+                          : 'bg-white border-slate-200 hover:border-navy-300'"
+                      class="w-full h-full p-3 rounded-2xl border-2 transition text-left flex flex-col">
+                <div class="flex items-center justify-between mb-1.5">
+                  <span class="w-8 h-8 rounded-lg bg-navy-50 flex items-center justify-center">
+                    <svg class="w-4 h-4 text-navy-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0zM15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                  </span>
+                  @if ($otherAlamats->isNotEmpty())
+                    <svg class="w-4 h-4 text-slate-400 transition" :class="dropdownOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                   @endif
                 </div>
-                <p class="text-xs text-slate-500 truncate">{{ $defaultAlamat->alamat }}</p>
-              </div>
-              @if ($otherAlamats->isNotEmpty())
-                <svg class="w-5 h-5 text-slate-400 flex-shrink-0 transition" :class="dropdownOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-              @endif
-            </button>
+                <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Alamat Tersimpan</p>
+                <p class="font-semibold text-navy-800 text-sm truncate" x-text="!useGps && alamatLabel ? alamatLabel : @js($defaultAlamat->label)">{{ $defaultAlamat->label }}</p>
+                <p class="text-xs text-slate-500 truncate" x-text="!useGps && alamatAddress ? alamatAddress : @js($defaultAlamat->alamat)">{{ $defaultAlamat->alamat }}</p>
+              </button>
 
-            @if ($otherAlamats->isNotEmpty())
-              <div x-show="dropdownOpen"
-                   x-cloak
-                   x-transition
-                   @click.outside="dropdownOpen = false"
-                   class="absolute z-20 mt-2 w-full bg-white border-2 border-slate-200 rounded-2xl shadow-xl overflow-hidden">
-                @foreach ($otherAlamats as $al)
+              @if ($otherAlamats->isNotEmpty())
+                <div x-show="dropdownOpen"
+                     x-cloak
+                     x-transition
+                     @click.outside="dropdownOpen = false"
+                     class="absolute z-20 mt-2 w-full bg-white border-2 border-slate-200 rounded-2xl shadow-xl overflow-hidden">
                   <button type="button"
-                          @click="selectSavedAlamat({{ $al->id }}, @js($al->label), @js($al->alamat), @js((float) $al->lokasi_lat), @js((float) $al->lokasi_lng)); dropdownOpen = false"
-                          class="w-full flex items-center gap-3 p-3.5 hover:bg-navy-50 text-left border-b border-slate-100 last:border-b-0 transition">
-                    <svg class="w-5 h-5 text-slate-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0zM15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                          @click="selectSavedAlamat({{ (int) $defaultAlamat->id }}, @js($defaultAlamat->label), @js($defaultAlamat->alamat), @js((float) $defaultAlamat->lokasi_lat), @js((float) $defaultAlamat->lokasi_lng)); dropdownOpen = false"
+                          class="w-full flex items-center gap-3 p-3 hover:bg-navy-50 text-left border-b border-slate-100 transition">
+                    <svg class="w-4 h-4 text-slate-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0zM15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                     <div class="flex-1 min-w-0">
-                      <div class="flex items-center gap-1.5">
-                        <p class="font-semibold text-navy-800 text-sm">{{ $al->label }}</p>
-                        @if ($al->is_default)
-                          <span class="px-1.5 py-0.5 rounded-full bg-navy-100 text-navy-600 text-[10px] font-bold uppercase">Default</span>
-                        @endif
-                      </div>
-                      <p class="text-xs text-slate-500 truncate">{{ $al->alamat }}</p>
+                      <p class="font-semibold text-navy-800 text-sm">{{ $defaultAlamat->label }} <span class="text-[10px] font-bold uppercase text-navy-500">(default)</span></p>
+                      <p class="text-xs text-slate-500 truncate">{{ $defaultAlamat->alamat }}</p>
                     </div>
                   </button>
-                @endforeach
-              </div>
-            @endif
-          </div>
-        @endif
+                  @foreach ($otherAlamats as $al)
+                    <button type="button"
+                            @click="selectSavedAlamat({{ $al->id }}, @js($al->label), @js($al->alamat), @js((float) $al->lokasi_lat), @js((float) $al->lokasi_lng)); dropdownOpen = false"
+                            class="w-full flex items-center gap-3 p-3 hover:bg-navy-50 text-left border-b border-slate-100 last:border-b-0 transition">
+                      <svg class="w-4 h-4 text-slate-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0zM15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                      <div class="flex-1 min-w-0">
+                        <p class="font-semibold text-navy-800 text-sm">{{ $al->label }}</p>
+                        <p class="text-xs text-slate-500 truncate">{{ $al->alamat }}</p>
+                      </div>
+                    </button>
+                  @endforeach
+                </div>
+              @endif
+            </div>
+          @else
+            <div class="p-3 rounded-2xl border-2 border-dashed border-slate-200 text-xs text-slate-500 text-center flex items-center justify-center">
+              Belum ada alamat tersimpan. <a href="{{ route('pelanggan.alamat.index') }}" class="text-navy-700 underline ml-1">Tambah</a>
+            </div>
+          @endif
 
-        {{-- Hidden inputs untuk submit ke backend --}}
+          {{-- KANAN — Lokasi Saat Ini (pulse) --}}
+          <button type="button"
+                  @click="getCurrentLocation()"
+                  :disabled="gpsLoading"
+                  :class="useGps && alamatFilled
+                      ? 'bg-gold-50 border-gold-400 ring-2 ring-gold-200'
+                      : 'bg-white border-slate-200 hover:border-navy-300'"
+                  class="relative p-3 rounded-2xl border-2 transition text-left flex flex-col disabled:opacity-60 disabled:cursor-wait">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="relative w-8 h-8 rounded-lg bg-navy-50 flex items-center justify-center">
+                <span x-show="!gpsLoading && !(useGps && alamatFilled)" class="absolute inset-0 rounded-lg bg-navy-300/40 animate-ping"></span>
+                <svg x-show="!gpsLoading" class="relative w-4 h-4 text-navy-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0zM15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                <svg x-show="gpsLoading" x-cloak class="relative animate-spin w-4 h-4 text-navy-700" fill="none" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" class="opacity-25"/><path fill="currentColor" class="opacity-75" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"/></svg>
+              </span>
+              <svg x-show="useGps && alamatFilled" x-cloak class="w-4 h-4 text-gold-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+            </div>
+            <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Lokasi Saat Ini</p>
+            <p class="font-semibold text-navy-800 text-sm truncate" x-text="useGps && alamatLabel ? alamatLabel : (gpsLoading ? 'Mengambil…' : 'GPS')">GPS</p>
+            <p class="text-xs text-slate-500 truncate" x-text="useGps && alamatAddress ? alamatAddress : 'Otomatis dari GPS'">Otomatis dari GPS</p>
+          </button>
+        </div>
+
+        {{-- Hidden inputs --}}
         <input type="hidden" name="alamat"     :value="alamatAddress">
         <input type="hidden" name="lokasi_lat" :value="alamatLat">
         <input type="hidden" name="lokasi_lng" :value="alamatLng">
@@ -393,7 +388,7 @@
                   : 'w-full bg-gradient-to-r from-navy-700 to-navy-900 text-white font-bold py-4 rounded-xl hover:shadow-xl hover:shadow-navy-700/40 transition shadow-lg flex items-center justify-center gap-2'">
           <span x-show="blacklistHit">Revisi deskripsi dulu</span>
           <span x-show="!blacklistHit && !canSubmit">Lengkapi form dulu</span>
-          <span x-show="canSubmit">Posting Order Sekarang</span>
+          <span x-show="canSubmit">Posting Sekarang</span>
           <svg x-show="canSubmit" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
         </button>
         <p class="text-center text-xs text-slate-500">
@@ -403,7 +398,7 @@
       </div>
 
       {{-- ═══════════════════════════════════════════════════════
-           MODAL — Rincian
+           MODAL — Rincian Item
            ═══════════════════════════════════════════════════════ --}}
       <div x-show="showRincian" x-cloak
            x-transition.opacity
@@ -418,8 +413,8 @@
 
           <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between flex-shrink-0">
             <div>
-              <h3 class="font-extrabold text-navy-800 text-lg">Rincian Order</h3>
-              <p class="text-xs text-slate-500">Breakdown item + nominal (seperti nota kasir)</p>
+              <h3 class="font-extrabold text-navy-800 text-lg">Rincian Item</h3>
+              <p class="text-xs text-slate-500">Breakdown item (boleh lebih dari satu)</p>
             </div>
             <button type="button" @click="showRincian = false"
                     class="w-9 h-9 rounded-lg hover:bg-slate-100 flex items-center justify-center transition">
@@ -432,8 +427,9 @@
               <thead>
                 <tr class="text-xs text-slate-500 uppercase border-b border-slate-200">
                   <th class="text-left pb-2 w-8">No</th>
-                  <th class="text-left pb-2">Keterangan</th>
-                  <th class="text-right pb-2 w-32">Nominal</th>
+                  <th class="text-left pb-2">Nama Item</th>
+                  <th class="text-center pb-2 w-16">Qty</th>
+                  <th class="text-right pb-2 w-32">Harga</th>
                   <th class="w-10"></th>
                 </tr>
               </thead>
@@ -446,9 +442,14 @@
                              class="w-full px-2 py-1.5 rounded-lg border border-slate-200 focus:border-navy-500 outline-none text-sm">
                     </td>
                     <td class="py-2 pr-2">
+                      <input type="number" min="1" step="1" x-model.number="row.qty"
+                             @input="recalcRow(idx)"
+                             class="w-full px-2 py-1.5 rounded-lg border border-slate-200 focus:border-navy-500 outline-none text-sm text-center">
+                    </td>
+                    <td class="py-2 pr-2">
                       <input type="text" inputmode="numeric"
-                             :value="row.nominalFormatted"
-                             @input="onNominalInput($event, idx)"
+                             :value="row.hargaFormatted"
+                             @input="onHargaInput($event, idx)"
                              placeholder="0"
                              class="w-full px-2 py-1.5 rounded-lg border border-slate-200 focus:border-navy-500 outline-none text-sm text-right font-semibold">
                     </td>
@@ -461,21 +462,21 @@
                   </tr>
                 </template>
                 <tr x-show="rincian.length === 0">
-                  <td colspan="4" class="py-8 text-center text-sm text-slate-400">
+                  <td colspan="5" class="py-8 text-center text-sm text-slate-400">
                     Klik <strong>+ Tambah Item</strong> di bawah.
                   </td>
                 </tr>
               </tbody>
               <tfoot x-show="rincian.length > 0">
                 <tr class="font-bold text-navy-800">
-                  <td colspan="2" class="pt-3 text-right pr-2">Total:</td>
+                  <td colspan="3" class="pt-3 text-right pr-2">Total:</td>
                   <td class="pt-3 text-right">Rp <span x-text="rincianTotal.toLocaleString('id-ID')"></span></td>
                   <td></td>
                 </tr>
               </tfoot>
             </table>
 
-            <button type="button" @click="rincian.push({keterangan:'',nominal:0,nominalFormatted:''})"
+            <button type="button" @click="addRincianRow()"
                     class="mt-3 w-full px-4 py-2.5 rounded-xl border-2 border-dashed border-navy-300 text-navy-700 hover:bg-navy-50 hover:border-navy-500 transition text-sm font-semibold flex items-center justify-center gap-2">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
               Tambah Item
@@ -492,7 +493,99 @@
                     :class="rincianTotal < 10000
                       ? 'flex-1 px-4 py-3 rounded-xl bg-slate-200 text-slate-400 cursor-not-allowed text-sm font-bold'
                       : 'flex-1 px-4 py-3 rounded-xl bg-gradient-to-r from-gold-500 to-gold-600 text-white hover:shadow-lg transition text-sm font-bold'">
-              Pakai Total sebagai Budget
+              Pakai Total (Rp <span x-text="rincianTotal.toLocaleString('id-ID')"></span>)
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {{-- Hidden input rincian — di luar modal supaya selalu ter-submit. --}}
+      <input type="hidden" name="rincian" :value="rincianJson">
+
+      {{-- ═══════════════════════════════════════════════════════
+           MODAL — Metode Bayar
+           ═══════════════════════════════════════════════════════ --}}
+      <div x-show="showMetodeBayar" x-cloak
+           x-transition.opacity
+           @keydown.escape.window="showMetodeBayar = false"
+           class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-4">
+
+        <div @click.outside="showMetodeBayar = false"
+             x-transition:enter="transition ease-out duration-200"
+             x-transition:enter-start="opacity-0 translate-y-4 scale-95"
+             x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+             class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[90vh] flex flex-col">
+
+          <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between flex-shrink-0">
+            <div>
+              <h3 class="font-extrabold text-navy-800 text-lg">Metode Bayar</h3>
+              <p class="text-xs text-slate-500">Info untuk Zasha — bayar di luar app.</p>
+            </div>
+            <button type="button" @click="showMetodeBayar = false"
+                    class="w-9 h-9 rounded-lg hover:bg-slate-100 flex items-center justify-center transition">
+              <svg class="w-5 h-5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+          </div>
+
+          <div class="px-5 py-4 overflow-y-auto flex-1 space-y-4">
+
+            {{-- Tunai --}}
+            <div>
+              <p class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Tunai</p>
+              <button type="button" @click="setMetodeBayar('cash', '')"
+                      :class="metodeBayar === 'cash'
+                        ? 'w-full p-3 rounded-xl border-2 border-emerald-500 bg-emerald-50 text-left transition'
+                        : 'w-full p-3 rounded-xl border-2 border-slate-200 hover:border-slate-300 text-left transition'">
+                <p class="font-semibold text-navy-800 text-sm">Cash / Tunai</p>
+                <p class="text-xs text-slate-500">Bayar langsung saat ketemu Zasha</p>
+              </button>
+            </div>
+
+            {{-- Bank --}}
+            <div>
+              <p class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Transfer Bank</p>
+              <div class="grid grid-cols-2 gap-2">
+                <template x-for="bank in bankOptions" :key="bank.value">
+                  <button type="button" @click="setMetodeBayar(bank.value, '')"
+                          :class="metodeBayar === bank.value
+                            ? 'p-3 rounded-xl border-2 border-emerald-500 bg-emerald-50 text-left transition'
+                            : 'p-3 rounded-xl border-2 border-slate-200 hover:border-slate-300 text-left transition'">
+                    <p class="font-semibold text-navy-800 text-sm" x-text="bank.label"></p>
+                  </button>
+                </template>
+              </div>
+            </div>
+
+            {{-- E-money --}}
+            <div>
+              <p class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">E-Money</p>
+              <div class="grid grid-cols-2 gap-2">
+                <template x-for="em in emoneyOptions" :key="em.value">
+                  <button type="button" @click="setMetodeBayar(em.value, '')"
+                          :class="metodeBayar === em.value
+                            ? 'p-3 rounded-xl border-2 border-emerald-500 bg-emerald-50 text-left transition'
+                            : 'p-3 rounded-xl border-2 border-slate-200 hover:border-slate-300 text-left transition'">
+                    <p class="font-semibold text-navy-800 text-sm" x-text="em.label"></p>
+                  </button>
+                </template>
+              </div>
+            </div>
+
+            {{-- Detail (nomor rekening / nomor e-money) --}}
+            <div x-show="metodeBayar !== 'cash'" x-cloak>
+              <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+                Nomor / Detail <span class="text-slate-400 font-normal normal-case">(opsional, untuk Zasha)</span>
+              </label>
+              <input type="text" x-model="metodeBayarDetail" maxlength="200"
+                     placeholder="Cth: 1234567890 a.n. Nama"
+                     class="w-full px-3 py-2.5 rounded-xl border-2 border-slate-200 focus:border-navy-600 focus:ring-2 focus:ring-navy-100 transition outline-none text-sm">
+            </div>
+          </div>
+
+          <div class="px-5 py-4 border-t border-slate-100 flex-shrink-0 bg-slate-50/50 rounded-b-3xl">
+            <button type="button" @click="showMetodeBayar = false"
+                    class="w-full px-4 py-3 rounded-xl bg-gradient-to-r from-navy-700 to-navy-900 text-white hover:shadow-lg transition text-sm font-bold">
+              Simpan
             </button>
           </div>
         </div>
@@ -511,30 +604,51 @@
                        'esek-esek','narkoba','sabu','ganja','jaga bayi','baby sitter',
                        'senjata','pistol','airsoft'];
 
-    const BUDGET_PRESETS  = [{value:25000,label:'Rp 25rb'},{value:100000,label:'Rp 100rb'},
-                              {value:250000,label:'Rp 250rb'},{value:500000,label:'Rp 500rb'}];
     const TIMEOUT_PRESETS = [{value:900,label:'15m'},{value:1800,label:'30m'},
                               {value:3600,label:'1j'},{value:7200,label:'2j'},{value:14400,label:'4j'}];
+
+    const BANK_OPTIONS = [
+      {value:'transfer_bri',      label:'BRI'},
+      {value:'transfer_bca',      label:'BCA'},
+      {value:'transfer_bni',      label:'BNI'},
+      {value:'transfer_mandiri',  label:'Mandiri'},
+    ];
+    const EMONEY_OPTIONS = [
+      {value:'dana',      label:'DANA'},
+      {value:'shopeepay', label:'ShopeePay'},
+      {value:'ovo',       label:'OVO'},
+      {value:'gopay',     label:'GoPay'},
+    ];
+
+    const METODE_LABELS = {
+      cash:'Tunai', transfer_bri:'BRI', transfer_bca:'BCA', transfer_bni:'BNI',
+      transfer_mandiri:'Mandiri', dana:'DANA', shopeepay:'ShopeePay', ovo:'OVO',
+      gopay:'GoPay', linkaja:'LinkAja',
+    };
 
     const ICON_FALLBACK = '📋';
 
     return {
       // ── STATE ──
-      kategoriId:     @js((string) old('kategori_id', $selectedKategoriId ?? '')),
-      kategoriEmoji:  ICON_FALLBACK,
-      title:          @js(old('title', '')),
-      deskripsi:      @js(old('deskripsi', '')),
-      budget:         {{ (int) old('budget', 25000) }},
-      timeoutSeconds: 900,
-      rincian:        [],
-      showRincian:    false,
-      budgetPresets:  BUDGET_PRESETS,
-      timeoutPresets: TIMEOUT_PRESETS,
+      kategoriId:        @js((string) old('kategori_id', $selectedKategoriId ?? '')),
+      kategoriEmoji:     ICON_FALLBACK,
+      title:             @js(old('title', '')),
+      deskripsi:         @js(old('deskripsi', '')),
+      showDeskripsi:     @js((bool) old('deskripsi')),
+      budget:            {{ (int) old('budget', 25000) }},
+      budgetSource:      'slider',  // 'slider' | 'rincian' — last-wins tracking
+      timeoutSeconds:    900,
+      showChips:         true,
+      rincian:           [],
+      showRincian:       false,
+      metodeBayar:       @js(old('metode_bayar', 'cash')),
+      metodeBayarDetail: @js(old('metode_bayar_detail', '')),
+      showMetodeBayar:   false,
+      timeoutPresets:    TIMEOUT_PRESETS,
+      bankOptions:       BANK_OPTIONS,
+      emoneyOptions:     EMONEY_OPTIONS,
 
-      // ── ALAMAT STATE (section 6) ──
-      // alamatAddress/Lat/Lng = nilai yg di-submit ke backend (lihat hidden inputs).
-      // selectedSavedId = id PelangganAlamat yg dipilih (null kalau GPS).
-      // useGps          = true kalau pilih "Gunakan Lokasi Saat Ini".
+      // ── ALAMAT STATE ──
       alamatAddress:   '',
       alamatLat:       '',
       alamatLng:       '',
@@ -551,8 +665,8 @@
         this.$watch('budget',         () => this.refreshSliderFills());
         this.$watch('timeoutSeconds', () => this.refreshSliderFills());
 
-        // Pre-select default alamat (atau alamat pertama). Kalau pelanggan
-        // re-submit form dengan validation error, prioritaskan old() values.
+        // Pre-select default alamat (atau alamat pertama). Re-submit dengan
+        // validation error: prioritaskan old() values.
         @php $defaultForInit = $alamats->firstWhere('is_default', true) ?? $alamats->first(); @endphp
         const oldAlamat = @js(old('alamat'));
         const oldLat    = @js(old('lokasi_lat'));
@@ -609,7 +723,6 @@
           const lat = position.coords.latitude;
           const lng = position.coords.longitude;
 
-          // Reverse geocode via backend (cached). Endpoint return { address: "..." }.
           let address = '';
           try {
             const res = await fetch(`/api/places/reverse?lat=${lat}&lng=${lng}`, {
@@ -624,7 +737,6 @@
             console.warn('Reverse geocode failed:', e);
           }
 
-          // Fallback ke koordinat kalau reverse geocode gagal.
           if (!address) {
             address = `Lokasi GPS (${lat.toFixed(5)}, ${lng.toFixed(5)})`;
           }
@@ -661,6 +773,16 @@
         });
       },
 
+      // ── METODE BAYAR ──
+      setMetodeBayar(value, detail) {
+        this.metodeBayar = value;
+        if (detail !== undefined) this.metodeBayarDetail = detail;
+      },
+
+      get metodeBayarLabel() {
+        return METODE_LABELS[this.metodeBayar] || 'Tunai';
+      },
+
       // ── COMPUTED ──
       get komisi()          { return Math.round(this.budget * 0.05); },
       get formattedBudget() { return new Intl.NumberFormat('id-ID').format(this.budget); },
@@ -682,7 +804,9 @@
         return Math.round(s/86400) + ' hari';
       },
 
-      get rincianTotal() { return this.rincian.reduce((s,r) => s + (Number(r.nominal)||0), 0); },
+      get rincianTotal() {
+        return this.rincian.reduce((s,r) => s + (Number(r.nominal)||0), 0);
+      },
       get rincianJson() {
         const clean = this.rincian
           .filter(r => r.keterangan.trim() !== '' && Number(r.nominal) > 0)
@@ -694,25 +818,51 @@
         if (this.blacklistHit)            return false;
         if (!this.kategoriId)             return false;
         if (this.title.trim().length < 4) return false;
-        if (this.deskripsi.trim().length < 5) return false;
         if (!this.alamatFilled)           return false;
         if (this.budget < 10000)          return false;
         return true;
       },
 
-      // ── ACTIONS ──
-      onNominalInput(ev, idx) {
+      // ── RINCIAN ACTIONS ──
+      addRincianRow() {
+        this.rincian.push({keterangan:'', qty:1, harga:0, hargaFormatted:'', nominal:0});
+      },
+
+      recalcRow(idx) {
+        const row = this.rincian[idx];
+        const qty = Math.max(1, Number(row.qty) || 1);
+        row.qty = qty;
+        row.nominal = qty * (Number(row.harga) || 0);
+        this.autoApplyRincianToBudget();
+      },
+
+      onHargaInput(ev, idx) {
         const raw = ev.target.value.replace(/\D+/g, '');
         const num = raw === '' ? 0 : parseInt(raw, 10);
-        this.rincian[idx].nominal         = num;
-        this.rincian[idx].nominalFormatted = num === 0 ? '' : new Intl.NumberFormat('id-ID').format(num);
-        ev.target.value = this.rincian[idx].nominalFormatted;
+        const row = this.rincian[idx];
+        row.harga          = num;
+        row.hargaFormatted = num === 0 ? '' : new Intl.NumberFormat('id-ID').format(num);
+        ev.target.value    = row.hargaFormatted;
+        row.qty = Math.max(1, Number(row.qty) || 1);
+        row.nominal = row.qty * num;
+        this.autoApplyRincianToBudget();
+      },
+
+      // Last-wins: kalau user edit rincian dan totalnya valid, langsung
+      // override budget. Geser slider akan override balik (lihat @input slider).
+      autoApplyRincianToBudget() {
+        const t = this.rincianTotal;
+        if (t >= 10000 && t <= 1000000) {
+          this.budget = t;
+          this.budgetSource = 'rincian';
+        }
       },
 
       useTotalAsBudget() {
         const t = this.rincianTotal;
         if (t < 10000) return;
         this.budget = Math.min(1000000, Math.max(10000, t));
+        this.budgetSource = 'rincian';
         this.showRincian = false;
       },
 

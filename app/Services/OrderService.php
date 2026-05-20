@@ -93,7 +93,11 @@ class OrderService
                 'kategori_id'          => $kategoriId,
                 'kategori'             => $kategoriNama,
                 'title'                => $title !== '' ? $title : null,
-                'deskripsi'            => $data['deskripsi'],
+                // Form ringkas: deskripsi opsional. Fallback ke title supaya
+                // kolom DB non-null + Zasha tetap dapat konteks order.
+                'deskripsi'            => trim((string) ($data['deskripsi'] ?? '')) !== ''
+                                            ? $data['deskripsi']
+                                            : $title,
                 'rincian'              => $rincian,
                 'budget'               => $data['budget'],
                 'lokasi_lat'           => $data['lokasi_lat'],
