@@ -289,13 +289,15 @@
         </div>
 
         <div class="grid grid-cols-2 gap-3">
-          {{-- KIRI — Alamat Tersimpan (default) --}}
+          {{-- KIRI — Alamat Tersimpan (default)
+               Klik area utama = pilih default. Chevron = toggle dropdown (kalau ada alamat lain).
+               Highlight pakai selectedSavedId (bukan alamatFilled) supaya akurat. --}}
           @if ($defaultAlamat)
             <div class="relative">
+              {{-- Card body: klik = pilih default --}}
               <button type="button"
-                      @click="dropdownOpen = !dropdownOpen"
-                      :disabled="{{ $otherAlamats->count() === 0 ? 'true' : 'false' }}"
-                      :class="!useGps && alamatFilled
+                      @click="selectSavedAlamat({{ (int) $defaultAlamat->id }}, @js($defaultAlamat->label), @js($defaultAlamat->alamat), @js((float) $defaultAlamat->lokasi_lat), @js((float) $defaultAlamat->lokasi_lng))"
+                      :class="!useGps && selectedSavedId === {{ (int) $defaultAlamat->id }}
                           ? 'bg-gold-50 border-gold-400 ring-2 ring-gold-200'
                           : 'bg-white border-slate-200 hover:border-navy-300'"
                       class="w-full h-full p-3 rounded-2xl border-2 transition text-left flex flex-col">
@@ -303,16 +305,25 @@
                   <span class="w-8 h-8 rounded-lg bg-navy-50 flex items-center justify-center">
                     <svg class="w-4 h-4 text-navy-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0zM15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                   </span>
-                  @if ($otherAlamats->isNotEmpty())
-                    <svg class="w-4 h-4 text-slate-400 transition" :class="dropdownOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                  @endif
+                  <svg x-show="!useGps && selectedSavedId === {{ (int) $defaultAlamat->id }}" x-cloak class="w-4 h-4 text-gold-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
                 </div>
                 <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Alamat Tersimpan</p>
-                <p class="font-semibold text-navy-800 text-sm truncate" x-text="!useGps && alamatLabel ? alamatLabel : @js($defaultAlamat->label)">{{ $defaultAlamat->label }}</p>
-                <p class="text-xs text-slate-500 truncate" x-text="!useGps && alamatAddress ? alamatAddress : @js($defaultAlamat->alamat)">{{ $defaultAlamat->alamat }}</p>
+                <p class="font-semibold text-navy-800 text-sm truncate"
+                   x-text="!useGps && alamatLabel ? alamatLabel : @js($defaultAlamat->label)">{{ $defaultAlamat->label }}</p>
+                <p class="text-xs text-slate-500 truncate"
+                   x-text="!useGps && alamatAddress ? alamatAddress : @js($defaultAlamat->alamat)">{{ $defaultAlamat->alamat }}</p>
               </button>
 
+              {{-- Chevron picker: muncul hanya kalau ada alamat lain --}}
               @if ($otherAlamats->isNotEmpty())
+                <button type="button"
+                        @click.stop="dropdownOpen = !dropdownOpen"
+                        :aria-expanded="dropdownOpen.toString()"
+                        class="absolute top-2 right-2 w-7 h-7 rounded-lg bg-white border border-slate-200 hover:border-navy-400 hover:bg-navy-50 flex items-center justify-center transition shadow-sm"
+                        aria-label="Pilih alamat lain">
+                  <svg class="w-4 h-4 text-slate-500 transition" :class="dropdownOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                </button>
+
                 <div x-show="dropdownOpen"
                      x-cloak
                      x-transition
@@ -373,6 +384,12 @@
         <input type="hidden" name="alamat"     :value="alamatAddress">
         <input type="hidden" name="lokasi_lat" :value="alamatLat">
         <input type="hidden" name="lokasi_lng" :value="alamatLng">
+
+        {{-- GPS error inline (kalau permission denied / timeout) --}}
+        <div x-show="gpsError" x-cloak class="mt-2 bg-orange-50 border border-orange-200 rounded-lg p-2.5 text-xs flex items-start gap-2">
+          <span class="text-orange-600 flex-shrink-0">⚠️</span>
+          <p class="text-orange-800" x-text="gpsError"></p>
+        </div>
 
         <p class="mt-3 text-xs text-slate-500">Alamat hanya terlihat Zasha setelah order diambil.</p>
       </div>
@@ -656,6 +673,7 @@
       selectedSavedId: null,
       useGps:          false,
       gpsLoading:      false,
+      gpsError:        '',
 
       // ── INIT ──
       init() {
@@ -698,6 +716,7 @@
       selectSavedAlamat(id, label, address, lat, lng) {
         this.selectedSavedId = id;
         this.useGps          = false;
+        this.gpsError        = '';
         this.alamatAddress   = address || '';
         this.alamatLat       = lat || '';
         this.alamatLng       = lng || '';
@@ -705,8 +724,9 @@
       },
 
       async getCurrentLocation() {
+        this.gpsError = '';
         if (!navigator.geolocation) {
-          window.toast?.error('Browser ini tidak mendukung GPS.') || alert('Browser ini tidak mendukung GPS.');
+          this.gpsError = 'Browser ini tidak mendukung GPS. Pilih alamat tersimpan.';
           return;
         }
 
@@ -749,10 +769,12 @@
           this.alamatLabel     = 'Lokasi saat ini';
         } catch (e) {
           console.error('GPS error', e);
-          const msg = e?.code === 1
-            ? 'Izinkan akses lokasi di browser untuk pakai fitur ini.'
-            : 'Gagal mengambil lokasi GPS. Coba pilih alamat tersimpan.';
-          window.toast?.error(msg) || alert(msg);
+          // PositionError codes: 1=PERMISSION_DENIED, 2=POSITION_UNAVAILABLE, 3=TIMEOUT
+          this.gpsError = e?.code === 1
+            ? 'Izinkan akses lokasi di pengaturan browser, lalu klik lagi tombol Lokasi Saat Ini.'
+            : e?.code === 3
+              ? 'Timeout ambil lokasi GPS. Pastikan GPS aktif & sinyal cukup, lalu coba lagi.'
+              : 'Gagal mengambil lokasi GPS. Coba pilih alamat tersimpan.';
         } finally {
           this.gpsLoading = false;
         }
