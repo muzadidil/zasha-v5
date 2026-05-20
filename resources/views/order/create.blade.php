@@ -391,6 +391,19 @@
           <p class="text-orange-800" x-text="gpsError"></p>
         </div>
 
+        {{-- Alamat terpilih tapi tanpa koordinat (alamat lama imported tanpa lat/lng) --}}
+        <div x-show="alamatSelected && !alamatHasCoords" x-cloak
+             class="mt-2 bg-amber-50 border border-amber-200 rounded-lg p-2.5 text-xs flex items-start gap-2">
+          <span class="text-amber-600 flex-shrink-0">📍</span>
+          <div class="text-amber-900">
+            <p class="font-semibold">Alamat belum punya koordinat peta.</p>
+            <p>Pakai <strong>Lokasi Saat Ini</strong> di kanan, atau buka
+              <a href="{{ route('pelanggan.alamat.index') }}" class="underline font-semibold">Kelola Alamat</a>
+              untuk update titik peta-nya.
+            </p>
+          </div>
+        </div>
+
         <p class="mt-3 text-xs text-slate-500">Alamat hanya terlihat Zasha setelah order diambil.</p>
       </div>
 
@@ -709,8 +722,19 @@
       },
 
       // ── ALAMAT ACTIONS ──
+      // alamatFilled = alamat terpilih + koordinat valid (numeric, bukan 0).
+      // Alamat tersimpan lama bisa punya lat/lng null → blokir submit + tampil
+      // banner agar user update alamat di "Kelola Alamat" atau pakai GPS.
+      get alamatSelected() {
+        return !!(this.alamatAddress && this.alamatAddress.length >= 5);
+      },
+      get alamatHasCoords() {
+        const lat = parseFloat(this.alamatLat);
+        const lng = parseFloat(this.alamatLng);
+        return Number.isFinite(lat) && Number.isFinite(lng) && lat !== 0 && lng !== 0;
+      },
       get alamatFilled() {
-        return !!(this.alamatAddress && this.alamatLat && this.alamatLng);
+        return this.alamatSelected && this.alamatHasCoords;
       },
 
       selectSavedAlamat(id, label, address, lat, lng) {
