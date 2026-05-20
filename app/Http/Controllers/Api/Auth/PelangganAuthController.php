@@ -69,10 +69,18 @@ class PelangganAuthController extends Controller
     public function register(Request $request): JsonResponse
     {
         $validator = Validator::make($request->all(), [
-            'nama'     => ['required', 'string', 'max:120'],
-            'email'    => ['nullable', 'email', 'max:160', Rule::unique('pelanggans', 'email')->whereNull('deleted_at')],
-            'hp'       => ['required', 'string', 'max:20', 'regex:/^[0-9+\-\s]{8,20}$/', Rule::unique('pelanggans', 'hp')->whereNull('deleted_at')],
-            'password' => ['required', 'string', 'min:8', 'max:60'],
+            'nama'        => ['required', 'string', 'min:3', 'max:120'],
+            'hp'          => ['required', 'string', 'max:20', 'regex:/^08[0-9]{8,13}$/', Rule::unique('pelanggans', 'hp')->whereNull('deleted_at')],
+            'password'    => ['required', 'string', 'min:8', 'max:60'],
+            'device_name' => ['nullable', 'string', 'max:255'],
+        ], [
+            'nama.required'     => 'Nama wajib diisi',
+            'nama.min'          => 'Nama minimal 3 karakter',
+            'hp.required'       => 'Nomor HP wajib diisi',
+            'hp.regex'          => 'Format nomor HP tidak valid (contoh: 081234567890)',
+            'hp.unique'         => 'Nomor HP sudah terdaftar',
+            'password.required' => 'Password wajib diisi',
+            'password.min'      => 'Password minimal 8 karakter',
         ]);
 
         if ($validator->fails()) {
@@ -82,27 +90,28 @@ class PelangganAuthController extends Controller
             ], 422);
         }
 
+        // MVP: skip OTP verify, langsung active + hp_verified_at supaya login
+        // check (`isPending() || !isHpVerified()`) lolos. Phase 2: ganti ke
+        // status=pending + flow OTP Fonnte (mirror web RegisterController).
         $pelanggan = Pelanggan::create([
-            'nama'     => (string) $request->input('nama'),
-            'email'    => $request->input('email'),
-            'hp'       => (string) $request->input('hp'),
-            'password' => Hash::make((string) $request->input('password')),
-            'status'   => 'pending',  // OTP verify required — flow OTP web/mobile menyusul
-            'tier'     => 1,
+            'nama'           => (string) $request->input('nama'),
+            'hp'             => (string) $request->input('hp'),
+            'password'       => Hash::make((string) $request->input('password')),
+            'status'         => 'active',
+            'hp_verified_at' => now(),
+            'tier'           => 1,
+            'last_login_at'  => now(),
         ]);
 
-        // TODO: trigger Fonnte OTP send (existing web flow di RegisterController).
-        // Untuk MVP API, return 201 dgn id pelanggan; client harus pakai endpoint
-        // OTP terpisah (next iteration) untuk activate akun.
+        $token = $pelanggan->createToken(
+            (string) $request->input('device_name', 'mobile'),
+            ['role:pelanggan']
+        )->plainTextToken;
 
         return response()->json([
-            'message' => 'Registrasi berhasil. Selesaikan verifikasi OTP untuk aktifkan akun.',
-            'user'    => [
-                'id'   => $pelanggan->id,
-                'uuid' => $pelanggan->uuid,
-                'nama' => $pelanggan->nama,
-                'hp'   => $pelanggan->hp,
-            ],
+            'message' => 'Registrasi berhasil',
+            'token'   => $token,
+            'user'    => $this->presentUser($pelanggan),
         ], 201);
     }
 
