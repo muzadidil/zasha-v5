@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Api\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\Pelanggan;
+use App\Services\AvatarService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
@@ -127,6 +129,61 @@ class PelangganAuthController extends Controller
         $request->user()->currentAccessToken()->delete();
 
         return response()->json(['message' => 'Logout berhasil']);
+    }
+
+    public function uploadAvatar(Request $request, AvatarService $avatarService): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'avatar' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+        ], [
+            'avatar.required' => 'Pilih foto dulu.',
+            'avatar.image'    => 'File harus berupa gambar.',
+            'avatar.mimes'    => 'Format harus JPG, PNG, atau WebP.',
+            'avatar.max'      => 'Ukuran maksimal 5 MB.',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'message' => 'Validasi gagal',
+                'errors'  => $validator->errors(),
+            ], 422);
+        }
+
+        $pelanggan = $request->user();
+
+        try {
+            $path = $avatarService->store($request->file('avatar'), $pelanggan->avatar);
+            $pelanggan->update(['avatar' => $path]);
+        } catch (\Throwable $e) {
+            Log::error('[Api/AvatarUpload] failed', [
+                'pelanggan_id' => $pelanggan->id,
+                'error'        => $e->getMessage(),
+            ]);
+
+            return response()->json([
+                'message' => 'Gagal memproses foto. Coba foto lain.',
+            ], 500);
+        }
+
+        return response()->json([
+            'message' => 'Foto profil diperbarui',
+            'user'    => $this->presentUser($pelanggan->fresh()),
+        ]);
+    }
+
+    public function deleteAvatar(Request $request, AvatarService $avatarService): JsonResponse
+    {
+        $pelanggan = $request->user();
+
+        if ($pelanggan->avatar !== null) {
+            $avatarService->delete($pelanggan->avatar);
+            $pelanggan->update(['avatar' => null]);
+        }
+
+        return response()->json([
+            'message' => 'Foto profil dihapus',
+            'user'    => $this->presentUser($pelanggan->fresh()),
+        ]);
     }
 
     /**

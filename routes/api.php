@@ -39,8 +39,10 @@ Route::prefix('v1')->group(function () {
 
     // Protected — pelanggan
     Route::middleware('auth:sanctum_pelanggan')->group(function () {
-        Route::get('/pelanggan/profile',  [PelangganAuthController::class, 'profile']);
-        Route::post('/pelanggan/logout',  [PelangganAuthController::class, 'logout']);
+        Route::get('/pelanggan/profile',         [PelangganAuthController::class, 'profile']);
+        Route::post('/pelanggan/logout',         [PelangganAuthController::class, 'logout']);
+        Route::post('/pelanggan/avatar',         [PelangganAuthController::class, 'uploadAvatar']);
+        Route::delete('/pelanggan/avatar',       [PelangganAuthController::class, 'deleteAvatar']);
     });
 
     // Protected — zasha
