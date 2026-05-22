@@ -1,0 +1,124 @@
+<?php
+
+namespace App\Exceptions;
+
+use RuntimeException;
+
+/**
+ * Exception untuk domain Bidding (Tahap A).
+ *
+ * Caller (Controller / Filament action) menangkap exception ini untuk
+ * memberi feedback yang user-friendly ke pelanggan/zasha/admin.
+ */
+class BiddingException extends RuntimeException
+{
+    /* =========================================================================
+     | createOrder
+     | =======================================================================*/
+
+    public static function hargaAjuanDibawahMinimum(int $hargaAjuan, int $hargaMinimum): self
+    {
+        $a = number_format($hargaAjuan, 0, ',', '.');
+        $m = number_format($hargaMinimum, 0, ',', '.');
+
+        return new self("Harga ajuan Rp {$a} di bawah minimum kategori Rp {$m}.");
+    }
+
+    /* =========================================================================
+     | submitOffer
+     | =======================================================================*/
+
+    public static function orderTidakBiddable(string $status): self
+    {
+        return new self(match ($status) {
+            'sepakat', 'berjalan' => 'Order ini sudah punya mitra yang sepakat.',
+            'selesai'             => 'Order ini sudah selesai.',
+            'expired'             => 'Order ini sudah expired.',
+            'batal', 'cancelled'  => 'Order ini sudah dibatalkan.',
+            default               => "Order status '{$status}' tidak menerima tawaran baru.",
+        });
+    }
+
+    public static function mitraSudahPunyaOrderAktif(): self
+    {
+        return new self('Selesaikan order aktif kamu dulu (input PIN atau batal) sebelum ambil order baru.');
+    }
+
+    public static function mitraSudahOffer(): self
+    {
+        return new self('Kamu sudah pernah kasih tawaran untuk order ini. Satu mitra satu tawaran per order.');
+    }
+
+    public static function hargaTawarDibawahAjuan(int $hargaTawar, int $hargaAjuan): self
+    {
+        $t = number_format($hargaTawar, 0, ',', '.');
+        $a = number_format($hargaAjuan, 0, ',', '.');
+
+        return new self("Harga tawar Rp {$t} tidak boleh di bawah harga ajuan pelanggan Rp {$a}.");
+    }
+
+    /* =========================================================================
+     | acceptOffer
+     | =======================================================================*/
+
+    public static function offerTidakPending(string $status): self
+    {
+        return new self(match ($status) {
+            'accepted' => 'Tawaran ini sudah pernah diterima sebelumnya.',
+            'rejected' => 'Tawaran ini sudah ditolak / kalah dari mitra lain.',
+            default    => "Tawaran status '{$status}' tidak bisa diterima.",
+        });
+    }
+
+    public static function bukanPemilikOrder(): self
+    {
+        return new self('Order ini bukan milik kamu.');
+    }
+
+    /* =========================================================================
+     | confirmPin
+     | =======================================================================*/
+
+    public static function bukanMitraTerpilih(): self
+    {
+        return new self('Kamu bukan mitra yang dipilih untuk order ini.');
+    }
+
+    public static function statusBukanSepakat(string $status): self
+    {
+        return new self("PIN hanya bisa diinput saat order status 'sepakat'. Status saat ini: '{$status}'.");
+    }
+
+    public static function pinSalah(): self
+    {
+        return new self('PIN salah. Tanya pelanggan untuk PIN yang benar.');
+    }
+
+    public static function saldoKurangUntukKomisi(float $komisi, float $saldo): self
+    {
+        $k = number_format($komisi, 0, ',', '.');
+        $s = number_format($saldo,  0, ',', '.');
+
+        return new self("Saldo Zasha tidak cukup untuk komisi Rp {$k} (saldo saat ini Rp {$s}). Topup dulu sebelum PIN.");
+    }
+
+    /* =========================================================================
+     | selesai / batal
+     | =======================================================================*/
+
+    public static function statusBukanBerjalan(string $status): self
+    {
+        return new self("Order hanya bisa diselesaikan saat status 'berjalan'. Status saat ini: '{$status}'.");
+    }
+
+    public static function tidakBisaDibatalkan(string $status): self
+    {
+        return new self(match ($status) {
+            'berjalan' => 'Order sudah berjalan (PIN dikonfirmasi). Hanya bisa diselesaikan, tidak bisa dibatalkan.',
+            'selesai'  => 'Order sudah selesai.',
+            'batal'    => 'Order sudah dibatalkan sebelumnya.',
+            'expired'  => 'Order sudah expired.',
+            default    => "Order status '{$status}' tidak bisa dibatalkan.",
+        });
+    }
+}

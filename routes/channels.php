@@ -31,3 +31,14 @@ Broadcast::channel('pelanggan.{id}.notifications', function ($user, $id) {
 Broadcast::channel('zasha.{id}.notifications', function ($zasha, $id) {
     return (int) $zasha->id === (int) $id;
 }, ['guards' => ['zasha']]);
+
+/**
+ * Private channel "kategori.{id}" (Bidding Tahap A) — fan-out OrderBaru
+ * ke semua mitra aktif yang subscribe channel kategori favoritnya.
+ *
+ * Auth: zasha guard + status=active. Mitra pending/suspended/blacklisted
+ * tidak boleh subscribe (gak boleh lihat order baru sebelum verified).
+ */
+Broadcast::channel('kategori.{id}', function ($zasha, $id) {
+    return $zasha->isActive();
+}, ['guards' => ['zasha']]);

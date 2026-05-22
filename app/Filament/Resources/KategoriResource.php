@@ -80,6 +80,16 @@ class KategoriResource extends Resource
                         ->minValue(0)
                         ->maxValue(9999)
                         ->helperText('Urutan tampil dropdown. Kecil = lebih atas.'),
+
+                    Forms\Components\TextInput::make('harga_minimum')
+                        ->label('Harga Minimum (Bidding)')
+                        ->numeric()
+                        ->prefix('Rp')
+                        ->default(10000)
+                        ->minValue(10000)
+                        ->maxValue(10_000_000)
+                        ->required()
+                        ->helperText('Harga ajuan pelanggan minimum untuk kategori ini (Bidding Tahap A). Default Rp 10.000.'),
                 ]),
 
             Forms\Components\Section::make('Flag')
@@ -132,6 +142,13 @@ class KategoriResource extends Resource
                     ->boolean()
                     ->trueIcon('heroicon-o-exclamation-triangle')
                     ->trueColor('warning'),
+
+                Tables\Columns\TextColumn::make('harga_minimum')
+                    ->label('Harga Min')
+                    ->money('IDR', divideBy: 1)
+                    ->alignRight()
+                    ->sortable()
+                    ->toggleable(),
 
                 Tables\Columns\TextColumn::make('orders_count')
                     ->label('Total Order')

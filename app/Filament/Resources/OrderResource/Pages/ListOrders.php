@@ -29,27 +29,49 @@ class ListOrders extends ListRecords
         return [
             'semua' => Tab::make('Semua'),
 
-            'pending' => Tab::make('Pending')
-                ->icon('heroicon-o-clock')
-                ->badge(fn () => Order::where('status', 'pending')->count())
+            /* --- Bidding (Tahap A) --- */
+            'mencari' => Tab::make('Mencari')
+                ->icon('heroicon-o-magnifying-glass')
+                ->badge(fn () => Order::where('status', Order::STATUS_MENCARI)->count() ?: null)
                 ->badgeColor('warning')
-                ->modifyQueryUsing(fn (Builder $query) => $query->where('status', 'pending')),
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('status', Order::STATUS_MENCARI)),
 
-            'diambil' => Tab::make('Diambil')
+            'nego' => Tab::make('Nego')
+                ->icon('heroicon-o-chat-bubble-left-right')
+                ->badge(fn () => Order::where('status', Order::STATUS_NEGO)->count() ?: null)
+                ->badgeColor('info')
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('status', Order::STATUS_NEGO)),
+
+            'sepakat' => Tab::make('Sepakat')
+                ->icon('heroicon-o-hand-thumb-up')
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('status', Order::STATUS_SEPAKAT)),
+
+            'berjalan' => Tab::make('Berjalan')
                 ->icon('heroicon-o-bolt')
-                ->modifyQueryUsing(fn (Builder $query) => $query->where('status', 'diambil')),
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('status', Order::STATUS_BERJALAN)),
 
             'selesai' => Tab::make('Selesai')
                 ->icon('heroicon-o-check-badge')
-                ->modifyQueryUsing(fn (Builder $query) => $query->where('status', 'selesai')),
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('status', Order::STATUS_SELESAI)),
+
+            'batal' => Tab::make('Batal')
+                ->icon('heroicon-o-x-mark')
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('status', Order::STATUS_BATAL)),
+
+            /* --- Legacy + Expired + Blocked --- */
+            'legacy' => Tab::make('Legacy FCFS')
+                ->icon('heroicon-o-archive-box')
+                ->modifyQueryUsing(fn (Builder $query) => $query->whereIn('status', [
+                    Order::STATUS_PENDING, Order::STATUS_DIAMBIL, Order::STATUS_CANCELLED,
+                ])),
 
             'expired' => Tab::make('Expired')
-                ->icon('heroicon-o-x-circle')
-                ->modifyQueryUsing(fn (Builder $query) => $query->where('status', 'expired')),
+                ->icon('heroicon-o-clock')
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('status', Order::STATUS_EXPIRED)),
 
             'blocked' => Tab::make('Blocked')
                 ->icon('heroicon-o-shield-exclamation')
-                ->badge(fn () => Order::where('moderation_status', 'blocked')->count())
+                ->badge(fn () => Order::where('moderation_status', 'blocked')->count() ?: null)
                 ->badgeColor('danger')
                 ->modifyQueryUsing(fn (Builder $query) => $query->where('moderation_status', 'blocked')),
         ];

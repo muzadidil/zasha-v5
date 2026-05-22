@@ -21,6 +21,7 @@ use Illuminate\Support\Str;
  * @property ?string $deskripsi
  * @property ?string $icon
  * @property bool    $is_sensitif
+ * @property int     $harga_minimum   Harga minimum harga_ajuan untuk kategori ini (Bidding Tahap A)
  * @property bool    $is_active
  * @property int     $urutan
  */
@@ -37,6 +38,7 @@ class Kategori extends Model
         'deskripsi',
         'icon',
         'is_sensitif',
+        'harga_minimum',
         'is_active',
         'urutan',
     ];
@@ -44,9 +46,10 @@ class Kategori extends Model
     protected function casts(): array
     {
         return [
-            'is_sensitif' => 'boolean',
-            'is_active'   => 'boolean',
-            'urutan'      => 'integer',
+            'is_sensitif'   => 'boolean',
+            'harga_minimum' => 'integer',
+            'is_active'     => 'boolean',
+            'urutan'        => 'integer',
         ];
     }
 

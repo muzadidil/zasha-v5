@@ -6,6 +6,7 @@ use App\Exceptions\OrderException;
 use App\Exports\OrderExport;
 use App\Filament\Concerns\GatesAccessByPermission;
 use App\Filament\Resources\OrderResource\Pages;
+use App\Filament\Resources\OrderResource\RelationManagers;
 use App\Http\Requests\Order\StoreOrderRequest;
 use App\Models\Order;
 use App\Models\Pelanggan;
@@ -175,13 +176,20 @@ class OrderResource extends Resource
                 ->schema([
                     Forms\Components\Select::make('status')
                         ->options([
-                            'pending'   => 'Pending',
-                            'diambil'   => 'Diambil',
+                            // Bidding (Tahap A)
+                            'mencari'   => 'Mencari — Cari mitra (bidding)',
+                            'nego'      => 'Nego — Ada offer masuk',
+                            'sepakat'   => 'Sepakat — Mitra dipilih, tunggu PIN',
+                            'berjalan'  => 'Berjalan — PIN dikonfirmasi',
                             'selesai'   => 'Selesai',
+                            'batal'     => 'Batal',
+                            // FCFS legacy
+                            'pending'   => 'Pending (FCFS legacy)',
+                            'diambil'   => 'Diambil (FCFS legacy)',
                             'expired'   => 'Expired',
-                            'cancelled' => 'Cancelled',
+                            'cancelled' => 'Cancelled (FCFS legacy)',
                         ])
-                        ->default('pending')
+                        ->default('mencari')
                         ->disabled(fn (string $operation): bool => $operation === 'create'),
 
                     Forms\Components\Select::make('moderation_status')
@@ -198,11 +206,52 @@ class OrderResource extends Resource
                         ->columnSpanFull(),
 
                     Forms\Components\Select::make('zasha_id')
-                        ->label('Zasha (Yang Ambil)')
+                        ->label('Zasha (Yang Ambil / Menang Bidding)')
                         ->relationship('zasha', 'nama')
                         ->searchable(['nama', 'email'])
                         ->preload()
                         ->disabled(fn (string $operation): bool => $operation === 'create'),
+                ]),
+
+            /* Section 5: Bidding Detail (read-only) ----------------------------*/
+            Forms\Components\Section::make('Bidding Detail (Tahap A)')
+                ->columns(2)
+                ->collapsible()
+                ->collapsed(fn (string $operation): bool => $operation === 'create')
+                ->schema([
+                    Forms\Components\TextInput::make('harga_ajuan')
+                        ->label('Harga Ajuan')
+                        ->numeric()
+                        ->prefix('Rp')
+                        ->disabled()
+                        ->dehydrated(false),
+
+                    Forms\Components\TextInput::make('harga_sepakat')
+                        ->label('Harga Sepakat')
+                        ->numeric()
+                        ->prefix('Rp')
+                        ->disabled()
+                        ->dehydrated(false),
+
+                    Forms\Components\TextInput::make('pin')
+                        ->label('PIN Konfirmasi')
+                        ->disabled()
+                        ->dehydrated(false),
+
+                    Forms\Components\DateTimePicker::make('pin_confirmed_at')
+                        ->label('PIN Confirmed At')
+                        ->seconds(false)
+                        ->disabled()
+                        ->dehydrated(false),
+
+                    Forms\Components\DateTimePicker::make('batal_at')
+                        ->seconds(false)
+                        ->disabled()
+                        ->dehydrated(false),
+
+                    Forms\Components\TextInput::make('batal_reason')
+                        ->disabled()
+                        ->dehydrated(false),
                 ]),
         ]);
     }
@@ -241,6 +290,13 @@ class OrderResource extends Resource
                     ->money('IDR', divideBy: 1)
                     ->alignRight()
                     ->sortable(),
+
+                Tables\Columns\TextColumn::make('harga_sepakat')
+                    ->label('Sepakat')
+                    ->money('IDR', divideBy: 1)
+                    ->alignRight()
+                    ->placeholder('-')
+                    ->toggleable(),
 
                 Tables\Columns\TextColumn::make('komisi')
                     ->money('IDR', divideBy: 1)
@@ -285,11 +341,16 @@ class OrderResource extends Resource
                 Tables\Filters\SelectFilter::make('status')
                     ->multiple()
                     ->options([
-                        'pending'   => 'Pending',
-                        'diambil'   => 'Diambil',
+                        'mencari'   => 'Mencari (bidding)',
+                        'nego'      => 'Nego (bidding)',
+                        'sepakat'   => 'Sepakat (bidding)',
+                        'berjalan'  => 'Berjalan (bidding)',
                         'selesai'   => 'Selesai',
+                        'batal'     => 'Batal (bidding)',
+                        'pending'   => 'Pending (FCFS legacy)',
+                        'diambil'   => 'Diambil (FCFS legacy)',
                         'expired'   => 'Expired',
-                        'cancelled' => 'Cancelled',
+                        'cancelled' => 'Cancelled (FCFS legacy)',
                     ]),
 
                 Tables\Filters\SelectFilter::make('moderation_status')
@@ -456,6 +517,13 @@ class OrderResource extends Resource
         return parent::getEloquentQuery()
             ->withoutGlobalScopes([SoftDeletingScope::class])
             ->with(['pelanggan:id,nama', 'zasha:id,nama', 'kategoriRef:id,nama,slug,is_sensitif']);
+    }
+
+    public static function getRelations(): array
+    {
+        return [
+            RelationManagers\OffersRelationManager::class,
+        ];
     }
 
     public static function getPages(): array
