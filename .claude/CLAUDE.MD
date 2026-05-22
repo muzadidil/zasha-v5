@@ -237,17 +237,19 @@ pasif — TIDAK memicu blocking/percabangan apa pun.
 
 **Aturan:** Tidak bisa extend timeout. Kalau habis = expired = post ulang.
 
-### 7.3 Recent Order & Booking Ulang
+### 7.3 Recent Order & Order Lagi
 
-```
-📜 Pelanggan punya halaman "Riwayat Order"
-   ├── Order #001 - Ustadz Ali ⭐5
-   │   [Order Lagi] [Beda Zasha]
-   ↓
-Klik "Order Lagi":
-   ✅ Tag Ustadz Ali (eksklusif 5 menit)
-   ✅ Kalau no response → masuk board terbuka
-```
+Pelanggan punya halaman "Riwayat Order". Tombol **"Order Lagi"** redirect
+polos ke form post order baru — pelanggan isi ulang manual.
+
+**TIDAK pakai** (sengaja disederhanakan di Batch 3, JANGAN dihidupkan ulang):
+- ❌ Tag Zasha lama eksklusif 5 menit (tag_zasha_id, tag_expired_at)
+- ❌ Tombol "Beda Zasha" terpisah — fitur ini tidak pernah benar-benar di-implement
+- ❌ Logika "kalau no response, masuk board terbuka" — order baru langsung
+  terbuka untuk semua mitra FCFS
+
+Kolom DB `orders.tag_zasha_id`, `orders.tag_expired_at` masih ada tapi
+TIDAK dipakai logika apa pun (drop Batch 5).
 
 ### 7.4 Sensor Kontak
 
@@ -271,15 +273,21 @@ Filosofi: Saat Zasha ambil order = transaksi Zasha.online SELESAI. Sisanya urusa
 
 ## 8. Board & Filter
 
-### 8.1 Tampilan Board Berdasarkan Saldo Zasha
+### 8.1 Board — Semua Mitra Akses Penuh (Saldo Filter DIHAPUS)
 
-**Saldo < Rp 25.000:**
-- 🔍 Tampilkan: **Top 10 order termahal hari itu**
-- 🔒 Order kecil: BLUR + tombol "Topup untuk Lihat"
-- Tujuan: trigger topup
+Semua mitra (Zasha) lihat **semua order pending** apapun saldonya. Filter
+kategori tetap, tidak ada gating saldo di board.
 
-**Saldo ≥ Rp 25.000:**
-- ✅ Akses penuh ke semua order
+Saldo card di header board tetap ditampilkan (info), dipakai saat mitra
+klik "Ambil" (komisi 5% dipotong dari saldo — inti bisnis, JANGAN diutak).
+
+**TIDAK pakai** (sengaja disederhanakan di Batch 3, JANGAN dihidupkan ulang):
+- ❌ Saldo < Rp 25.000 → top 10 order termahal hari itu (blur sisanya)
+- ❌ Tombol "Topup untuk Lihat" yang maksa dari board
+- ❌ Konstanta `Zasha::MIN_SALDO_BOARD` (sudah dihapus, jangan add kembali)
+- ❌ Scope `Order::scopeBoard($saldo)` (sudah dihapus, ganti `available()`)
+
+Topup voluntary tetap ada di menu mitra — user bisa topup kapan saja.
 
 ### 8.2 Filter & Sorting
 
@@ -382,11 +390,11 @@ orders
 ├── metode_bayar (cash/transfer/emoney + detail)
 ├── timeout_type (singkat/panjang)
 ├── timeout_at
-├── tag_zasha_id (untuk booking ulang)
 ├── status (pending/diambil/selesai/expired)
 ├── zasha_id (yang ambil, nullable)
 ├── komisi (5% dari budget)
 ├── matched_at
+├── tag_zasha_id, tag_expired_at  ← NGANGGUR (drop Batch 5)
 └── timestamps
 
 ratings
@@ -512,7 +520,7 @@ composer require barryvdh/laravel-dompdf     # Invoice PDF
 | **Anti-Fraud Zasha** | NIK unique + admin approve manual (KTP + selfie) |
 | **Order Matching** | FCFS |
 | **Cancel after matching** | TIDAK BISA |
-| **Booking ulang** | Eksklusif 5 menit ke Zasha lama |
+| **Booking ulang** | Order baru (tombol "Order Lagi" redirect form polos, no tag eksklusif) |
 | **Timeout** | Slider singkat (30s-1h) / panjang (1h-1bln) |
 | **Rating** | Wajib sebelum ambil order baru |
 | **Notif rating** | Lonceng kedip merah, no deadline |
@@ -522,7 +530,7 @@ composer require barryvdh/laravel-dompdf     # Invoice PDF
 | **Live tracking** | TIDAK ADA |
 | **Auto-suspend** | TIDAK (natural selection) |
 | **Moderasi konten** | 3 lapis (filter + admin + report) |
-| **Saldo board filter** | <25rb: top 10 termahal, ≥25rb: full akses |
+| **Saldo board filter** | TIDAK ADA (semua mitra akses penuh, saldo cuma dipakai saat ambil order) |
 | **Map API** | Google Maps (autocomplete) + Haversine (jarak) |
 | **Mobile** | Web mobile (no Flutter) |
 | **Hosting** | Hostinger Business |

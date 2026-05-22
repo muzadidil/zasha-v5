@@ -23,23 +23,17 @@
         <p class="text-xs font-bold text-emerald-700 uppercase tracking-wider mb-1">Mitra Zasha</p>
         <h1 class="text-2xl sm:text-3xl font-extrabold text-navy-800">Board Order Tersedia</h1>
         <p class="text-sm text-slate-600 mt-1">
-          {{ $isPaginated ? $orders->total() : $orders->count() }} order siap diambil
+          {{ $orders->total() }} order siap diambil
         </p>
       </div>
 
-      {{-- Saldo card --}}
+      {{-- Saldo card (info, tanpa gating board) --}}
       <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-4 min-w-[180px]">
         <p class="text-xs text-slate-500 font-semibold uppercase tracking-wide">Saldo Kamu</p>
-        <p class="text-xl font-extrabold {{ $saldoOk ? 'text-emerald-700' : 'text-amber-600' }} mt-1">
+        <p class="text-xl font-extrabold text-emerald-700 mt-1">
           Rp {{ number_format($saldo, 0, ',', '.') }}
         </p>
-        <p class="text-xs text-slate-500 mt-0.5">
-          @if ($saldoOk)
-            ✓ Akses penuh board
-          @else
-            ⚠ Akses terbatas — topup untuk akses penuh
-          @endif
-        </p>
+        <p class="text-xs text-slate-500 mt-0.5">Dipakai saat ambil order (komisi 5%).</p>
       </div>
     </div>
 
@@ -57,52 +51,28 @@
       </div>
     @endif
 
-    {{-- Low saldo banner --}}
-    @if (!$saldoOk)
-      <div class="bg-gradient-to-br from-amber-50 to-orange-50 border-2 border-amber-200 rounded-2xl p-5 mb-6">
-        <div class="flex items-start gap-4 flex-wrap">
-          <div class="w-12 h-12 rounded-2xl bg-white flex items-center justify-center text-2xl flex-shrink-0 shadow-sm">⚠️</div>
-          <div class="flex-1 min-w-[200px]">
-            <p class="font-bold text-amber-900 mb-1">Akses board terbatas</p>
-            <p class="text-sm text-amber-800 leading-relaxed">
-              Saldo kamu di bawah Rp {{ number_format($minSaldo, 0, ',', '.') }}.
-              Saat ini cuma tampil <strong>top {{ $orders->count() }} order termahal hari ini</strong>.
-              Topup untuk akses penuh ke semua order tersedia.
-            </p>
-          </div>
-          <a href="{{ route('mitra.topup.create') }}"
-             class="inline-flex items-center justify-center gap-2 bg-amber-600 text-white font-bold px-5 py-2.5 rounded-full hover:bg-amber-700 transition shadow-md text-sm whitespace-nowrap">
-            Topup Saldo
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
-          </a>
-        </div>
-      </div>
-    @endif
-
     {{-- Filter kategori --}}
-    @if ($saldoOk)
-      <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-3 mb-6 overflow-x-auto">
-        <div class="flex gap-1 min-w-max">
-          <a href="{{ route('mitra.board') }}"
-             class="px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap transition
-                    {{ !$kategoriId ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-600 hover:bg-slate-50' }}">
-            Semua Kategori
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-3 mb-6 overflow-x-auto">
+      <div class="flex gap-1 min-w-max">
+        <a href="{{ route('mitra.board') }}"
+           class="px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap transition
+                  {{ !$kategoriId ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-600 hover:bg-slate-50' }}">
+          Semua Kategori
+        </a>
+        @foreach ($kategoris as $k)
+          <a href="{{ route('mitra.board', ['kategori' => $k->id]) }}"
+             class="px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap transition inline-flex items-center gap-1.5
+                    {{ $kategoriId === $k->id ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-600 hover:bg-slate-50' }}">
+            <x-cat-icon :icon="$k->icon ?? null" class="w-4 h-4"/>
+            {{ $k->nama }}
           </a>
-          @foreach ($kategoris as $k)
-            <a href="{{ route('mitra.board', ['kategori' => $k->id]) }}"
-               class="px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap transition inline-flex items-center gap-1.5
-                      {{ $kategoriId === $k->id ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-600 hover:bg-slate-50' }}">
-              <x-cat-icon :icon="$k->icon ?? null" class="w-4 h-4"/>
-              {{ $k->nama }}
-            </a>
-          @endforeach
-        </div>
+        @endforeach
       </div>
-    @endif
+    </div>
 
     {{-- Order list --}}
     @php
-      $orderList = $isPaginated ? $orders : $orders;
+      $orderList = $orders;
     @endphp
 
     @if ((is_iterable($orderList) && (method_exists($orderList, 'isEmpty') ? $orderList->isEmpty() : count($orderList) === 0)))
@@ -183,11 +153,6 @@
                   <span class="inline-flex items-center gap-1 text-slate-600">
                     📍 {{ $areaSnippet }}
                   </span>
-                  @if ($order->isTagAktif() && $order->tag_zasha_id === $zasha->id)
-                    <span class="inline-flex items-center gap-1 bg-emerald-50 text-emerald-800 px-2 py-0.5 rounded-full font-semibold border border-emerald-200">
-                      ⭐ Khusus kamu (5 mnt)
-                    </span>
-                  @endif
                 </div>
               </div>
             </div>
@@ -196,7 +161,7 @@
       </div>
 
       {{-- Pagination --}}
-      @if ($isPaginated && $orders->hasPages())
+      @if ($orders->hasPages())
         <div class="mt-6">
           {{ $orders->links() }}
         </div>

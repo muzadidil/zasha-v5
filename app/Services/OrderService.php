@@ -239,17 +239,12 @@ class OrderService
                 throw OrderException::notTakeable('order sudah expired.');
             }
 
-            // (c) Tag eksklusif (booking ulang 5 menit)
-            if ($locked->isTagAktif() && $locked->tag_zasha_id !== $zasha->id) {
-                throw OrderException::tagEksklusif("Zasha ID {$locked->tag_zasha_id}");
-            }
-
-            // (d) Zasha sendiri harus aktif
+            // (c) Zasha sendiri harus aktif
             if (! $zasha->isActive()) {
                 throw OrderException::notTakeable("Zasha berstatus '{$zasha->status}', tidak boleh ambil order.");
             }
 
-            // (e) Saldo cukup?
+            // (d) Saldo cukup?
             $komisi = (float) $locked->komisi;
             $saldo  = (float) $zasha->balanceFloat;
 
@@ -393,24 +388,6 @@ class OrderService
 
             return $fresh;
         });
-    }
-
-    /* =========================================================================
-     | 6. TAG ZASHA UNTUK BOOKING ULANG
-     | =======================================================================*/
-
-    /**
-     * Tag zasha eksklusif selama 5 menit (pelanggan klik "Order Lagi").
-     * Kalau zasha tidak respon dalam 5 menit, order otomatis masuk board terbuka.
-     */
-    public function tagZashaUntukBookingUlang(Order $order, Zasha $zasha): Order
-    {
-        $order->forceFill([
-            'tag_zasha_id'   => $zasha->id,
-            'tag_expired_at' => now()->addMinutes(Order::TAG_EKSKLUSIF_MINUTES),
-        ])->save();
-
-        return $order->refresh();
     }
 
     /* =========================================================================

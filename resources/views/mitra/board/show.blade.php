@@ -180,15 +180,6 @@
           @endif
         </div>
 
-        {{-- Tag eksklusif info --}}
-        @if ($order->isTagAktif() && $order->tag_zasha_id === $zasha->id)
-          <div class="bg-amber-50 border-l-4 border-amber-500 text-amber-900 p-3 rounded-r-lg text-xs leading-relaxed">
-            <strong>⭐ Order eksklusif untuk kamu.</strong>
-            Pelanggan pernah pakai jasa kamu dan ingin booking ulang. Kamu punya
-            <strong>{{ $order->tag_expired_at?->diffForHumans() }}</strong> untuk ambil.
-            Setelah itu order masuk board terbuka.
-          </div>
-        @endif
       </div>
 
       {{-- Footer aksi --}}

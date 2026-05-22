@@ -30,11 +30,6 @@ class OrderException extends RuntimeException
         return new self("Saldo Zasha tidak cukup untuk komisi Rp {$k} (saldo saat ini Rp {$s}). Silakan topup.");
     }
 
-    public static function tagEksklusif(string $zashaTagged): self
-    {
-        return new self("Order ini di-tag eksklusif untuk {$zashaTagged} selama 5 menit.");
-    }
-
     public static function invalidTransition(string $from, string $to): self
     {
         return new self("Transisi status tidak valid: {$from} → {$to}.");

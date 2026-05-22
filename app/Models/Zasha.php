@@ -60,9 +60,6 @@ class Zasha extends Authenticatable implements HasMedia, Wallet, WalletFloat
     use Notifiable;
     use SoftDeletes;
 
-    /** Batas saldo minimum agar Zasha bisa lihat seluruh board (lihat MASTER SPEC § 8.1). */
-    public const MIN_SALDO_BOARD = 25000;
-
     /** Nominal welcome bonus (Rupiah). */
     public const WELCOME_BONUS_AMOUNT = 25000;
 
@@ -259,15 +256,6 @@ class Zasha extends Authenticatable implements HasMedia, Wallet, WalletFloat
 
         return $this->bonus_expired_at === null
             || $this->bonus_expired_at->isFuture();
-    }
-
-    /**
-     * Saldo cukup untuk akses penuh board (≥ Rp 25.000).
-     * Lihat MASTER SPEC § 8.1 — tampilan board berdasarkan saldo.
-     */
-    public function hasMinimumSaldo(): bool
-    {
-        return (float) $this->balanceFloat >= self::MIN_SALDO_BOARD;
     }
 
     /**
