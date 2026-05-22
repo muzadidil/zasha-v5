@@ -42,4 +42,19 @@ class TopupException extends RuntimeException
     {
         return new self("Gagal koneksi ke payment gateway: {$detail}. Coba lagi atau hubungi admin.");
     }
+
+    /**
+     * Reject paid topup hanya boleh untuk status `paid`. Status lain
+     * (pending/failed/expired/reversed) tidak punya saldo untuk ditarik.
+     */
+    public static function tidakBisaReverse(string $status): self
+    {
+        return new self(match ($status) {
+            'pending'  => 'Topup belum dibayar (pending). Untuk batalkan request, klik "Reject" (akan ditandai failed).',
+            'failed'   => 'Topup ini sudah failed, tidak ada saldo untuk ditarik.',
+            'expired'  => 'Topup ini sudah expired, tidak ada saldo untuk ditarik.',
+            'reversed' => 'Topup ini sudah pernah di-reverse sebelumnya.',
+            default    => "Topup status '{$status}' tidak bisa di-reverse.",
+        });
+    }
 }

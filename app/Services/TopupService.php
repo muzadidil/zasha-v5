@@ -198,6 +198,87 @@ class TopupService
     }
 
     /* =========================================================================
+     | 2b. REVERSE PAID (admin reject paid topup — antisipasi chargeback/nakal)
+     | =======================================================================*/
+
+    /**
+     * Tarik kembali saldo yang sudah masuk dari topup paid. Dipakai admin
+     * lewat Filament action "Reject" untuk topup yang ternyata nakal
+     * (chargeback Tokopay, bukti palsu, dll).
+     *
+     * Edge case saldo terpakai: kalau saldo zasha < amount topup (sebagian
+     * sudah dipakai komisi), withdraw SEBANYAK yang tersedia (partial).
+     * Sisa yang tidak bisa ditarik dicatat di failed_reason untuk audit.
+     * TIDAK pernah bikin saldo minus di DB (cap di balanceFloat).
+     *
+     * Atomic via DB::transaction + lockForUpdate baik di topup maupun zasha.
+     *
+     * @throws TopupException
+     */
+    public function reversePaid(TopupRequest $topup, string $reason): TopupRequest
+    {
+        $reversed = DB::transaction(function () use ($topup, $reason) {
+            // Lock topup + zasha — anti race condition (admin double-click,
+            // atau Tokopay webhook delayed, dll).
+            $locked = TopupRequest::whereKey($topup->id)->lockForUpdate()->first();
+
+            if ($locked === null) {
+                throw TopupException::bukanPending('not_found');
+            }
+            if (! $locked->isPaid()) {
+                throw TopupException::tidakBisaReverse($locked->status);
+            }
+
+            $zasha = Zasha::lockForUpdate()->findOrFail($locked->zasha_id);
+
+            $amount    = (float) $locked->amount;
+            $tersedia  = (float) $zasha->balanceFloat;
+            // Cap withdraw di saldo tersedia → tidak pernah minus di DB.
+            $ditarik   = max(0.0, min($amount, $tersedia));
+            $partial   = $ditarik < $amount;
+
+            if ($ditarik > 0) {
+                $zasha->withdrawFloat($ditarik, [
+                    'type'         => 'topup_reversed',
+                    'reference_id' => $locked->reference_id,
+                    'topup_id'     => $locked->id,
+                    'reason'       => $reason,
+                    'description'  => $partial
+                        ? sprintf(
+                            'Reject topup (partial): ditarik Rp %s dari Rp %s. Sisa terpakai komisi.',
+                            number_format($ditarik, 0, ',', '.'),
+                            number_format($amount, 0, ',', '.'),
+                        )
+                        : sprintf(
+                            'Reject topup: ditarik Rp %s (full).',
+                            number_format($ditarik, 0, ',', '.'),
+                        ),
+                ]);
+            }
+
+            // failed_reason berisi alasan admin + breakdown audit
+            $auditNote = sprintf(
+                '[REJECT %s] %s | Ditarik: Rp %s dari Rp %s%s',
+                now()->format('Y-m-d H:i'),
+                $reason,
+                number_format($ditarik, 0, ',', '.'),
+                number_format($amount, 0, ',', '.'),
+                $partial ? ' (PARTIAL — sisa sudah terpakai)' : '',
+            );
+
+            $locked->forceFill([
+                'status'        => TopupRequest::STATUS_REVERSED,
+                'failed_at'     => now(),
+                'failed_reason' => $auditNote,
+            ])->save();
+
+            return $locked->refresh();
+        });
+
+        return $reversed;
+    }
+
+    /* =========================================================================
      | 3. MARK FAILED (callback Tokopay dengan error)
      | =======================================================================*/
 

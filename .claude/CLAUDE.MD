@@ -131,6 +131,39 @@ Zasha v5 adalah **aggregator marketplace** ala inDrive untuk segala jenis jasa d
 - Zasha topup via **Tokopay QRIS**
 - Minimum topup: Rp 10.000
 - Maximum saldo: Rp 1.000.000
+- **Auto-masuk saldo**: webhook Tokopay (status Success) → `TopupService::markPaid`
+  → `depositFloat` ke wallet zasha. Tidak ada gate manual approve di tengah
+  (Batch 5).
+
+**State machine TopupRequest:**
+```
+pending ──webhook Success──→ paid           (auto-deposit)
+      │                       │
+      │ ──admin Approve──→ paid              (backup manual kalau webhook gagal/late)
+      │
+      ↘ ──admin Reject──→ failed             (no saldo dipotong)
+      │
+      ↘ ──webhook Failed/Expired──→ failed|expired
+                                  paid
+                                   │
+                                   ↘ ──admin Reject (Paid)──→ reversed
+                                       (TARIK saldo via TopupService::reversePaid,
+                                        partial-safe: cap di balanceFloat agar
+                                        tidak bikin saldo minus)
+```
+
+**Admin tombol di Filament TopupRequestResource:**
+- **Preview** (ViewAction): lihat detail + provider payload
+- **Approve**: backup manual deposit untuk pending (kalau webhook gagal)
+- **Reject** (smart-route):
+  - Pending → markFailed (cuma flip status)
+  - Paid → reversePaid (tarik saldo, audit log saldo zasha sekarang vs amount)
+
+**TIDAK pakai** (sengaja disederhanakan di Batch 5, JANGAN dihidupkan ulang):
+- ❌ Gate manual approve sebelum saldo masuk (auto via webhook)
+- ❌ Tombol "Mark Paid" / "Mark Failed" — diganti label "Approve" / "Reject"
+- ❌ Filament action `markFailed` untuk topup paid — sekarang topup paid harus
+  via `reversePaid` (smart-route di tombol Reject).
 
 ### 4.4 Welcome Bonus
 

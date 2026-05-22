@@ -42,6 +42,12 @@ class ListTopupRequests extends ListRecords
             'expired' => Tab::make('Expired')
                 ->icon('heroicon-o-clock')
                 ->modifyQueryUsing(fn (Builder $query) => $query->where('status', TopupRequest::STATUS_EXPIRED)),
+
+            'reversed' => Tab::make('Reversed')
+                ->icon('heroicon-o-arrow-uturn-left')
+                ->badge(fn () => TopupRequest::reversed()->count() ?: null)
+                ->badgeColor('danger')
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('status', TopupRequest::STATUS_REVERSED)),
         ];
     }
 }

@@ -13,6 +13,15 @@ use Spatie\Activitylog\Traits\LogsActivity;
 /**
  * Model TopupRequest — request topup saldo komisi Zasha via Tokopay QRIS.
  *
+ * State: pending → paid (via webhook auto-deposit ATAU admin Approve manual)
+ *                ↘ failed (gagal bayar / di-Reject saat masih pending)
+ *                ↘ expired (timeout sebelum bayar)
+ *        paid    → reversed (di-Reject admin setelah paid — antisipasi
+ *                  chargeback/nakal, saldo ditarik kembali via TopupService::reversePaid)
+ *
+ * Kolom `status` di DB bertipe string (bukan enum) → tambah state baru
+ * tidak perlu migration.
+ *
  * @property int     $id
  * @property string  $reference_id
  * @property int     $zasha_id
@@ -21,11 +30,11 @@ use Spatie\Activitylog\Traits\LogsActivity;
  * @property ?string $provider_ref
  * @property ?array  $provider_payload
  * @property ?string $payment_url
- * @property string  $status             pending|paid|failed|expired
+ * @property string  $status             pending|paid|failed|expired|reversed
  * @property ?\Illuminate\Support\Carbon $expired_at
  * @property ?\Illuminate\Support\Carbon $paid_at
  * @property ?\Illuminate\Support\Carbon $failed_at
- * @property ?string $failed_reason
+ * @property ?string $failed_reason      Juga dipakai untuk alasan reverse (audit)
  */
 class TopupRequest extends Model
 {
@@ -40,6 +49,7 @@ class TopupRequest extends Model
     public const STATUS_PAID     = 'paid';
     public const STATUS_FAILED   = 'failed';
     public const STATUS_EXPIRED  = 'expired';
+    public const STATUS_REVERSED = 'reversed';
 
     /** Minimum topup (MASTER SPEC § 4.3). */
     public const MIN_AMOUNT = 10000;
@@ -104,10 +114,11 @@ class TopupRequest extends Model
      | Helper status
      | =======================================================================*/
 
-    public function isPending(): bool { return $this->status === self::STATUS_PENDING; }
-    public function isPaid(): bool    { return $this->status === self::STATUS_PAID; }
-    public function isFailed(): bool  { return $this->status === self::STATUS_FAILED; }
-    public function isExpired(): bool { return $this->status === self::STATUS_EXPIRED; }
+    public function isPending(): bool  { return $this->status === self::STATUS_PENDING; }
+    public function isPaid(): bool     { return $this->status === self::STATUS_PAID; }
+    public function isFailed(): bool   { return $this->status === self::STATUS_FAILED; }
+    public function isExpired(): bool  { return $this->status === self::STATUS_EXPIRED; }
+    public function isReversed(): bool { return $this->status === self::STATUS_REVERSED; }
 
     /** Sudah lewat expired_at tapi masih status pending. */
     public function isExpiredByTime(): bool
@@ -129,6 +140,11 @@ class TopupRequest extends Model
     public function scopePaid(Builder $q): Builder
     {
         return $q->where('status', self::STATUS_PAID);
+    }
+
+    public function scopeReversed(Builder $q): Builder
+    {
+        return $q->where('status', self::STATUS_REVERSED);
     }
 
     public function scopeForZasha(Builder $q, int $zashaId): Builder
