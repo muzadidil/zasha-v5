@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\Auth\PelangganAuthController;
 use App\Http\Controllers\Api\Auth\ZashaAuthController;
+use App\Http\Controllers\Pelanggan\PlacesController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -43,6 +44,14 @@ Route::prefix('v1')->group(function () {
         Route::post('/pelanggan/logout',         [PelangganAuthController::class, 'logout']);
         Route::post('/pelanggan/avatar',         [PelangganAuthController::class, 'uploadAvatar']);
         Route::delete('/pelanggan/avatar',       [PelangganAuthController::class, 'deleteAvatar']);
+
+        // Proxy Google Places + Geocoding (reuse PlacesController web — cache & response sama).
+        // Rate limit per user 60 req/menit sama dengan versi web.
+        Route::middleware('throttle:60,1')->prefix('pelanggan/places')->group(function () {
+            Route::get('/autocomplete', [PlacesController::class, 'autocomplete']);
+            Route::get('/details',      [PlacesController::class, 'details']);
+            Route::get('/reverse',      [PlacesController::class, 'reverse']);
+        });
     });
 
     // Protected — zasha
