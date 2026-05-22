@@ -20,9 +20,13 @@ use Illuminate\Database\Eloquent\Builder;
  *
  * Panel: muzadidil → grup "Keuangan"
  *
- * Catatan integrasi: Tokopay belum terhubung. Admin manual klik "Mark Paid"
- * sementara — saat callback Tokopay siap, route callback akan panggil
- * TopupService::markPaid() langsung, tidak via Filament.
+ * Topup auto-masuk saldo via webhook Tokopay (TopupService::markPaid).
+ * Tombol admin di sini cuma untuk kasus exception:
+ *  - **Approve**: backup manual kalau webhook gagal/late untuk pending topup
+ *  - **Reject**: smart-route by status:
+ *      • Pending → markFailed (no saldo dipotong, cuma flip status)
+ *      • Paid    → reversePaid (TARIK saldo kembali, antisipasi nakal/chargeback)
+ *  - **Preview**: lihat detail + provider payload (audit)
  */
 class TopupRequestResource extends Resource
 {
@@ -110,10 +114,11 @@ class TopupRequestResource extends Resource
                 ->schema([
                     Forms\Components\Select::make('status')
                         ->options([
-                            TopupRequest::STATUS_PENDING => 'Pending',
-                            TopupRequest::STATUS_PAID    => 'Paid',
-                            TopupRequest::STATUS_FAILED  => 'Failed',
-                            TopupRequest::STATUS_EXPIRED => 'Expired',
+                            TopupRequest::STATUS_PENDING  => 'Pending',
+                            TopupRequest::STATUS_PAID     => 'Paid',
+                            TopupRequest::STATUS_FAILED   => 'Failed',
+                            TopupRequest::STATUS_EXPIRED  => 'Expired',
+                            TopupRequest::STATUS_REVERSED => 'Reversed (rejected setelah paid)',
                         ])
                         ->disabled()
                         ->dehydrated(false),
@@ -166,12 +171,14 @@ class TopupRequestResource extends Resource
 
                 Tables\Columns\TextColumn::make('status')
                     ->badge()
-                    ->colors([
-                        'warning' => TopupRequest::STATUS_PENDING,
-                        'success' => TopupRequest::STATUS_PAID,
-                        'danger'  => TopupRequest::STATUS_FAILED,
-                        'gray'    => TopupRequest::STATUS_EXPIRED,
-                    ])
+                    ->color(fn (TopupRequest $r): string => match ($r->status) {
+                        TopupRequest::STATUS_PENDING  => 'warning',
+                        TopupRequest::STATUS_PAID     => 'success',
+                        TopupRequest::STATUS_FAILED   => 'danger',
+                        TopupRequest::STATUS_EXPIRED  => 'gray',
+                        TopupRequest::STATUS_REVERSED => 'danger',
+                        default                       => 'gray',
+                    })
                     ->sortable(),
 
                 Tables\Columns\TextColumn::make('paid_at')
@@ -196,46 +203,60 @@ class TopupRequestResource extends Resource
             ->filters([
                 Tables\Filters\SelectFilter::make('status')
                     ->options([
-                        TopupRequest::STATUS_PENDING => 'Pending',
-                        TopupRequest::STATUS_PAID    => 'Paid',
-                        TopupRequest::STATUS_FAILED  => 'Failed',
-                        TopupRequest::STATUS_EXPIRED => 'Expired',
+                        TopupRequest::STATUS_PENDING  => 'Pending',
+                        TopupRequest::STATUS_PAID     => 'Paid',
+                        TopupRequest::STATUS_FAILED   => 'Failed',
+                        TopupRequest::STATUS_EXPIRED  => 'Expired',
+                        TopupRequest::STATUS_REVERSED => 'Reversed',
                     ]),
                 Tables\Filters\SelectFilter::make('provider')
                     ->options([TopupRequest::PROVIDER_TOKOPAY => 'Tokopay']),
             ])
             ->actions([
-                Tables\Actions\ViewAction::make(),
+                Tables\Actions\ViewAction::make()
+                    ->label('Preview'),
 
-                Tables\Actions\Action::make('mark_paid')
-                    ->label('Mark Paid')
+                Tables\Actions\Action::make('approve')
+                    ->label('Approve')
                     ->icon('heroicon-o-check-circle')
                     ->color('success')
                     ->visible(fn (TopupRequest $r): bool => $r->isPending())
                     ->form([
                         Forms\Components\TextInput::make('provider_ref')
                             ->label('Provider Transaction ID (opsional)')
-                            ->maxLength(255),
+                            ->maxLength(255)
+                            ->helperText('Backup manual: kalau webhook Tokopay gagal/late. Saldo zasha akan langsung di-deposit.'),
                     ])
                     ->requiresConfirmation()
-                    ->modalHeading('Mark sebagai Paid?')
-                    ->modalDescription('Saldo zasha akan langsung di-deposit. Aksi ini tidak bisa dibatalkan.')
-                    ->action(fn (TopupRequest $r, array $data) => static::actMarkPaid($r, $data['provider_ref'] ?? null)),
+                    ->modalHeading('Approve Topup (backup manual)?')
+                    ->modalDescription('Webhook Tokopay biasanya auto-deposit. Gunakan tombol ini hanya kalau webhook gagal/terlambat. Saldo zasha akan langsung bertambah.')
+                    ->action(fn (TopupRequest $r, array $data) => static::actApprove($r, $data['provider_ref'] ?? null)),
 
-                Tables\Actions\Action::make('mark_failed')
-                    ->label('Mark Failed')
+                Tables\Actions\Action::make('reject')
+                    ->label('Reject')
                     ->icon('heroicon-o-x-circle')
                     ->color('danger')
-                    ->visible(fn (TopupRequest $r): bool => $r->isPending())
+                    ->visible(fn (TopupRequest $r): bool => $r->isPending() || $r->isPaid())
                     ->form([
+                        Forms\Components\Placeholder::make('impact_info')
+                            ->label('Dampak Reject')
+                            ->content(fn (TopupRequest $r): string => static::buildRejectImpactInfo($r))
+                            ->columnSpanFull(),
+
                         Forms\Components\Textarea::make('reason')
-                            ->label('Alasan Failed')
+                            ->label('Alasan Reject (wajib, masuk audit log)')
                             ->required()
                             ->rows(3)
                             ->maxLength(255),
                     ])
                     ->requiresConfirmation()
-                    ->action(fn (TopupRequest $r, array $data) => static::actMarkFailed($r, $data['reason'])),
+                    ->modalHeading(fn (TopupRequest $r): string => $r->isPaid()
+                        ? 'Reject Topup PAID — TARIK SALDO?'
+                        : 'Reject Topup Pending?')
+                    ->modalDescription(fn (TopupRequest $r): string => $r->isPaid()
+                        ? '⚠ Topup ini sudah deposit ke saldo zasha. Reject akan menarik kembali (full atau partial sesuai saldo tersedia).'
+                        : 'Topup belum dibayar. Reject = tandai failed (no saldo dipotong).')
+                    ->action(fn (TopupRequest $r, array $data) => static::actReject($r, $data['reason'])),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
@@ -248,24 +269,87 @@ class TopupRequestResource extends Resource
      | Action handlers (delegasi ke TopupService)
      | =======================================================================*/
 
-    protected static function actMarkPaid(TopupRequest $topup, ?string $providerRef): void
+    /**
+     * Approve = backup manual untuk topup pending kalau webhook gagal/late.
+     * Saldo zasha langsung di-deposit via markPaid (atomic + lockForUpdate).
+     */
+    protected static function actApprove(TopupRequest $topup, ?string $providerRef): void
     {
         try {
             app(TopupService::class)->markPaid($topup, $providerRef);
-            Notification::make()->title('Topup berhasil di-mark Paid + wallet zasha terisi.')->success()->send();
+            Notification::make()
+                ->title('Topup di-approve manual.')
+                ->body('Saldo zasha sudah bertambah.')
+                ->success()
+                ->send();
         } catch (TopupException $e) {
-            Notification::make()->title('Gagal mark paid')->body($e->getMessage())->danger()->send();
+            Notification::make()->title('Gagal approve')->body($e->getMessage())->danger()->send();
         }
     }
 
-    protected static function actMarkFailed(TopupRequest $topup, string $reason): void
+    /**
+     * Reject smart-route by status:
+     *  - Pending → markFailed (cuma flip status, no saldo dipotong)
+     *  - Paid    → reversePaid (TARIK saldo + audit, partial-safe)
+     */
+    protected static function actReject(TopupRequest $topup, string $reason): void
     {
         try {
+            if ($topup->isPaid()) {
+                $reversed = app(TopupService::class)->reversePaid($topup, $reason);
+                Notification::make()
+                    ->title('Topup di-reject (status: reversed).')
+                    ->body('Saldo zasha sudah ditarik. Cek detail di audit log topup.')
+                    ->warning()
+                    ->send();
+                return;
+            }
+
+            // Default: pending → markFailed
             app(TopupService::class)->markFailed($topup, $reason);
-            Notification::make()->title('Topup di-mark Failed.')->warning()->send();
+            Notification::make()
+                ->title('Topup di-reject (status: failed).')
+                ->body('Tidak ada saldo yang dipotong (belum sempat paid).')
+                ->warning()
+                ->send();
         } catch (TopupException $e) {
-            Notification::make()->title('Gagal mark failed')->body($e->getMessage())->danger()->send();
+            Notification::make()->title('Gagal reject')->body($e->getMessage())->danger()->send();
         }
+    }
+
+    /**
+     * Build text impact info untuk modal Reject — bantu admin lihat
+     * apakah bakal full reverse atau partial sebelum confirm.
+     */
+    protected static function buildRejectImpactInfo(TopupRequest $topup): string
+    {
+        if ($topup->isPending()) {
+            return '• Status sekarang: PENDING (belum dibayar)'
+                . PHP_EOL . '• Aksi: flip status → failed. Saldo zasha TIDAK berubah.';
+        }
+
+        if ($topup->isPaid()) {
+            $zasha     = $topup->zasha;
+            $saldo     = $zasha ? (float) $zasha->balanceFloat : 0.0;
+            $amount    = (float) $topup->amount;
+            $bakalTarik = max(0.0, min($amount, $saldo));
+            $partial   = $bakalTarik < $amount;
+
+            return sprintf(
+                '• Status sekarang: PAID (saldo sudah masuk)' . PHP_EOL .
+                '• Amount topup: Rp %s' . PHP_EOL .
+                '• Saldo zasha sekarang: Rp %s' . PHP_EOL .
+                '• Akan ditarik: Rp %s %s',
+                number_format($amount, 0, ',', '.'),
+                number_format($saldo, 0, ',', '.'),
+                number_format($bakalTarik, 0, ',', '.'),
+                $partial
+                    ? '(PARTIAL — sisa Rp ' . number_format($amount - $bakalTarik, 0, ',', '.') . ' sudah terpakai komisi)'
+                    : '(FULL)',
+            );
+        }
+
+        return '• Status: ' . $topup->status . ' (tidak bisa di-reject).';
     }
 
     /* =========================================================================

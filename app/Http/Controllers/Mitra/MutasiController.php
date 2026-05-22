@@ -139,6 +139,7 @@ class MutasiController extends Controller
         // Fallback: label dari type
         return match ($meta['type'] ?? null) {
             'topup'             => 'Topup saldo',
+            'topup_reversed'    => 'Penarikan topup (reject admin)',
             'komisi_order'      => 'Komisi order'.(isset($meta['order_uuid']) ? ' '.substr((string) $meta['order_uuid'], 0, 8) : ''),
             'welcome_bonus'     => 'Bonus selamat datang',
             'welcome_bonus_expired' => 'Penarikan bonus (expired)',
