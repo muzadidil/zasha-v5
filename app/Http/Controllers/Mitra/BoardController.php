@@ -16,13 +16,12 @@ use Illuminate\Support\Facades\Validator;
 /**
  * Board Order untuk Mitra (Zasha).
  *
- * Logic gating tampilan berdasarkan saldo:
- *   - Saldo < Rp 25.000 → top 10 order termahal hari itu (trigger topup)
- *   - Saldo ≥ Rp 25.000 → semua order available
+ * Batch 3: filter berbasis saldo (top 10 termahal kalau <25rb) DIHAPUS —
+ * semua mitra lihat semua order pending. Saldo card tetap ditampilkan
+ * (info), tombol topup tetap ada di menu (voluntary).
  *
- * Sumber kebenaran ada di `Order::scopeBoard($saldo)`. Controller cuma
- * delegate query + render. Aksi "ambil" delegate ke `OrderService::takeOrder`
- * yang sudah handle locking, saldo deduction, dan FCFS race condition.
+ * Aksi "ambil" delegate ke `OrderService::takeOrder` yang masih cek saldo
+ * komisi 5% (inti bisnis, JANGAN diutak).
  */
 class BoardController extends Controller
 {
@@ -43,38 +42,28 @@ class BoardController extends Controller
         // Filter kategori (optional)
         $kategoriId = $request->integer('kategori');
 
-        $query = Order::query()->board($saldo);
-
-        // Eager load untuk hindari N+1 di card list
-        $query->with(['pelanggan:id,nama', 'kategoriRef:id,nama,icon']);
+        $query = Order::query()
+            ->available()
+            ->with(['pelanggan:id,nama', 'kategoriRef:id,nama,icon']);
 
         if ($kategoriId) {
             $query->where('kategori_id', $kategoriId);
         }
 
-        // Kalau saldo penuh → boleh paginate. Kalau low saldo, scopeBoard
-        // sudah limit 10 jadi tidak perlu pagination (get langsung).
-        if ($saldo >= \App\Models\Zasha::MIN_SALDO_BOARD) {
-            $orders = $query->latest('created_at')->paginate(10)->withQueryString();
-        } else {
-            $orders = $query->get();
-        }
+        $orders = $query->latest('created_at')->paginate(10)->withQueryString();
 
-        // Kategori untuk filter dropdown (cuma yang ada order pending-nya)
+        // Kategori untuk filter dropdown
         $kategoris = \App\Models\Kategori::query()
             ->active()
             ->ordered()
             ->get();
 
         return view('mitra.board.index', [
-            'orders'        => $orders,
-            'saldo'         => $saldo,
-            'saldoOk'       => $saldo >= \App\Models\Zasha::MIN_SALDO_BOARD,
-            'minSaldo'      => \App\Models\Zasha::MIN_SALDO_BOARD,
-            'zasha'         => $zasha,
-            'kategoris'     => $kategoris,
-            'kategoriId'    => $kategoriId,
-            'isPaginated'   => $saldo >= \App\Models\Zasha::MIN_SALDO_BOARD,
+            'orders'     => $orders,
+            'saldo'      => $saldo,
+            'zasha'      => $zasha,
+            'kategoris'  => $kategoris,
+            'kategoriId' => $kategoriId,
         ]);
     }
 
@@ -97,12 +86,6 @@ class BoardController extends Controller
         // Kecuali kalau diambil oleh zasha ini sendiri (lihat detail kerjaan)
         if ($order->zasha_id !== null && $order->zasha_id !== $zasha->id) {
             abort(404);
-        }
-
-        // Tag eksklusif: kalau sedang di-tag untuk zasha lain, redirect ke board
-        if ($order->isPending() && $order->tag_zasha_id && $order->tag_zasha_id !== $zasha->id && $order->isTagAktif()) {
-            return redirect()->route('mitra.board')
-                ->with('error', 'Order ini sedang di-tag eksklusif untuk Zasha lain (5 menit).');
         }
 
         $saldoCukup = (float) ($zasha->balanceFloat ?? 0) >= (float) $order->komisi;

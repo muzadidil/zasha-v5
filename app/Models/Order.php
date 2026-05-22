@@ -39,8 +39,6 @@ use Spatie\Activitylog\Traits\LogsActivity;
  * @property ?array   $metode_bayar_detail
  * @property string   $timeout_type        singkat|panjang
  * @property \Illuminate\Support\Carbon $timeout_at
- * @property ?int     $tag_zasha_id
- * @property ?\Illuminate\Support\Carbon $tag_expired_at
  * @property string   $status              pending|diambil|selesai|expired|cancelled
  * @property ?int     $zasha_id
  * @property ?\Illuminate\Support\Carbon $matched_at
@@ -66,9 +64,6 @@ class Order extends Model
     /** Persentase komisi Zasha.online (skin in the game, dipotong di depan). */
     public const KOMISI_PERCENT = 5;
 
-    /** Durasi tag eksklusif booking ulang (menit). */
-    public const TAG_EKSKLUSIF_MINUTES = 5;
-
     /** Batas timeout type "singkat" — 1 jam dalam detik. */
     public const TIMEOUT_SINGKAT_MAX = 3600;
 
@@ -92,8 +87,6 @@ class Order extends Model
         'metode_bayar_detail',
         'timeout_type',
         'timeout_at',
-        'tag_zasha_id',
-        'tag_expired_at',
         'status',
         'zasha_id',
         'matched_at',
@@ -118,7 +111,6 @@ class Order extends Model
             'metode_bayar_detail' => 'array',
             'rincian'             => 'array',
             'timeout_at'          => 'datetime',
-            'tag_expired_at'      => 'datetime',
             'matched_at'          => 'datetime',
             'expired_at'          => 'datetime',
             'flagged_at'          => 'datetime',
@@ -177,12 +169,6 @@ class Order extends Model
         return $this->belongsTo(Zasha::class, 'zasha_id');
     }
 
-    /** Zasha yang di-tag eksklusif untuk booking ulang (5 menit). */
-    public function tagZasha(): BelongsTo
-    {
-        return $this->belongsTo(Zasha::class, 'tag_zasha_id');
-    }
-
     /** Semua rating yang terkait dengan order ini (max 2: dari pelanggan & zasha). */
     public function ratings(): HasMany
     {
@@ -203,15 +189,6 @@ class Order extends Model
     public function isExpiredByTime(): bool
     {
         return $this->timeout_at !== null && $this->timeout_at->isPast();
-    }
-
-    /** Tag eksklusif masih berlaku (status pending + tag_expired_at di masa depan). */
-    public function isTagAktif(): bool
-    {
-        return $this->status === 'pending'
-            && $this->tag_zasha_id !== null
-            && $this->tag_expired_at !== null
-            && $this->tag_expired_at->isFuture();
     }
 
     /** Order layak diambil oleh zasha mana pun. */
@@ -250,31 +227,6 @@ class Order extends Model
         return $q->where('status', 'pending')
             ->where('moderation_status', 'clean')
             ->where('timeout_at', '>', now());
-    }
-
-    /**
-     * Board view sesuai saldo zasha (lihat MASTER SPEC § 8.1):
-     *  - Saldo < Rp 25.000 → top 10 order termahal hari itu (trigger topup)
-     *  - Saldo ≥ Rp 25.000 → semua order available
-     */
-    public function scopeBoard(Builder $q, float $zashaSaldo): Builder
-    {
-        $q = $q->available();
-
-        if ($zashaSaldo < Zasha::MIN_SALDO_BOARD) {
-            $q->whereDate('created_at', today())
-                ->orderByDesc('budget')
-                ->limit(10);
-        }
-
-        return $q;
-    }
-
-    /** Order yang di-tag eksklusif untuk zasha tertentu (booking ulang). */
-    public function scopeForTagZasha(Builder $q, int $zashaId): Builder
-    {
-        return $q->where('tag_zasha_id', $zashaId)
-            ->where('tag_expired_at', '>', now());
     }
 
     /* =========================================================================
