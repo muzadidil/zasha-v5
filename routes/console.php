@@ -9,16 +9,6 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 /**
- * Sweep welcome bonus yang sudah expired tiap hari jam 02:00.
- * Idempotent — aman walaupun job double-run. withoutOverlapping mencegah
- * lapping kalau eksekusi sebelumnya belum selesai.
- */
-Schedule::command('bonus:expire')
-    ->dailyAt('02:00')
-    ->withoutOverlapping()
-    ->runInBackground();
-
-/**
  * Expire order pending yang timeout_at sudah lewat tiap menit.
  * Safety net untuk order yang tidak di-poll (pelanggan tutup tab).
  * Lazy expire di statusJson() sudah handle kasus real-time.

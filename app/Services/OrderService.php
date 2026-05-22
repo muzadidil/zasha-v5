@@ -34,13 +34,15 @@ class OrderService
     /**
      * Buat order baru dari pelanggan.
      *
-     * Auto-detect (metadata pasif untuk Batch 4 moderasi nanti):
-     *  - is_fisik / is_malam / is_luar_kota / is_kategori_sensitif
-     *  - moderation_status (clean / review)
+     * Moderasi (Batch 4): hanya lapis 1 blacklist yang aktif. Order yang
+     * lolos blacklist langsung `moderation_status=clean`. Auto-review
+     * kategori sensitif sudah dihapus (admin tetap bisa flag manual via
+     * Filament kalau perlu).
+     *
+     * Metadata pasif: is_fisik / is_malam / is_luar_kota / is_kategori_sensitif
+     * tetap di-set tapi TIDAK memicu blocking/percabangan apa pun.
      *
      * tier_required di-hardcode '1' (kolom DB belum di-drop, Batch 5).
-     * Sistem Tier 1/2 sudah dihapus di Batch 2 — flag-flag di atas hanya
-     * di-set untuk metadata, TIDAK lagi memicu blocking/percabangan.
      *
      * @throws OrderException jika deskripsi mengandung keyword blacklist
      */
@@ -76,11 +78,13 @@ class OrderService
         // Form kirim timeout_seconds (durasi), kita anchor ke now() di sini.
         $timeoutAt  = now()->addSeconds((int) ($data['timeout_seconds'] ?? 900));
         $isMalam    = $this->detectMalam(null);
-        // is_sensitif: prioritaskan flag master, lalu fallback ke keyword scan
-        $isSensitif = $masterSensitif || $this->detectKategoriSensitif($kategoriNama, $title.' '.$deskripsi);
+        // is_sensitif: pasif metadata. Hanya dari flag master kategori (kalau
+        // admin tandai), TIDAK lagi dari keyword scan. Auto-review dihapus
+        // Batch 4 — admin masih bisa flag manual via Filament.
+        $isSensitif = (bool) $masterSensitif;
 
-        // 6. Tentukan moderation_status awal — sensitif masuk review
-        $moderationStatus = $isSensitif ? 'review' : 'clean';
+        // 6. Semua order yang lolos blacklist langsung clean.
+        $moderationStatus = 'clean';
 
         return DB::transaction(function () use ($data, $pelanggan, $kategoriId, $kategoriNama, $title, $rincian, $isFisik, $isLuarKota, $isMalam, $isSensitif, $moderationStatus, $timeoutAt) {
             return Order::create([
@@ -496,17 +500,6 @@ class OrderService
         return app(ModerasiService::class)->detectBlacklist($deskripsi);
     }
 
-    /**
-     * Cek apakah deskripsi/kategori masuk kategori sensitif (delegasi ke ModerasiService).
-     */
-    private function detectKategoriSensitif(string $kategori, string $deskripsi): bool
-    {
-        return app(ModerasiService::class)->detectSensitif($kategori.' '.$deskripsi) !== null;
-    }
-
-    /**
-     * Cek apakah timeout_at jatuh pada jam malam (≥ 22:00 atau < 06:00).
-     */
     /**
      * Cek apakah order ini diposting di jam malam (≥ 22:00 atau < 06:00).
      *

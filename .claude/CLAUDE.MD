@@ -139,8 +139,22 @@ Zasha v5 adalah **aggregator marketplace** ala inDrive untuk segala jenis jasa d
    ✅ Aktif setelah verifikasi KTP DISETUJUI admin
    ✅ Hanya untuk bayar komisi order
    ✅ Tidak bisa di-cash out (no fitur withdraw)
-   ✅ Expired 30 hari kalau tidak dipakai
+   ✅ TIDAK ADA EXPIRY — dipakai kapan saja (Batch 4)
 ```
+
+**TIDAK pakai** (sengaja disederhanakan di Batch 4, JANGAN dihidupkan ulang):
+- ❌ Expiry 30 hari + cron `bonus:expire` — Hostinger shared hosting tidak
+  punya cron worker default → expiry tidak pernah jalan andal. Bonus
+  jadi permanen setelah approve.
+- ❌ Method `Zasha::matureWelcomeBonus()` — orphan setelah expiry hapus
+- ❌ Method `Zasha::expireWelcomeBonus()` — orphan setelah cron hapus
+- ❌ Method `Zasha::isBonusAktif()` — orphan, tidak ada konsumen
+- ❌ Const `WELCOME_BONUS_TTL_DAYS`, `BONUS_MATURED_*` — orphan
+- ❌ Command `bonus:expire` (file `app/Console/Commands/ExpireWelcomeBonus.php`) — dihapus
+
+Kolom DB `zashas.bonus_aktif`, `bonus_expired_at`, `bonus_matured_at`,
+`bonus_matured_by` masih ada (drop Batch 5). `bonus_aktif` kini cuma
+info "pernah dapat bonus" (di-set saat approve, tidak pernah di-flip lagi).
 
 ### 4.5 No Withdraw, No Wallet Pelanggan
 
@@ -193,8 +207,8 @@ bisa order tanpa syarat apapun.
 - ❌ Wajib KTP / SIM / SKCK / foto rumah untuk pelanggan
 - ❌ Aturan "order >250rb wajib verifikasi" — tidak ada threshold
 - ❌ Aturan "lokasi sepi / malam / luar kota / hotel → wajib KTP" — tidak ada
-- ❌ Aturan "kategori sensitif → naikkan tier" — kategori sensitif HANYA
-  memicu `moderation_status=review` (admin review), tidak ada upload KTP
+- ❌ Aturan "kategori sensitif → naikkan tier" — kategori sensitif Batch 4
+  sudah tidak memicu apa-apa (auto-review dihapus). Lihat § 10.
 
 Kalau anti-fraud pelanggan perlu ditingkatkan: pakai admin review
 (`moderation_status`) + blacklist keyword + tombol Report (sudah ada).
@@ -209,8 +223,10 @@ Kolom-kolom ini masih ada di DB tapi TIDAK dipakai logika apa pun:
 ### 6.2 Flag metadata pasif
 
 `orders.is_fisik / is_malam / is_luar_kota / is_kategori_sensitif`
-tetap di-set otomatis (untuk Batch 4 moderasi nanti). Saat ini metadata
-pasif — TIDAK memicu blocking/percabangan apa pun.
+tetap di-set otomatis sebagai metadata. TIDAK memicu blocking /
+percabangan apa pun. `is_kategori_sensitif` cuma di-set dari flag
+`kategoris.is_sensitif` master (kalau admin tandai) — auto-detect via
+keyword scan dihapus Batch 4.
 
 ---
 
@@ -322,32 +338,50 @@ Filosofi: **Biarkan natural selection bekerja.**
 
 ## 10. Moderasi Konten
 
-### 10.1 Lapis 1 — Auto-Filter Keywords
+### 10.1 Lapis 1 — Auto-Filter Keywords (BLOCK otomatis) — UTUH
 
-Sistem block posting jika deskripsi mengandung:
+Sistem block posting (`OrderException::moderationBlocked`) jika title+deskripsi
+mengandung salah satu blacklist keyword. Sumber: `moderation_keywords` table
+(jenis=`blacklist`, admin editable via Filament), fallback ke
+`config/moderasi.php` kalau tabel kosong.
 
-**Kategori terlarang:**
-- "teman tidur", "open BO", "esek-esek"
-- "teman ngobrol", "teman curhat", "temani saya"
-- "teman jalan", "teman makan"
-- "baby sitter", "jaga anak", "jaga bayi"
-- "jaga lansia", "perawat lansia"
-- "narkoba", "sabu", "ganja"
+**Kategori terlarang (default seed):**
+- "teman tidur", "open BO", "esek-esek", "psk", "tante girang"
+- "teman ngobrol", "teman curhat", "temani saya", "teman jalan", "teman makan"
+- "baby sitter", "jaga anak", "jaga bayi", "jaga lansia", "perawat lansia"
+- "narkoba", "sabu", "ganja", "ekstasi"
 - "senjata", "airsoft", "pistol"
-- Dst (extensible via admin)
+- Dst (extensible via admin di Filament resource Keyword Moderasi)
 
-### 10.2 Lapis 2 — Admin Review
+JANGAN HAPUS lapis 1 — ini protection layer untuk konten ilegal/sensitif
+yang murah (1 method call + cache).
 
-Order dengan kriteria suspicious masuk queue admin review:
-- Budget abnormal besar
-- Deskripsi ambigu/aneh
-- Kategori sensitif (auto `moderation_status=review` via OrderService)
+### 10.2 Lapis 2 — Report Button + Admin Flag Manual
 
-### 10.3 Lapis 3 — Report Button
+- Setiap order punya tombol "Laporkan" → masuk ReportResource Filament.
+- Admin investigate, kalau memang bermasalah → action **"Flag"** di
+  OrderResource (set `moderation_status=blocked` + `flagged_reason`).
+- Order yang `moderation_status=blocked` tidak muncul di board mitra
+  (`Order::scopeAvailable` filter `clean`). Tab "Blocked" di
+  ListOrders tersedia untuk monitoring.
 
-Setiap order punya tombol "Laporkan" → admin investigation.
+**TIDAK pakai** (sengaja disederhanakan di Batch 4, JANGAN dihidupkan ulang):
+- ❌ Auto-review kategori sensitif via keyword scan
+  (`ModerasiService::detectSensitif`) — bikin "dead order" karena admin
+  harus manual approve setiap order pijat/massage/spa sebelum muncul
+  di board, tanpa workflow approve khusus. Hapus total. Admin masih
+  bisa flag manual via tombol "Flag" kalau memang ada masalah.
+- ❌ `OrderService::detectKategoriSensitif()` private method (orphan)
+- ❌ Banner "🔍 Sedang Direview" di `order/success.blade.php`
+- ❌ Auto-tag `is_kategori_sensitif` via keyword scan — sekarang cuma
+  dari flag `kategoris.is_sensitif` master (kalau admin tandai).
 
-### 10.4 Konsekuensi Pelanggar
+`ModerasiService::detectSensitif()` + `sensitifKeywords()` masih ada di
+service (untuk admin tooling masa depan), tapi TIDAK dipanggil dari mana
+pun. Kolom `is_kategori_sensitif`, `moderation_status`, `flagged_reason`,
+`flagged_at` masih ada di DB sebagai metadata (drop Batch 5 kalau perlu).
+
+### 10.3 Konsekuensi Pelanggar
 
 - Order DIBLOCK + pelanggan WARNING
 - Kalau berulang → akun di-SUSPEND
@@ -511,7 +545,7 @@ composer require barryvdh/laravel-dompdf     # Invoice PDF
 | **Konsep** | Aggregator murni |
 | **Aktor** | Pelanggan + Zasha |
 | **Komisi** | 5% di depan, hangus jika cancel |
-| **Welcome bonus Zasha** | Rp 25.000, no withdraw, expire 30 hari |
+| **Welcome bonus Zasha** | Rp 25.000, no withdraw, **NO EXPIRY** (Batch 4) |
 | **Wallet Pelanggan** | TIDAK ADA |
 | **Withdraw** | TIDAK ADA fitur |
 | **Pembayaran** | Pelanggan → Zasha langsung |
@@ -529,7 +563,7 @@ composer require barryvdh/laravel-dompdf     # Invoice PDF
 | **Chat in-app** | TIDAK ADA (pakai WA) |
 | **Live tracking** | TIDAK ADA |
 | **Auto-suspend** | TIDAK (natural selection) |
-| **Moderasi konten** | 3 lapis (filter + admin + report) |
+| **Moderasi konten** | 2 lapis (blacklist auto-block + report→admin flag manual). Auto-review sensitif DIHAPUS Batch 4 |
 | **Saldo board filter** | TIDAK ADA (semua mitra akses penuh, saldo cuma dipakai saat ambil order) |
 | **Map API** | Google Maps (autocomplete) + Haversine (jarak) |
 | **Mobile** | Web mobile (no Flutter) |

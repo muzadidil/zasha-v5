@@ -133,14 +133,8 @@ class ZashaResource extends Resource
                         ->live(),
 
                     Forms\Components\Toggle::make('bonus_aktif')
-                        ->label('Bonus Aktif')
-                        ->helperText('Diatur otomatis oleh action "Approve Verifikasi".')
-                        ->live(),
-
-                    Forms\Components\DateTimePicker::make('bonus_expired_at')
-                        ->label('Bonus Expired At')
-                        ->seconds(false)
-                        ->visible(fn (Forms\Get $get): bool => (bool) $get('bonus_aktif')),
+                        ->label('Pernah Dapat Bonus')
+                        ->helperText('Info: di-set otomatis oleh action "Approve Verifikasi". Bonus tidak ada expiry (Batch 4).'),
 
                     Forms\Components\Textarea::make('suspended_reason')
                         ->label('Alasan Suspend')
@@ -253,7 +247,7 @@ class ZashaResource extends Resource
                     ->visible(fn (Zasha $record): bool => $record->isPending())
                     ->requiresConfirmation()
                     ->modalHeading('Approve Verifikasi Zasha?')
-                    ->modalDescription('Akan mengaktifkan akun + deposit welcome bonus Rp 25.000 (expired 30 hari).')
+                    ->modalDescription('Akan mengaktifkan akun + deposit welcome bonus Rp 25.000 (tanpa expiry).')
                     ->action(fn (Zasha $record) => static::approveZasha($record)),
 
                 /* --- Custom action: Reject ----------------------------------*/
@@ -309,8 +303,8 @@ class ZashaResource extends Resource
     /**
      * Approve verifikasi Zasha:
      *  1) status → active, verified_at + verified_by terisi
-     *  2) deposit welcome bonus Rp 25.000 ke wallet
-     *  3) bonus_aktif = true, bonus_expired_at = +30 hari
+     *  2) deposit welcome bonus Rp 25.000 ke wallet (no expiry — Batch 4)
+     *  3) bonus_aktif = true (info only — "pernah dapat bonus")
      */
     protected static function approveZasha(Zasha $record): void
     {
@@ -319,7 +313,6 @@ class ZashaResource extends Resource
             'verified_at'      => now(),
             'verified_by'      => Auth::id(),
             'bonus_aktif'      => true,
-            'bonus_expired_at' => now()->addDays(Zasha::WELCOME_BONUS_TTL_DAYS),
         ])->save();
 
         // Deposit welcome bonus (Rupiah natural via HasWalletFloat)
