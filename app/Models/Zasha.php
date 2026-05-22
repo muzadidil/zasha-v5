@@ -38,10 +38,10 @@ use Spatie\MediaLibrary\InteractsWithMedia;
  * @property float    $rating_avg
  * @property int      $total_order
  * @property float    $total_komisi_dibayar
- * @property bool     $bonus_aktif
- * @property ?\Illuminate\Support\Carbon $bonus_expired_at
- * @property ?\Illuminate\Support\Carbon $bonus_matured_at
- * @property ?string  $bonus_matured_by  topup_first|referral_first|expired_no_action
+ * @property bool     $bonus_aktif    Pernah dapat welcome bonus (info only, no expiry — Batch 4)
+ * @property ?\Illuminate\Support\Carbon $bonus_expired_at  NGANGGUR (drop Batch 5)
+ * @property ?\Illuminate\Support\Carbon $bonus_matured_at  NGANGGUR (drop Batch 5)
+ * @property ?string  $bonus_matured_by  NGANGGUR (drop Batch 5)
  * @property string   $status         pending|active|suspended|blacklisted
  * @property ?string  $suspended_reason
  * @property ?\Illuminate\Support\Carbon $suspended_at
@@ -62,14 +62,6 @@ class Zasha extends Authenticatable implements HasMedia, Wallet, WalletFloat
 
     /** Nominal welcome bonus (Rupiah). */
     public const WELCOME_BONUS_AMOUNT = 25000;
-
-    /** Masa berlaku welcome bonus dalam hari. */
-    public const WELCOME_BONUS_TTL_DAYS = 30;
-
-    /** Reason labels untuk kolom bonus_matured_by. */
-    public const BONUS_MATURED_TOPUP_FIRST     = 'topup_first';
-    public const BONUS_MATURED_REFERRAL_FIRST  = 'referral_first';
-    public const BONUS_MATURED_EXPIRED         = 'expired_no_action';
 
     protected $fillable = [
         'uuid',
@@ -243,90 +235,6 @@ class Zasha extends Authenticatable implements HasMedia, Wallet, WalletFloat
     protected function initial(): Attribute
     {
         return Attribute::get(fn (): string => mb_strtoupper(mb_substr($this->nama ?? '', 0, 1)));
-    }
-
-    /**
-     * Bonus dianggap aktif jika flag-nya true DAN belum expired.
-     */
-    public function isBonusAktif(): bool
-    {
-        if (! $this->bonus_aktif) {
-            return false;
-        }
-
-        return $this->bonus_expired_at === null
-            || $this->bonus_expired_at->isFuture();
-    }
-
-    /**
-     * Batalkan ekspirasi welcome bonus — sisa saldo bonus menyatu jadi
-     * saldo permanen Zasha.
-     *
-     * Dipanggil saat Zasha melakukan tindakan komitmen serius:
-     *  - Topup pertama berhasil (TopupService::markPaid)
-     *  - [Nanti] Menerima komisi referral pertama
-     *  - Event lain yang ditetapkan bisnis
-     *
-     * Idempotent: aman dipanggil berkali-kali, hanya berefek saat
-     * bonus_aktif=true. Tidak menyentuh saldo wallet sama sekali —
-     * cuma flip flag & catat reason untuk audit.
-     *
-     * @param  string  $reason  Salah satu konstanta BONUS_MATURED_*
-     * @return bool   true jika baru di-mature, false jika sudah/tidak pernah aktif
-     */
-    public function matureWelcomeBonus(string $reason): bool
-    {
-        if (! $this->bonus_aktif) {
-            return false;
-        }
-
-        $this->forceFill([
-            'bonus_aktif'      => false,
-            'bonus_expired_at' => null,
-            'bonus_matured_at' => now(),
-            'bonus_matured_by' => $reason,
-        ])->save();
-
-        return true;
-    }
-
-    /**
-     * Expire welcome bonus karena Zasha tidak topup/komitmen apapun selama
-     * masa berlaku. Sisa saldo bonus ditarik kembali (max sebesar bonus
-     * yang belum kepakai untuk komisi).
-     *
-     * Approximation: sisa bonus = max(0, WELCOME_BONUS_AMOUNT - total_komisi_dibayar)
-     * Capped di balance saat ini supaya tidak overdraft kalau Zasha lain hal.
-     *
-     * @return float  Jumlah yang ditarik (0 kalau sudah habis dipakai)
-     */
-    public function expireWelcomeBonus(): float
-    {
-        if (! $this->bonus_aktif) {
-            return 0.0;
-        }
-
-        $sisaBonus = max(
-            0.0,
-            (float) self::WELCOME_BONUS_AMOUNT - (float) $this->total_komisi_dibayar,
-        );
-
-        $ditarik = min($sisaBonus, (float) $this->balanceFloat);
-
-        if ($ditarik > 0) {
-            $this->withdrawFloat($ditarik, [
-                'type'        => 'welcome_bonus_expired',
-                'description' => 'Welcome bonus expired tanpa komitmen Zasha',
-            ]);
-        }
-
-        $this->forceFill([
-            'bonus_aktif'      => false,
-            'bonus_matured_at' => now(),
-            'bonus_matured_by' => self::BONUS_MATURED_EXPIRED,
-        ])->save();
-
-        return $ditarik;
     }
 
     /**
