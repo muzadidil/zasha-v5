@@ -30,27 +30,27 @@ class ListReports extends ListRecords
                 ->icon('heroicon-o-user')
                 ->badge(fn () => Report::where('target_type', Report::TARGET_PELANGGAN)->count())
                 ->badgeColor('info')
-                ->modifyQueryUsing(fn (Builder $q) => $q->where('target_type', Report::TARGET_PELANGGAN)),
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('target_type', Report::TARGET_PELANGGAN)),
 
             'mitra' => Tab::make('Lapor Mitra')
                 ->icon('heroicon-o-briefcase')
                 ->badge(fn () => Report::where('target_type', Report::TARGET_ZASHA)->count())
                 ->badgeColor('warning')
-                ->modifyQueryUsing(fn (Builder $q) => $q->where('target_type', Report::TARGET_ZASHA)),
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('target_type', Report::TARGET_ZASHA)),
 
             'pending' => Tab::make('Pending')
                 ->icon('heroicon-o-clock')
                 ->badge(fn () => Report::pending()->count())
                 ->badgeColor('danger')
-                ->modifyQueryUsing(fn (Builder $q) => $q->where('status', Report::STATUS_PENDING)),
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('status', Report::STATUS_PENDING)),
 
             'resolved' => Tab::make('Resolved')
                 ->icon('heroicon-o-check-badge')
-                ->modifyQueryUsing(fn (Builder $q) => $q->where('status', Report::STATUS_RESOLVED)),
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('status', Report::STATUS_RESOLVED)),
 
             'dismissed' => Tab::make('Dismissed')
                 ->icon('heroicon-o-x-circle')
-                ->modifyQueryUsing(fn (Builder $q) => $q->where('status', Report::STATUS_DISMISSED)),
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('status', Report::STATUS_DISMISSED)),
         ];
     }
 }

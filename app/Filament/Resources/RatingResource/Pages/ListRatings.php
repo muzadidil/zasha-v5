@@ -27,16 +27,16 @@ class ListRatings extends ListRecords
 
             'pelanggan_to_zasha' => Tab::make('Pelanggan → Zasha')
                 ->icon('heroicon-o-arrow-right')
-                ->modifyQueryUsing(fn (Builder $q) => $q->where('from_type', Rating::FROM_PELANGGAN)),
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('from_type', Rating::FROM_PELANGGAN)),
 
             'zasha_to_pelanggan' => Tab::make('Zasha → Pelanggan')
                 ->icon('heroicon-o-arrow-left')
-                ->modifyQueryUsing(fn (Builder $q) => $q->where('from_type', Rating::FROM_ZASHA)),
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('from_type', Rating::FROM_ZASHA)),
 
             'low' => Tab::make('Rating Rendah (≤ 2 ★)')
                 ->icon('heroicon-o-exclamation-triangle')
                 ->badgeColor('danger')
-                ->modifyQueryUsing(fn (Builder $q) => $q->where('bintang', '<=', 2)),
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('bintang', '<=', 2)),
         ];
     }
 }

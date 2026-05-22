@@ -29,13 +29,13 @@ class ListModerationKeywords extends ListRecords
                 ->icon('heroicon-o-no-symbol')
                 ->badgeColor('danger')
                 ->badge(fn () => ModerationKeyword::active()->blacklist()->count())
-                ->modifyQueryUsing(fn (Builder $q) => $q->where('jenis', ModerationKeyword::JENIS_BLACKLIST)),
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('jenis', ModerationKeyword::JENIS_BLACKLIST)),
 
             'sensitif' => Tab::make('Sensitif')
                 ->icon('heroicon-o-exclamation-triangle')
                 ->badgeColor('warning')
                 ->badge(fn () => ModerationKeyword::active()->sensitif()->count())
-                ->modifyQueryUsing(fn (Builder $q) => $q->where('jenis', ModerationKeyword::JENIS_SENSITIF)),
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('jenis', ModerationKeyword::JENIS_SENSITIF)),
         ];
     }
 }

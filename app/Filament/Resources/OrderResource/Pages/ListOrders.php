@@ -33,25 +33,25 @@ class ListOrders extends ListRecords
                 ->icon('heroicon-o-clock')
                 ->badge(fn () => Order::where('status', 'pending')->count())
                 ->badgeColor('warning')
-                ->modifyQueryUsing(fn (Builder $q) => $q->where('status', 'pending')),
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('status', 'pending')),
 
             'diambil' => Tab::make('Diambil')
                 ->icon('heroicon-o-bolt')
-                ->modifyQueryUsing(fn (Builder $q) => $q->where('status', 'diambil')),
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('status', 'diambil')),
 
             'selesai' => Tab::make('Selesai')
                 ->icon('heroicon-o-check-badge')
-                ->modifyQueryUsing(fn (Builder $q) => $q->where('status', 'selesai')),
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('status', 'selesai')),
 
             'expired' => Tab::make('Expired')
                 ->icon('heroicon-o-x-circle')
-                ->modifyQueryUsing(fn (Builder $q) => $q->where('status', 'expired')),
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('status', 'expired')),
 
             'blocked' => Tab::make('Blocked')
                 ->icon('heroicon-o-shield-exclamation')
                 ->badge(fn () => Order::where('moderation_status', 'blocked')->count())
                 ->badgeColor('danger')
-                ->modifyQueryUsing(fn (Builder $q) => $q->where('moderation_status', 'blocked')),
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('moderation_status', 'blocked')),
         ];
     }
 }

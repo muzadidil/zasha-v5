@@ -33,21 +33,21 @@ class ListZashas extends ListRecords
                 ->icon('heroicon-o-clock')
                 ->badge(fn () => Zasha::where('status', 'pending')->count())
                 ->badgeColor('warning')
-                ->modifyQueryUsing(fn (Builder $q) => $q->where('status', 'pending')),
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('status', 'pending')),
 
             'active' => Tab::make('Aktif')
                 ->icon('heroicon-o-check-badge')
                 ->badge(fn () => Zasha::where('status', 'active')->count())
                 ->badgeColor('success')
-                ->modifyQueryUsing(fn (Builder $q) => $q->where('status', 'active')),
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('status', 'active')),
 
             'suspended' => Tab::make('Suspended')
                 ->icon('heroicon-o-pause-circle')
-                ->modifyQueryUsing(fn (Builder $q) => $q->where('status', 'suspended')),
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('status', 'suspended')),
 
             'blacklisted' => Tab::make('Blacklisted')
                 ->icon('heroicon-o-no-symbol')
-                ->modifyQueryUsing(fn (Builder $q) => $q->where('status', 'blacklisted')),
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('status', 'blacklisted')),
         ];
     }
 }

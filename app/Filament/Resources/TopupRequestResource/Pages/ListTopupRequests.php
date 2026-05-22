@@ -29,19 +29,19 @@ class ListTopupRequests extends ListRecords
                 ->icon('heroicon-o-clock')
                 ->badge(fn () => TopupRequest::pending()->count())
                 ->badgeColor('warning')
-                ->modifyQueryUsing(fn (Builder $q) => $q->where('status', TopupRequest::STATUS_PENDING)),
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('status', TopupRequest::STATUS_PENDING)),
 
             'paid' => Tab::make('Paid')
                 ->icon('heroicon-o-check-badge')
-                ->modifyQueryUsing(fn (Builder $q) => $q->where('status', TopupRequest::STATUS_PAID)),
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('status', TopupRequest::STATUS_PAID)),
 
             'failed' => Tab::make('Failed')
                 ->icon('heroicon-o-x-circle')
-                ->modifyQueryUsing(fn (Builder $q) => $q->where('status', TopupRequest::STATUS_FAILED)),
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('status', TopupRequest::STATUS_FAILED)),
 
             'expired' => Tab::make('Expired')
                 ->icon('heroicon-o-clock')
-                ->modifyQueryUsing(fn (Builder $q) => $q->where('status', TopupRequest::STATUS_EXPIRED)),
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('status', TopupRequest::STATUS_EXPIRED)),
         ];
     }
 }
