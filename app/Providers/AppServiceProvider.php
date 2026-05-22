@@ -6,6 +6,7 @@ use App\Events\NotifikasiBaru;
 use App\Events\NotifikasiBaruZasha;
 use App\Listeners\PersistNotifikasiToDatabase;
 use App\Models\Order;
+use App\Models\User;
 use App\Policies\OrderPolicy;
 use App\Services\RatingService;
 use Illuminate\Support\Facades\Auth;
@@ -34,6 +35,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->registerPolicies();
+        $this->registerAdminGateBypass();
         $this->registerPublicLayoutComposer();
         $this->registerAuthRouteDirective();
 
@@ -94,6 +96,26 @@ class AppServiceProvider extends ServiceProvider
         foreach ($this->policies as $model => $policy) {
             Gate::policy($model, $policy);
         }
+    }
+
+    /**
+     * Bypass policy untuk admin Filament.
+     *
+     * Tabel `users` khusus admin Filament (Pelanggan & Zasha di tabel lain
+     * dgn guard berbeda) — semua User otomatis lolos policy. Gate::before
+     * return `true` short-circuit pengecekan sebelum policy method dipanggil,
+     * mencegah TypeError saat policy yang di-hint Pelanggan dipanggil oleh
+     * Filament dgn User admin.
+     *
+     * Return null = lanjut ke policy method seperti biasa (untuk
+     * Pelanggan/Zasha). Authorization-nya di-gate per-resource via
+     * GatesAccessByPermission trait + spatie permission.
+     */
+    protected function registerAdminGateBypass(): void
+    {
+        Gate::before(function ($user) {
+            return $user instanceof User ? true : null;
+        });
     }
 
     /**
