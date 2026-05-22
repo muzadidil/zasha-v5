@@ -1,0 +1,212 @@
+<?php
+
+namespace App\Http\Controllers\Api\Bidding;
+
+use App\Exceptions\BiddingException;
+use App\Exceptions\OrderException;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\Bidding\StoreBiddingOrderRequest;
+use App\Models\Order;
+use App\Models\OrderOffer;
+use App\Services\BiddingService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
+
+/**
+ * API Bidding — PELANGGAN side (auth:sanctum_pelanggan).
+ *
+ * Endpoint:
+ *  - POST   /api/v1/bidding/orders                         → store
+ *  - GET    /api/v1/bidding/orders/{uuid}                  → show
+ *  - GET    /api/v1/bidding/orders/{uuid}/status           → status (polling)
+ *  - POST   /api/v1/bidding/orders/{uuid}/accept-offer     → acceptOffer
+ *  - POST   /api/v1/bidding/orders/{uuid}/cancel           → cancel
+ *
+ * Service Pattern STRICT: controller cuma delegate ke BiddingService.
+ * Atomicity uang + race condition handled di service (lockForUpdate).
+ */
+class OrderApiController extends Controller
+{
+    public function __construct(protected BiddingService $bidding)
+    {
+    }
+
+    /* =========================================================================
+     | POST /bidding/orders
+     | =======================================================================*/
+    public function store(StoreBiddingOrderRequest $request): JsonResponse
+    {
+        $pelanggan = $request->user();
+
+        try {
+            $order = $this->bidding->createOrder($request->validated(), $pelanggan);
+        } catch (BiddingException | OrderException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json([
+            'message' => 'Order berhasil diposting. Tunggu tawaran mitra.',
+            'order'   => BiddingPresenter::order($order, 'pelanggan'),
+        ], 201);
+    }
+
+    /* =========================================================================
+     | GET /bidding/orders/{uuid}
+     | =======================================================================*/
+    public function show(Request $request, string $uuid): JsonResponse
+    {
+        $order = $this->findOwnedOrder($request, $uuid);
+        if ($order === null) {
+            return response()->json(['message' => 'Order tidak ditemukan.'], 404);
+        }
+
+        return response()->json([
+            'order'  => $this->buildOrderPayload($order),
+            'offers' => $this->buildOffersPayload($order),
+        ]);
+    }
+
+    /* =========================================================================
+     | GET /bidding/orders/{uuid}/status (polling fallback Pusher)
+     | =======================================================================*/
+    public function status(Request $request, string $uuid): JsonResponse
+    {
+        $order = $this->findOwnedOrder($request, $uuid);
+        if ($order === null) {
+            return response()->json(['message' => 'Order tidak ditemukan.'], 404);
+        }
+
+        return response()->json([
+            'order'  => $this->buildOrderPayload($order),
+            'offers' => $this->buildOffersPayload($order),
+        ])->header('Cache-Control', 'no-cache, no-store, must-revalidate');
+    }
+
+    /* =========================================================================
+     | POST /bidding/orders/{uuid}/accept-offer
+     | =======================================================================*/
+    public function acceptOffer(Request $request, string $uuid): JsonResponse
+    {
+        $pelanggan = $request->user();
+
+        $validator = Validator::make($request->all(), [
+            'offer_id' => ['required', 'integer', 'exists:order_offers,id'],
+        ]);
+        if ($validator->fails()) {
+            return response()->json([
+                'message' => 'Validasi gagal',
+                'errors'  => $validator->errors(),
+            ], 422);
+        }
+
+        $order = Order::query()->where('uuid', $uuid)->first();
+        if ($order === null || $order->pelanggan_id !== $pelanggan->id) {
+            return response()->json(['message' => 'Order tidak ditemukan.'], 404);
+        }
+
+        // Validate offer belongs to this order (defense in depth — service juga validate)
+        $offer = OrderOffer::query()
+            ->where('id', $request->input('offer_id'))
+            ->where('order_id', $order->id)
+            ->first();
+        if ($offer === null) {
+            return response()->json(['message' => 'Tawaran tidak ditemukan untuk order ini.'], 404);
+        }
+
+        try {
+            $accepted = $this->bidding->acceptOffer($offer, $pelanggan);
+        } catch (BiddingException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json([
+            'message' => 'Tawaran diterima. Tunjukkan PIN ke mitra saat ketemu.',
+            'order'   => BiddingPresenter::orderWithPin($accepted),
+        ]);
+    }
+
+    /* =========================================================================
+     | POST /bidding/orders/{uuid}/cancel
+     | =======================================================================*/
+    public function cancel(Request $request, string $uuid): JsonResponse
+    {
+        $pelanggan = $request->user();
+
+        $validator = Validator::make($request->all(), [
+            'reason' => ['required', 'string', 'max:500'],
+        ]);
+        if ($validator->fails()) {
+            return response()->json([
+                'message' => 'Validasi gagal',
+                'errors'  => $validator->errors(),
+            ], 422);
+        }
+
+        $order = Order::query()->where('uuid', $uuid)->first();
+        if ($order === null || $order->pelanggan_id !== $pelanggan->id) {
+            return response()->json(['message' => 'Order tidak ditemukan.'], 404);
+        }
+
+        try {
+            $batal = $this->bidding->batal($order, (string) $request->input('reason'), $pelanggan);
+        } catch (BiddingException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json([
+            'message' => 'Order dibatalkan.',
+            'order'   => BiddingPresenter::order($batal, 'pelanggan'),
+        ]);
+    }
+
+    /* =========================================================================
+     | Helpers
+     | =======================================================================*/
+
+    /**
+     * Cari order milik pelanggan auth. Return null kalau bukan owner / not found.
+     */
+    private function findOwnedOrder(Request $request, string $uuid): ?Order
+    {
+        $pelanggan = $request->user();
+        $order = Order::query()
+            ->where('uuid', $uuid)
+            ->with(['kategoriRef:id,nama,icon,harga_minimum', 'zasha:id,nama,hp,rating_avg,total_order'])
+            ->first();
+
+        if ($order === null || $order->pelanggan_id !== $pelanggan->id) {
+            return null;
+        }
+
+        return $order;
+    }
+
+    /**
+     * Build order payload — auto-include PIN kalau status sepakat.
+     * Mitra info auto-included setelah sepakat (di presenter).
+     */
+    private function buildOrderPayload(Order $order): array
+    {
+        // PIN hanya untuk status sepakat (pelanggan owner). Setelah berjalan,
+        // PIN sudah confirmed, tidak perlu di-share lagi (Flutter UI bersihin).
+        if ($order->isSepakat()) {
+            return BiddingPresenter::orderWithPin($order);
+        }
+
+        return BiddingPresenter::order($order, 'pelanggan');
+    }
+
+    /**
+     * Build offers list payload — HP mitra DI-SENSOR (di presenter).
+     */
+    private function buildOffersPayload(Order $order): array
+    {
+        return $order->offers()
+            ->with('zasha:id,nama,rating_avg,total_order')
+            ->orderByDesc('created_at')
+            ->get()
+            ->map(fn (OrderOffer $o) => BiddingPresenter::offerForPelanggan($o))
+            ->all();
+    }
+}

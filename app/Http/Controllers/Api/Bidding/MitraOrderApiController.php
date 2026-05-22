@@ -1,0 +1,175 @@
+<?php
+
+namespace App\Http\Controllers\Api\Bidding;
+
+use App\Exceptions\BiddingException;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\Bidding\ConfirmPinRequest;
+use App\Models\Order;
+use App\Services\BiddingService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
+
+/**
+ * API Bidding — MITRA ORDER AKTIF (auth:sanctum_zasha).
+ *
+ * Endpoint:
+ *  - GET   /api/v1/bidding/my-orders?status=...        → list order mitra
+ *  - POST  /api/v1/bidding/orders/{uuid}/confirm-pin   → confirmPin (potong komisi)
+ *  - POST  /api/v1/bidding/orders/{uuid}/selesai       → selesai
+ *  - POST  /api/v1/bidding/orders/{uuid}/batal         → batal (pelanggan ga datang)
+ *
+ * Mitra-only: order yang zasha_id == auth user. Presenter audience
+ * 'mitra_active' → full alamat + HP pelanggan (untuk koordinasi).
+ *
+ * UANG: confirmPin delegate ke BiddingService::confirmPin (atomic
+ * lockForUpdate + cek saldo). Controller JANGAN duplikasi logika uang.
+ */
+class MitraOrderApiController extends Controller
+{
+    public function __construct(protected BiddingService $bidding)
+    {
+    }
+
+    /* =========================================================================
+     | GET /bidding/my-orders?status={sepakat|berjalan|selesai}
+     | =======================================================================*/
+    public function index(Request $request): JsonResponse
+    {
+        $zasha = $request->user();
+
+        $status = $request->query('status');
+        $validStatuses = [
+            Order::STATUS_SEPAKAT,
+            Order::STATUS_BERJALAN,
+            Order::STATUS_SELESAI,
+            Order::STATUS_BATAL,
+        ];
+
+        $query = Order::query()
+            ->where('zasha_id', $zasha->id)
+            ->with(['kategoriRef:id,nama,icon,harga_minimum', 'pelanggan:id,nama,hp'])
+            ->latest('matched_at');
+
+        if (in_array($status, $validStatuses, true)) {
+            $query->where('status', $status);
+        } else {
+            // Default: order yang aktif (sepakat + berjalan)
+            $query->whereIn('status', [Order::STATUS_SEPAKAT, Order::STATUS_BERJALAN]);
+        }
+
+        $orders = $query->paginate(20);
+
+        return response()->json([
+            'orders' => $orders->getCollection()
+                ->map(fn (Order $o) => BiddingPresenter::order($o, 'mitra_active'))
+                ->all(),
+            'pagination' => [
+                'current_page' => $orders->currentPage(),
+                'last_page'    => $orders->lastPage(),
+                'per_page'     => $orders->perPage(),
+                'total'        => $orders->total(),
+            ],
+        ]);
+    }
+
+    /* =========================================================================
+     | POST /bidding/orders/{uuid}/confirm-pin (POTONG KOMISI — UANG)
+     | =======================================================================*/
+    public function confirmPin(ConfirmPinRequest $request, string $uuid): JsonResponse
+    {
+        $zasha = $request->user();
+
+        $order = Order::query()->where('uuid', $uuid)->first();
+        if ($order === null) {
+            return response()->json(['message' => 'Order tidak ditemukan.'], 404);
+        }
+        if ($order->zasha_id !== $zasha->id) {
+            return response()->json(['message' => 'Bukan order kamu.'], 403);
+        }
+
+        try {
+            // SERVICE handle atomic transaction + lockForUpdate + cek saldo.
+            // Kalau saldo kurang → BiddingException::saldoKurangUntukKomisi
+            // (saldo TIDAK ke-touch, order TETAP sepakat — mitra bisa topup
+            // → coba PIN lagi).
+            $berjalan = $this->bidding->confirmPin($order, $zasha, (string) $request->input('pin'));
+        } catch (BiddingException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json([
+            'message'        => 'PIN berhasil! Komisi sudah dipotong. Selesaikan ordernya.',
+            'order'          => BiddingPresenter::order($berjalan, 'mitra_active'),
+            'komisi_dipotong'=> (float) $berjalan->komisi,
+            'saldo'          => (float) $zasha->fresh()->balanceFloat,
+        ]);
+    }
+
+    /* =========================================================================
+     | POST /bidding/orders/{uuid}/selesai
+     | =======================================================================*/
+    public function selesai(Request $request, string $uuid): JsonResponse
+    {
+        $zasha = $request->user();
+
+        $order = Order::query()->where('uuid', $uuid)->first();
+        if ($order === null) {
+            return response()->json(['message' => 'Order tidak ditemukan.'], 404);
+        }
+        if ($order->zasha_id !== $zasha->id) {
+            return response()->json(['message' => 'Bukan order kamu.'], 403);
+        }
+
+        try {
+            $selesai = $this->bidding->selesai($order);
+        } catch (BiddingException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json([
+            'message' => 'Order selesai. Tunggu pelanggan kasih rating.',
+            'order'   => BiddingPresenter::order($selesai, 'mitra_active'),
+        ]);
+    }
+
+    /* =========================================================================
+     | POST /bidding/orders/{uuid}/batal (mitra batal — pelanggan ga datang)
+     | =======================================================================*/
+    public function batal(Request $request, string $uuid): JsonResponse
+    {
+        $zasha = $request->user();
+
+        $validator = Validator::make($request->all(), [
+            'reason' => ['required', 'string', 'max:500'],
+        ]);
+        if ($validator->fails()) {
+            return response()->json([
+                'message' => 'Validasi gagal',
+                'errors'  => $validator->errors(),
+            ], 422);
+        }
+
+        $order = Order::query()->where('uuid', $uuid)->first();
+        if ($order === null) {
+            return response()->json(['message' => 'Order tidak ditemukan.'], 404);
+        }
+        if ($order->zasha_id !== $zasha->id) {
+            return response()->json(['message' => 'Bukan order kamu.'], 403);
+        }
+
+        try {
+            // Mitra cuma boleh batal kalau status SEPAKAT (belum PIN).
+            // Service guard di STATUS_BERJALAN sudah block.
+            $batal = $this->bidding->batal($order, (string) $request->input('reason'), null, $zasha);
+        } catch (BiddingException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json([
+            'message' => 'Order dibatalkan.',
+            'order'   => BiddingPresenter::order($batal, 'mitra_active'),
+        ]);
+    }
+}

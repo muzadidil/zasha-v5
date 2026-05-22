@@ -1,0 +1,66 @@
+<?php
+
+namespace App\Http\Requests\Api\Bidding;
+
+use App\Models\Kategori;
+use App\Models\Order;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\Exceptions\HttpResponseException;
+
+/**
+ * FormRequest: pelanggan post order bidding via API.
+ *
+ * Validasi `harga_ajuan >= kategori.harga_minimum` di-check di service
+ * sebagai safety net (BiddingException::hargaAjuanDibawahMinimum), tapi
+ * juga di-validate di sini biar response 422 cleaner untuk Flutter.
+ */
+class StoreBiddingOrderRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;  // auth:sanctum_pelanggan middleware sudah handle
+    }
+
+    public function rules(): array
+    {
+        return [
+            'kategori_id'     => ['required', 'integer', 'exists:kategoris,id'],
+            'deskripsi'       => ['nullable', 'string', 'max:2000'],
+            'title'           => ['nullable', 'string', 'max:255'],
+            'harga_ajuan'     => ['required', 'integer', 'min:10000', 'max:10000000'],
+            'alamat'          => ['required', 'string', 'max:500'],
+            'lokasi_lat'      => ['required', 'numeric', 'between:-90,90'],
+            'lokasi_lng'      => ['required', 'numeric', 'between:-180,180'],
+            'metode_bayar'    => ['nullable', 'string', 'in:cash,transfer,emoney'],
+            'metode_bayar_detail' => ['nullable', 'array'],
+            'timeout_seconds' => ['required', 'integer', 'min:30', 'max:2592000'],  // 30s - 30hari
+            'rincian'         => ['nullable'],  // string JSON atau array
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'kategori_id.required' => 'Kategori wajib dipilih.',
+            'kategori_id.exists'   => 'Kategori tidak ditemukan.',
+            'harga_ajuan.required' => 'Harga ajuan wajib diisi.',
+            'harga_ajuan.integer'  => 'Harga ajuan harus angka bulat.',
+            'harga_ajuan.min'      => 'Harga ajuan minimal Rp 10.000.',
+            'alamat.required'      => 'Alamat wajib diisi.',
+            'lokasi_lat.required'  => 'Koordinat alamat wajib (latitude).',
+            'lokasi_lng.required'  => 'Koordinat alamat wajib (longitude).',
+            'timeout_seconds.required' => 'Timeout wajib diisi.',
+        ];
+    }
+
+    /**
+     * Override default failedValidation untuk return JSON 422 (bukan redirect).
+     */
+    protected function failedValidation(\Illuminate\Contracts\Validation\Validator $validator): void
+    {
+        throw new HttpResponseException(response()->json([
+            'message' => 'Validasi gagal',
+            'errors'  => $validator->errors(),
+        ], 422));
+    }
+}

@@ -2,6 +2,9 @@
 
 use App\Http\Controllers\Api\Auth\PelangganAuthController;
 use App\Http\Controllers\Api\Auth\ZashaAuthController;
+use App\Http\Controllers\Api\Bidding\BoardApiController;
+use App\Http\Controllers\Api\Bidding\MitraOrderApiController;
+use App\Http\Controllers\Api\Bidding\OrderApiController;
 use App\Http\Controllers\Pelanggan\PlacesController;
 use Illuminate\Support\Facades\Route;
 
@@ -58,5 +61,52 @@ Route::prefix('v1')->group(function () {
     Route::middleware('auth:sanctum_zasha')->group(function () {
         Route::get('/zasha/profile',  [ZashaAuthController::class, 'profile']);
         Route::post('/zasha/logout',  [ZashaAuthController::class, 'logout']);
+    });
+
+    /*
+    |-------------------------------------------------------------------------
+    | Bidding API (Tahap B) — model inDrive
+    |-------------------------------------------------------------------------
+    |
+    | Service Pattern STRICT: controller delegate ke App\Services\BiddingService.
+    | Atomic UANG (acceptOffer + confirmPin) di service via lockForUpdate.
+    |
+    | Throttle:
+    |  - POST mutations: 30 req/menit (create order, submit offer, accept, PIN, cancel/batal/selesai)
+    |  - GET reads: 120 req/menit (accomodate polling status fallback Pusher)
+    |
+    | Privacy guard di BiddingPresenter — hardcoded (gak bisa accidentally bocor).
+    */
+    Route::prefix('bidding')->group(function () {
+
+        /* --- PELANGGAN --- */
+        Route::middleware('auth:sanctum_pelanggan')->group(function () {
+            Route::middleware('throttle:30,1')->group(function () {
+                Route::post('/orders',                     [OrderApiController::class, 'store']);
+                Route::post('/orders/{uuid}/accept-offer', [OrderApiController::class, 'acceptOffer']);
+                Route::post('/orders/{uuid}/cancel',       [OrderApiController::class, 'cancel']);
+            });
+
+            Route::middleware('throttle:120,1')->group(function () {
+                Route::get('/orders/{uuid}',        [OrderApiController::class, 'show']);
+                Route::get('/orders/{uuid}/status', [OrderApiController::class, 'status']);
+            });
+        });
+
+        /* --- MITRA --- */
+        Route::middleware('auth:sanctum_zasha')->group(function () {
+            Route::middleware('throttle:30,1')->group(function () {
+                Route::post('/orders/{uuid}/offer',       [BoardApiController::class, 'submitOffer']);
+                Route::post('/orders/{uuid}/confirm-pin', [MitraOrderApiController::class, 'confirmPin']);
+                Route::post('/orders/{uuid}/selesai',     [MitraOrderApiController::class, 'selesai']);
+                Route::post('/orders/{uuid}/batal',       [MitraOrderApiController::class, 'batal']);
+            });
+
+            Route::middleware('throttle:120,1')->group(function () {
+                Route::get('/board',         [BoardApiController::class, 'index']);
+                Route::get('/board/{uuid}',  [BoardApiController::class, 'show']);
+                Route::get('/my-orders',     [MitraOrderApiController::class, 'index']);
+            });
+        });
     });
 });
