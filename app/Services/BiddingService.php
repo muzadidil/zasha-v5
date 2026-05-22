@@ -1,0 +1,493 @@
+<?php
+
+namespace App\Services;
+
+use App\Events\OrderBaru;
+use App\Events\OrderBerjalan;
+use App\Events\OrderSepakat;
+use App\Events\OrderStatusChanged;
+use App\Events\TawaranMasuk;
+use App\Exceptions\BiddingException;
+use App\Exceptions\OrderException;
+use App\Models\Kategori;
+use App\Models\Order;
+use App\Models\OrderOffer;
+use App\Models\Pelanggan;
+use App\Models\Zasha;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+/**
+ * BiddingService — Tahap A model bidding ala inDrive.
+ *
+ * Flow:
+ *  createOrder  (pelanggan)  → status=mencari, broadcast OrderBaru
+ *  submitOffer  (mitra)      → status=nego, broadcast TawaranMasuk
+ *  acceptOffer  (pelanggan)  → status=sepakat, generate PIN, broadcast OrderSepakat
+ *  confirmPin   (mitra)      → status=berjalan, POTONG KOMISI, broadcast OrderBerjalan
+ *  selesai      (mitra/p.)   → status=selesai, trigger rating
+ *  batal        (mitra/p.)   → status=batal, no komisi
+ *
+ * Aturan keuangan:
+ *  - Komisi 5% dipotong di confirmPin (BUKAN saat sepakat). Mitra ringan masuk
+ *    bidding, baru bayar komisi saat beneran ketemu pelanggan.
+ *  - Komisi = harga_sepakat × 5% (BUKAN harga_ajuan).
+ *  - acceptOffer + confirmPin atomic (DB::transaction + lockForUpdate).
+ *
+ * Aturan mitra anti-hindari-komisi:
+ *  - Mitra TIDAK BISA submit offer baru kalau ada order aktif status
+ *    'sepakat'/'berjalan' (Order::STATUSES_LOCK_MITRA). Bebas lagi setelah
+ *    selesai atau batal.
+ *  - Mitra bebas submit ke banyak order mencari/nego paralel (1 offer per order).
+ *
+ * OrderService lama (FCFS) tetap utuh untuk data legacy (status pending/diambil).
+ */
+class BiddingService
+{
+    /** Persentase komisi (mirror Order::KOMISI_PERCENT — single source of truth). */
+    public const KOMISI_PERCENT = Order::KOMISI_PERCENT;
+
+    /** Panjang PIN (digit numerik). */
+    public const PIN_LENGTH = 6;
+
+    /* =========================================================================
+     | 1. CREATE ORDER (pelanggan post order bidding)
+     | =======================================================================*/
+
+    /**
+     * Buat order bidding baru.
+     *
+     * Data wajib: kategori_id, deskripsi, harga_ajuan, lokasi_lat/lng, alamat,
+     * timeout_seconds. Lainnya optional.
+     *
+     * Validasi: harga_ajuan ≥ kategori.harga_minimum.
+     * Blacklist moderasi tetap dijalankan (reuse ModerasiService lapis 1).
+     *
+     * @throws BiddingException|OrderException
+     */
+    public function createOrder(array $data, Pelanggan $pelanggan): Order
+    {
+        $deskripsi = (string) ($data['deskripsi'] ?? '');
+        $title     = (string) ($data['title'] ?? '');
+
+        // 1. Blacklist moderasi (sama dengan OrderService legacy)
+        $hit = app(ModerasiService::class)->detectBlacklist($title.' '.$deskripsi);
+        if ($hit !== null) {
+            throw OrderException::moderationBlocked($hit);
+        }
+
+        // 2. Resolve kategori (wajib pakai master untuk dapat harga_minimum)
+        $kategoriId = (int) ($data['kategori_id'] ?? 0);
+        if ($kategoriId <= 0) {
+            throw new BiddingException('Kategori wajib dipilih.');
+        }
+        $kategori = Kategori::query()->where('id', $kategoriId)->where('is_active', true)->first();
+        if ($kategori === null) {
+            throw new BiddingException('Kategori tidak ditemukan atau sudah dinonaktifkan.');
+        }
+
+        // 3. Validate harga_ajuan ≥ harga_minimum kategori
+        $hargaAjuan = (int) ($data['harga_ajuan'] ?? 0);
+        if ($hargaAjuan < $kategori->harga_minimum) {
+            throw BiddingException::hargaAjuanDibawahMinimum($hargaAjuan, (int) $kategori->harga_minimum);
+        }
+
+        $timeoutAt = now()->addSeconds((int) ($data['timeout_seconds'] ?? 900));
+
+        $order = DB::transaction(function () use ($data, $pelanggan, $kategori, $hargaAjuan, $title, $deskripsi, $timeoutAt) {
+            return Order::create([
+                'pelanggan_id'         => $pelanggan->id,
+                'kategori_id'          => $kategori->id,
+                'kategori'             => $kategori->nama,
+                'title'                => $title !== '' ? $title : null,
+                'deskripsi'            => $deskripsi !== '' ? $deskripsi : $title,
+                'budget'               => $hargaAjuan,  // audit: budget = harga_ajuan (legacy field tetap diisi)
+                'harga_ajuan'          => $hargaAjuan,
+                'lokasi_lat'           => $data['lokasi_lat']  ?? null,
+                'lokasi_lng'           => $data['lokasi_lng']  ?? null,
+                'alamat'               => $data['alamat']      ?? '',
+                'metode_bayar'         => $data['metode_bayar'] ?? 'cash',
+                'metode_bayar_detail'  => $data['metode_bayar_detail'] ?? null,
+                'timeout_type'         => $data['timeout_type'] ?? 'singkat',
+                'timeout_at'           => $timeoutAt,
+                'tier_required'        => '1',  // legacy field — Tier dihapus Batch 2
+                'is_kategori_sensitif' => (bool) $kategori->is_sensitif,
+                'moderation_status'    => 'clean',
+                'status'               => Order::STATUS_MENCARI,
+            ]);
+        });
+
+        // 4. Broadcast OrderBaru ke channel kategori (semua mitra aktif kategori)
+        $this->broadcastSafely(fn () => event(new OrderBaru($order)));
+
+        return $order;
+    }
+
+    /* =========================================================================
+     | 2. SUBMIT OFFER (mitra kasih tawaran)
+     | =======================================================================*/
+
+    /**
+     * Mitra submit tawaran untuk order biddable.
+     *
+     * Aturan:
+     *  - Mitra harus aktif
+     *  - Mitra TIDAK punya order aktif (sepakat/berjalan)
+     *  - Order biddable (mencari/nego + clean + belum timeout)
+     *  - 1 mitra max 1 offer per order (unique constraint DB juga backup)
+     *  - harga_tawar ≥ order.harga_ajuan
+     *
+     * Side effect: order.status mencari → nego (kalau ini offer pertama).
+     *
+     * @throws BiddingException
+     */
+    public function submitOffer(Order $order, Zasha $zasha, int $hargaTawar): OrderOffer
+    {
+        if (! $zasha->isActive()) {
+            throw OrderException::notTakeable("Zasha berstatus '{$zasha->status}', tidak boleh submit offer.");
+        }
+
+        $offer = DB::transaction(function () use ($order, $zasha, $hargaTawar) {
+            // Lock order biar status konsisten saat banyak mitra submit barengan
+            $locked = Order::whereKey($order->id)->lockForUpdate()->first();
+            if ($locked === null) {
+                throw new BiddingException('Order tidak ditemukan.');
+            }
+
+            if (! $locked->isBiddable()) {
+                throw BiddingException::orderTidakBiddable($locked->status);
+            }
+
+            // Cek harga tawar
+            $hargaAjuan = (int) ($locked->harga_ajuan ?? 0);
+            if ($hargaTawar < $hargaAjuan) {
+                throw BiddingException::hargaTawarDibawahAjuan($hargaTawar, $hargaAjuan);
+            }
+
+            // Cek mitra LOCK (punya order sepakat/berjalan)
+            if ($this->hasOrderAktif($zasha)) {
+                throw BiddingException::mitraSudahPunyaOrderAktif();
+            }
+
+            // Cek mitra belum pernah offer untuk order ini
+            $existing = OrderOffer::query()
+                ->where('order_id', $locked->id)
+                ->where('zasha_id', $zasha->id)
+                ->first();
+            if ($existing !== null) {
+                throw BiddingException::mitraSudahOffer();
+            }
+
+            $newOffer = OrderOffer::create([
+                'order_id'    => $locked->id,
+                'zasha_id'    => $zasha->id,
+                'harga_tawar' => $hargaTawar,
+                'status'      => OrderOffer::STATUS_PENDING,
+            ]);
+
+            // Order pertama yang dapat offer → flip mencari → nego
+            if ($locked->isMencari()) {
+                $locked->forceFill(['status' => Order::STATUS_NEGO])->save();
+            }
+
+            return $newOffer;
+        });
+
+        // Broadcast ke pelanggan
+        $this->broadcastSafely(fn () => event(new TawaranMasuk($offer)));
+
+        return $offer;
+    }
+
+    /* =========================================================================
+     | 3. ACCEPT OFFER (pelanggan pilih 1 tawaran)
+     | =======================================================================*/
+
+    /**
+     * Pelanggan accept 1 offer. Atomic:
+     *  - Lock order + lock semua offer pending → no race condition saat
+     *    pelanggan tap cepat / 2 device.
+     *  - Offer terpilih → accepted
+     *  - Offer lain → auto-rejected
+     *  - Order → sepakat, zasha_id, harga_sepakat = offer.harga_tawar, generate PIN
+     *
+     * Tidak potong komisi di sini — komisi dipotong di confirmPin.
+     *
+     * @throws BiddingException
+     */
+    public function acceptOffer(OrderOffer $offer, Pelanggan $pelanggan): Order
+    {
+        return DB::transaction(function () use ($offer, $pelanggan) {
+            // Lock offer dulu (target accept)
+            $lockedOffer = OrderOffer::whereKey($offer->id)->lockForUpdate()->first();
+            if ($lockedOffer === null) {
+                throw new BiddingException('Tawaran tidak ditemukan.');
+            }
+            if (! $lockedOffer->isPending()) {
+                throw BiddingException::offerTidakPending($lockedOffer->status);
+            }
+
+            // Lock order
+            $order = Order::whereKey($lockedOffer->order_id)->lockForUpdate()->first();
+            if ($order === null) {
+                throw new BiddingException('Order tidak ditemukan.');
+            }
+            if ($order->pelanggan_id !== $pelanggan->id) {
+                throw BiddingException::bukanPemilikOrder();
+            }
+            if (! in_array($order->status, [Order::STATUS_MENCARI, Order::STATUS_NEGO], true)) {
+                throw BiddingException::orderTidakBiddable($order->status);
+            }
+
+            // Generate PIN unik untuk order ini (collision rare tapi retry safe)
+            $pin = $this->generatePin();
+
+            // Set offer winner
+            $lockedOffer->forceFill([
+                'status'      => OrderOffer::STATUS_ACCEPTED,
+                'accepted_at' => now(),
+            ])->save();
+
+            // Auto-reject offer lain di order ini
+            OrderOffer::query()
+                ->where('order_id', $order->id)
+                ->where('id', '!=', $lockedOffer->id)
+                ->where('status', OrderOffer::STATUS_PENDING)
+                ->update([
+                    'status'      => OrderOffer::STATUS_REJECTED,
+                    'rejected_at' => now(),
+                    'updated_at'  => now(),
+                ]);
+
+            // Update order
+            $order->forceFill([
+                'status'        => Order::STATUS_SEPAKAT,
+                'zasha_id'      => $lockedOffer->zasha_id,
+                'harga_sepakat' => $lockedOffer->harga_tawar,
+                'pin'           => $pin,
+                'matched_at'    => now(),
+            ])->save();
+
+            // Broadcast (post-commit jadi safe panggil di sini — broadcastSafely catch error)
+            $fresh = $order->refresh();
+            $this->broadcastSafely(function () use ($fresh, $lockedOffer) {
+                event(new OrderSepakat($fresh, $lockedOffer->refresh()));
+                event(new OrderStatusChanged($fresh));  // backward compat untuk listener lama
+            });
+
+            return $fresh;
+        });
+    }
+
+    /* =========================================================================
+     | 4. CONFIRM PIN (mitra input PIN, POTONG KOMISI)
+     | =======================================================================*/
+
+    /**
+     * Mitra input PIN untuk konfirmasi sudah ketemu pelanggan.
+     *
+     * Atomic + lockForUpdate (UANG):
+     *  1. Lock order + zasha
+     *  2. Validate: status=sepakat, zasha milik order, PIN match
+     *  3. Hitung komisi = harga_sepakat × 5%
+     *  4. Cek saldo zasha ≥ komisi (kalau kurang → throw)
+     *  5. Potong saldo via withdrawFloat (hangus kalau cancel/dispute)
+     *  6. Update order: status=berjalan, pin_confirmed_at, komisi
+     *
+     * @throws BiddingException
+     */
+    public function confirmPin(Order $order, Zasha $zasha, string $inputPin): Order
+    {
+        return DB::transaction(function () use ($order, $zasha, $inputPin) {
+            $lockedOrder = Order::whereKey($order->id)->lockForUpdate()->first();
+            if ($lockedOrder === null) {
+                throw new BiddingException('Order tidak ditemukan.');
+            }
+            if ($lockedOrder->zasha_id !== $zasha->id) {
+                throw BiddingException::bukanMitraTerpilih();
+            }
+            if (! $lockedOrder->isSepakat()) {
+                throw BiddingException::statusBukanSepakat($lockedOrder->status);
+            }
+            if (! hash_equals((string) $lockedOrder->pin, trim($inputPin))) {
+                throw BiddingException::pinSalah();
+            }
+
+            // Hitung komisi dari harga_sepakat
+            $hargaSepakat = (int) $lockedOrder->harga_sepakat;
+            $komisi = round($hargaSepakat * self::KOMISI_PERCENT / 100, 2);
+
+            // Lock zasha + cek saldo
+            $lockedZasha = Zasha::lockForUpdate()->findOrFail($zasha->id);
+            $saldo = (float) $lockedZasha->balanceFloat;
+            if ($saldo < $komisi) {
+                throw BiddingException::saldoKurangUntukKomisi((float) $komisi, $saldo);
+            }
+
+            // Potong komisi (hangus kalau nanti cancel — sama spirit FCFS lama)
+            $lockedZasha->withdrawFloat($komisi, [
+                'type'         => 'komisi_order',
+                'order_id'     => $lockedOrder->id,
+                'order_uuid'   => $lockedOrder->uuid,
+                'description'  => "Komisi 5% order {$lockedOrder->uuid} (harga sepakat Rp ".number_format($hargaSepakat, 0, ',', '.').")",
+            ]);
+
+            $lockedZasha->increment('total_komisi_dibayar', $komisi);
+
+            $lockedOrder->forceFill([
+                'status'           => Order::STATUS_BERJALAN,
+                'komisi'           => $komisi,
+                'pin_confirmed_at' => now(),
+            ])->save();
+
+            $fresh = $lockedOrder->refresh();
+            $this->broadcastSafely(function () use ($fresh) {
+                event(new OrderBerjalan($fresh));
+                event(new OrderStatusChanged($fresh));
+            });
+
+            return $fresh;
+        });
+    }
+
+    /* =========================================================================
+     | 5. SELESAI (mitra atau pelanggan tandai selesai)
+     | =======================================================================*/
+
+    /**
+     * Order beres → siap rating 2 arah.
+     *
+     * @throws BiddingException
+     */
+    public function selesai(Order $order): Order
+    {
+        if (! $order->isBerjalan()) {
+            throw BiddingException::statusBukanBerjalan($order->status);
+        }
+
+        return DB::transaction(function () use ($order) {
+            $locked = Order::whereKey($order->id)->lockForUpdate()->first();
+            if (! $locked->isBerjalan()) {
+                throw BiddingException::statusBukanBerjalan($locked->status);
+            }
+
+            $locked->forceFill(['status' => Order::STATUS_SELESAI])->save();
+
+            // Increment total_order zasha (sama dengan OrderService legacy)
+            if ($locked->zasha) {
+                $locked->zasha->increment('total_order');
+            }
+
+            $fresh = $locked->refresh();
+            $this->broadcastSafely(fn () => event(new OrderStatusChanged($fresh)));
+
+            return $fresh;
+        });
+    }
+
+    /* =========================================================================
+     | 6. BATAL (mitra/pelanggan batalkan SEBELUM PIN)
+     | =======================================================================*/
+
+    /**
+     * Batalkan order (sebelum berjalan).
+     *
+     * Aturan:
+     *  - Status di [mencari, nego, sepakat] saja
+     *  - Berjalan/selesai TIDAK bisa dibatalkan
+     *  - No komisi dipotong (karena dipotong di PIN — kalau belum PIN, mitra free)
+     *
+     * Aktor: bisa pelanggan (cancel sendiri) ATAU mitra (pelanggan tidak datang).
+     * Cuma 1 dari $pelanggan / $zasha yang diisi (validate caller).
+     *
+     * @throws BiddingException
+     */
+    public function batal(
+        Order $order,
+        string $reason,
+        ?Pelanggan $pelanggan = null,
+        ?Zasha $zasha = null,
+    ): Order {
+        return DB::transaction(function () use ($order, $reason, $pelanggan, $zasha) {
+            $locked = Order::whereKey($order->id)->lockForUpdate()->first();
+            if ($locked === null) {
+                throw new BiddingException('Order tidak ditemukan.');
+            }
+
+            $allowed = [Order::STATUS_MENCARI, Order::STATUS_NEGO, Order::STATUS_SEPAKAT];
+            if (! in_array($locked->status, $allowed, true)) {
+                throw BiddingException::tidakBisaDibatalkan($locked->status);
+            }
+
+            // Validate ownership
+            if ($pelanggan !== null && $locked->pelanggan_id !== $pelanggan->id) {
+                throw BiddingException::bukanPemilikOrder();
+            }
+            if ($zasha !== null && $locked->zasha_id !== null && $locked->zasha_id !== $zasha->id) {
+                throw BiddingException::bukanMitraTerpilih();
+            }
+
+            // Auto-reject semua offer pending (kalau ada)
+            OrderOffer::query()
+                ->where('order_id', $locked->id)
+                ->where('status', OrderOffer::STATUS_PENDING)
+                ->update([
+                    'status'      => OrderOffer::STATUS_REJECTED,
+                    'rejected_at' => now(),
+                    'updated_at'  => now(),
+                ]);
+
+            $locked->forceFill([
+                'status'       => Order::STATUS_BATAL,
+                'batal_at'     => now(),
+                'batal_reason' => $reason,
+            ])->save();
+
+            $fresh = $locked->refresh();
+            $this->broadcastSafely(fn () => event(new OrderStatusChanged($fresh)));
+
+            return $fresh;
+        });
+    }
+
+    /* =========================================================================
+     | Helpers
+     | =======================================================================*/
+
+    /**
+     * Generate PIN 6 digit numerik random. Pakai random_int untuk crypto-secure.
+     * Tidak unique secara global — PIN bukan identifier, cuma konfirmasi
+     * face-to-face (mitra + pelanggan ada di lokasi yang sama).
+     */
+    private function generatePin(): string
+    {
+        return str_pad((string) random_int(0, 10 ** self::PIN_LENGTH - 1), self::PIN_LENGTH, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * Cek apakah mitra punya order aktif (status sepakat/berjalan).
+     * Dipakai sebagai gate submitOffer.
+     */
+    public function hasOrderAktif(Zasha $zasha): bool
+    {
+        return Order::query()
+            ->where('zasha_id', $zasha->id)
+            ->whereIn('status', Order::STATUSES_LOCK_MITRA)
+            ->exists();
+    }
+
+    /**
+     * Wrap event() di try/catch supaya broadcast error gak rollback transaksi.
+     * Pattern sama dengan OrderService::broadcastStatus.
+     */
+    private function broadcastSafely(callable $fn): void
+    {
+        try {
+            $fn();
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Bidding broadcast failed', [
+                'error' => $e->getMessage(),
+            ]);
+        }
+    }
+}

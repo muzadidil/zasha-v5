@@ -265,6 +265,63 @@ keyword scan dihapus Batch 4.
 
 ## 7. Sistem Order
 
+### 7.0 Model Bidding (Tahap A) — Aktif untuk Order Baru
+
+Mulai Tahap A bidding, order baru pakai model **inDrive-style**:
+1. Pelanggan post order dengan `harga_ajuan` ≥ `kategori.harga_minimum`
+2. `OrderBaru` broadcast ke channel `kategori.{id}` → semua mitra aktif kategori
+3. Mitra submit offer (terima `harga_ajuan` ATAU counter lebih tinggi). 1 mitra max 1 offer per order.
+4. Pelanggan accept 1 offer → status `sepakat`, PIN 6 digit generated, offer lain auto-rejected
+5. Mitra input PIN → status `berjalan`, KOMISI 5% dari `harga_sepakat` dipotong dari saldo
+6. Selesai → trigger rating 2 arah
+
+**State machine:**
+```
+mencari ──submitOffer pertama──→ nego
+   │                              │
+   │ ←─acceptOffer──────────────  │
+   │                              │
+   └──────────→ sepakat (PIN dihasilkan) ──confirmPin──→ berjalan ──selesai──→ selesai
+                  │                                                              
+                  └──batal (pelanggan/mitra cancel)──→ batal
+```
+
+**Service:** `App\Services\BiddingService`
+- `createOrder(data, pelanggan)` → status=mencari, broadcast OrderBaru
+- `submitOffer(order, zasha, hargaTawar)` → status=nego (kalau mencari), broadcast TawaranMasuk
+- `acceptOffer(offer, pelanggan)` → atomic: lock order+offer, status=sepakat, generate PIN, auto-reject offer lain, broadcast OrderSepakat
+- `confirmPin(order, zasha, pin)` → atomic: lock order+zasha, validate PIN, POTONG KOMISI, status=berjalan, broadcast OrderBerjalan
+- `selesai(order)` → status=selesai (siap rating)
+- `batal(order, reason, pelanggan|zasha)` → status=batal (sebelum berjalan), no komisi
+- `hasOrderAktif(zasha)` → gate submitOffer (true kalau mitra punya sepakat/berjalan)
+
+**Aturan komisi (bidding):**
+- Dipotong saat `confirmPin` (bukan saat sepakat). Mitra ringan bidding, baru bayar saat ketemu pelanggan.
+- Komisi = `harga_sepakat × 5%` (BUKAN `harga_ajuan`)
+- Saldo zasha kurang saat PIN → tolak dengan pesan "topup dulu". Order tetap `sepakat`, mitra bisa topup → PIN ulang.
+
+**Aturan mitra anti-hindari-komisi:**
+- Mitra TIDAK BISA submit offer baru kalau punya order status `sepakat` atau `berjalan` (`Order::STATUSES_LOCK_MITRA`)
+- Bebas lagi setelah order selesai/batal
+- Mitra bebas submit offer ke banyak order `mencari/nego` paralel (1 offer per order, unique constraint DB)
+
+**Pusher events baru (semua ShouldBroadcastNow):**
+- `OrderBaru` → `kategori.{id}` (semua mitra aktif kategori)
+- `TawaranMasuk` → `order.{uuid}` (pelanggan)
+- `OrderSepakat` → `order.{uuid}` + `zasha.{winner_id}.notifications` (pelanggan + mitra menang)
+- `OrderBerjalan` → `order.{uuid}` (pelanggan, status=berjalan)
+- `OrderStatusChanged` (legacy event reuse) → `order.{uuid}` untuk transisi lain
+
+**Channel auth:** `kategori.{id}` di `routes/channels.php` cek guard `zasha` + `isActive()`.
+
+**Legacy FCFS (Batch 1-5):** `OrderService::takeOrder` + status `pending/diambil` masih ada untuk data lama. Order baru pakai BiddingService.
+
+**Kolom DB baru (Tahap A):**
+- `kategoris.harga_minimum` (unsigned int, default 10000)
+- `orders.harga_ajuan, harga_sepakat, pin, pin_confirmed_at, batal_at, batal_reason`
+- `orders.status` enum diperluas: + `mencari|nego|sepakat|berjalan|batal`
+- Tabel baru `order_offers` (order_id, zasha_id, harga_tawar, status, accepted_at, rejected_at) dengan unique `(order_id, zasha_id)`
+
 ### 7.1 Form Posting Order
 
 ```

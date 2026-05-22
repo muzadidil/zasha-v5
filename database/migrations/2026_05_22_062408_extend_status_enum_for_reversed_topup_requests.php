@@ -18,6 +18,11 @@ return new class extends Migration
 {
     public function up(): void
     {
+        // SQLite (testing) skip — kolom diperlakukan string, terima value apa saja.
+        if (DB::getDriverName() === 'sqlite') {
+            return;
+        }
+
         DB::statement(
             "ALTER TABLE topup_requests MODIFY COLUMN status "
             . "ENUM('pending','paid','failed','expired','reversed') "
@@ -30,6 +35,10 @@ return new class extends Migration
         // Sebelum rollback enum, set semua row 'reversed' jadi 'failed'
         // supaya tidak ada data truncate saat ALTER.
         DB::table('topup_requests')->where('status', 'reversed')->update(['status' => 'failed']);
+
+        if (DB::getDriverName() === 'sqlite') {
+            return;
+        }
 
         DB::statement(
             "ALTER TABLE topup_requests MODIFY COLUMN status "

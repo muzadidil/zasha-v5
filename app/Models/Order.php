@@ -39,7 +39,7 @@ use Spatie\Activitylog\Traits\LogsActivity;
  * @property ?array   $metode_bayar_detail
  * @property string   $timeout_type        singkat|panjang
  * @property \Illuminate\Support\Carbon $timeout_at
- * @property string   $status              pending|diambil|selesai|expired|cancelled
+ * @property string   $status              pending|diambil|selesai|expired|cancelled (legacy FCFS) | mencari|nego|sepakat|berjalan|batal (bidding Tahap A)
  * @property ?int     $zasha_id
  * @property ?\Illuminate\Support\Carbon $matched_at
  * @property string   $tier_required       1|2
@@ -50,6 +50,14 @@ use Spatie\Activitylog\Traits\LogsActivity;
  * @property ?\Illuminate\Support\Carbon $flagged_at
  * @property ?string  $flagged_reason
  * @property string   $moderation_status   clean|review|blocked
+ *
+ * Kolom bidding (Tahap A):
+ * @property ?int     $harga_ajuan         Harga awal pelanggan (≥ kategori.harga_minimum)
+ * @property ?int     $harga_sepakat       Harga final setelah accept offer
+ * @property ?string  $pin                 6 digit konfirmasi ketemu
+ * @property ?\Illuminate\Support\Carbon $pin_confirmed_at
+ * @property ?\Illuminate\Support\Carbon $batal_at
+ * @property ?string  $batal_reason
  */
 class Order extends Model
 {
@@ -63,6 +71,32 @@ class Order extends Model
 
     /** Persentase komisi Zasha.online (skin in the game, dipotong di depan). */
     public const KOMISI_PERCENT = 5;
+
+    /* --- Status FCFS legacy --- */
+    public const STATUS_PENDING   = 'pending';
+    public const STATUS_DIAMBIL   = 'diambil';
+    public const STATUS_SELESAI   = 'selesai';
+    public const STATUS_EXPIRED   = 'expired';
+    public const STATUS_CANCELLED = 'cancelled';
+
+    /* --- Status Bidding (Tahap A) --- */
+    public const STATUS_MENCARI   = 'mencari';
+    public const STATUS_NEGO      = 'nego';
+    public const STATUS_SEPAKAT   = 'sepakat';
+    public const STATUS_BERJALAN  = 'berjalan';
+    public const STATUS_BATAL     = 'batal';
+
+    /** Status bidding yang masih aktif (boleh terima offer baru). */
+    public const STATUSES_BIDDABLE = [
+        self::STATUS_MENCARI,
+        self::STATUS_NEGO,
+    ];
+
+    /** Status yang LOCK mitra (gak bisa submit offer ke order lain). */
+    public const STATUSES_LOCK_MITRA = [
+        self::STATUS_SEPAKAT,
+        self::STATUS_BERJALAN,
+    ];
 
     /** Batas timeout type "singkat" — 1 jam dalam detik. */
     public const TIMEOUT_SINGKAT_MAX = 3600;
@@ -99,6 +133,13 @@ class Order extends Model
         'flagged_at',
         'flagged_reason',
         'moderation_status',
+        // Bidding (Tahap A)
+        'harga_ajuan',
+        'harga_sepakat',
+        'pin',
+        'pin_confirmed_at',
+        'batal_at',
+        'batal_reason',
     ];
 
     protected function casts(): array
@@ -118,6 +159,10 @@ class Order extends Model
             'is_malam'            => 'boolean',
             'is_luar_kota'        => 'boolean',
             'is_kategori_sensitif'=> 'boolean',
+            'harga_ajuan'         => 'integer',
+            'harga_sepakat'       => 'integer',
+            'pin_confirmed_at'    => 'datetime',
+            'batal_at'            => 'datetime',
         ];
     }
 
@@ -127,7 +172,12 @@ class Order extends Model
 
     /**
      * - Auto-generate UUID saat creating
-     * - Auto-calculate komisi = budget * 5 / 100 saat creating
+     * - Auto-calculate komisi = budget × 5% (LEGACY FCFS, dipotong saat takeOrder)
+     *
+     * Untuk order bidding (Tahap A): kolom komisi di-set saat
+     * BiddingService::confirmPin (harga_sepakat × 5%). booted hook ini tetap
+     * jalan tapi hasil = 0 kalau budget null (order bidding awal). Bidding
+     * akan overwrite komisi saat PIN.
      */
     protected static function booted(): void
     {
@@ -137,8 +187,9 @@ class Order extends Model
             }
 
             // Komisi dihitung dari budget × 5%. Dibulatkan ke 2 desimal.
+            // Kalau budget null (order bidding), komisi = 0 (di-overwrite di confirmPin).
             $order->komisi = round(
-                ((float) $order->budget) * self::KOMISI_PERCENT / 100,
+                ((float) ($order->budget ?? 0)) * self::KOMISI_PERCENT / 100,
                 2
             );
         });
@@ -175,15 +226,37 @@ class Order extends Model
         return $this->hasMany(Rating::class);
     }
 
+    /** Tawaran mitra untuk order bidding (Tahap A). */
+    public function offers(): HasMany
+    {
+        return $this->hasMany(OrderOffer::class);
+    }
+
     /* =========================================================================
      | Helper status
      | =======================================================================*/
 
-    public function isPending(): bool   { return $this->status === 'pending'; }
-    public function isDiambil(): bool   { return $this->status === 'diambil'; }
-    public function isSelesai(): bool   { return $this->status === 'selesai'; }
-    public function isExpired(): bool   { return $this->status === 'expired'; }
-    public function isCancelled(): bool { return $this->status === 'cancelled'; }
+    /* --- Status FCFS legacy --- */
+    public function isPending(): bool   { return $this->status === self::STATUS_PENDING; }
+    public function isDiambil(): bool   { return $this->status === self::STATUS_DIAMBIL; }
+    public function isSelesai(): bool   { return $this->status === self::STATUS_SELESAI; }
+    public function isExpired(): bool   { return $this->status === self::STATUS_EXPIRED; }
+    public function isCancelled(): bool { return $this->status === self::STATUS_CANCELLED; }
+
+    /* --- Status Bidding (Tahap A) --- */
+    public function isMencari(): bool   { return $this->status === self::STATUS_MENCARI; }
+    public function isNego(): bool      { return $this->status === self::STATUS_NEGO; }
+    public function isSepakat(): bool   { return $this->status === self::STATUS_SEPAKAT; }
+    public function isBerjalan(): bool  { return $this->status === self::STATUS_BERJALAN; }
+    public function isBatal(): bool     { return $this->status === self::STATUS_BATAL; }
+
+    /** Order masih bisa terima offer baru dari mitra. */
+    public function isBiddable(): bool
+    {
+        return in_array($this->status, self::STATUSES_BIDDABLE, true)
+            && $this->moderation_status === 'clean'
+            && ! $this->isExpiredByTime();
+    }
 
     /** Cek apakah waktu timeout sudah lewat (terlepas dari status DB). */
     public function isExpiredByTime(): bool
@@ -203,12 +276,15 @@ class Order extends Model
     public function getStatusColor(): string
     {
         return match ($this->status) {
-            'pending'   => 'warning',
-            'diambil'   => 'info',
-            'selesai'   => 'success',
-            'expired'   => 'gray',
-            'cancelled' => 'danger',
-            default     => 'gray',
+            // FCFS legacy
+            self::STATUS_PENDING, self::STATUS_MENCARI => 'warning',
+            self::STATUS_DIAMBIL, self::STATUS_SEPAKAT, self::STATUS_NEGO => 'info',
+            self::STATUS_BERJALAN  => 'primary',
+            self::STATUS_SELESAI   => 'success',
+            self::STATUS_EXPIRED   => 'gray',
+            self::STATUS_CANCELLED,
+            self::STATUS_BATAL     => 'danger',
+            default                => 'gray',
         };
     }
 
@@ -218,13 +294,21 @@ class Order extends Model
 
     public function scopePending(Builder $q): Builder
     {
-        return $q->where('status', 'pending');
+        return $q->where('status', self::STATUS_PENDING);
     }
 
-    /** Pending + moderation clean + belum lewat timeout. */
+    /** Pending + moderation clean + belum lewat timeout (legacy FCFS board). */
     public function scopeAvailable(Builder $q): Builder
     {
-        return $q->where('status', 'pending')
+        return $q->where('status', self::STATUS_PENDING)
+            ->where('moderation_status', 'clean')
+            ->where('timeout_at', '>', now());
+    }
+
+    /** Order bidding masih terbuka (mencari/nego + clean + belum timeout). */
+    public function scopeBiddable(Builder $q): Builder
+    {
+        return $q->whereIn('status', self::STATUSES_BIDDABLE)
             ->where('moderation_status', 'clean')
             ->where('timeout_at', '>', now());
     }
@@ -242,6 +326,11 @@ class Order extends Model
                 'matched_at',
                 'moderation_status',
                 'flagged_reason',
+                // Bidding (Tahap A)
+                'harga_sepakat',
+                'pin_confirmed_at',
+                'batal_at',
+                'batal_reason',
             ])
             ->logOnlyDirty()
             ->dontSubmitEmptyLogs()
