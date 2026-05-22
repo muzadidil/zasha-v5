@@ -63,7 +63,7 @@ Zasha v5 adalah **aggregator marketplace** ala inDrive untuk segala jenis jasa d
 
 - Umbrella untuk **semua penyedia jasa** (driver/kuli/koder/dll)
 - Punya **saldo komisi** (untuk dipotong saat ambil order)
-- Wajib verifikasi KTP + Selfie + Liveness detection
+- Wajib verifikasi KTP + Selfie pegang KTP + admin approve manual
 - Welcome bonus Rp 25.000 setelah verifikasi disetujui
 - 1 user = 1 role (Pelanggan ATAU Zasha, tidak boleh keduanya)
 
@@ -152,28 +152,34 @@ Zasha v5 adalah **aggregator marketplace** ala inDrive untuk segala jenis jasa d
 
 ## 5. Sistem Verifikasi & Anti-Fraud
 
-### 5.1 Verifikasi Zasha (3 Layer)
+### 5.1 Verifikasi Zasha (Sederhana — Manual)
 
 **Anti-pendaftaran berulang (untuk hindari abuse welcome bonus):**
 
-| Layer | Mekanisme | Tujuan |
-|---|---|---|
-| **1. NIK KTP** | Unique nasional | Primary identifier |
-| **2. Device Fingerprint** | FingerprintJS | 1 device = 1 akun |
-| **3. Selfie + Face Match** | FaceAPI.js / MediaPipe | Cek wajah yang sama tidak daftar 2x |
+| Mekanisme | Tujuan |
+|---|---|
+| **NIK KTP unique** | 1 KTP = 1 akun mitra (validasi DB) |
+| **Selfie pegang KTP** | Bukti identitas (admin cek visual) |
+| **Admin approve manual** | Filament resource: review KTP+selfie, approve/reject |
 
-### 5.2 Liveness Detection
+**TIDAK pakai** (sengaja disederhanakan, JANGAN dihidupkan ulang):
+- ❌ Liveness detection (kedip/tengok/senyum) — overkill MVP
+- ❌ Device fingerprint (FingerprintJS) — bisa di-bypass dengan mudah
+- ❌ Face embedding match (FaceAPI/MediaPipe) — false positive tinggi
 
-Saat verifikasi Zasha, wajib:
-1. Upload foto KTP
-2. Selfie pegang KTP di depan wajah
-3. Liveness check: kedip mata, tengok kanan/kiri, senyum
+Jika anti-fraud perlu ditingkatkan: tambah verifikasi WhatsApp OTP (sudah ada) + admin tetap manual cek.
+
+### 5.2 Upload Dokumen
+
+Saat registrasi Zasha, wajib:
+1. Upload foto KTP (jelas, semua sudut terlihat)
+2. Upload selfie pegang KTP di depan wajah
 
 ### 5.3 Admin Review
 
-Setelah semua data masuk, admin manual cek di Filament:
-- ✅ Approve → Welcome bonus aktif
-- ❌ Reject → Beri alasan + bisa upload ulang
+Setelah dokumen di-upload, admin manual cek di Filament:
+- ✅ Approve → Status `active`, welcome bonus aktif (Batch 4)
+- ❌ Reject → Beri alasan + mitra bisa upload ulang
 
 ---
 
@@ -444,8 +450,6 @@ composer require barryvdh/laravel-dompdf     # Invoice PDF
 - **Google Maps API** (autocomplete alamat + tampilan map)
 - **Haversine formula** (jarak kalkulasi — native, gratis)
 - **Tokopay** (topup QRIS untuk komisi Zasha)
-- **FingerprintJS** (device fingerprint anti-fraud)
-- **FaceAPI.js / MediaPipe** (liveness detection)
 
 ### 12.5 Hosting
 
@@ -476,7 +480,7 @@ composer require barryvdh/laravel-dompdf     # Invoice PDF
 - Rating
 
 ### Fase 3 — Zasha Web Mobile (4-5 hari)
-- Register + verifikasi KTP + face liveness
+- Register + upload KTP + selfie pegang KTP
 - Board order (FCFS)
 - Ambil order
 - Topup Tokopay
@@ -503,8 +507,8 @@ composer require barryvdh/laravel-dompdf     # Invoice PDF
 | **Withdraw** | TIDAK ADA fitur |
 | **Pembayaran** | Pelanggan → Zasha langsung |
 | **KTP Pelanggan** | Tier 1 (no KTP) / Tier 2 (wajib KTP+SIM+SKCK+foto rumah) |
-| **KTP Zasha** | WAJIB + Selfie + Liveness |
-| **Anti-Fraud Zasha** | 3 layer (NIK + Device + Face) |
+| **KTP Zasha** | WAJIB + Selfie pegang KTP + admin approve manual |
+| **Anti-Fraud Zasha** | NIK unique + admin approve manual (KTP + selfie) |
 | **Order Matching** | FCFS |
 | **Cancel after matching** | TIDAK BISA |
 | **Booking ulang** | Eksklusif 5 menit ke Zasha lama |

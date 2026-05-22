@@ -57,7 +57,7 @@
     <h3>3.2 Persyaratan Khusus untuk Zasha</h3>
     <ul>
       <li>Wajib upload foto KTP yang valid dan masih berlaku.</li>
-      <li>Wajib melakukan selfie verifikasi dengan liveness detection.</li>
+      <li>Wajib melakukan selfie pegang KTP untuk verifikasi identitas.</li>
       <li>NIK KTP hanya bisa digunakan untuk 1 akun (unik per orang).</li>
       <li>Persetujuan admin Zasha diperlukan sebelum akun aktif.</li>
     </ul>

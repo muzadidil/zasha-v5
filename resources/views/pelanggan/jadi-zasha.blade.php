@@ -32,7 +32,7 @@
          class="block w-full bg-emerald-600 text-white font-bold py-3 rounded-xl hover:bg-emerald-700 transition shadow-md">
         Daftar Sekarang →
       </a>
-      <p class="text-xs text-slate-500 mt-3">Wajib upload KTP + Selfie + Liveness check</p>
+      <p class="text-xs text-slate-500 mt-3">Wajib upload KTP + Selfie pegang KTP</p>
     </div>
 
   </div>

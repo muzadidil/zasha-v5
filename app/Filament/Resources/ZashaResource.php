@@ -100,12 +100,6 @@ class ZashaResource extends Resource
                         ->unique(ignoreRecord: true)
                         ->helperText('Tepat 16 digit angka, unik nasional.'),
 
-                    Forms\Components\TextInput::make('device_fingerprint')
-                        ->label('Device Fingerprint')
-                        ->readOnly()
-                        ->placeholder('Diisi otomatis oleh client (FingerprintJS)')
-                        ->maxLength(255),
-
                     SpatieMediaLibraryFileUpload::make('ktp_foto')
                         ->label('Foto KTP')
                         ->collection('ktp')

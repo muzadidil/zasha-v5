@@ -108,7 +108,7 @@
             <span class="font-semibold text-navy-800">Bagaimana cara daftar jadi Zasha?</span>
             <svg class="w-5 h-5 text-slate-400 transition-transform flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
           </summary>
-          <p class="mt-3 text-sm text-slate-600 leading-relaxed">1) Klik "Daftar Jadi Zasha". 2) Isi data diri. 3) Upload foto KTP. 4) Selfie verifikasi dengan liveness detection. 5) Tunggu approval admin (1×24 jam). 6) Dapat welcome bonus Rp 25.000.</p>
+          <p class="mt-3 text-sm text-slate-600 leading-relaxed">1) Klik "Daftar Jadi Zasha". 2) Isi data diri. 3) Upload foto KTP. 4) Selfie pegang KTP. 5) Tunggu approval admin (1×24 jam). 6) Dapat welcome bonus Rp 25.000.</p>
         </details>
         <details class="bg-white border border-slate-100 rounded-2xl p-5 hover:border-navy-200 transition">
           <summary class="flex items-center justify-between gap-3">

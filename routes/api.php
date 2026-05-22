@@ -35,7 +35,7 @@ Route::prefix('v1')->group(function () {
 
     Route::prefix('auth/zasha')->group(function () {
         Route::post('/login', [ZashaAuthController::class, 'login']);
-        // Register zasha lebih kompleks (KTP + selfie + liveness) — handle nanti
+        // Register zasha butuh KTP + selfie + admin approve — handle nanti
     });
 
     // Protected — pelanggan

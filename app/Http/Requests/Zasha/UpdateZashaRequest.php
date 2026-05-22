@@ -28,7 +28,6 @@ class UpdateZashaRequest extends FormRequest
             'hp'                => ['sometimes', 'required', 'string', 'min:10', 'max:15', 'regex:/^[0-9]+$/', Rule::unique('zashas', 'hp')->ignore($id)],
             'password'          => ['nullable', 'string', 'min:8', 'max:60'],
             'ktp_nik'           => ['sometimes', 'required', 'string', 'size:16', 'regex:/^[0-9]+$/', Rule::unique('zashas', 'ktp_nik')->ignore($id)],
-            'device_fingerprint'=> ['nullable', 'string', 'max:255'],
             'status'            => ['sometimes', 'required', Rule::in(['pending', 'active', 'suspended', 'blacklisted'])],
             'suspended_reason'  => ['nullable', 'string', 'max:1000'],
 

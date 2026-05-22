@@ -16,8 +16,8 @@ use Illuminate\Support\Facades\Validator;
  * di route middleware memastikan token issued ke zasha tidak bisa dipakai
  * sebagai pelanggan (provider berbeda → reject otomatis).
  *
- * Register zasha lebih kompleks (KTP + selfie + liveness detection +
- * device fingerprint). Tidak di-expose di iterasi ini — handle nanti
+ * Register zasha butuh upload KTP + selfie pegang KTP + admin approve
+ * manual di Filament. Tidak di-expose di iterasi ini — handle nanti
  * setelah mobile flow KTP capture siap.
  */
 class ZashaAuthController extends Controller

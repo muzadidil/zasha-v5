@@ -26,7 +26,6 @@ class StoreZashaRequest extends FormRequest
             'hp'                => ['required', 'string', 'min:10', 'max:15', 'regex:/^[0-9]+$/', Rule::unique('zashas', 'hp')],
             'password'          => ['required', 'string', 'min:8', 'max:60'],
             'ktp_nik'           => ['required', 'string', 'size:16', 'regex:/^[0-9]+$/', Rule::unique('zashas', 'ktp_nik')],
-            'device_fingerprint'=> ['nullable', 'string', 'max:255'],
             'status'            => ['required', Rule::in(['pending', 'active', 'suspended', 'blacklisted'])],
 
             // Media (validasi minimal — Filament handle upload via spatie)

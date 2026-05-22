@@ -35,8 +35,6 @@ use Spatie\MediaLibrary\InteractsWithMedia;
  * @property string   $email
  * @property string   $hp
  * @property string   $ktp_nik
- * @property ?string  $device_fingerprint
- * @property ?array   $face_embedding
  * @property float    $rating_avg
  * @property int      $total_order
  * @property float    $total_komisi_dibayar
@@ -90,8 +88,6 @@ class Zasha extends Authenticatable implements HasMedia, Wallet, WalletFloat
         'ktp_nik',
         'ktp_foto',
         'selfie_foto',
-        'device_fingerprint',
-        'face_embedding',
         'rating_avg',
         'total_order',
         'total_komisi_dibayar',
@@ -114,7 +110,6 @@ class Zasha extends Authenticatable implements HasMedia, Wallet, WalletFloat
     protected function casts(): array
     {
         return [
-            'face_embedding'        => 'array',
             'bonus_aktif'           => 'boolean',
             'bonus_expired_at'      => 'datetime',
             'bonus_matured_at'      => 'datetime',
