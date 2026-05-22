@@ -26,7 +26,6 @@ class OrderFlowTest extends TestCase
             'email'          => 'test'.uniqid().'@example.com',
             'hp'             => '8'.random_int(1000000000, 9999999999),
             'password'       => bcrypt('rahasia12345'),
-            'tier'           => 1,
             'status'         => 'active',
             'hp_verified_at' => now(),
         ], $overrides));

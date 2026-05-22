@@ -46,7 +46,7 @@ class BoardController extends Controller
         $query = Order::query()->board($saldo);
 
         // Eager load untuk hindari N+1 di card list
-        $query->with(['pelanggan:id,nama,tier', 'kategoriRef:id,nama,icon']);
+        $query->with(['pelanggan:id,nama', 'kategoriRef:id,nama,icon']);
 
         if ($kategoriId) {
             $query->where('kategori_id', $kategoriId);
@@ -89,7 +89,7 @@ class BoardController extends Controller
         // Eager load pelanggan.hp juga — view masking via $showSensitiveData
         // memastikan hp tidak nge-leak ke mitra lain (zasha_id mismatch).
         $order = Order::query()
-            ->with(['pelanggan:id,nama,tier,hp', 'kategoriRef:id,nama,icon'])
+            ->with(['pelanggan:id,nama,hp', 'kategoriRef:id,nama,icon'])
             ->where('uuid', $uuid)
             ->firstOrFail();
 

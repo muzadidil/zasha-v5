@@ -62,7 +62,6 @@ class OrderExport implements
             'Komisi (Rp)',
             'Metode Bayar',
             'Status',
-            'Tier Required',
             'Diambil At',
             'Selesai/Updated At',
         ];
@@ -83,7 +82,6 @@ class OrderExport implements
             (float) $order->komisi,
             strtoupper(str_replace('_', ' ', (string) $order->metode_bayar)),
             ucfirst((string) $order->status),
-            'Tier '.$order->tier_required,
             $order->matched_at?->format('Y-m-d H:i') ?? '-',
             $order->updated_at?->format('Y-m-d H:i') ?? '-',
         ];

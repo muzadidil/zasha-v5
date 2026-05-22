@@ -87,18 +87,8 @@ class PelangganResource extends Resource
                         ->dehydrated(fn (?string $state): bool => filled($state)),
                 ]),
 
-            Forms\Components\Section::make('Tier & Status')
-                ->columns(2)
+            Forms\Components\Section::make('Status')
                 ->schema([
-                    Forms\Components\Select::make('tier')
-                        ->options([
-                            1 => 'Tier 1 — Standar (tanpa KTP)',
-                            2 => 'Tier 2 — Wajib KTP+SIM+SKCK+Foto Rumah',
-                        ])
-                        ->default(1)
-                        ->required()
-                        ->live(),
-
                     Forms\Components\Select::make('status')
                         ->options([
                             'active'    => 'Aktif',
@@ -106,45 +96,6 @@ class PelangganResource extends Resource
                         ])
                         ->default('active')
                         ->required(),
-                ]),
-
-            Forms\Components\Section::make('Verifikasi KTP (Tier 2)')
-                ->description('Diperlukan saat tier = 2.')
-                ->columns(2)
-                // Hanya tampil bila tier 2 dipilih
-                ->visible(fn (Forms\Get $get): bool => (int) $get('tier') === 2)
-                ->schema([
-                    Forms\Components\TextInput::make('ktp_nik')
-                        ->label('NIK KTP')
-                        ->required(fn (Forms\Get $get): bool => (int) $get('tier') === 2)
-                        ->rule('digits:16')
-                        ->unique(ignoreRecord: true)
-                        ->maxLength(16),
-
-                    Forms\Components\FileUpload::make('ktp_foto')
-                        ->label('Foto KTP')
-                        ->image()
-                        ->maxSize(4096)
-                        ->directory('pelanggan/ktp'),
-
-                    Forms\Components\FileUpload::make('sim_foto')
-                        ->label('Foto SIM')
-                        ->image()
-                        ->maxSize(4096)
-                        ->directory('pelanggan/sim'),
-
-                    Forms\Components\FileUpload::make('skck_foto')
-                        ->label('Foto SKCK')
-                        ->image()
-                        ->maxSize(4096)
-                        ->directory('pelanggan/skck'),
-
-                    Forms\Components\FileUpload::make('foto_rumah')
-                        ->label('Foto Rumah')
-                        ->image()
-                        ->maxSize(4096)
-                        ->directory('pelanggan/rumah')
-                        ->columnSpanFull(),
                 ]),
         ]);
     }
@@ -170,15 +121,6 @@ class PelangganResource extends Resource
                     ->searchable()
                     ->toggleable(),
 
-                Tables\Columns\BadgeColumn::make('tier')
-                    ->label('Tier')
-                    ->colors([
-                        'gray'    => 1,
-                        'success' => 2,
-                    ])
-                    ->formatStateUsing(fn (int $state): string => 'Tier '.$state)
-                    ->sortable(),
-
                 Tables\Columns\BadgeColumn::make('status')
                     ->colors([
                         'success' => 'active',
@@ -194,12 +136,6 @@ class PelangganResource extends Resource
             ])
             ->defaultSort('created_at', 'desc')
             ->filters([
-                Tables\Filters\SelectFilter::make('tier')
-                    ->options([
-                        1 => 'Tier 1 — Standar',
-                        2 => 'Tier 2 — Verifikasi Penuh',
-                    ]),
-
                 Tables\Filters\SelectFilter::make('status')
                     ->options([
                         'active'    => 'Aktif',

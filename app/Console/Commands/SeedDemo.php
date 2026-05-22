@@ -125,7 +125,6 @@ class SeedDemo extends Command
                     'hp'             => '08991234000' . ($i + 1),
                     'password'       => 'rahasia123',
                     'status'         => 'active',
-                    'tier'           => 1,
                     'hp_verified_at' => now(),
                 ]);
             }

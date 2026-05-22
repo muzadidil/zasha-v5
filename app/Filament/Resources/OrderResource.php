@@ -81,7 +81,7 @@ class OrderResource extends Resource
                         ->searchable(['nama', 'slug'])
                         ->preload()
                         ->required()
-                        ->helperText('Pilih dari master. Sensitif = auto-naikkan tier 2 + admin review.'),
+                        ->helperText('Pilih dari master. Kategori sensitif = masuk admin review.'),
                 ]),
 
             /* Section 2: Detail Order -----------------------------------------*/
@@ -268,12 +268,6 @@ class OrderResource extends Resource
                     ->searchable()
                     ->toggleable(),
 
-                Tables\Columns\TextColumn::make('tier_required')
-                    ->label('Tier')
-                    ->badge()
-                    ->formatStateUsing(fn ($state): string => 'T'.$state)
-                    ->toggleable(isToggledHiddenByDefault: true),
-
                 Tables\Columns\TextColumn::make('timeout_at')
                     ->label('Timeout')
                     ->since()
@@ -310,9 +304,6 @@ class OrderResource extends Resource
                     ->relationship('kategoriRef', 'nama', fn ($query) => $query->orderBy('urutan'))
                     ->searchable()
                     ->preload(),
-
-                Tables\Filters\SelectFilter::make('tier_required')
-                    ->options(['1' => 'Tier 1', '2' => 'Tier 2']),
 
                 Tables\Filters\TrashedFilter::make(),
             ])

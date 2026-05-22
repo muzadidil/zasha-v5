@@ -34,10 +34,13 @@ class OrderService
     /**
      * Buat order baru dari pelanggan.
      *
-     * Auto-detect:
+     * Auto-detect (metadata pasif untuk Batch 4 moderasi nanti):
      *  - is_fisik / is_malam / is_luar_kota / is_kategori_sensitif
-     *  - tier_required (1 atau 2)
-     *  - moderation_status (clean / blocked)
+     *  - moderation_status (clean / review)
+     *
+     * tier_required di-hardcode '1' (kolom DB belum di-drop, Batch 5).
+     * Sistem Tier 1/2 sudah dihapus di Batch 2 — flag-flag di atas hanya
+     * di-set untuk metadata, TIDAK lagi memicu blocking/percabangan.
      *
      * @throws OrderException jika deskripsi mengandung keyword blacklist
      */
@@ -66,6 +69,7 @@ class OrderService
 
         // 5. Form baru tidak meminta is_fisik / is_luar_kota / metode_bayar —
         //    set default sesuai use-case dominan: order fisik dalam kota, cash.
+        //    Flag2 ini metadata pasif: di-set ke DB tapi tidak memicu logika.
         $isFisik    = (bool) ($data['is_fisik'] ?? true);
         $isLuarKota = (bool) ($data['is_luar_kota'] ?? false);
         // Hitung timeout_at di server (bukan client) — eliminate clock skew.
@@ -75,19 +79,10 @@ class OrderService
         // is_sensitif: prioritaskan flag master, lalu fallback ke keyword scan
         $isSensitif = $masterSensitif || $this->detectKategoriSensitif($kategoriNama, $title.' '.$deskripsi);
 
-        // 5. Hitung tier_required (lihat MASTER SPEC § 6)
-        $tier = $this->resolveTierRequired(
-            budget: (float) $data['budget'],
-            isFisik: $isFisik,
-            isMalam: $isMalam,
-            isLuarKota: $isLuarKota,
-            isSensitif: $isSensitif,
-        );
-
         // 6. Tentukan moderation_status awal — sensitif masuk review
         $moderationStatus = $isSensitif ? 'review' : 'clean';
 
-        return DB::transaction(function () use ($data, $pelanggan, $kategoriId, $kategoriNama, $title, $rincian, $isFisik, $isLuarKota, $isMalam, $isSensitif, $tier, $moderationStatus, $timeoutAt) {
+        return DB::transaction(function () use ($data, $pelanggan, $kategoriId, $kategoriNama, $title, $rincian, $isFisik, $isLuarKota, $isMalam, $isSensitif, $moderationStatus, $timeoutAt) {
             return Order::create([
                 'pelanggan_id'         => $pelanggan->id,
                 'kategori_id'          => $kategoriId,
@@ -107,7 +102,9 @@ class OrderService
                 'metode_bayar_detail'  => $data['metode_bayar_detail'] ?? null,
                 'timeout_type'         => $data['timeout_type'] ?? 'singkat',
                 'timeout_at'           => $timeoutAt,
-                'tier_required'        => (string) $tier,
+                // tier_required: hardcoded '1' — Batch 2 hapus sistem Tier.
+                // Kolom DB enum('1','2') belum di-drop, default '1' (Batch 5).
+                'tier_required'        => '1',
                 'is_fisik'             => $isFisik,
                 'is_malam'             => $isMalam,
                 'is_luar_kota'         => $isLuarKota,
@@ -551,31 +548,4 @@ class OrderService
         return $jam >= $mulai || $jam < $sampai;
     }
 
-    /**
-     * Tentukan tier_required pelanggan berdasarkan kondisi order.
-     * Lihat MASTER SPEC § 6.
-     */
-    private function resolveTierRequired(
-        float $budget,
-        bool $isFisik,
-        bool $isMalam,
-        bool $isLuarKota,
-        bool $isSensitif,
-    ): int {
-        $thresholds = (array) config('moderasi.tier_threshold', []);
-        $limitFisik = (float) ($thresholds['limit_fisik'] ?? 250_000);
-        $limitWfh   = (float) ($thresholds['limit_wfh']   ?? 5_000_000);
-
-        if ($isFisik && $budget > $limitFisik) {
-            return 2;
-        }
-        if (! $isFisik && $budget > $limitWfh) {
-            return 2;
-        }
-        if ($isMalam || $isLuarKota || $isSensitif) {
-            return 2;
-        }
-
-        return 1;
-    }
 }

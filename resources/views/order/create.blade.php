@@ -100,7 +100,7 @@
               <option value="{{ $k->id }}"
                       data-icon="{{ $k->icon ?? '' }}"
                       {{ old('kategori_id', $selectedKategoriId ?? '') == $k->id ? 'selected' : '' }}>
-                {{ $k->nama }}{{ $k->is_sensitif ? ' (verifikasi tier 2)' : '' }}
+                {{ $k->nama }}{{ $k->is_sensitif ? ' (admin review)' : '' }}
               </option>
             @endforeach
           </select>
@@ -216,10 +216,6 @@
         <input type="hidden" name="budget" :value="budget">
         <input type="hidden" name="metode_bayar" :value="metodeBayar">
         <input type="hidden" name="metode_bayar_detail" :value="metodeBayarDetail">
-
-        <div x-show="needsTier2" x-cloak class="mt-3 bg-amber-50 border-l-4 border-amber-500 text-amber-900 p-3 rounded-r-lg text-xs">
-          <strong>⚠️ Order ini butuh akun Tier 2.</strong> Budget di atas batas standar — perlu verifikasi dokumen sebelum order diproses.
-        </div>
       </div>
 
       {{-- ═══════════════════════════════════════════════════════
@@ -833,7 +829,6 @@
       get komisi()          { return Math.round(this.budget * 0.05); },
       get formattedBudget() { return new Intl.NumberFormat('id-ID').format(this.budget); },
       get formattedKomisi() { return new Intl.NumberFormat('id-ID').format(this.komisi); },
-      get needsTier2()      { return this.budget > 250000; },
 
       get blacklistHit() {
         const h = (this.title + ' ' + this.deskripsi).toLowerCase();

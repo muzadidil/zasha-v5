@@ -32,7 +32,6 @@ class UpdateOrderRequest extends FormRequest
             'moderation_status'     => ['sometimes', 'required', Rule::in(['clean', 'review', 'blocked'])],
             'flagged_reason'        => ['nullable', 'string', 'max:1000'],
 
-            'tier_required'         => ['sometimes', Rule::in(['1', '2'])],
             'is_fisik'              => ['nullable', 'boolean'],
             'is_malam'              => ['nullable', 'boolean'],
             'is_luar_kota'          => ['nullable', 'boolean'],

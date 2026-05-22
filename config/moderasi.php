@@ -34,27 +34,20 @@ return [
 
     /*
      | Kategori "borderline" yang BOLEH tapi auto-tag is_kategori_sensitif=true.
-     | Bukan untuk block, melainkan untuk:
-     |  - menaikkan tier_required pelanggan (jadi 2)
-     |  - masuk ke board admin review (moderation_status = review)
+     | Order masuk ke board admin review (moderation_status = review).
+     |
+     | Catatan Batch 2: sistem Tier 1/2 sudah dihapus. Flag is_kategori_sensitif
+     | sekarang hanya untuk menentukan moderation_status — TIDAK lagi memaksa
+     | upload KTP/dokumen tier.
      */
     'kategori_sensitif' => [
         'pijat', 'massage', 'spa',
     ],
 
     /*
-     | Batas budget yang mempengaruhi tier:
-     |  - Order fisik > limit_fisik → wajib Tier 2
-     |  - Order WFH/digital > limit_wfh → wajib Tier 2
-     */
-    'tier_threshold' => [
-        'limit_fisik' => 250_000,
-        'limit_wfh'   => 5_000_000,
-    ],
-
-    /*
      | Jam malam = jam ≥ 22:00 atau ≤ 06:00.
-     | Order yang dipost pada jam ini auto-tag is_malam=true (naik ke Tier 2).
+     | Order yang dipost pada jam ini auto-tag is_malam=true (metadata pasif —
+     | tidak memicu blocking/tier setelah Batch 2).
      */
     'jam_malam' => [
         'mulai'  => 22, // jam (24-hour)

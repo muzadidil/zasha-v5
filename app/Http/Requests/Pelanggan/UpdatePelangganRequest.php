@@ -26,21 +26,7 @@ class UpdatePelangganRequest extends FormRequest
             'email'       => ['sometimes', 'required', 'email:rfc', 'max:160', Rule::unique('pelanggans', 'email')->ignore($id)],
             'hp'          => ['sometimes', 'required', 'string', 'regex:/^[0-9+\-\s]{8,20}$/', Rule::unique('pelanggans', 'hp')->ignore($id)],
             'password'    => ['nullable', 'string', 'min:8', 'max:60'],
-            'tier'        => ['sometimes', 'required', Rule::in([1, 2])],
             'status'      => ['sometimes', 'required', Rule::in(['active', 'suspended'])],
-
-            'ktp_nik'     => [
-                Rule::requiredIf(fn () => (int) $this->input('tier') === 2),
-                'nullable',
-                'string',
-                'digits:16',
-                Rule::unique('pelanggans', 'ktp_nik')->ignore($id),
-            ],
-
-            'ktp_foto'    => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
-            'sim_foto'    => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
-            'skck_foto'   => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
-            'foto_rumah'  => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
         ];
     }
 }

@@ -132,7 +132,6 @@
           @php
             // Lokasi area saja (tidak tampil alamat detail)
             $areaSnippet = $order->alamat ? \Illuminate\Support\Str::limit($order->alamat, 50, '...') : 'Belum di-set';
-            $needsTier2  = $order->tier_required === '2' || $order->tier_required === 2;
           @endphp
 
           <a href="{{ route('mitra.board.show', ['uuid' => $order->uuid]) }}"
@@ -184,11 +183,6 @@
                   <span class="inline-flex items-center gap-1 text-slate-600">
                     📍 {{ $areaSnippet }}
                   </span>
-                  @if ($needsTier2)
-                    <span class="inline-flex items-center gap-1 bg-amber-50 text-amber-800 px-2 py-0.5 rounded-full font-semibold border border-amber-200">
-                      Tier 2
-                    </span>
-                  @endif
                   @if ($order->isTagAktif() && $order->tag_zasha_id === $zasha->id)
                     <span class="inline-flex items-center gap-1 bg-emerald-50 text-emerald-800 px-2 py-0.5 rounded-full font-semibold border border-emerald-200">
                       ⭐ Khusus kamu (5 mnt)

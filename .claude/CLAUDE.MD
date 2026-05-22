@@ -14,7 +14,7 @@
 3. [Flow Bisnis](#3-flow-bisnis)
 4. [Sistem Keuangan & Komisi](#4-sistem-keuangan--komisi)
 5. [Sistem Verifikasi & Anti-Fraud](#5-sistem-verifikasi--anti-fraud)
-6. [Tier Verifikasi Pelanggan](#6-tier-verifikasi-pelanggan)
+6. [Pelanggan — Satu Level (Tier DIHAPUS)](#6-pelanggan--satu-level-tier-dihapus)
 7. [Sistem Order](#7-sistem-order)
 8. [Board & Filter](#8-board--filter)
 9. [Sistem Rating](#9-sistem-rating)
@@ -183,31 +183,34 @@ Setelah dokumen di-upload, admin manual cek di Filament:
 
 ---
 
-## 6. Tier Verifikasi Pelanggan
+## 6. Pelanggan — Satu Level (Tier DIHAPUS)
 
-Pelanggan **TIDAK wajib KTP** kecuali kondisi tertentu:
+Semua pelanggan setara. Daftar (nama, hp, email, password) = langsung
+bisa order tanpa syarat apapun.
 
-### 6.1 TIER 1 — No KTP (Order Standard)
+**TIDAK pakai** (sengaja disederhanakan di Batch 2, JANGAN dihidupkan ulang):
+- ❌ Tier 1 / Tier 2 — semua pelanggan = 1 level
+- ❌ Wajib KTP / SIM / SKCK / foto rumah untuk pelanggan
+- ❌ Aturan "order >250rb wajib verifikasi" — tidak ada threshold
+- ❌ Aturan "lokasi sepi / malam / luar kota / hotel → wajib KTP" — tidak ada
+- ❌ Aturan "kategori sensitif → naikkan tier" — kategori sensitif HANYA
+  memicu `moderation_status=review` (admin review), tidak ada upload KTP
 
-✅ Boleh post order tanpa KTP kalau:
-- Order **fisik ≤ Rp 250.000**
-- Order **WFH/Digital ≤ Rp 5.000.000**
-- Lokasi: tempat ramai
-- Waktu: 06:00 – 22:00
-- Radius: dalam kota (< 10 km)
-- Bukan hotel/villa
-- Bukan kategori sensitif
+Kalau anti-fraud pelanggan perlu ditingkatkan: pakai admin review
+(`moderation_status`) + blacklist keyword + tombol Report (sudah ada).
 
-### 6.2 TIER 2 — Wajib Upload KTP+SIM+SKCK+Foto Rumah
+### 6.1 Kolom DB nganggur (drop di Batch 5)
 
-⚠️ Wajib kalau salah satu kondisi ini:
-- Order **fisik > Rp 250.000**
-- Order **WFH > Rp 5.000.000**
-- Lokasi: tempat sepi
-- Waktu: malam (>22:00)
-- Radius: luar kota (>10 km)
-- Lokasi: hotel/villa pribadi
-- Kategori sensitif
+Kolom-kolom ini masih ada di DB tapi TIDAK dipakai logika apa pun:
+- `pelanggans.tier`, `pelanggans.ktp_nik`, `pelanggans.ktp_foto`,
+  `pelanggans.sim_foto`, `pelanggans.skck_foto`, `pelanggans.foto_rumah`
+- `orders.tier_required` (di-set hardcoded `'1'` untuk semua order baru)
+
+### 6.2 Flag metadata pasif
+
+`orders.is_fisik / is_malam / is_luar_kota / is_kategori_sensitif`
+tetap di-set otomatis (untuk Batch 4 moderasi nanti). Saat ini metadata
+pasif — TIDAK memicu blocking/percabangan apa pun.
 
 ---
 
@@ -330,7 +333,7 @@ Sistem block posting jika deskripsi mengandung:
 Order dengan kriteria suspicious masuk queue admin review:
 - Budget abnormal besar
 - Deskripsi ambigu/aneh
-- Pelanggan baru posting order Tier 2
+- Kategori sensitif (auto `moderation_status=review` via OrderService)
 
 ### 10.3 Lapis 3 — Report Button
 
@@ -352,10 +355,8 @@ Setiap order punya tombol "Laporkan" → admin investigation.
 pelanggans
 ├── id, uuid
 ├── nama, email (unique), hp (unique)
-├── ktp_nik (nullable, unique for Tier 2)
-├── ktp_foto, sim_foto, skck_foto, foto_rumah (nullable)
-├── tier (1 atau 2)
 ├── status (active/suspended)
+├── ktp_nik, ktp_foto, sim_foto, skck_foto, foto_rumah, tier  ← NGANGGUR (drop Batch 5)
 └── timestamps
 
 zashas
@@ -506,7 +507,7 @@ composer require barryvdh/laravel-dompdf     # Invoice PDF
 | **Wallet Pelanggan** | TIDAK ADA |
 | **Withdraw** | TIDAK ADA fitur |
 | **Pembayaran** | Pelanggan → Zasha langsung |
-| **KTP Pelanggan** | Tier 1 (no KTP) / Tier 2 (wajib KTP+SIM+SKCK+foto rumah) |
+| **KTP Pelanggan** | TIDAK PERLU (Tier 1/2 dihapus, semua pelanggan setara) |
 | **KTP Zasha** | WAJIB + Selfie pegang KTP + admin approve manual |
 | **Anti-Fraud Zasha** | NIK unique + admin approve manual (KTP + selfie) |
 | **Order Matching** | FCFS |

@@ -25,8 +25,6 @@ use Laravel\Sanctum\HasApiTokens;
  * @property string  $nama
  * @property ?string $email
  * @property string  $hp
- * @property ?string $ktp_nik
- * @property int     $tier               1 = standar, 2 = verifikasi penuh
  * @property string  $status             pending|active|suspended
  * @property ?string $otp_code
  * @property ?\Carbon\Carbon $otp_expired_at
@@ -37,7 +35,13 @@ class Pelanggan extends Authenticatable
 {
     use HasApiTokens, HasFactory, Notifiable, SoftDeletes;
 
-    /** Kolom yang boleh diisi via mass-assignment. */
+    /**
+     * Kolom yang boleh diisi via mass-assignment.
+     *
+     * Catatan Batch 2: tier + ktp_nik/ktp_foto/sim_foto/skck_foto/foto_rumah
+     * SUDAH DIHAPUS dari fillable (sistem Tier 1/2 dimatikan). Kolom DB tetap
+     * sampai Batch 5 (drop migration), tapi tidak boleh di-write lagi.
+     */
     protected $fillable = [
         'uuid',
         'nama',
@@ -45,12 +49,6 @@ class Pelanggan extends Authenticatable
         'hp',
         'avatar',
         'password',
-        'ktp_nik',
-        'ktp_foto',
-        'sim_foto',
-        'skck_foto',
-        'foto_rumah',
-        'tier',
         'status',
         'otp_code',
         'otp_expired_at',
@@ -71,7 +69,6 @@ class Pelanggan extends Authenticatable
     protected function casts(): array
     {
         return [
-            'tier' => 'integer',
             'password' => 'hashed',
             'otp_expired_at' => 'datetime',
             'hp_verified_at' => 'datetime',
@@ -94,14 +91,6 @@ class Pelanggan extends Authenticatable
     /* =========================================================================
      | Helper Methods
      | =======================================================================*/
-
-    /**
-     * Tier 2 = pelanggan sudah upload KTP+SIM+SKCK+foto rumah.
-     */
-    public function isTier2(): bool
-    {
-        return $this->tier === 2;
-    }
 
     public function isActive(): bool
     {

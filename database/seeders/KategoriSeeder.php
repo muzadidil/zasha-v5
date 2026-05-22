@@ -111,11 +111,11 @@ class KategoriSeeder extends Seeder
                 'urutan'     => 51,
             ],
 
-            // ===== Kategori sensitif (auto-naikkan ke tier 2) =====
+            // ===== Kategori sensitif (auto-masuk admin review) =====
             [
                 'slug'       => 'pijat',
                 'nama'       => 'Pijat',
-                'deskripsi'  => 'Layanan pijat tradisional. Wajib verifikasi tier 2.',
+                'deskripsi'  => 'Layanan pijat tradisional. Order masuk admin review.',
                 'icon'       => 'heroicon-o-hand-raised',
                 'is_sensitif'=> true,
                 'urutan'     => 90,
@@ -123,7 +123,7 @@ class KategoriSeeder extends Seeder
             [
                 'slug'       => 'spa',
                 'nama'       => 'Spa & Refleksi',
-                'deskripsi'  => 'Layanan spa & refleksi. Wajib verifikasi tier 2.',
+                'deskripsi'  => 'Layanan spa & refleksi. Order masuk admin review.',
                 'icon'       => 'heroicon-o-hand-raised',
                 'is_sensitif'=> true,
                 'urutan'     => 91,

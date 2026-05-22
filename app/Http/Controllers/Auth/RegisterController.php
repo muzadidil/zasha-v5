@@ -63,7 +63,6 @@ class RegisterController extends Controller
             'nama' => $request->nama,
             'hp' => $hp,
             'password' => $request->password,
-            'tier' => 1,
             'status' => 'pending',
         ]);
 

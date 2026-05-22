@@ -42,12 +42,6 @@
           <span class="text-xs text-slate-500 font-semibold uppercase tracking-wide">Batas Waktu</span>
           <span class="text-sm font-medium text-navy-800">{{ $order->timeout_at->translatedFormat('d M Y H:i') }}</span>
         </div>
-        @if ($order->tier_required === '2')
-          <div class="bg-amber-50 border-l-4 border-amber-500 text-amber-900 p-3 rounded-r-lg text-xs mt-2">
-            <strong>⚠️ Tier 2 Required.</strong>
-            Order kamu butuh verifikasi dokumen. Tim admin akan kontak kamu lewat WhatsApp untuk upload KTP+SIM+SKCK+foto rumah.
-          </div>
-        @endif
         @if ($order->moderation_status === 'review')
           <div class="bg-orange-50 border-l-4 border-orange-500 text-orange-900 p-3 rounded-r-lg text-xs mt-2">
             <strong>🔍 Sedang Direview.</strong>

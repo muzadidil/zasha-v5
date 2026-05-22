@@ -93,7 +93,7 @@ class KategoriResource extends Resource
                     Forms\Components\Toggle::make('is_sensitif')
                         ->label('Kategori Sensitif')
                         ->default(false)
-                        ->helperText('Auto-naikkan tier pelanggan ke 2 + masuk admin review.'),
+                        ->helperText('Order kategori ini masuk admin review (moderation_status=review).'),
                 ]),
         ]);
     }

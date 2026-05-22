@@ -123,17 +123,6 @@
             <p class="text-xs text-slate-500 font-semibold uppercase tracking-wide mb-1">Posted</p>
             <p class="text-sm text-navy-800">{{ $order->created_at->translatedFormat('d M Y, H:i') }} ({{ $order->created_at->diffForHumans() }})</p>
           </div>
-          <div>
-            <p class="text-xs text-slate-500 font-semibold uppercase tracking-wide mb-1">Tier Pelanggan</p>
-            <p class="text-sm font-semibold text-navy-800">
-              Tier {{ $order->pelanggan?->tier ?? '1' }}
-              @if ($order->tier_required === '2' || $order->tier_required === 2)
-                <span class="inline-flex items-center gap-1 bg-amber-50 text-amber-800 px-2 py-0.5 rounded-full text-xs font-semibold border border-amber-200 ml-1">
-                  Order butuh tier 2
-                </span>
-              @endif
-            </p>
-          </div>
         </div>
 
         {{-- Lokasi --}}

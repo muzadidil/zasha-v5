@@ -11,8 +11,8 @@ use Filament\Resources\Pages\CreateRecord;
 /**
  * CreateOrder — Admin posting order atas nama pelanggan.
  *
- * Menggunakan OrderService::createOrder agar logika moderasi & tier
- * tetap konsisten dengan path API publik (Service Pattern STRICT).
+ * Menggunakan OrderService::createOrder agar logika moderasi tetap
+ * konsisten dengan path API publik (Service Pattern STRICT).
  */
 class CreateOrder extends CreateRecord
 {

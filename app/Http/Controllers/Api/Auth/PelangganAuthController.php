@@ -101,7 +101,6 @@ class PelangganAuthController extends Controller
             'password'       => Hash::make((string) $request->input('password')),
             'status'         => 'active',
             'hp_verified_at' => now(),
-            'tier'           => 1,
             'last_login_at'  => now(),
         ]);
 
@@ -198,7 +197,10 @@ class PelangganAuthController extends Controller
             'hp'         => $pelanggan->hp,
             'email'      => $pelanggan->email,
             'avatar_url' => $pelanggan->avatar_url,
-            'tier'       => (int) $pelanggan->tier,
+            // Backward-compat: Flutter deployed masih baca field ini. Sistem
+            // Tier 1/2 dihapus di Batch 2 — semua pelanggan = tier 1 efektif.
+            // Hapus field ini setelah Flutter app di-update.
+            'tier'       => 1,
             'role'       => 'pelanggan',
         ];
     }
