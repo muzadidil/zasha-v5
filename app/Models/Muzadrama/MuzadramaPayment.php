@@ -24,6 +24,7 @@ use Illuminate\Support\Str;
  * @property int                                $telegram_id
  * @property string                             $reference_id
  * @property ?string                            $provider_ref
+ * @property ?string                            $payment_url
  * @property int                                $paket_hari
  * @property float                              $amount
  * @property string                             $status
@@ -47,6 +48,32 @@ class MuzadramaPayment extends Model
     /** Reference ID prefix — used by Tokopay webhook to route callbacks. */
     public const REF_PREFIX = 'VIP-';
 
+    /**
+     * VIP package price list — single source of truth.
+     *
+     * Shape: [duration_days => price_rupiah]. Prices are fixed (no random
+     * variance) so the buyer always sees the same nominal across the bot,
+     * webhook, and audit log.
+     *
+     * MuzadramaVipService::createPayment validates the caller's (paketHari,
+     * amount) pair against this map and rejects mismatches.
+     */
+    public const PAKET = [
+        1  => 1500,
+        7  => 10000,
+        30 => 30000,
+        60 => 50000,
+    ];
+
+    /**
+     * Look up the canonical amount for a package duration.
+     * Returns null if the duration is not a valid package.
+     */
+    public static function paketAmount(int $hari): ?int
+    {
+        return self::PAKET[$hari] ?? null;
+    }
+
     protected $table = 'muzadrama_payments';
 
     /**
@@ -61,6 +88,7 @@ class MuzadramaPayment extends Model
         'telegram_id',
         'reference_id',
         'provider_ref',
+        'payment_url',
         'paket_hari',
         'amount',
         'status',
