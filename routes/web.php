@@ -133,6 +133,15 @@ $pelangganGroup = function () use ($useMultiDomain, $mitraDomain): void {
 
     // Webhook payment gateway (no auth, no CSRF — handled in bootstrap/app.php)
     Route::post('/webhook/tokopay', [TokopayWebhookController::class, 'handle'])->name('webhook.tokopay');
+
+    // Muzadrama Telegram bot webhook. The {secret} segment is an opaque
+    // shared token (.env MUZADRAMA_WEBHOOK_SECRET) — Telegram does not sign
+    // webhook payloads, so the secret-in-URL is our first defense against
+    // random POSTs. Verified inside the controller with hash_equals().
+    Route::post(
+        '/webhook/muzadrama/{secret}',
+        [\App\Http\Controllers\Muzadrama\TelegramWebhookController::class, 'handle'],
+    )->name('webhook.muzadrama');
 };
 
 /*
