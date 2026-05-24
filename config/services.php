@@ -48,6 +48,19 @@ return [
         'channel'      => env('TOKOPAY_DEFAULT_CHANNEL', 'QRIS'),
     ],
 
+    'muzadrama' => [
+        // Telegram Bot API token (from @BotFather). Rotated by ops.
+        'bot_token'      => env('MUZADRAMA_BOT_TOKEN'),
+        // Random opaque secret embedded in the webhook URL — first line of
+        // defense against random scanners hitting the endpoint. Telegram
+        // does not sign webhook payloads, so we route by URL secret instead.
+        'webhook_secret' => env('MUZADRAMA_WEBHOOK_SECRET'),
+        // Telegram user_id that receives admin notifications (optional).
+        'admin_id'       => env('MUZADRAMA_ADMIN_ID'),
+        // Bot API base URL — overridable for tests via Http::fake().
+        'api_base'       => env('MUZADRAMA_BOT_API_BASE', 'https://api.telegram.org'),
+    ],
+
     'google_maps' => [
         'key'        => env('GOOGLE_MAPS_API_KEY'),        // frontend (HTTP referrer restriction)
         'server_key' => env('GOOGLE_MAPS_SERVER_KEY'),     // backend (IP address restriction)
