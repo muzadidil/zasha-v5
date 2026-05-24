@@ -35,7 +35,11 @@ class RegisterController extends Controller
         if (Auth::guard('zasha')->check()) {
             return redirect()->route('mitra.dashboard');
         }
-        return view('auth.mitra.register');
+        return view('auth.mitra.register', [
+            // Pass-through ?ref=KODE URL → hidden input di form. Saat user
+            // submit, register() resolve ke upline_id via referral_code lookup.
+            'ref' => request()->query('ref'),
+        ]);
     }
 
     public function register(Request $request)
@@ -82,12 +86,14 @@ class RegisterController extends Controller
         $hp = $this->normalizeHpToLocal($request->hp);
 
         $zasha = Zasha::create([
-            'uuid'    => (string) Str::uuid(),
-            'nama'    => $request->nama,
-            'hp'      => $hp,
-            'ktp_nik' => $request->ktp_nik,
-            'password' => $request->password,
-            'status'  => 'pending',
+            'uuid'      => (string) Str::uuid(),
+            'nama'      => $request->nama,
+            'hp'        => $hp,
+            'ktp_nik'   => $request->ktp_nik,
+            'password'  => $request->password,
+            'status'    => 'pending',
+            // null kalau ref kosong/invalid → KomisiPayoutService fallback id=1
+            'upline_id' => $this->resolveUplineId($request->input('ref')),
         ]);
 
         $otp = $this->otpService->generateOtp($zasha);
@@ -252,6 +258,21 @@ class RegisterController extends Controller
     /* =========================================================================
      | Helpers
      | =======================================================================*/
+
+    /**
+     * Resolve `?ref=KODE` ke upline_id via lookup referral_code. Case-insensitive
+     * (kode di-stored uppercase). Kalau kosong/invalid/self-ref → null
+     * (KomisiPayoutService nantinya fallback ke Zasha id=1).
+     */
+    protected function resolveUplineId(?string $ref): ?int
+    {
+        if (empty($ref)) {
+            return null;
+        }
+        $code = strtoupper(trim($ref));
+        $upline = Zasha::where('referral_code', $code)->first();
+        return $upline?->id;
+    }
 
     protected function normalizeHpToLocal(string $hp): string
     {
