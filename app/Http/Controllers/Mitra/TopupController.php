@@ -65,7 +65,7 @@ class TopupController extends Controller
             'presets'      => self::NOMINAL_PRESETS,
             'minAmount'    => TopupRequest::MIN_AMOUNT,
             'maxSaldo'     => TopupRequest::MAX_SALDO,
-            'saldoSekarang'=> (float) ($zasha->balanceFloat ?? 0),
+            'saldoSekarang'=> $zasha ? $zasha->saldoTotal() : 0.0,
             'isFake'       => ! $this->tokopayService->isReal(),
         ]);
     }

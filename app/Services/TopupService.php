@@ -54,8 +54,10 @@ class TopupService
             throw TopupException::amountTerlaluKecil($amount, TopupRequest::MIN_AMOUNT);
         }
 
-        // (c) Cek saldo + amount tidak akan melebihi max
-        $saldoSetelah = (float) $zasha->balanceFloat + $amount;
+        // (c) Cek saldo + amount tidak akan melebihi max.
+        // Cap diterapkan ke walletUtama saja (topup masuk ke utama).
+        // walletKomisi bisa grow unbounded via referral inflow — tidak di-cap.
+        $saldoSetelah = (float) $zasha->walletUtama()->balanceFloat + $amount;
         if ($saldoSetelah > TopupRequest::MAX_SALDO) {
             throw TopupException::saldoAkanMelebihiMax($saldoSetelah, TopupRequest::MAX_SALDO);
         }
@@ -135,9 +137,10 @@ class TopupService
                 throw TopupException::bukanPending($locked->status);
             }
 
-            // Re-cek batas max saldo (mungkin sudah berubah sejak request)
+            // Re-cek batas max saldo (mungkin sudah berubah sejak request).
+            // Cap berlaku per walletUtama (topup masuk ke utama).
             $zasha = Zasha::lockForUpdate()->findOrFail($locked->zasha_id);
-            $saldoSetelah = (float) $zasha->balanceFloat + (float) $locked->amount;
+            $saldoSetelah = (float) $zasha->walletUtama()->balanceFloat + (float) $locked->amount;
             if ($saldoSetelah > TopupRequest::MAX_SALDO) {
                 $locked->forceFill([
                     'status'        => TopupRequest::STATUS_FAILED,
@@ -147,13 +150,14 @@ class TopupService
                 throw TopupException::saldoAkanMelebihiMax($saldoSetelah, TopupRequest::MAX_SALDO);
             }
 
-            // Deposit ke wallet (Rupiah natural via HasWalletFloat)
-            $zasha->depositFloat((float) $locked->amount, [
+            // Deposit ke wallet UTAMA — topup tidak boleh masuk wallet komisi
+            // (slot khusus welcome bonus + referral payout inflow).
+            $zasha->walletUtama()->depositFloat((float) $locked->amount, [
                 'type'         => 'topup',
                 'reference_id' => $locked->reference_id,
                 'provider'     => $locked->provider,
                 'provider_ref' => $providerRef,
-                'description'  => 'Topup saldo komisi Rp '.number_format((float) $locked->amount, 0, ',', '.'),
+                'description'  => 'Topup saldo utama Rp '.number_format((float) $locked->amount, 0, ',', '.'),
             ]);
 
             $locked->forceFill([
@@ -231,21 +235,23 @@ class TopupService
 
             $zasha = Zasha::lockForUpdate()->findOrFail($locked->zasha_id);
 
-            $amount    = (float) $locked->amount;
-            $tersedia  = (float) $zasha->balanceFloat;
+            $amount   = (float) $locked->amount;
+            // Reverse hanya tarik dari walletUtama (sumber topup). Kalau
+            // mitra sudah pakai saldo utama → partial; tidak nyentuh komisi.
+            $tersedia = (float) $zasha->walletUtama()->balanceFloat;
             // Cap withdraw di saldo tersedia → tidak pernah minus di DB.
-            $ditarik   = max(0.0, min($amount, $tersedia));
-            $partial   = $ditarik < $amount;
+            $ditarik  = max(0.0, min($amount, $tersedia));
+            $partial  = $ditarik < $amount;
 
             if ($ditarik > 0) {
-                $zasha->withdrawFloat($ditarik, [
+                $zasha->walletUtama()->withdrawFloat($ditarik, [
                     'type'         => 'topup_reversed',
                     'reference_id' => $locked->reference_id,
                     'topup_id'     => $locked->id,
                     'reason'       => $reason,
                     'description'  => $partial
                         ? sprintf(
-                            'Reject topup (partial): ditarik Rp %s dari Rp %s. Sisa terpakai komisi.',
+                            'Reject topup (partial): ditarik Rp %s dari Rp %s. Sisa terpakai.',
                             number_format($ditarik, 0, ',', '.'),
                             number_format($amount, 0, ',', '.'),
                         )

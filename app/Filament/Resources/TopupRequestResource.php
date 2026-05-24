@@ -330,7 +330,9 @@ class TopupRequestResource extends Resource
 
         if ($topup->isPaid()) {
             $zasha     = $topup->zasha;
-            $saldo     = $zasha ? (float) $zasha->balanceFloat : 0.0;
+            // Cek `bakal di-tarik` pakai saldo walletUtama saja (sumber topup).
+            // Reverse tidak nyentuh walletKomisi (lihat TopupService::reversePaid).
+            $saldo     = $zasha ? (float) $zasha->walletUtama()->balanceFloat : 0.0;
             $amount    = (float) $topup->amount;
             $bakalTarik = max(0.0, min($amount, $saldo));
             $partial   = $bakalTarik < $amount;

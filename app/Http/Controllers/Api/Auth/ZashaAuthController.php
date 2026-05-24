@@ -79,7 +79,11 @@ class ZashaAuthController extends Controller
     }
 
     /**
-     * Bentuk payload user yang seragam. Saldo via bavix-wallet balanceFloat.
+     * Bentuk payload user yang seragam.
+     *
+     * `saldo` = saldoTotal (komisi + utama) untuk backward-compat dengan
+     * Flutter app yang baca single field. Breakdown per-wallet bisa ditambah
+     * di iterasi berikut tanpa breaking change (additive field).
      */
     private function presentUser(Zasha $zasha): array
     {
@@ -90,7 +94,7 @@ class ZashaAuthController extends Controller
             'hp'          => $zasha->hp,
             'email'       => $zasha->email,
             'avatar_url'  => $zasha->avatar_url,
-            'saldo'       => (float) $zasha->balanceFloat,
+            'saldo'       => $zasha->saldoTotal(),
             'rating_avg'  => (float) ($zasha->rating_avg ?? 0),
             'total_order' => (int) ($zasha->total_order ?? 0),
             'role'        => 'zasha',

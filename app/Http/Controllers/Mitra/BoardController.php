@@ -37,7 +37,7 @@ class BoardController extends Controller
     public function index(Request $request)
     {
         $zasha = Auth::guard('zasha')->user();
-        $saldo = (float) ($zasha->balanceFloat ?? 0);
+        $saldo = $zasha ? $zasha->saldoTotal() : 0.0;
 
         // Filter kategori (optional)
         $kategoriId = $request->integer('kategori');
@@ -88,7 +88,11 @@ class BoardController extends Controller
             abort(404);
         }
 
-        $saldoCukup = (float) ($zasha->balanceFloat ?? 0) >= (float) $order->komisi;
+        // NO-SPLIT policy: komisi harus bisa di-cover penuh dari SATU wallet.
+        // "Cukup" = ada minimal satu wallet (komisi atau utama) yang nominal >= komisi.
+        $komisiNominal = (float) $order->komisi;
+        $saldoCukup = (float) $zasha->walletKomisi()->balanceFloat >= $komisiNominal
+                   || (float) $zasha->walletUtama()->balanceFloat >= $komisiNominal;
         $isMine     = $order->zasha_id === $zasha->id;
 
         // Rating state — cuma relevant kalau order milik kita dan sudah selesai

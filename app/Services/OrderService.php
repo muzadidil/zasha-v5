@@ -248,24 +248,28 @@ class OrderService
                 throw OrderException::notTakeable("Zasha berstatus '{$zasha->status}', tidak boleh ambil order.");
             }
 
-            // (d) Saldo cukup?
-            $komisi = (float) $locked->komisi;
-            $saldo  = (float) $zasha->balanceFloat;
-
-            if ($saldo < $komisi) {
+            // (d) Lock downline + delegate ke KomisiPayoutService (single
+            // source of truth dengan BiddingService::confirmPin).
+            //
+            // Legacy FCFS path: harga "sepakat" di sini = order.budget
+            // (tidak ada bidding, pelanggan post + zasha ambil flat).
+            // Komisi 5% potong + 1% referral payout + 4% app meta — pakai
+            // basis budget. NO-SPLIT antar dompet (prefer komisi).
+            $lockedDownline = \App\Models\Zasha::lockForUpdate()->findOrFail($zasha->id);
+            try {
+                $payout = app(\App\Services\KomisiPayoutService::class)
+                    ->payout($locked, $lockedDownline, (int) $locked->budget);
+            } catch (\App\Exceptions\BiddingException $e) {
+                // OrderService caller (FCFS controller) tangkap OrderException —
+                // wrap dengan saldoTidakCukup biar UX message konsisten dgn
+                // throw lama. Detail aslinya tetap di chain previous.
+                $komisi = (float) $locked->komisi;
+                $saldo  = (float) $lockedDownline->saldoTotal();
                 throw OrderException::saldoTidakCukup($komisi, $saldo);
             }
 
-            // (f) Potong saldo komisi (di depan). Hangus jika nanti cancel.
-            $zasha->withdrawFloat($komisi, [
-                'type'        => 'komisi_order',
-                'order_id'    => $locked->id,
-                'order_uuid'  => $locked->uuid,
-                'description' => "Komisi 5% order {$locked->uuid}",
-            ]);
-
-            // (g) Update statistik kumulatif zasha
-            $zasha->increment('total_komisi_dibayar', $komisi);
+            // (g) Update statistik kumulatif zasha (full 5%, sama dgn bidding)
+            $lockedDownline->increment('total_komisi_dibayar', $payout['komisi']);
 
             // (h) Update order
             $locked->forceFill([

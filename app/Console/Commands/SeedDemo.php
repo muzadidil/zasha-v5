@@ -181,7 +181,8 @@ class SeedDemo extends Command
                     'verified_at'    => $cfg['verifiedByAdmin'] ? now() : null,
                 ]);
                 if ($cfg['saldo'] > 0) {
-                    $z->depositFloat((float) $cfg['saldo'], ['type' => 'seed_demo']);
+                    // Seed ke walletKomisi (konvensi sama dgn welcome bonus).
+                    $z->walletKomisi()->depositFloat((float) $cfg['saldo'], ['type' => 'seed_demo']);
                 }
                 $zashas[] = $z;
             }
@@ -234,8 +235,8 @@ class SeedDemo extends Command
 
                 // Pastikan Joko punya saldo cukup setiap iterasi
                 $joko->refresh();
-                if ($joko->balanceFloat < $order->komisi) {
-                    $joko->depositFloat(10000, ['type' => 'seed_topup']);
+                if ($joko->saldoTotal() < $order->komisi) {
+                    $joko->walletUtama()->depositFloat(10000, ['type' => 'seed_topup']);
                 }
                 $orderService->takeOrder($order, $joko->refresh());
                 $orders[] = $order->refresh();
@@ -257,8 +258,8 @@ class SeedDemo extends Command
                 ], $pel);
 
                 $joko->refresh();
-                if ($joko->balanceFloat < $order->komisi) {
-                    $joko->depositFloat(10000, ['type' => 'seed_topup']);
+                if ($joko->saldoTotal() < $order->komisi) {
+                    $joko->walletUtama()->depositFloat(10000, ['type' => 'seed_topup']);
                 }
                 $orderService->takeOrder($order, $joko->refresh());
                 $orderService->completeOrder($order->refresh());

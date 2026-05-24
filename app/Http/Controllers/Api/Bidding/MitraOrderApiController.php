@@ -103,7 +103,9 @@ class MitraOrderApiController extends Controller
             'message'        => 'PIN berhasil! Komisi sudah dipotong. Selesaikan ordernya.',
             'order'          => BiddingPresenter::order($berjalan, 'mitra_active'),
             'komisi_dipotong'=> (float) $berjalan->komisi,
-            'saldo'          => (float) $zasha->fresh()->balanceFloat,
+            // saldoTotal = komisi + utama (backward-compat single `saldo` field
+            // untuk Flutter app deployed).
+            'saldo'          => $zasha->fresh()->saldoTotal(),
         ]);
     }
 

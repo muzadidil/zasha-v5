@@ -287,12 +287,13 @@ class BiddingService
      * Mitra input PIN untuk konfirmasi sudah ketemu pelanggan.
      *
      * Atomic + lockForUpdate (UANG):
-     *  1. Lock order + zasha
+     *  1. Lock order + downline (zasha)
      *  2. Validate: status=sepakat, zasha milik order, PIN match
-     *  3. Hitung komisi = harga_sepakat × 5%
-     *  4. Cek saldo zasha ≥ komisi (kalau kurang → throw)
-     *  5. Potong saldo via withdrawFloat (hangus kalau cancel/dispute)
-     *  6. Update order: status=berjalan, pin_confirmed_at, komisi
+     *  3. Delegasi pemotongan + referral payout ke KomisiPayoutService:
+     *     - komisi 5% dipotong dari SATU wallet (no-split, prefer komisi)
+     *     - 1% deposit ke upline wallet sejenis
+     *     - 4% app revenue (meta-only di withdraw)
+     *  4. Update order: status=berjalan, pin_confirmed_at, komisi (full 5%)
      *
      * @throws BiddingException
      */
@@ -313,30 +314,22 @@ class BiddingService
                 throw BiddingException::pinSalah();
             }
 
-            // Hitung komisi dari harga_sepakat
             $hargaSepakat = (int) $lockedOrder->harga_sepakat;
-            $komisi = round($hargaSepakat * self::KOMISI_PERCENT / 100, 2);
 
-            // Lock zasha + cek saldo
-            $lockedZasha = Zasha::lockForUpdate()->findOrFail($zasha->id);
-            $saldo = (float) $lockedZasha->balanceFloat;
-            if ($saldo < $komisi) {
-                throw BiddingException::saldoKurangUntukKomisi((float) $komisi, $saldo);
-            }
+            // Lock downline; payout service akan lock upline sendiri.
+            $lockedDownline = Zasha::lockForUpdate()->findOrFail($zasha->id);
 
-            // Potong komisi (hangus kalau nanti cancel — sama spirit FCFS lama)
-            $lockedZasha->withdrawFloat($komisi, [
-                'type'         => 'komisi_order',
-                'order_id'     => $lockedOrder->id,
-                'order_uuid'   => $lockedOrder->uuid,
-                'description'  => "Komisi 5% order {$lockedOrder->uuid} (harga sepakat Rp ".number_format($hargaSepakat, 0, ',', '.').")",
-            ]);
+            // Komisi 5% potong + referral 1% payout + 4% app meta — semua via
+            // single source of truth. Throws saldoKurangUntukKomisi kalau
+            // tidak ada wallet yang bisa cover penuh (no-split policy).
+            $payout = app(KomisiPayoutService::class)
+                ->payout($lockedOrder, $lockedDownline, $hargaSepakat);
 
-            $lockedZasha->increment('total_komisi_dibayar', $komisi);
+            $lockedDownline->increment('total_komisi_dibayar', $payout['komisi']);
 
             $lockedOrder->forceFill([
                 'status'           => Order::STATUS_BERJALAN,
-                'komisi'           => $komisi,
+                'komisi'           => $payout['komisi'],
                 'pin_confirmed_at' => now(),
             ])->save();
 

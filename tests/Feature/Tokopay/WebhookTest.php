@@ -58,7 +58,8 @@ class WebhookTest extends TestCase
         ]);
 
         if ($initialBalance > 0) {
-            $zasha->depositFloat($initialBalance, ['type' => 'seed']);
+            // Seed ke walletUtama karena topup target wallet utama.
+            $zasha->walletUtama()->depositFloat($initialBalance, ['type' => 'seed']);
         }
 
         return $zasha->refresh();
@@ -116,7 +117,7 @@ class WebhookTest extends TestCase
         $this->assertNotNull($topup->provider_ref);
         $this->assertNotNull($topup->provider_payload);
 
-        $this->assertSame(75000.0, (float) $zasha->refresh()->balanceFloat);
+        $this->assertSame(75000.0, (float) $zasha->refresh()->walletUtama()->balanceFloat);
     }
 
     public function test_invalid_signature_returns_401_and_topup_stays_pending(): void
@@ -133,7 +134,7 @@ class WebhookTest extends TestCase
             ->assertJson(['ok' => false, 'error' => 'invalid_signature']);
 
         $this->assertTrue($topup->refresh()->isPending());
-        $this->assertSame(0.0, (float) $zasha->refresh()->balanceFloat);
+        $this->assertSame(0.0, (float) $zasha->refresh()->walletUtama()->balanceFloat);
     }
 
     public function test_unknown_reff_id_returns_404(): void
@@ -154,7 +155,7 @@ class WebhookTest extends TestCase
         // First callback — paid
         $this->postJson('/webhook/tokopay', $this->payload($topup->reference_id))->assertOk();
 
-        $this->assertSame(100000.0, (float) $zasha->refresh()->balanceFloat);
+        $this->assertSame(100000.0, (float) $zasha->refresh()->walletUtama()->balanceFloat);
 
         // Second callback (Tokopay retry) — should return 200 but NOT deposit again
         $response = $this->postJson('/webhook/tokopay', $this->payload($topup->reference_id));
@@ -162,7 +163,7 @@ class WebhookTest extends TestCase
         $response->assertOk()
             ->assertJson(['ok' => true, 'message' => 'already_processed', 'status' => 'paid']);
 
-        $this->assertSame(100000.0, (float) $zasha->refresh()->balanceFloat);
+        $this->assertSame(100000.0, (float) $zasha->refresh()->walletUtama()->balanceFloat);
     }
 
     public function test_ip_not_whitelisted_returns_403_in_production_mode(): void
@@ -201,7 +202,7 @@ class WebhookTest extends TestCase
         $topup->refresh();
         $this->assertTrue($topup->isFailed());
         $this->assertNotNull($topup->failed_at);
-        $this->assertSame(0.0, (float) $zasha->refresh()->balanceFloat);
+        $this->assertSame(0.0, (float) $zasha->refresh()->walletUtama()->balanceFloat);
     }
 
     public function test_status_expired_marks_topup_failed_and_keeps_wallet(): void
@@ -218,6 +219,6 @@ class WebhookTest extends TestCase
 
         $topup->refresh();
         $this->assertTrue($topup->isFailed());
-        $this->assertSame(0.0, (float) $zasha->refresh()->balanceFloat);
+        $this->assertSame(0.0, (float) $zasha->refresh()->walletUtama()->balanceFloat);
     }
 }

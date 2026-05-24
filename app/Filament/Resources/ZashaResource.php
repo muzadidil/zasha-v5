@@ -25,7 +25,7 @@ use Illuminate\Support\Facades\Auth;
  * Catatan keuangan:
  * - Welcome bonus Rp 25.000 di-deposit ke wallet HANYA via custom action
  *   "Approve Verifikasi" (jangan diatur manual di form).
- * - Saldo di-kolom-tabel di-read langsung dari trait HasWalletFloat.
+ * - Saldo di-kolom-tabel di-read dari walletKomisi()/walletUtama() (multi-wallet).
  */
 class ZashaResource extends Resource
 {
@@ -179,12 +179,22 @@ class ZashaResource extends Resource
                     ->searchable()
                     ->toggleable(isToggledHiddenByDefault: true),
 
-                // Saldo dari wallet (HasWalletFloat) — diformat Rupiah
-                Tables\Columns\TextColumn::make('balanceFloat')
-                    ->label('Saldo')
+                // Saldo per wallet — multi-wallet (komisi + utama).
+                // walletKomisi: welcome bonus + referral inflow
+                // walletUtama:  topup Tokopay
+                Tables\Columns\TextColumn::make('saldo_komisi')
+                    ->label('Komisi')
                     ->money('IDR', divideBy: 1)
-                    ->state(fn (Zasha $record): float => (float) $record->balanceFloat)
-                    ->alignRight(),
+                    ->state(fn (Zasha $record): float => (float) $record->walletKomisi()->balanceFloat)
+                    ->alignRight()
+                    ->toggleable(),
+
+                Tables\Columns\TextColumn::make('saldo_utama')
+                    ->label('Utama')
+                    ->money('IDR', divideBy: 1)
+                    ->state(fn (Zasha $record): float => (float) $record->walletUtama()->balanceFloat)
+                    ->alignRight()
+                    ->toggleable(),
 
                 Tables\Columns\TextColumn::make('rating_avg')
                     ->label('Rating')
@@ -315,8 +325,9 @@ class ZashaResource extends Resource
             'bonus_aktif'      => true,
         ])->save();
 
-        // Deposit welcome bonus (Rupiah natural via HasWalletFloat)
-        $record->depositFloat(Zasha::WELCOME_BONUS_AMOUNT, [
+        // Deposit welcome bonus ke walletKomisi (BUKAN walletUtama).
+        // Welcome bonus + referral payout sama-sama masuk komisi.
+        $record->walletKomisi()->depositFloat(Zasha::WELCOME_BONUS_AMOUNT, [
             'type'        => 'welcome_bonus',
             'description' => 'Welcome bonus Rp '.number_format(Zasha::WELCOME_BONUS_AMOUNT, 0, ',', '.'),
             'verified_by' => Auth::id(),

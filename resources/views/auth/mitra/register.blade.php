@@ -48,6 +48,9 @@
 
       <form action="{{ route('mitra.register') }}" method="POST" class="space-y-5">
         @csrf
+        {{-- Referral kode dari ?ref=KODE URL — forward saat submit supaya
+             upline_id ke-set di controller. Empty/null = no upline. --}}
+        <input type="hidden" name="ref" value="{{ $ref ?? old('ref', request()->query('ref')) }}">
 
         <div>
           <label class="block text-sm font-semibold text-navy-800 mb-2">Nama Lengkap <span class="text-xs font-normal text-slate-500">(sesuai KTP)</span></label>

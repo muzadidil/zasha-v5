@@ -3,8 +3,9 @@
 namespace App\Models;
 
 use Bavix\Wallet\Interfaces\Wallet;
-use Bavix\Wallet\Interfaces\WalletFloat;
-use Bavix\Wallet\Traits\HasWalletFloat;
+use Bavix\Wallet\Models\Wallet as BavixWallet;
+use Bavix\Wallet\Traits\HasWallet;
+use Bavix\Wallet\Traits\HasWallets;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -25,7 +26,11 @@ use Spatie\MediaLibrary\InteractsWithMedia;
  *
  * Penyedia jasa di marketplace Zasha v5 (umbrella untuk segala profesi).
  * Punya:
- *  - Wallet (saldo komisi 5%) via bavix/laravel-wallet
+ *  - Multi-wallet via bavix/laravel-wallet:
+ *      * walletKomisi (slug='komisi'): welcome bonus + referral payout masuk sini
+ *      * walletUtama  (slug='utama' ): topup Tokopay masuk sini
+ *    Komisi 5% confirmPin dipotong dari SATU wallet (no-split, prefer komisi).
+ *    Lihat App\Services\KomisiPayoutService.
  *  - Foto KTP & selfie via spatie/laravel-medialibrary
  *  - Audit trail perubahan status via spatie/laravel-activitylog
  *
@@ -47,14 +52,17 @@ use Spatie\MediaLibrary\InteractsWithMedia;
  * @property ?\Illuminate\Support\Carbon $suspended_at
  * @property ?\Illuminate\Support\Carbon $verified_at
  * @property ?int     $verified_by
- *
- * @property-read int|float $balance       Saldo wallet (dari trait HasWallet)
+ * @property ?string  $referral_code  Kode unik milik mitra ini, untuk ngundang downline
+ * @property ?int     $upline_id      FK self ke zashas.id (null → fallback id=1)
  */
-class Zasha extends Authenticatable implements HasMedia, Wallet, WalletFloat
+class Zasha extends Authenticatable implements HasMedia, Wallet
 {
     use HasApiTokens;         // laravel/sanctum: API token untuk Zasha Web Mobile
     use HasFactory;
-    use HasWalletFloat;       // bavix: saldo komisi (Rupiah natural, decimal_places=2)
+    use HasWallet;            // bavix: satisfy Wallet interface (deposit/withdraw on
+                              // default wallet — default wallet STAYS EMPTY by convention,
+                              // semua transaksi lewat walletKomisi() / walletUtama())
+    use HasWallets;           // bavix: multi-wallet (komisi + utama, slug-based)
     use InteractsWithMedia;   // spatie: foto KTP & selfie
     use LogsActivity;         // spatie: audit trail
     use Notifiable;
@@ -63,8 +71,17 @@ class Zasha extends Authenticatable implements HasMedia, Wallet, WalletFloat
     /** Nominal welcome bonus (Rupiah). */
     public const WELCOME_BONUS_AMOUNT = 25000;
 
+    /** Wallet slug — single source of truth, dipakai di KomisiPayoutService & callers. */
+    public const WALLET_KOMISI = 'komisi';
+    public const WALLET_UTAMA  = 'utama';
+
+    /** Panjang referral code (alphanumeric uppercase). */
+    public const REFERRAL_CODE_LENGTH = 8;
+
     protected $fillable = [
         'uuid',
+        'referral_code',
+        'upline_id',
         'nama',
         'email',
         'hp',
@@ -114,7 +131,7 @@ class Zasha extends Authenticatable implements HasMedia, Wallet, WalletFloat
     }
 
     /**
-     * Boot model — auto-generate UUID saat record dibuat.
+     * Boot model — auto-generate UUID + referral_code saat record dibuat.
      */
     protected static function booted(): void
     {
@@ -122,7 +139,24 @@ class Zasha extends Authenticatable implements HasMedia, Wallet, WalletFloat
             if (empty($zasha->uuid)) {
                 $zasha->uuid = (string) Str::uuid();
             }
+            if (empty($zasha->referral_code)) {
+                $zasha->referral_code = self::generateUniqueReferralCode();
+            }
         });
+    }
+
+    /**
+     * Generate kode referral unik (uppercase alphanumeric). Loop sampai dapat
+     * yang belum tabrakan di DB — collision probability nya sangat kecil
+     * (62^8 ≈ 2.2 × 10^14), tapi loop tetap untuk safety absolut.
+     */
+    protected static function generateUniqueReferralCode(): string
+    {
+        do {
+            $code = strtoupper(Str::random(self::REFERRAL_CODE_LENGTH));
+        } while (self::where('referral_code', $code)->exists());
+
+        return $code;
     }
 
     /* =========================================================================
@@ -135,6 +169,63 @@ class Zasha extends Authenticatable implements HasMedia, Wallet, WalletFloat
     public function verifier(): BelongsTo
     {
         return $this->belongsTo(User::class, 'verified_by');
+    }
+
+    /**
+     * Upline (mitra yang ngundang). Null = tidak ada upline → fallback ke
+     * Zasha id=1 (SystemZashaSeeder) saat payout di KomisiPayoutService.
+     */
+    public function upline(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'upline_id');
+    }
+
+    /**
+     * Downlines — mitra yang daftar pakai referral_code mitra ini.
+     */
+    public function downlines(): HasMany
+    {
+        return $this->hasMany(self::class, 'upline_id');
+    }
+
+    /* =========================================================================
+     | Multi-wallet helpers (bavix)
+     | =======================================================================*/
+
+    /**
+     * Wallet KOMISI — penampung welcome bonus + referral payout inflow.
+     * Auto-create di first access (idempotent — bavix unique by slug).
+     */
+    public function walletKomisi(): BavixWallet
+    {
+        return $this->getWallet(self::WALLET_KOMISI)
+            ?? $this->createWallet([
+                'name' => 'Komisi',
+                'slug' => self::WALLET_KOMISI,
+            ]);
+    }
+
+    /**
+     * Wallet UTAMA — penampung topup Tokopay. Cap MAX_SALDO berlaku di sini.
+     */
+    public function walletUtama(): BavixWallet
+    {
+        return $this->getWallet(self::WALLET_UTAMA)
+            ?? $this->createWallet([
+                'name' => 'Utama',
+                'slug' => self::WALLET_UTAMA,
+            ]);
+    }
+
+    /**
+     * Total saldo untuk DISPLAY (Flutter `saldo`, web header, Filament info).
+     * Untuk LOGIC (cek cukup bayar komisi), pakai cek per-wallet — komisi
+     * confirmPin no-split antar dompet.
+     */
+    public function saldoTotal(): float
+    {
+        return (float) $this->walletKomisi()->balanceFloat
+             + (float) $this->walletUtama()->balanceFloat;
     }
 
     /**
