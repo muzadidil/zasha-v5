@@ -1,0 +1,61 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\Kategori;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Cache;
+
+/**
+ * Kategori API — list master kategori order untuk Flutter app.
+ *
+ * Public endpoint (tidak butuh auth): kategori adalah data master,
+ * sama untuk semua user, tidak sensitif. Flutter cache di sisi client
+ * juga boleh — sumbernya stabil.
+ *
+ * Cache 5 menit di Redis/database driver. Trade-off: admin edit
+ * kategori (via Filament) butuh max 5 menit muncul di Flutter.
+ * Acceptable karena kategori rarely changed (master data).
+ *
+ * Untuk invalidate manual setelah edit besar: php artisan cache:forget
+ * api.kategoris.active. Tidak di-wire event observer karena kompleksitas
+ * tidak sepadan.
+ */
+class KategoriApiController extends Controller
+{
+    /** Cache key — single source of truth. */
+    protected const CACHE_KEY = 'api.kategoris.active';
+
+    /** Cache TTL (5 menit). Kategori jarang berubah. */
+    protected const CACHE_TTL_SECONDS = 300;
+
+    /**
+     * GET /api/v1/kategoris
+     *
+     * Return: { "data": [{ id, nama, slug, icon, harga_minimum }, ...] }
+     *
+     * Sorted: urutan ASC → nama ASC (scopeOrdered di model).
+     * Filter: is_active = true (scopeActive di model).
+     */
+    public function index(): JsonResponse
+    {
+        $data = Cache::remember(self::CACHE_KEY, self::CACHE_TTL_SECONDS, function () {
+            return Kategori::query()
+                ->active()
+                ->ordered()
+                ->get(['id', 'nama', 'slug', 'icon', 'harga_minimum'])
+                ->map(fn (Kategori $k) => [
+                    'id'            => (int) $k->id,
+                    'nama'          => (string) $k->nama,
+                    'slug'          => (string) $k->slug,
+                    'icon'          => $k->icon,
+                    'harga_minimum' => (int) $k->harga_minimum,
+                ])
+                ->values()
+                ->all();
+        });
+
+        return response()->json(['data' => $data]);
+    }
+}

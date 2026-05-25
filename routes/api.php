@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\Auth\ZashaAuthController;
 use App\Http\Controllers\Api\Bidding\BoardApiController;
 use App\Http\Controllers\Api\Bidding\MitraOrderApiController;
 use App\Http\Controllers\Api\Bidding\OrderApiController;
+use App\Http\Controllers\Api\KategoriApiController;
 use App\Http\Controllers\Pelanggan\PlacesController;
 use Illuminate\Support\Facades\Route;
 
@@ -17,6 +18,7 @@ use Illuminate\Support\Facades\Route;
 | Prefix `/api/` di-auto-apply oleh Laravel 12 withRouting(api: ...).
 |
 | Public (no auth):
+|   GET  /api/v1/kategoris           — master kategori (cached 5m)
 |   POST /api/v1/auth/pelanggan/{login,register}
 |   POST /api/v1/auth/zasha/login
 |
@@ -29,6 +31,11 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::prefix('v1')->group(function () {
+
+    // Public — master data (kategori). Throttle 60/min cukup dgn cache 5m.
+    Route::middleware('throttle:60,1')->group(function () {
+        Route::get('/kategoris', [KategoriApiController::class, 'index']);
+    });
 
     // Public auth endpoints
     Route::prefix('auth/pelanggan')->group(function () {
