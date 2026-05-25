@@ -24,8 +24,10 @@ use App\Models\Zasha;
  *
  * Upline resolution:
  *   - downline.upline_id valid → upline = downline.upline_id
- *   - null / invalid           → upline = id=1 (Zasha System, SystemZashaSeeder)
- *   - upline == downline (self-pay) → fallback id=1 (kecuali downline.id == 1)
+ *   - null / invalid           → upline = self::systemUplineId()
+ *                                (resolve dari env SYSTEM_UPLINE_ZASHA_ID, default 15)
+ *   - upline == downline (self-pay) → fallback ke self::systemUplineId()
+ *                                (kecuali downline.id sudah == systemUplineId())
  *
  * Threading: CALLER WAJIB sudah dalam DB::transaction + sudah lock downline
  * via lockForUpdate. Service ini akan lock upline sendiri.
@@ -42,8 +44,23 @@ class KomisiPayoutService
     /** Persentase referral payout dari harga_sepakat (deposit ke upline). */
     public const REFERRAL_PERCENT = 1;
 
-    /** Upline default — Zasha id=1 ("Zasha System"), di-seed via SystemZashaSeeder. */
-    public const SYSTEM_UPLINE_ID = 1;
+    /**
+     * Upline fallback Zasha ID — resolved per-environment dari env
+     * SYSTEM_UPLINE_ZASHA_ID (default 15 = production "Zasha System").
+     *
+     * Strategi env-based (BUKAN const literal) supaya local dev & production
+     * bisa beda id untuk row Zasha System tanpa crash. Cek id Zasha System
+     * di env masing-masing via tinker:
+     *   \App\Models\Zasha::withTrashed()->where('nama','Zasha System')->first()?->id
+     *
+     * Method (bukan const) karena env() di-read setiap call — aman dengan
+     * deploy protokol project yang pakai config:clear (BUKAN config:cache,
+     * yang akan freeze env reads).
+     */
+    public static function systemUplineId(): int
+    {
+        return (int) env('SYSTEM_UPLINE_ZASHA_ID', 15);
+    }
 
     /**
      * Eksekusi pemotongan komisi + payout referral.
@@ -81,13 +98,13 @@ class KomisiPayoutService
         }
 
         // ── Resolve & lock upline ───────────────────────────────────────────
-        $uplineId = (int) ($lockedDownline->upline_id ?? self::SYSTEM_UPLINE_ID);
+        $uplineId = (int) ($lockedDownline->upline_id ?? self::systemUplineId());
 
         // Guard self-pay: kalau upline == downline (dan downline bukan system
-        // sendiri), redirect ke system. Kalau downline.id === 1, biarkan
-        // self-pay (system bayar dirinya — aman secara matematis).
-        if ($uplineId === $lockedDownline->id && $lockedDownline->id !== self::SYSTEM_UPLINE_ID) {
-            $uplineId = self::SYSTEM_UPLINE_ID;
+        // sendiri), redirect ke system. Kalau downline === systemUplineId,
+        // biarkan self-pay (system bayar dirinya — aman secara matematis).
+        if ($uplineId === $lockedDownline->id && $lockedDownline->id !== self::systemUplineId()) {
+            $uplineId = self::systemUplineId();
         }
 
         $lockedUpline = ($uplineId === $lockedDownline->id)
@@ -96,8 +113,8 @@ class KomisiPayoutService
 
         // Safety net — upline_id stale meski FK nullOnDelete (mis. race delete).
         if ($lockedUpline === null) {
-            $lockedUpline = Zasha::lockForUpdate()->findOrFail(self::SYSTEM_UPLINE_ID);
-            $uplineId     = self::SYSTEM_UPLINE_ID;
+            $lockedUpline = Zasha::lockForUpdate()->findOrFail(self::systemUplineId());
+            $uplineId     = self::systemUplineId();
         }
 
         // ── Pilih wallet helper sesuai sumber (downline & upline sama jenis) ──
