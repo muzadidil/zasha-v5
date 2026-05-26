@@ -87,17 +87,22 @@ class ZashaAuthController extends Controller
      */
     private function presentUser(Zasha $zasha): array
     {
+        $komisi = (float) $zasha->walletKomisi()->balanceFloat;
+        $utama  = (float) $zasha->walletUtama()->balanceFloat;
+
         return [
-            'id'          => $zasha->id,
-            'uuid'        => $zasha->uuid,
-            'nama'        => $zasha->nama,
-            'hp'          => $zasha->hp,
-            'email'       => $zasha->email,
-            'avatar_url'  => $zasha->avatar_url,
-            'saldo'       => $zasha->saldoTotal(),
-            'rating_avg'  => (float) ($zasha->rating_avg ?? 0),
-            'total_order' => (int) ($zasha->total_order ?? 0),
-            'role'        => 'zasha',
+            'id'           => $zasha->id,
+            'uuid'         => $zasha->uuid,
+            'nama'         => $zasha->nama,
+            'hp'           => $zasha->hp,
+            'email'        => $zasha->email,
+            'avatar_url'   => $zasha->avatar_url,
+            'saldo'        => $komisi + $utama,
+            'saldo_komisi' => $komisi,
+            'saldo_utama'  => $utama,
+            'rating_avg'   => (float) ($zasha->rating_avg ?? 0),
+            'total_order'  => (int) ($zasha->total_order ?? 0),
+            'role'         => 'zasha',
         ];
     }
 }

@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\Bidding\BoardApiController;
 use App\Http\Controllers\Api\Bidding\MitraOrderApiController;
 use App\Http\Controllers\Api\Bidding\OrderApiController;
 use App\Http\Controllers\Api\KategoriApiController;
+use App\Http\Controllers\Api\ZashaWalletController;
 use App\Http\Controllers\Pelanggan\PlacesController;
 use Illuminate\Support\Facades\Route;
 
@@ -68,6 +69,7 @@ Route::prefix('v1')->group(function () {
     Route::middleware('auth:sanctum_zasha')->group(function () {
         Route::get('/zasha/profile',  [ZashaAuthController::class, 'profile']);
         Route::post('/zasha/logout',  [ZashaAuthController::class, 'logout']);
+        Route::get('/zasha/wallet',   [ZashaWalletController::class, 'index']);
     });
 
     /*
