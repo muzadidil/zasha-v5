@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\Auth\ZashaAuthController;
 use App\Http\Controllers\Api\Bidding\BoardApiController;
 use App\Http\Controllers\Api\Bidding\MitraOrderApiController;
 use App\Http\Controllers\Api\Bidding\OrderApiController;
+use App\Http\Controllers\Api\Bidding\RatingApiController;
 use App\Http\Controllers\Api\KategoriApiController;
 use App\Http\Controllers\Api\ZashaWalletController;
 use App\Http\Controllers\Pelanggan\PlacesController;
@@ -114,6 +115,7 @@ Route::prefix('v1')->group(function () {
                 Route::post('/orders',                     [OrderApiController::class, 'store']);
                 Route::post('/orders/{uuid}/accept-offer', [OrderApiController::class, 'acceptOffer']);
                 Route::post('/orders/{uuid}/cancel',       [OrderApiController::class, 'cancel']);
+                Route::post('/orders/{uuid}/rate',         [RatingApiController::class, 'ratePelangganToZasha']);
             });
 
             Route::middleware('throttle:120,1')->group(function () {
@@ -125,10 +127,11 @@ Route::prefix('v1')->group(function () {
         /* --- MITRA --- */
         Route::middleware('auth:sanctum_zasha')->group(function () {
             Route::middleware('throttle:30,1')->group(function () {
-                Route::post('/orders/{uuid}/offer',       [BoardApiController::class, 'submitOffer']);
-                Route::post('/orders/{uuid}/confirm-pin', [MitraOrderApiController::class, 'confirmPin']);
-                Route::post('/orders/{uuid}/selesai',     [MitraOrderApiController::class, 'selesai']);
-                Route::post('/orders/{uuid}/batal',       [MitraOrderApiController::class, 'batal']);
+                Route::post('/orders/{uuid}/offer',          [BoardApiController::class, 'submitOffer']);
+                Route::post('/orders/{uuid}/confirm-pin',    [MitraOrderApiController::class, 'confirmPin']);
+                Route::post('/orders/{uuid}/selesai',        [MitraOrderApiController::class, 'selesai']);
+                Route::post('/orders/{uuid}/batal',          [MitraOrderApiController::class, 'batal']);
+                Route::post('/orders/{uuid}/rate-pelanggan', [RatingApiController::class, 'rateZashaToPelanggan']);
             });
 
             Route::middleware('throttle:120,1')->group(function () {
