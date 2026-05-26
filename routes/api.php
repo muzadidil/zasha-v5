@@ -8,6 +8,8 @@ use App\Http\Controllers\Api\Bidding\OrderApiController;
 use App\Http\Controllers\Api\KategoriApiController;
 use App\Http\Controllers\Api\ZashaWalletController;
 use App\Http\Controllers\Pelanggan\PlacesController;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -30,6 +32,24 @@ use Illuminate\Support\Facades\Route;
 |   POST /api/v1/zasha/logout
 |
 */
+
+/*
+|--------------------------------------------------------------------------
+| Broadcasting auth (Pusher private channel) untuk Flutter mitra
+|--------------------------------------------------------------------------
+|
+| POST /api/broadcasting/auth — Sanctum bearer token (guard sanctum_zasha).
+| Flutter pusher_channels_flutter konfigurasi `authEndpoint` ke URL ini
+| dengan header `Authorization: Bearer <token>`.
+|
+| Channel callback di routes/channels.php (zasha.{id}.notifications,
+| kategori.{id}) menerima guard `sanctum_zasha` untuk match user token.
+|
+| Tidak di-versioning (v1) — endpoint infrastruktur, URL stabil lintas versi.
+*/
+Route::middleware('auth:sanctum_zasha')->post('/broadcasting/auth', function (Request $request) {
+    return Broadcast::auth($request);
+});
 
 Route::prefix('v1')->group(function () {
 

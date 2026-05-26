@@ -27,10 +27,14 @@ Broadcast::channel('pelanggan.{id}.notifications', function ($user, $id) {
 /**
  * Private channel "zasha.{id}.notifications" — mirror untuk mitra/zasha
  * side. Hanya zasha dgn id match yg boleh subscribe.
+ *
+ * Guard ganda:
+ *  - `zasha`         → session-based untuk mitra web (Blade).
+ *  - `sanctum_zasha` → token-based untuk mitra Flutter mobile.
  */
 Broadcast::channel('zasha.{id}.notifications', function ($zasha, $id) {
     return (int) $zasha->id === (int) $id;
-}, ['guards' => ['zasha']]);
+}, ['guards' => ['zasha', 'sanctum_zasha']]);
 
 /**
  * Private channel "kategori.{id}" (Bidding Tahap A) — fan-out OrderBaru
@@ -38,7 +42,9 @@ Broadcast::channel('zasha.{id}.notifications', function ($zasha, $id) {
  *
  * Auth: zasha guard + status=active. Mitra pending/suspended/blacklisted
  * tidak boleh subscribe (gak boleh lihat order baru sebelum verified).
+ *
+ * Guard ganda sama dengan zasha.{id}.notifications — terima session & token.
  */
 Broadcast::channel('kategori.{id}', function ($zasha, $id) {
     return $zasha->isActive();
-}, ['guards' => ['zasha']]);
+}, ['guards' => ['zasha', 'sanctum_zasha']]);
