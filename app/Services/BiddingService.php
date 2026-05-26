@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Events\OrderBaru;
-use App\Events\OrderBerjalan;
 use App\Events\OrderSepakat;
 use App\Events\OrderStatusChanged;
 use App\Events\TawaranMasuk;
@@ -24,8 +23,13 @@ use Illuminate\Support\Str;
  *  createOrder  (pelanggan)  → status=mencari, broadcast OrderBaru
  *  submitOffer  (mitra)      → status=nego, broadcast TawaranMasuk
  *  acceptOffer  (pelanggan)  → status=sepakat, generate PIN, broadcast OrderSepakat
- *  confirmPin   (mitra)      → status=berjalan, POTONG KOMISI, broadcast OrderBerjalan
- *  selesai      (mitra/p.)   → status=selesai, trigger rating
+ *  confirmPin   (mitra)      → status=selesai, POTONG KOMISI + total_order, broadcast OrderStatusChanged
+ *                              (PIN = handshake terakhir; mitra + pelanggan
+ *                              udah ketemu fisik, tidak perlu state berjalan
+ *                              terpisah. Rating dibuka langsung.)
+ *  selesai      (legacy)     → status=selesai, sudah TIDAK dipakai di alur
+ *                              bidding (confirmPin sudah finalize). Method
+ *                              tetap ada untuk backward compat.
  *  batal        (mitra/p.)   → status=batal, no komisi
  *
  * Aturan keuangan:
@@ -280,7 +284,7 @@ class BiddingService
     }
 
     /* =========================================================================
-     | 4. CONFIRM PIN (mitra input PIN, POTONG KOMISI)
+     | 4. CONFIRM PIN (mitra input PIN, POTONG KOMISI, langsung SELESAI)
      | =======================================================================*/
 
     /**
@@ -293,7 +297,11 @@ class BiddingService
      *     - komisi 5% dipotong dari SATU wallet (no-split, prefer komisi)
      *     - 1% deposit ke upline wallet sejenis
      *     - 4% app revenue (meta-only di withdraw)
-     *  4. Update order: status=berjalan, pin_confirmed_at, komisi (full 5%)
+     *  4. Update order: status=SELESAI (skip BERJALAN), pin_confirmed_at,
+     *     komisi (full 5%)
+     *  5. Increment total_order zasha (dipindahkan dari selesai() — single
+     *     source of truth pasca PIN; selesai() tidak lagi dipanggil di alur
+     *     bidding sehingga tidak akan double-increment).
      *
      * @throws BiddingException
      */
@@ -327,15 +335,18 @@ class BiddingService
 
             $lockedDownline->increment('total_komisi_dibayar', $payout['komisi']);
 
+            // total_order: dipindahkan dari selesai() ke sini. PIN = handshake
+            // final, mitra sudah ketemu pelanggan, transaksi terjadi.
+            $lockedDownline->increment('total_order');
+
             $lockedOrder->forceFill([
-                'status'           => Order::STATUS_BERJALAN,
+                'status'           => Order::STATUS_SELESAI,
                 'komisi'           => $payout['komisi'],
                 'pin_confirmed_at' => now(),
             ])->save();
 
             $fresh = $lockedOrder->refresh();
             $this->broadcastSafely(function () use ($fresh) {
-                event(new OrderBerjalan($fresh));
                 event(new OrderStatusChanged($fresh));
             });
 
@@ -344,11 +355,17 @@ class BiddingService
     }
 
     /* =========================================================================
-     | 5. SELESAI (mitra atau pelanggan tandai selesai)
+     | 5. SELESAI (LEGACY — sudah tidak dipakai di alur bidding)
      | =======================================================================*/
 
     /**
      * Order beres → siap rating 2 arah.
+     *
+     * LEGACY: confirmPin sekarang langsung set status=SELESAI + increment
+     * total_order. Method ini tetap ada untuk backward compat / kasus manual
+     * dari status BERJALAN (kalau ada data lama yang masih `berjalan`).
+     * total_order TIDAK di-increment di sini lagi — sudah di confirmPin
+     * (cegah double increment kalau dipanggil dua kali).
      *
      * @throws BiddingException
      */
@@ -365,11 +382,6 @@ class BiddingService
             }
 
             $locked->forceFill(['status' => Order::STATUS_SELESAI])->save();
-
-            // Increment total_order zasha (sama dengan OrderService legacy)
-            if ($locked->zasha) {
-                $locked->zasha->increment('total_order');
-            }
 
             $fresh = $locked->refresh();
             $this->broadcastSafely(fn () => event(new OrderStatusChanged($fresh)));

@@ -112,6 +112,17 @@ class MitraOrderApiController extends Controller
     /* =========================================================================
      | POST /bidding/orders/{uuid}/selesai
      | =======================================================================*/
+
+    /**
+     * Idempoten: confirmPin sekarang langsung finalize order ke status=selesai
+     * (PIN = handshake terakhir). Endpoint ini cuma backward-compat untuk build
+     * Flutter lama yang masih tap "Tandai Selesai" — kalau status sudah
+     * `selesai` (mayoritas kasus), return 200 no-op. Tidak throw error supaya
+     * double-tap atau client lama gak nampilin error palsu.
+     *
+     * Status `berjalan` (data lama pre-perubahan) tetap di-handle via
+     * BiddingService::selesai sebagai fallback.
+     */
     public function selesai(Request $request, string $uuid): JsonResponse
     {
         $zasha = $request->user();
@@ -122,6 +133,14 @@ class MitraOrderApiController extends Controller
         }
         if ($order->zasha_id !== $zasha->id) {
             return response()->json(['message' => 'Bukan order kamu.'], 403);
+        }
+
+        // Idempoten: kalau sudah selesai, return apa adanya (no-op success).
+        if ($order->status === Order::STATUS_SELESAI) {
+            return response()->json([
+                'message' => 'Order sudah selesai.',
+                'order'   => BiddingPresenter::order($order, 'mitra_active'),
+            ]);
         }
 
         try {
