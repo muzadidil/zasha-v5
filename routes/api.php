@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\Bidding\MitraOrderApiController;
 use App\Http\Controllers\Api\Bidding\OrderApiController;
 use App\Http\Controllers\Api\Bidding\RatingApiController;
 use App\Http\Controllers\Api\KategoriApiController;
+use App\Http\Controllers\Api\Pelanggan\AlamatApiController;
 use App\Http\Controllers\Api\ZashaWalletController;
 use App\Http\Controllers\Pelanggan\PlacesController;
 use Illuminate\Http\Request;
@@ -80,6 +81,17 @@ Route::prefix('v1')->group(function () {
         // Riwayat order — read only. Throttle 120/min konsisten dengan
         // /bidding GET reads (boleh polling untuk auto-refresh).
         Route::middleware('throttle:120,1')->get('/pelanggan/orders', [OrderApiController::class, 'index']);
+
+        // CRUD alamat tersimpan pelanggan. Service Pattern: delegasi ke
+        // PelangganAlamatService (sama dengan web Blade controller).
+        // Throttle 60/min — cukup untuk UI CRUD biasa.
+        Route::middleware('throttle:60,1')->prefix('pelanggan/alamats')->group(function () {
+            Route::get('/',              [AlamatApiController::class, 'index']);
+            Route::post('/',             [AlamatApiController::class, 'store']);
+            Route::put('/{id}',          [AlamatApiController::class, 'update'])->whereNumber('id');
+            Route::delete('/{id}',       [AlamatApiController::class, 'destroy'])->whereNumber('id');
+            Route::post('/{id}/default', [AlamatApiController::class, 'setDefault'])->whereNumber('id');
+        });
 
         // Proxy Google Places + Geocoding (reuse PlacesController web — cache & response sama).
         // Rate limit per user 60 req/menit sama dengan versi web.
