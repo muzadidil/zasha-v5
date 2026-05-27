@@ -77,6 +77,10 @@ Route::prefix('v1')->group(function () {
         Route::post('/pelanggan/avatar',         [PelangganAuthController::class, 'uploadAvatar']);
         Route::delete('/pelanggan/avatar',       [PelangganAuthController::class, 'deleteAvatar']);
 
+        // Riwayat order — read only. Throttle 120/min konsisten dengan
+        // /bidding GET reads (boleh polling untuk auto-refresh).
+        Route::middleware('throttle:120,1')->get('/pelanggan/orders', [OrderApiController::class, 'index']);
+
         // Proxy Google Places + Geocoding (reuse PlacesController web — cache & response sama).
         // Rate limit per user 60 req/menit sama dengan versi web.
         Route::middleware('throttle:60,1')->prefix('pelanggan/places')->group(function () {

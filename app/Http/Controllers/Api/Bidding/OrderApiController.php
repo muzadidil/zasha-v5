@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Validator;
  * API Bidding — PELANGGAN side (auth:sanctum_pelanggan).
  *
  * Endpoint:
+ *  - GET    /api/v1/pelanggan/orders                       → index (riwayat)
  *  - POST   /api/v1/bidding/orders                         → store
  *  - GET    /api/v1/bidding/orders/{uuid}                  → show
  *  - GET    /api/v1/bidding/orders/{uuid}/status           → status (polling)
@@ -30,6 +31,46 @@ class OrderApiController extends Controller
 {
     public function __construct(protected BiddingService $bidding)
     {
+    }
+
+    /* =========================================================================
+     | GET /pelanggan/orders — riwayat semua order pelanggan
+     | =======================================================================*/
+
+    /**
+     * List order milik pelanggan yang sedang login. Read-only, paginate 20.
+     * Filter ketat: pelanggan_id == auth user (defense in depth — query
+     * juga di-scope where, jadi tidak mungkin bocor order orang lain).
+     *
+     * Payload pakai BiddingPresenter::order(audience='pelanggan') —
+     * konsisten dengan show()/store(). Tidak include PIN (presenter base
+     * tidak punya PIN tanpa orderWithPin wrapper).
+     */
+    public function index(Request $request): JsonResponse
+    {
+        $pelanggan = $request->user();
+
+        $orders = Order::query()
+            ->where('pelanggan_id', $pelanggan->id)
+            ->with([
+                'kategoriRef:id,nama,icon,harga_minimum',
+                'zasha:id,nama,hp,rating_avg,total_order',
+                'pelanggan:id,nama,hp',
+            ])
+            ->latest('created_at')
+            ->paginate(20);
+
+        return response()->json([
+            'orders' => $orders->getCollection()
+                ->map(fn (Order $o) => BiddingPresenter::order($o, 'pelanggan'))
+                ->all(),
+            'pagination' => [
+                'current_page' => $orders->currentPage(),
+                'last_page'    => $orders->lastPage(),
+                'per_page'     => $orders->perPage(),
+                'total'        => $orders->total(),
+            ],
+        ]);
     }
 
     /* =========================================================================
