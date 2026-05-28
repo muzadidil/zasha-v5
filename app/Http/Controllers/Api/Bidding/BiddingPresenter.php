@@ -120,6 +120,24 @@ class BiddingPresenter
             ];
         }
 
+        // Live tracking lokasi mitra (Step 4a).
+        // Privacy: HANYA expose ke pelanggan owner + saat status=sepakat
+        // (window live tracking aktif). Setelah PIN confirm (status=selesai),
+        // mitra sudah ketemu pelanggan → tracking tidak perlu dan tidak
+        // boleh di-expose lagi (privacy mitra).
+        if (
+            $audience === 'pelanggan'
+            && $order->status === Order::STATUS_SEPAKAT
+            && $order->lokasi_mitra_lat !== null
+            && $order->lokasi_mitra_lng !== null
+        ) {
+            $base['mitra_location'] = [
+                'lat'        => (float) $order->lokasi_mitra_lat,
+                'lng'        => (float) $order->lokasi_mitra_lng,
+                'updated_at' => $order->lokasi_mitra_updated_at?->toIso8601String(),
+            ];
+        }
+
         return $base;
     }
 

@@ -150,6 +150,12 @@ Route::prefix('v1')->group(function () {
                 Route::post('/orders/{uuid}/rate-pelanggan', [RatingApiController::class, 'rateZashaToPelanggan']);
             });
 
+            // Live tracking — throttle terpisah (12/min ≈ update tiap 5 detik
+            // max, cegah abuse battery/bandwidth tapi tetap cukup smooth).
+            Route::middleware('throttle:12,1')->group(function () {
+                Route::post('/orders/{uuid}/location', [MitraOrderApiController::class, 'updateLocation']);
+            });
+
             Route::middleware('throttle:120,1')->group(function () {
                 Route::get('/board',         [BoardApiController::class, 'index']);
                 Route::get('/board/{uuid}',  [BoardApiController::class, 'show']);

@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\Validator;
  *  - POST  /api/v1/bidding/orders/{uuid}/confirm-pin   → confirmPin (potong komisi)
  *  - POST  /api/v1/bidding/orders/{uuid}/selesai       → selesai
  *  - POST  /api/v1/bidding/orders/{uuid}/batal         → batal (pelanggan ga datang)
+ *  - POST  /api/v1/bidding/orders/{uuid}/location      → live tracking (Step 4a)
  *
  * Mitra-only: order yang zasha_id == auth user. Presenter audience
  * 'mitra_active' → full alamat + HP pelanggan (untuk koordinasi).
@@ -152,6 +153,67 @@ class MitraOrderApiController extends Controller
         return response()->json([
             'message' => 'Order selesai. Tunggu pelanggan kasih rating.',
             'order'   => BiddingPresenter::order($selesai, 'mitra_active'),
+        ]);
+    }
+
+    /* =========================================================================
+     | POST /bidding/orders/{uuid}/location (Step 4a — live tracking mitra)
+     | =======================================================================*/
+
+    /**
+     * Mitra share posisi GPS realtime ke pelanggan (sebelum PIN confirm).
+     *
+     * Privacy guard:
+     *  - Hanya MITRA PEMENANG (zasha_id match) yang boleh update.
+     *  - Hanya saat status=SEPAKAT (window live tracking valid). Setelah PIN
+     *    confirm → status=selesai, mitra sudah ketemu pelanggan → tracking
+     *    tidak perlu (dan tidak boleh, untuk privacy mitra).
+     *  - Tidak ada throttle di service; route-level pakai throttle:12,1 (max
+     *    update per ~5 detik, cegah abuse battery / bandwidth).
+     *
+     * Tidak broadcast event Pusher di sini — pelanggan polling status order
+     * (yang sudah include mitra_location via presenter). Bisa upgrade ke
+     * broadcast kalau perlu refresh sub-detik nanti, tapi untuk MVP polling
+     * 5-10 detik cukup smooth.
+     */
+    public function updateLocation(Request $request, string $uuid): JsonResponse
+    {
+        $zasha = $request->user();
+
+        $validator = Validator::make($request->all(), [
+            'lat' => ['required', 'numeric', 'between:-90,90'],
+            'lng' => ['required', 'numeric', 'between:-180,180'],
+        ]);
+        if ($validator->fails()) {
+            return response()->json([
+                'message' => 'Validasi gagal',
+                'errors'  => $validator->errors(),
+            ], 422);
+        }
+
+        $order = Order::query()->where('uuid', $uuid)->first();
+        if ($order === null) {
+            return response()->json(['message' => 'Order tidak ditemukan.'], 404);
+        }
+        if ($order->zasha_id !== $zasha->id) {
+            return response()->json(['message' => 'Bukan order kamu.'], 403);
+        }
+        if ($order->status !== Order::STATUS_SEPAKAT) {
+            return response()->json([
+                'message' => 'Live tracking cuma aktif saat status sepakat. Status saat ini: ' . $order->status . '.',
+            ], 422);
+        }
+
+        $now = now();
+        $order->forceFill([
+            'lokasi_mitra_lat'        => (float) $request->input('lat'),
+            'lokasi_mitra_lng'        => (float) $request->input('lng'),
+            'lokasi_mitra_updated_at' => $now,
+        ])->save();
+
+        return response()->json([
+            'message'    => 'Lokasi diperbarui.',
+            'updated_at' => $now->toIso8601String(),
         ]);
     }
 

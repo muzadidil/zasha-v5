@@ -140,6 +140,11 @@ class Order extends Model
         'pin_confirmed_at',
         'batal_at',
         'batal_reason',
+        // Live tracking mitra (Step 4a) — di-expose ke pelanggan via presenter
+        // hanya saat audience='pelanggan' + status=sepakat.
+        'lokasi_mitra_lat',
+        'lokasi_mitra_lng',
+        'lokasi_mitra_updated_at',
     ];
 
     protected function casts(): array
@@ -163,6 +168,9 @@ class Order extends Model
             'harga_sepakat'       => 'integer',
             'pin_confirmed_at'    => 'datetime',
             'batal_at'            => 'datetime',
+            'lokasi_mitra_lat'    => 'float',
+            'lokasi_mitra_lng'    => 'float',
+            'lokasi_mitra_updated_at' => 'datetime',
         ];
     }
 
