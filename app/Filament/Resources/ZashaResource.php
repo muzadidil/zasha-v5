@@ -5,6 +5,7 @@ namespace App\Filament\Resources;
 use App\Filament\Concerns\GatesAccessByPermission;
 use App\Filament\Resources\ZashaResource\Pages;
 use App\Models\Zasha;
+use App\Services\AdminWalletService;
 use Filament\Forms;
 use Filament\Forms\Components\SpatieMediaLibraryFileUpload;
 use Filament\Forms\Form;
@@ -295,6 +296,64 @@ class ZashaResource extends Resource
                     ->modalHeading('Suspend Zasha?')
                     ->action(fn (Zasha $record, array $data) => static::suspendZasha($record, $data['reason'])),
 
+                /* --- Custom action: Top-up Saldo Utama ---------------------*/
+                Tables\Actions\Action::make('topup_utama')
+                    ->label('Tambah Saldo Utama')
+                    ->icon('heroicon-o-banknotes')
+                    ->color('primary')
+                    ->visible(fn (Zasha $record): bool => $record->isActive())
+                    ->form([
+                        Forms\Components\TextInput::make('amount')
+                            ->label('Jumlah')
+                            ->prefix('Rp')
+                            ->numeric()
+                            ->required()
+                            ->minValue(1),
+                        Forms\Components\Textarea::make('reason')
+                            ->label('Alasan / Catatan')
+                            ->required()
+                            ->rows(3)
+                            ->maxLength(1000)
+                            ->helperText('Tercatat di audit log transaksi.'),
+                    ])
+                    ->requiresConfirmation()
+                    ->modalHeading('Tambah Saldo Utama Mitra?')
+                    ->modalDescription(fn (Zasha $record, array $data): string => sprintf(
+                        'Tambah Rp %s ke SALDO UTAMA milik %s?',
+                        number_format((float) ($data['amount'] ?? 0), 0, ',', '.'),
+                        $record->nama,
+                    ))
+                    ->action(fn (Zasha $record, array $data) => static::topupUtama($record, (float) $data['amount'], (string) $data['reason'])),
+
+                /* --- Custom action: Top-up Saldo Bonus (komisi) ------------*/
+                Tables\Actions\Action::make('topup_bonus')
+                    ->label('Tambah Saldo Bonus')
+                    ->icon('heroicon-o-gift')
+                    ->color('success')
+                    ->visible(fn (Zasha $record): bool => $record->isActive())
+                    ->form([
+                        Forms\Components\TextInput::make('amount')
+                            ->label('Jumlah')
+                            ->prefix('Rp')
+                            ->numeric()
+                            ->required()
+                            ->minValue(1),
+                        Forms\Components\Textarea::make('reason')
+                            ->label('Alasan / Catatan')
+                            ->required()
+                            ->rows(3)
+                            ->maxLength(1000)
+                            ->helperText('Tercatat di audit log transaksi.'),
+                    ])
+                    ->requiresConfirmation()
+                    ->modalHeading('Tambah Saldo Bonus Mitra?')
+                    ->modalDescription(fn (Zasha $record, array $data): string => sprintf(
+                        'Tambah Rp %s ke SALDO BONUS milik %s? (bonus gak bisa ditarik)',
+                        number_format((float) ($data['amount'] ?? 0), 0, ',', '.'),
+                        $record->nama,
+                    ))
+                    ->action(fn (Zasha $record, array $data) => static::topupBonus($record, (float) $data['amount'], (string) $data['reason'])),
+
                 Tables\Actions\DeleteAction::make()->requiresConfirmation(),
             ])
             ->bulkActions([
@@ -372,6 +431,48 @@ class ZashaResource extends Resource
         Notification::make()
             ->title('Zasha disuspend')
             ->warning()
+            ->send();
+    }
+
+    /**
+     * Tambah saldo UTAMA mitra (admin manual). Delegasi ke AdminWalletService —
+     * tidak duplikasi logika uang di sini (atomic + meta record di service).
+     */
+    protected static function topupUtama(Zasha $record, float $amount, string $reason): void
+    {
+        $result = app(AdminWalletService::class)->adminDeposit(
+            zasha:      $record,
+            walletSlug: Zasha::WALLET_UTAMA,
+            amount:     $amount,
+            reason:     $reason,
+            adminId:    (int) Auth::id(),
+        );
+
+        Notification::make()
+            ->title('Saldo Utama +Rp ' . number_format($result['amount'], 0, ',', '.') . ' untuk ' . $record->nama)
+            ->body('Saldo Utama sekarang Rp ' . number_format($result['saldo_baru'], 0, ',', '.') . '.')
+            ->success()
+            ->send();
+    }
+
+    /**
+     * Tambah saldo BONUS (komisi wallet) mitra (admin manual). Sama service
+     * dengan topupUtama, beda cuma walletSlug — uang logic tunggal di service.
+     */
+    protected static function topupBonus(Zasha $record, float $amount, string $reason): void
+    {
+        $result = app(AdminWalletService::class)->adminDeposit(
+            zasha:      $record,
+            walletSlug: Zasha::WALLET_KOMISI,
+            amount:     $amount,
+            reason:     $reason,
+            adminId:    (int) Auth::id(),
+        );
+
+        Notification::make()
+            ->title('Saldo Bonus +Rp ' . number_format($result['amount'], 0, ',', '.') . ' untuk ' . $record->nama)
+            ->body('Saldo Bonus sekarang Rp ' . number_format($result['saldo_baru'], 0, ',', '.') . '.')
+            ->success()
             ->send();
     }
 
