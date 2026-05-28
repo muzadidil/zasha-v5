@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\Bidding\RatingApiController;
 use App\Http\Controllers\Api\HomeApiController;
 use App\Http\Controllers\Api\KategoriApiController;
 use App\Http\Controllers\Api\Pelanggan\AlamatApiController;
+use App\Http\Controllers\Api\Pelanggan\NotificationApiController;
 use App\Http\Controllers\Api\ZashaWalletController;
 use App\Http\Controllers\Pelanggan\PlacesController;
 use Illuminate\Http\Request;
@@ -101,6 +102,17 @@ Route::prefix('v1')->group(function () {
             Route::get('/autocomplete', [PlacesController::class, 'autocomplete']);
             Route::get('/details',      [PlacesController::class, 'details']);
             Route::get('/reverse',      [PlacesController::class, 'reverse']);
+        });
+
+        // Notifikasi pelanggan (LAYER 1 — read/mark-read only). Backing store
+        // tabel `notifications` standar Laravel via Notifiable trait di Pelanggan.
+        // unread-count rawan di-poll Flutter (badge update) → pakai throttle
+        // longgar 120/min sama dgn pattern GET reads lain.
+        Route::middleware('throttle:120,1')->prefix('pelanggan/notifications')->group(function () {
+            Route::get('/',              [NotificationApiController::class, 'index']);
+            Route::get('/unread-count',  [NotificationApiController::class, 'unreadCount']);
+            Route::post('/read-all',     [NotificationApiController::class, 'markAllRead']);
+            Route::post('/{id}/read',    [NotificationApiController::class, 'markRead']);
         });
     });
 

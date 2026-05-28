@@ -1,0 +1,91 @@
+<?php
+
+namespace App\Http\Controllers\Api\Pelanggan;
+
+use App\Http\Controllers\Controller;
+use App\Http\Resources\NotificationResource;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+
+/**
+ * Notifikasi pelanggan — API Flutter (auth:sanctum_pelanggan).
+ *
+ * LAYER 1 (foundation): cuma CRUD read/mark-read di atas Notifiable trait
+ * standar Laravel (tabel `notifications`). Belum ada event hook order ke
+ * `Notification::send($pelanggan, ...)` — itu LAYER 2 di sesi terpisah.
+ *
+ * Endpoint:
+ *  - GET  /api/v1/pelanggan/notifications              → paginated list
+ *  - GET  /api/v1/pelanggan/notifications/unread-count → { count: N }
+ *  - POST /api/v1/pelanggan/notifications/read-all     → mark semua unread
+ *  - POST /api/v1/pelanggan/notifications/{id}/read    → mark satu
+ *
+ * Privacy guard: setiap query lewat $pelanggan->notifications() (morphMany
+ * scope ke notifiable_type=Pelanggan + notifiable_id=auth user) — tidak
+ * mungkin bocor notif user lain.
+ */
+class NotificationApiController extends Controller
+{
+    /* =========================================================================
+     | GET / — paginated, per_page=15, urut created_at DESC
+     | =======================================================================*/
+    public function index(Request $request): AnonymousResourceCollection
+    {
+        $pelanggan = $request->user();
+
+        $notifications = $pelanggan->notifications()->paginate(15);
+
+        return NotificationResource::collection($notifications);
+    }
+
+    /* =========================================================================
+     | POST /{id}/read — mark satu notif as read
+     | =======================================================================*/
+    public function markRead(Request $request, string $id): JsonResponse
+    {
+        $pelanggan = $request->user();
+
+        $notification = $pelanggan->notifications()->whereKey($id)->first();
+
+        if ($notification === null) {
+            return response()->json(['message' => 'Notifikasi tidak ditemukan.'], 404);
+        }
+
+        if ($notification->read_at === null) {
+            $notification->markAsRead();
+        }
+
+        return response()->json([
+            'message'      => 'Notifikasi ditandai sudah dibaca.',
+            'notification' => (new NotificationResource($notification->refresh()))->resolve($request),
+        ]);
+    }
+
+    /* =========================================================================
+     | POST /read-all — mark semua unread as read
+     | =======================================================================*/
+    public function markAllRead(Request $request): JsonResponse
+    {
+        $pelanggan = $request->user();
+
+        $count = $pelanggan->unreadNotifications()->update(['read_at' => now()]);
+
+        return response()->json([
+            'message' => 'Semua notifikasi ditandai sudah dibaca.',
+            'count'   => $count,
+        ]);
+    }
+
+    /* =========================================================================
+     | GET /unread-count — { count: N }
+     | =======================================================================*/
+    public function unreadCount(Request $request): JsonResponse
+    {
+        $pelanggan = $request->user();
+
+        return response()->json([
+            'count' => $pelanggan->unreadNotifications()->count(),
+        ]);
+    }
+}
