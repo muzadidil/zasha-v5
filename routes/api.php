@@ -132,6 +132,7 @@ Route::prefix('v1')->group(function () {
                 Route::post('/orders/{uuid}/accept-offer', [OrderApiController::class, 'acceptOffer']);
                 Route::post('/orders/{uuid}/cancel',       [OrderApiController::class, 'cancel']);
                 Route::post('/orders/{uuid}/rate',         [RatingApiController::class, 'ratePelangganToZasha']);
+                Route::patch('/orders/{uuid}/harga',       [OrderApiController::class, 'raiseHarga']);
             });
 
             Route::middleware('throttle:120,1')->group(function () {

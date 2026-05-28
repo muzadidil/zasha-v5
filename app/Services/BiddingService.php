@@ -30,6 +30,10 @@ use Illuminate\Support\Str;
  *  selesai      (legacy)     → status=selesai, sudah TIDAK dipakai di alur
  *                              bidding (confirmPin sudah finalize). Method
  *                              tetap ada untuk backward compat.
+ *  raiseHarga   (pelanggan)  → update harga_ajuan saat status=mencari/nego.
+ *                              Cuma boleh naik (anti-unfair ke mitra yang
+ *                              sudah submit offer). Tidak broadcast — mitra
+ *                              polling board (~3s) sudah tangkap.
  *  batal        (mitra/p.)   → status=batal, no komisi
  *
  * Aturan keuangan:
@@ -387,6 +391,71 @@ class BiddingService
             $this->broadcastSafely(fn () => event(new OrderStatusChanged($fresh)));
 
             return $fresh;
+        });
+    }
+
+    /* =========================================================================
+     | 5b. RAISE HARGA (pelanggan naikkan harga_ajuan saat bidding)
+     | =======================================================================*/
+
+    /**
+     * Pelanggan naikkan harga_ajuan untuk menarik mitra (atau menyaingi mitra
+     * lain yang counter lebih tinggi).
+     *
+     * Aturan:
+     *  - Pelanggan harus pemilik order
+     *  - Status harus mencari/nego (BUKAN sepakat/berjalan/selesai/batal/expired)
+     *  - hargaBaru WAJIB > harga_ajuan lama (cuma boleh naik — turun harga
+     *    setelah order publish dianggap unfair ke mitra yang sudah submit offer
+     *    pakai counter > harga_ajuan)
+     *  - hargaBaru >= kategori.harga_minimum (kalau kategori masih ada & aktif;
+     *    kategori yang sudah di-deactivate tidak block — order legacy tetap bisa)
+     *
+     * Tidak broadcast event Pusher di sini — mitra polling board tiap ~3 detik
+     * sudah tangkap update harga_ajuan otomatis (tradeoff sederhana untuk MVP).
+     *
+     * @throws BiddingException
+     */
+    public function raiseHarga(Order $order, Pelanggan $pelanggan, int $hargaBaru): Order
+    {
+        return DB::transaction(function () use ($order, $pelanggan, $hargaBaru) {
+            $locked = Order::whereKey($order->id)->lockForUpdate()->first();
+            if ($locked === null) {
+                throw new BiddingException('Order tidak ditemukan.');
+            }
+            if ($locked->pelanggan_id !== $pelanggan->id) {
+                throw BiddingException::bukanPemilikOrder();
+            }
+
+            // Hanya status biddable yang boleh diubah harga-nya
+            if (! in_array($locked->status, [Order::STATUS_MENCARI, Order::STATUS_NEGO], true)) {
+                throw BiddingException::hargaTidakBisaDinaikkan($locked->status);
+            }
+
+            $hargaLama = (int) ($locked->harga_ajuan ?? 0);
+            if ($hargaBaru <= $hargaLama) {
+                throw BiddingException::hargaHanyaBolehNaik($hargaBaru, $hargaLama);
+            }
+
+            // Validate vs kategori minimum (kalau kategori master masih ada & aktif)
+            if ($locked->kategori_id !== null) {
+                $kategori = Kategori::query()
+                    ->where('id', $locked->kategori_id)
+                    ->where('is_active', true)
+                    ->first();
+                if ($kategori !== null && $hargaBaru < (int) $kategori->harga_minimum) {
+                    throw BiddingException::hargaAjuanDibawahMinimum($hargaBaru, (int) $kategori->harga_minimum);
+                }
+            }
+
+            $locked->forceFill([
+                'harga_ajuan' => $hargaBaru,
+                // budget mirror harga_ajuan (legacy field tetap konsisten —
+                // sama pattern dengan createOrder L108).
+                'budget'      => $hargaBaru,
+            ])->save();
+
+            return $locked->refresh();
         });
     }
 

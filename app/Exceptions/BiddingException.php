@@ -121,4 +121,27 @@ class BiddingException extends RuntimeException
             default    => "Order status '{$status}' tidak bisa dibatalkan.",
         });
     }
+
+    /* =========================================================================
+     | raiseHarga (pelanggan naikkan harga saat bidding)
+     | =======================================================================*/
+
+    public static function hargaHanyaBolehNaik(int $hargaBaru, int $hargaLama): self
+    {
+        $b = number_format($hargaBaru, 0, ',', '.');
+        $l = number_format($hargaLama, 0, ',', '.');
+
+        return new self("Harga baru Rp {$b} harus lebih besar dari harga saat ini Rp {$l}. Harga cuma boleh naik untuk menarik mitra.");
+    }
+
+    public static function hargaTidakBisaDinaikkan(string $status): self
+    {
+        return new self(match ($status) {
+            'sepakat', 'berjalan' => 'Harga tidak bisa diubah — order sudah ada mitra yang sepakat.',
+            'selesai'             => 'Harga tidak bisa diubah — order sudah selesai.',
+            'expired'             => 'Harga tidak bisa diubah — order sudah expired.',
+            'batal', 'cancelled'  => 'Harga tidak bisa diubah — order sudah dibatalkan.',
+            default               => "Harga tidak bisa diubah saat status '{$status}'.",
+        });
+    }
 }

@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\Validator;
  *  - POST   /api/v1/bidding/orders                         → store
  *  - GET    /api/v1/bidding/orders/{uuid}                  → show
  *  - GET    /api/v1/bidding/orders/{uuid}/status           → status (polling)
+ *  - PATCH  /api/v1/bidding/orders/{uuid}/harga            → raiseHarga
  *  - POST   /api/v1/bidding/orders/{uuid}/accept-offer     → acceptOffer
  *  - POST   /api/v1/bidding/orders/{uuid}/cancel           → cancel
  *
@@ -164,6 +165,49 @@ class OrderApiController extends Controller
         return response()->json([
             'message' => 'Tawaran diterima. Tunjukkan PIN ke mitra saat ketemu.',
             'order'   => BiddingPresenter::orderWithPin($accepted),
+        ]);
+    }
+
+    /* =========================================================================
+     | PATCH /bidding/orders/{uuid}/harga (pelanggan naikkan harga)
+     | =======================================================================*/
+
+    /**
+     * Naikkan harga_ajuan untuk menarik mitra. Service handle semua guard
+     * (owned, status, raise-only, kategori minimum). Tidak broadcast Pusher —
+     * mitra polling board tangkap update.
+     */
+    public function raiseHarga(Request $request, string $uuid): JsonResponse
+    {
+        $pelanggan = $request->user();
+
+        $validator = Validator::make($request->all(), [
+            'harga_ajuan' => ['required', 'integer', 'min:1'],
+        ]);
+        if ($validator->fails()) {
+            return response()->json([
+                'message' => 'Validasi gagal',
+                'errors'  => $validator->errors(),
+            ], 422);
+        }
+
+        $order = Order::query()->where('uuid', $uuid)->first();
+        if ($order === null) {
+            return response()->json(['message' => 'Order tidak ditemukan.'], 404);
+        }
+        if ($order->pelanggan_id !== $pelanggan->id) {
+            return response()->json(['message' => 'Bukan order kamu.'], 403);
+        }
+
+        try {
+            $updated = $this->bidding->raiseHarga($order, $pelanggan, (int) $request->input('harga_ajuan'));
+        } catch (BiddingException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json([
+            'message' => 'Harga ajuan dinaikkan jadi Rp ' . number_format($updated->harga_ajuan, 0, ',', '.') . '.',
+            'order'   => BiddingPresenter::order($updated, 'pelanggan'),
         ]);
     }
 
