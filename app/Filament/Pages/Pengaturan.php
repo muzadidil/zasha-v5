@@ -51,7 +51,8 @@ class Pengaturan extends Page implements HasForms
 
     public static function shouldRegisterNavigation(): bool
     {
-        return static::canAccess();
+        // Hidden from sidebar: API config moved to .env — 2026
+        return false;
     }
 
     /** Bind data form state. */
