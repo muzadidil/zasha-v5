@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\Bidding\BoardApiController;
 use App\Http\Controllers\Api\Bidding\MitraOrderApiController;
 use App\Http\Controllers\Api\Bidding\OrderApiController;
 use App\Http\Controllers\Api\Bidding\RatingApiController;
+use App\Http\Controllers\Api\HomeApiController;
 use App\Http\Controllers\Api\KategoriApiController;
 use App\Http\Controllers\Api\Pelanggan\AlamatApiController;
 use App\Http\Controllers\Api\ZashaWalletController;
@@ -58,6 +59,7 @@ Route::prefix('v1')->group(function () {
     // Public — master data (kategori). Throttle 60/min cukup dgn cache 5m.
     Route::middleware('throttle:60,1')->group(function () {
         Route::get('/kategoris', [KategoriApiController::class, 'index']);
+        Route::get('/home',      [HomeApiController::class, 'index']);
     });
 
     // Public auth endpoints
