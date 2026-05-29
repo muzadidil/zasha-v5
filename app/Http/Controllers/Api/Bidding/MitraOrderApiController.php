@@ -7,8 +7,10 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\Bidding\ConfirmPinRequest;
 use App\Models\Order;
 use App\Services\BiddingService;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 
 /**
@@ -98,6 +100,20 @@ class MitraOrderApiController extends Controller
             $berjalan = $this->bidding->confirmPin($order, $zasha, (string) $request->input('pin'));
         } catch (BiddingException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
+        } catch (ModelNotFoundException $e) {
+            // Defense-in-depth: kalau ada findOrFail di chain (mis. system
+            // upline mismatch yg lolos guard di KomisiPayoutService) → kasih
+            // pesan friendly + log detail untuk admin debug. Saldo & status
+            // order TIDAK ke-touch (DB::transaction di service rollback otomatis).
+            Log::error('confirmPin model not found (likely system config issue)', [
+                'order_uuid' => $uuid,
+                'zasha_id'   => $zasha->id,
+                'model'      => $e->getModel(),
+                'ids'        => $e->getIds(),
+                'message'    => $e->getMessage(),
+            ]);
+
+            return response()->json(['message' => 'Konfigurasi sistem bermasalah, hubungi admin.'], 422);
         }
 
         return response()->json([

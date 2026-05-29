@@ -111,10 +111,19 @@ class KomisiPayoutService
             ? $lockedDownline
             : Zasha::lockForUpdate()->find($uplineId);
 
-        // Safety net — upline_id stale meski FK nullOnDelete (mis. race delete).
+        // Safety net — upline_id stale (FK nullOnDelete race) ATAU systemUplineId()
+        // resolve ke ID yang gak ada di DB ini (mis. config:cache freeze env,
+        // .env mismatch antara local & production, seeder hasilkan id beda).
+        // Resolve by NAME (idempotent across env) — bukan findOrFail(systemUplineId)
+        // yang fragile.
         if ($lockedUpline === null) {
-            $lockedUpline = Zasha::lockForUpdate()->findOrFail(self::systemUplineId());
-            $uplineId     = self::systemUplineId();
+            $lockedUpline = Zasha::lockForUpdate()
+                ->where('nama', 'Zasha System')
+                ->first();
+            if ($lockedUpline === null) {
+                throw new BiddingException('Konfigurasi sistem bermasalah, hubungi admin.');
+            }
+            $uplineId = $lockedUpline->id;
         }
 
         // ── Pilih wallet helper sesuai sumber (downline & upline sama jenis) ──
