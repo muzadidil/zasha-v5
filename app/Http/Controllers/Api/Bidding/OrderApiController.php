@@ -290,14 +290,22 @@ class OrderApiController extends Controller
 
     /**
      * Build offers list payload — HP mitra DI-SENSOR (di presenter).
+     *
+     * Eager-load nested `zasha.alamatDefault` untuk dukung field baru
+     * jarak_km + kota_snippet (Haversine ke alamat default mitra). $order
+     * di-pass ke presenter biar gak loadMissing offer.order ulang (sudah
+     * di scope dari findOwnedOrder).
      */
     private function buildOffersPayload(Order $order): array
     {
         return $order->offers()
-            ->with('zasha:id,nama,rating_avg,total_order')
+            ->with([
+                'zasha:id,nama,avatar,rating_avg,total_order',
+                'zasha.alamatDefault:id,zasha_id,alamat,lokasi_lat,lokasi_lng',
+            ])
             ->orderByDesc('created_at')
             ->get()
-            ->map(fn (OrderOffer $o) => BiddingPresenter::offerForPelanggan($o))
+            ->map(fn (OrderOffer $o) => BiddingPresenter::offerForPelanggan($o, $order))
             ->all();
     }
 }

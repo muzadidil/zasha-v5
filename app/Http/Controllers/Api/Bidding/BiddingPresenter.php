@@ -162,20 +162,45 @@ class BiddingPresenter
      * Offer untuk pelanggan lihat di list tawaran.
      *
      * PRIVACY: zasha info TANPA HP. Pelanggan baru bisa kontak setelah accept.
+     * `jarak_km` di-round 1 desimal (gak bisa triangulate alamat mitra),
+     * `kota_snippet` truncated 25 char (hide detail rumah, kasih konteks area).
+     *
+     * `$order` optional — kalau caller punya Order di scope (controller polling
+     * path), pass langsung untuk hindari N+1. Kalau null, fallback loadMissing
+     * via belongsTo offer.order (path event broadcast).
      */
-    public static function offerForPelanggan(OrderOffer $offer): array
+    public static function offerForPelanggan(OrderOffer $offer, ?Order $order = null): array
     {
-        $offer->loadMissing('zasha:id,nama,rating_avg,total_order');
+        $offer->loadMissing([
+            'zasha:id,nama,avatar,rating_avg,total_order',
+            'zasha.alamatDefault:id,zasha_id,alamat,lokasi_lat,lokasi_lng',
+        ]);
+
+        if ($order === null) {
+            $offer->loadMissing('order:id,lokasi_lat,lokasi_lng');
+            $order = $offer->order;
+        }
+
+        $z = $offer->zasha;
+        $alamatDefault = $z?->alamatDefault;
 
         return [
             'id'          => $offer->id,
             'harga_tawar' => (int) $offer->harga_tawar,
             'status'      => $offer->status,
-            'zasha'       => $offer->zasha ? [
-                'id'          => $offer->zasha->id,
-                'nama'        => $offer->zasha->nama,
-                'rating_avg'  => (float) ($offer->zasha->rating_avg ?? 0),
-                'total_order' => (int) ($offer->zasha->total_order ?? 0),
+            'zasha'       => $z ? [
+                'id'           => $z->id,
+                'nama'         => $z->nama,
+                'avatar_url'   => $z->avatar_url,
+                'rating_avg'   => (float) ($z->rating_avg ?? 0),
+                'total_order'  => (int) ($z->total_order ?? 0),
+                'jarak_km'     => self::jarakKm(
+                    $order?->lokasi_lat, $order?->lokasi_lng,
+                    $alamatDefault?->lokasi_lat, $alamatDefault?->lokasi_lng,
+                ),
+                'kota_snippet' => $alamatDefault?->alamat
+                    ? \Illuminate\Support\Str::limit($alamatDefault->alamat, 25, '…')
+                    : null,
                 // NO 'hp' — privacy guard, sengaja
             ] : null,
             'created_at'  => $offer->created_at?->toIso8601String(),
@@ -196,5 +221,35 @@ class BiddingPresenter
             'rejected_at' => $offer->rejected_at?->toIso8601String(),
             'created_at'  => $offer->created_at?->toIso8601String(),
         ];
+    }
+
+    /* =========================================================================
+     | GEO HELPER (Haversine)
+     | =======================================================================*/
+
+    /**
+     * Jarak Haversine antara 2 koordinat, return km bulat 1 desimal.
+     * Null kalau ada koordinat null (mitra belum set alamat default, atau
+     * order tanpa GPS). Earth radius 6371 km (rata-rata).
+     *
+     * Public-static supaya bisa di-reuse dari App\Events\TawaranMasuk
+     * (broadcast Pusher) tanpa duplikasi formula. Kalau nanti dipakai di
+     * domain lain (board sort by jarak, dll), pertimbangkan extract ke
+     * App\Support\GeoHelper.
+     */
+    public static function jarakKm(?float $lat1, ?float $lng1, ?float $lat2, ?float $lng2): ?float
+    {
+        if ($lat1 === null || $lng1 === null || $lat2 === null || $lng2 === null) {
+            return null;
+        }
+
+        $earthKm = 6371.0;
+        $dLat = deg2rad($lat2 - $lat1);
+        $dLng = deg2rad($lng2 - $lng1);
+        $a = sin($dLat / 2) ** 2
+            + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin($dLng / 2) ** 2;
+        $c = 2 * atan2(sqrt($a), sqrt(1 - $a));
+
+        return round($earthKm * $c, 1);
     }
 }
