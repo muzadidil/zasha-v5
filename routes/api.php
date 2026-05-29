@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\Bidding\RatingApiController;
 use App\Http\Controllers\Api\HomeApiController;
 use App\Http\Controllers\Api\KategoriApiController;
 use App\Http\Controllers\Api\Pelanggan\AlamatApiController;
+use App\Http\Controllers\Api\Pelanggan\LaporanApiController;
 use App\Http\Controllers\Api\Pelanggan\NotificationApiController;
 use App\Http\Controllers\Api\ZashaWalletController;
 use App\Http\Controllers\Pelanggan\PlacesController;
@@ -114,6 +115,11 @@ Route::prefix('v1')->group(function () {
             Route::post('/read-all',     [NotificationApiController::class, 'markAllRead']);
             Route::post('/{id}/read',    [NotificationApiController::class, 'markRead']);
         });
+
+        // Lapor Pelanggan (abuse + bug, satu pintu via kolom kategori).
+        // Storage reuse tabel existing `bug_reports`. Throttle ketat 5/jam
+        // per user — anti-spam laporan.
+        Route::middleware('throttle:5,60')->post('/pelanggan/laporan', [LaporanApiController::class, 'store']);
     });
 
     // Protected — zasha
