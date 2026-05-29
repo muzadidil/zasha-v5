@@ -119,6 +119,12 @@ class OrderApiController extends Controller
             return response()->json(['message' => 'Order tidak ditemukan.'], 404);
         }
 
+        // Lazy-expire defense (lepas dari ketergantungan cron Hostinger):
+        // kalau order masih biddable tapi timeout_at sudah lewat, flip ke
+        // expired in-place sebelum render payload. Service yang punya logic
+        // + broadcast OrderStatusChanged ke client lain.
+        $this->bidding->lazyExpireIfTimeout($order);
+
         return response()->json([
             'order'  => $this->buildOrderPayload($order),
             'offers' => $this->buildOffersPayload($order),

@@ -587,6 +587,41 @@ class BiddingService
     }
 
     /**
+     * Lazy-expire defense — kalau order biddable (mencari/nego) tapi
+     * timeout_at sudah lewat, flip status DB ke expired + broadcast.
+     *
+     * Dipanggil dari read endpoint Flutter polling (status) supaya
+     * pelanggan keluar dari trap "status DB stuck mencari" walau cron
+     * `order:expire` di Hostinger belum di-setup. Mutates $order in-place
+     * (forceFill+save langsung di instance yang di-passed), jadi caller
+     * gak perlu refresh sebelum build payload.
+     *
+     * Tidak pakai lockForUpdate — race kecil aman karena update
+     * idempotent (status=expired + expired_at=now()). Worst case 2
+     * reader concurrent menulis nilai sama.
+     *
+     * @return bool true kalau order baru saja di-expire di call ini.
+     */
+    public function lazyExpireIfTimeout(Order $order): bool
+    {
+        if (! in_array($order->status, Order::STATUSES_BIDDABLE, true)) {
+            return false;
+        }
+        if (! $order->isExpiredByTime()) {
+            return false;
+        }
+
+        $order->forceFill([
+            'status'     => Order::STATUS_EXPIRED,
+            'expired_at' => now(),
+        ])->save();
+
+        $this->broadcastSafely(fn () => event(new OrderStatusChanged($order)));
+
+        return true;
+    }
+
+    /**
      * Wrap event() di try/catch supaya broadcast error gak rollback transaksi.
      * Pattern sama dengan OrderService::broadcastStatus.
      */
