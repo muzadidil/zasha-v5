@@ -12,6 +12,7 @@ use App\Models\Kategori;
 use App\Models\Order;
 use App\Models\OrderOffer;
 use App\Models\Pelanggan;
+use App\Models\Rating;
 use App\Models\Zasha;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -101,6 +102,41 @@ class BiddingService
         }
 
         $timeoutAt = now()->addSeconds((int) ($data['timeout_seconds'] ?? 900));
+
+        // 4. Anti-double-post pelanggan — simetris dgn STATUSES_LOCK_MITRA.
+        //    Pelanggan tidak boleh punya order yang belum benar-benar tutup:
+        //    (a) status masih aktif (mencari/nego/sepakat/berjalan), ATAU
+        //    (b) status selesai tapi belum kasih rating ke mitra.
+        //    Server primary defense — Flutter boleh ikut cek tapi server tetap
+        //    source of truth.
+        $blockerActive = Order::query()
+            ->where('pelanggan_id', $pelanggan->id)
+            ->whereIn('status', Order::STATUSES_ACTIVE_PELANGGAN)
+            ->first(['uuid', 'title', 'kategori', 'status']);
+
+        if ($blockerActive !== null) {
+            throw new BiddingException(
+                'Selesaikan dulu order yang masih jalan: '
+                . ($blockerActive->title ?: $blockerActive->kategori)
+                . ' (status: ' . $blockerActive->status . ').'
+            );
+        }
+
+        $blockerUnrated = Order::query()
+            ->where('pelanggan_id', $pelanggan->id)
+            ->where('status', Order::STATUS_SELESAI)
+            ->whereDoesntHave('ratings', function ($q) use ($pelanggan) {
+                $q->where('from_type', Rating::FROM_PELANGGAN)
+                    ->where('from_id', $pelanggan->id);
+            })
+            ->first(['uuid', 'title', 'kategori']);
+
+        if ($blockerUnrated !== null) {
+            throw new BiddingException(
+                'Beri rating dulu untuk order: '
+                . ($blockerUnrated->title ?: $blockerUnrated->kategori) . '.'
+            );
+        }
 
         $order = DB::transaction(function () use ($data, $pelanggan, $kategori, $hargaAjuan, $title, $deskripsi, $timeoutAt) {
             return Order::create([

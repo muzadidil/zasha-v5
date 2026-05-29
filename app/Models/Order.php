@@ -98,6 +98,22 @@ class Order extends Model
         self::STATUS_BERJALAN,
     ];
 
+    /**
+     * Status order yang membuat pelanggan tidak bisa post order baru
+     * (order belum benar-benar tutup di sisi pelanggan).
+     *
+     * Simetris dengan STATUSES_LOCK_MITRA untuk sisi mitra. Dipakai
+     * BiddingService::createOrder sebagai blocker. Status `selesai`
+     * TIDAK termasuk di sini — selesai diblokir terpisah lewat cek
+     * "belum kasih rating ke mitra" (lihat BiddingService).
+     */
+    public const STATUSES_ACTIVE_PELANGGAN = [
+        self::STATUS_MENCARI,
+        self::STATUS_NEGO,
+        self::STATUS_SEPAKAT,
+        self::STATUS_BERJALAN,
+    ];
+
     /** Batas timeout type "singkat" — 1 jam dalam detik. */
     public const TIMEOUT_SINGKAT_MAX = 3600;
 
