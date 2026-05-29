@@ -4,10 +4,13 @@ namespace App\Http\Controllers\Api\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\Zasha;
+use App\Models\ZashaAlamat;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 
 /**
  * Auth API untuk mitra (zasha) — mobile Flutter.
@@ -16,9 +19,11 @@ use Illuminate\Support\Facades\Validator;
  * di route middleware memastikan token issued ke zasha tidak bisa dipakai
  * sebagai pelanggan (provider berbeda → reject otomatis).
  *
- * Register zasha butuh upload KTP + selfie pegang KTP + admin approve
- * manual di Filament. Tidak di-expose di iterasi ini — handle nanti
- * setelah mobile flow KTP capture siap.
+ * Register MVP (mobile Flutter): collect NIK + alamat default sekaligus,
+ * status langsung `active` + `hp_verified_at` = now (skip OTP, Phase 2
+ * akan revive). Upload KTP + selfie pegang KTP + admin approve manual
+ * DEFER ke Phase 2 — admin Filament tetap bisa flag/blacklist by NIK
+ * untuk anti-fraud sementara.
  */
 class ZashaAuthController extends Controller
 {
@@ -62,6 +67,110 @@ class ZashaAuthController extends Controller
             'token' => $token,
             'user'  => $this->presentUser($zasha),
         ]);
+    }
+
+    /**
+     * Register mitra mobile (MVP). Mirror PelangganAuthController::register.
+     *
+     * Skip OTP + skip upload KTP/selfie — tapi tetap collect NIK upfront
+     * (anti-fraud CLAUDE.md §5.1: NIK unique = 1 KTP per akun, enforce di DB
+     * level). Photo evidence + admin approve DEFER ke Phase 2.
+     *
+     * Atomic: Zasha + ZashaAlamat default di-create dalam DB::transaction.
+     * Kalau alamat fail, zasha gak ke-create (cegah orphan account tanpa
+     * alamat — yang akan crash di Bidding offer presenter pas `alamatDefault`
+     * dipakai untuk hitung jarak_km).
+     *
+     * Status `active` + `hp_verified_at` di-set langsung — supaya login
+     * subsequent lolos guard di ::login() (`isPending() || !isActive()`).
+     */
+    public function register(Request $request): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'nama'        => ['required', 'string', 'min:3', 'max:100'],
+            'hp'          => [
+                'required',
+                'string',
+                'max:20',
+                'regex:/^08[0-9]{8,13}$/',
+                Rule::unique('zashas', 'hp')->whereNull('deleted_at'),
+            ],
+            'password'    => ['required', 'string', 'min:6', 'max:60'],
+            'ktp_nik'     => [
+                'required',
+                'string',
+                'size:16',
+                'regex:/^[0-9]+$/',
+                Rule::unique('zashas', 'ktp_nik')->whereNull('deleted_at'),
+            ],
+            'alamat'      => ['required', 'string', 'min:5', 'max:255'],
+            'lokasi_lat'  => ['required', 'numeric', 'between:-90,90'],
+            'lokasi_lng'  => ['required', 'numeric', 'between:-180,180'],
+            'device_name' => ['nullable', 'string', 'max:255'],
+        ], [
+            'nama.required'       => 'Nama wajib diisi.',
+            'nama.min'            => 'Nama minimal 3 karakter.',
+            'hp.required'         => 'Nomor HP wajib diisi.',
+            'hp.regex'            => 'Format nomor HP tidak valid (contoh: 081234567890).',
+            'hp.unique'           => 'Nomor HP sudah terdaftar sebagai mitra.',
+            'password.required'   => 'Password wajib diisi.',
+            'password.min'        => 'Password minimal 6 karakter.',
+            'ktp_nik.required'    => 'NIK KTP wajib diisi.',
+            'ktp_nik.size'        => 'NIK harus 16 digit.',
+            'ktp_nik.regex'       => 'NIK hanya boleh angka.',
+            'ktp_nik.unique'      => 'NIK ini sudah terdaftar. 1 KTP = 1 akun mitra.',
+            'alamat.required'     => 'Alamat wajib diisi.',
+            'alamat.min'          => 'Alamat minimal 5 karakter.',
+            'lokasi_lat.required' => 'Koordinat lokasi wajib diisi (latitude).',
+            'lokasi_lng.required' => 'Koordinat lokasi wajib diisi (longitude).',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'message' => 'Validasi gagal',
+                'errors'  => $validator->errors(),
+            ], 422);
+        }
+
+        $zasha = DB::transaction(function () use ($request) {
+            $zasha = Zasha::create([
+                'nama'           => (string) $request->input('nama'),
+                'hp'             => (string) $request->input('hp'),
+                'ktp_nik'        => (string) $request->input('ktp_nik'),
+                'password'       => Hash::make((string) $request->input('password')),
+                // MVP skip admin approve — langsung active. Phase 2: balik ke
+                // 'pending' + flow upload KTP/selfie + admin Filament approve.
+                'status'         => 'active',
+                'hp_verified_at' => now(),
+                'verified_at'    => now(),
+                'last_login_at'  => now(),
+            ]);
+
+            // Alamat default WAJIB di-set saat register supaya `alamatDefault`
+            // relation gak null saat order bidding hitung jarak_km. Label
+            // hardcoded 'Rumah' (schema NOT NULL, user MVP gak collect label).
+            ZashaAlamat::create([
+                'zasha_id'   => $zasha->id,
+                'label'      => 'Rumah',
+                'alamat'     => (string) $request->input('alamat'),
+                'lokasi_lat' => (float) $request->input('lokasi_lat'),
+                'lokasi_lng' => (float) $request->input('lokasi_lng'),
+                'is_default' => true,
+            ]);
+
+            return $zasha;
+        });
+
+        $token = $zasha->createToken(
+            (string) $request->input('device_name', 'mobile'),
+            ['role:zasha']
+        )->plainTextToken;
+
+        return response()->json([
+            'message' => 'Registrasi mitra berhasil',
+            'token'   => $token,
+            'user'    => $this->presentUser($zasha),
+        ], 201);
     }
 
     public function profile(Request $request): JsonResponse

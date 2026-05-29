@@ -72,7 +72,10 @@ Route::prefix('v1')->group(function () {
 
     Route::prefix('auth/zasha')->group(function () {
         Route::post('/login', [ZashaAuthController::class, 'login']);
-        // Register zasha butuh KTP + selfie + admin approve — handle nanti
+        // Register mitra MVP — skip OTP + skip foto KTP/selfie. NIK + alamat
+        // tetap collect upfront (anti-fraud minimum). Throttle ketat 5/min
+        // per IP — register endpoint = target abuse paling tinggi.
+        Route::middleware('throttle:5,1')->post('/register', [ZashaAuthController::class, 'register']);
     });
 
     // Protected — pelanggan
