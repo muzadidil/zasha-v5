@@ -2,7 +2,9 @@
 
 namespace App\Services;
 
+use App\Events\HargaDinaikkan;
 use App\Events\OrderBaru;
+use App\Events\OrderDibatalkan;
 use App\Events\OrderSepakat;
 use App\Events\OrderStatusChanged;
 use App\Events\TawaranMasuk;
@@ -495,7 +497,10 @@ class BiddingService
                 'budget'      => $hargaBaru,
             ])->save();
 
-            return $locked->refresh();
+            $fresh = $locked->refresh();
+            $this->broadcastSafely(fn () => event(new HargaDinaikkan($fresh)));
+
+            return $fresh;
         });
     }
 
@@ -559,6 +564,7 @@ class BiddingService
 
             $fresh = $locked->refresh();
             $this->broadcastSafely(fn () => event(new OrderStatusChanged($fresh)));
+            $this->broadcastSafely(fn () => event(new OrderDibatalkan($fresh)));
 
             return $fresh;
         });
