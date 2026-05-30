@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\KategoriApiController;
 use App\Http\Controllers\Api\Pelanggan\AlamatApiController;
 use App\Http\Controllers\Api\Pelanggan\LaporanApiController;
 use App\Http\Controllers\Api\Pelanggan\NotificationApiController;
+use App\Http\Controllers\Api\ZashaTopupController;
 use App\Http\Controllers\Api\ZashaWalletController;
 use App\Http\Controllers\Pelanggan\PlacesController;
 use Illuminate\Http\Request;
@@ -126,10 +127,23 @@ Route::prefix('v1')->group(function () {
     });
 
     // Protected — zasha
+    // Throttle grouped by tier mirror pattern bidding (lines ~165-208):
+    // 120/min untuk GET reads (polling-friendly), 30/min untuk POST
+    // mutations (Tokopay create = paid API call, lebih ketat). Logout +
+    // session lifecycle tetap di luar throttle group — operasi one-shot.
     Route::middleware('auth:sanctum_zasha')->group(function () {
-        Route::get('/zasha/profile',  [ZashaAuthController::class, 'profile']);
-        Route::post('/zasha/logout',  [ZashaAuthController::class, 'logout']);
-        Route::get('/zasha/wallet',   [ZashaWalletController::class, 'index']);
+        Route::post('/zasha/logout', [ZashaAuthController::class, 'logout']);
+
+        Route::middleware('throttle:120,1')->group(function () {
+            Route::get('/zasha/profile',              [ZashaAuthController::class, 'profile']);
+            Route::get('/zasha/wallet',               [ZashaWalletController::class, 'index']);
+            Route::get('/zasha/wallet/transactions',  [ZashaWalletController::class, 'transactions']);
+            Route::get('/zasha/topup/{id}/status',    [ZashaTopupController::class, 'status'])->whereNumber('id');
+        });
+
+        Route::middleware('throttle:30,1')->group(function () {
+            Route::post('/zasha/topup', [ZashaTopupController::class, 'store']);
+        });
     });
 
     /*
