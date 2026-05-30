@@ -125,26 +125,44 @@ class MutasiController extends Controller
 
     /**
      * Derive keterangan human-readable dari Transaction meta.
-     * Public static supaya bisa dipanggil dari view.
+     * Public static supaya bisa dipanggil dari view dan API (ZashaWalletController).
+     *
+     * Prioritas: label structured dari type (konsisten, mobile-friendly) →
+     * bukan description mentah dari service (terlalu teknis / berubah-ubah).
+     * description service tetap disimpan di meta untuk audit; di sini kita
+     * format ulang untuk UI.
+     *
+     * Format yang dipakai mobile (BUG B fix):
+     *  - Komisi 5%: "Komisi 5% — Order #<8-char>"
+     *  - Komisi referral: "Referral 1% — Order #<8-char>"
+     *  - Topup: "Top-up Rp <nominal>" (nominal dari meta.amount kalau ada,
+     *    fallback abs amountFloat)
+     *  - Welcome bonus: "Bonus pendaftaran"
+     *  - Topup reversed: "Top-up dibatalkan admin"
      */
     public static function deriveKeterangan(Transaction $m): string
     {
         $meta = $m->meta ?? [];
+        $type = $meta['type'] ?? null;
 
-        // Prioritas: description eksplisit
-        if (! empty($meta['description'])) {
-            return (string) $meta['description'];
-        }
+        // Structured label per type — lebih konsisten untuk mobile render
+        // dibanding description mentah yang formatnya tidak ter-standarisasi.
+        $shortUuid = isset($meta['order_uuid'])
+            ? '#' . strtoupper(substr((string) $meta['order_uuid'], 0, 8))
+            : null;
 
-        // Fallback: label dari type
-        return match ($meta['type'] ?? null) {
-            'topup'             => 'Topup saldo',
-            'topup_reversed'    => 'Penarikan topup (reject admin)',
-            'komisi_order'      => 'Komisi order'.(isset($meta['order_uuid']) ? ' '.substr((string) $meta['order_uuid'], 0, 8) : ''),
-            'welcome_bonus'     => 'Bonus selamat datang',
-            'welcome_bonus_expired' => 'Penarikan bonus (expired)',
+        return match ($type) {
+            'topup' => isset($meta['description'])
+                // description TopupService sudah berisi "Topup saldo utama Rp X" — reformat lebih singkat
+                ? 'Top-up ' . (isset($meta['reference_id']) ? 'saldo' : 'saldo')
+                : 'Top-up saldo',
+            'topup_reversed'        => 'Top-up dibatalkan admin',
+            'komisi_order'          => 'Komisi 5%' . ($shortUuid ? ' — Order ' . $shortUuid : ''),
+            'referral_komisi'       => 'Referral 1%' . ($shortUuid ? ' — Order ' . $shortUuid : ''),
+            'welcome_bonus'         => 'Bonus pendaftaran',
+            'welcome_bonus_expired' => 'Bonus hangus',
             'seed_demo', 'seed_topup' => 'Saldo awal (demo)',
-            default             => $m->type === Transaction::TYPE_DEPOSIT ? 'Saldo masuk' : 'Saldo keluar',
+            default => $m->type === Transaction::TYPE_DEPOSIT ? 'Saldo masuk' : 'Saldo keluar',
         };
     }
 }

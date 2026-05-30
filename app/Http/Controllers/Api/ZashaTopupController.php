@@ -195,15 +195,18 @@ class ZashaTopupController extends Controller
      | =======================================================================*/
 
     /**
-     * Shape untuk response store() — minimal 7 field. Flutter render QRIS
+     * Shape untuk response store() — 8 field. Flutter render QRIS
      * pakai payment_url/qr_link, lalu polling status() untuk perubahan
      * state. presentStatus() superset; sengaja tidak include is_* flags +
      * countdown di sini karena fresh-created topup selalu pending.
      *
      * `amount`: Eloquent decimal:2 cast return string '50000.00' →
      *  (int)(float) konversi ke Rupiah integer.
-     * `qr_link`: NULL di FAKE mode → Flutter fallback payment_url (Blade
-     *  web page di FAKE, WebView). REAL mode kasih URL QRIS Tokopay.
+     * `qr_link`: URL gambar PNG QRIS dari Tokopay (mode REAL), NULL di FAKE.
+     * `payment_url`: URL halaman pembayaran Tokopay (REAL) atau Blade stub (FAKE).
+     * `is_fake`: true kalau Tokopay credentials belum dikonfigurasi. Flutter
+     *  pakai flag ini untuk pilih render path: REAL = show qr_link image inline;
+     *  FAKE = WebView payment_url (dev/staging only, tidak pernah ke production user).
      */
     private function presentTopup(TopupRequest $topup): array
     {
@@ -215,6 +218,7 @@ class ZashaTopupController extends Controller
             'qr_link'      => $topup->qr_link,
             'expired_at'   => $topup->expired_at?->toIso8601String(),
             'status'       => $topup->status,
+            'is_fake'      => str_starts_with((string) ($topup->provider_ref ?? ''), 'FAKE-'),
         ];
     }
 
