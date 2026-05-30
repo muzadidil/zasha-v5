@@ -13,7 +13,7 @@ Broadcast::channel('order.{uuid}', function ($user, string $uuid) {
     $order = Order::query()->where('uuid', $uuid)->first();
 
     return $order && $order->pelanggan_id === $user->id;
-}, ['guards' => ['pelanggan']]);
+}, ['guards' => ['pelanggan', 'sanctum_pelanggan']]);
 
 /**
  * Private channel "pelanggan.{id}.notifications" — generic notif feed

@@ -45,16 +45,15 @@ use Illuminate\Support\Facades\Route;
 | Broadcasting auth (Pusher private channel) untuk Flutter mitra
 |--------------------------------------------------------------------------
 |
-| POST /api/broadcasting/auth — Sanctum bearer token (guard sanctum_zasha).
-| Flutter pusher_channels_flutter konfigurasi `authEndpoint` ke URL ini
-| dengan header `Authorization: Bearer <token>`.
-|
-| Channel callback di routes/channels.php (zasha.{id}.notifications,
-| kategori.{id}) menerima guard `sanctum_zasha` untuk match user token.
+| POST /api/broadcasting/auth — Sanctum bearer token.
+| Dual-guard: sanctum_zasha (mitra) + sanctum_pelanggan (pelanggan Flutter).
+| Laravel auth middleware mencoba guard satu per satu — guard pertama yang
+| valid menentukan $request->user(). Channel callback di routes/channels.php
+| harus include kedua guard di array `guards` agar resolusi user benar.
 |
 | Tidak di-versioning (v1) — endpoint infrastruktur, URL stabil lintas versi.
 */
-Route::middleware('auth:sanctum_zasha')->post('/broadcasting/auth', function (Request $request) {
+Route::middleware('auth:sanctum_zasha,sanctum_pelanggan')->post('/broadcasting/auth', function (Request $request) {
     return Broadcast::auth($request);
 });
 
