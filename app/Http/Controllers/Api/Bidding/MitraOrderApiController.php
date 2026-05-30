@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\Bidding;
 
+use App\Events\MitraLocationUpdated;
 use App\Exceptions\BiddingException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\Bidding\ConfirmPinRequest;
@@ -187,10 +188,10 @@ class MitraOrderApiController extends Controller
      *  - Tidak ada throttle di service; route-level pakai throttle:12,1 (max
      *    update per ~5 detik, cegah abuse battery / bandwidth).
      *
-     * Tidak broadcast event Pusher di sini — pelanggan polling status order
-     * (yang sudah include mitra_location via presenter). Bisa upgrade ke
-     * broadcast kalau perlu refresh sub-detik nanti, tapi untuk MVP polling
-     * 5-10 detik cukup smooth.
+     * Broadcast Pusher MitraLocationUpdated ke channel order.{uuid} setelah
+     * save sukses — pelanggan owner terima push langsung, no polling.
+     * ->toOthers() supaya mitra yang trigger update tidak terima echo
+     * balik (kalau kebetulan subscribe channel sama).
      */
     public function updateLocation(Request $request, string $uuid): JsonResponse
     {
@@ -226,6 +227,8 @@ class MitraOrderApiController extends Controller
             'lokasi_mitra_lng'        => (float) $request->input('lng'),
             'lokasi_mitra_updated_at' => $now,
         ])->save();
+
+        broadcast(new MitraLocationUpdated($order))->toOthers();
 
         return response()->json([
             'message'    => 'Lokasi diperbarui.',
