@@ -16,6 +16,10 @@ class SubmitOfferRequest extends FormRequest
     {
         return [
             'harga_tawar' => ['required', 'integer', 'min:10000', 'max:10000000'],
+            // Lokasi mitra saat menawar (mode lokasi operasional "dinamis").
+            // Opsional — kalau absent, backend pakai alamat default mitra.
+            'lat'         => ['nullable', 'numeric', 'between:-90,90'],
+            'lng'         => ['nullable', 'numeric', 'between:-180,180'],
         ];
     }
 

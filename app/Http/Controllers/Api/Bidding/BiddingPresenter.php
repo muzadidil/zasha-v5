@@ -184,6 +184,11 @@ class BiddingPresenter
         $z = $offer->zasha;
         $alamatDefault = $z?->alamatDefault;
 
+        // Mode "dinamis": pakai koordinat snapshot saat offer (jastip/kurir).
+        // Mode "tetap" (offer.lokasi_* null): fallback alamat default mitra.
+        $mitraLat = $offer->lokasi_lat ?? $alamatDefault?->lokasi_lat;
+        $mitraLng = $offer->lokasi_lng ?? $alamatDefault?->lokasi_lng;
+
         return [
             'id'          => $offer->id,
             'harga_tawar' => (int) $offer->harga_tawar,
@@ -196,7 +201,7 @@ class BiddingPresenter
                 'total_order'  => (int) ($z->total_order ?? 0),
                 'jarak_km'     => self::jarakKm(
                     $order?->lokasi_lat, $order?->lokasi_lng,
-                    $alamatDefault?->lokasi_lat, $alamatDefault?->lokasi_lng,
+                    $mitraLat, $mitraLng,
                 ),
                 'kota_snippet' => $alamatDefault?->alamat
                     ? \Illuminate\Support\Str::limit($alamatDefault->alamat, 25, '…')

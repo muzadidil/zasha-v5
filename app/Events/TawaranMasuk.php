@@ -55,6 +55,11 @@ class TawaranMasuk implements ShouldBroadcastNow
         $order = $this->offer->order;
         $alamatDefault = $z?->alamatDefault;
 
+        // Mode "dinamis": koordinat snapshot saat offer. Mode "tetap" (null):
+        // fallback alamat default mitra. Sinkron dgn BiddingPresenter.
+        $mitraLat = $this->offer->lokasi_lat ?? $alamatDefault?->lokasi_lat;
+        $mitraLng = $this->offer->lokasi_lng ?? $alamatDefault?->lokasi_lng;
+
         return [
             'offer_id'    => $this->offer->id,
             'harga_tawar' => (int) $this->offer->harga_tawar,
@@ -66,7 +71,7 @@ class TawaranMasuk implements ShouldBroadcastNow
                 'total_order'  => (int) ($z->total_order ?? 0),
                 'jarak_km'     => BiddingPresenter::jarakKm(
                     $order?->lokasi_lat, $order?->lokasi_lng,
-                    $alamatDefault?->lokasi_lat, $alamatDefault?->lokasi_lng,
+                    $mitraLat, $mitraLng,
                 ),
                 'kota_snippet' => $alamatDefault?->alamat
                     ? Str::limit($alamatDefault->alamat, 25, '…')

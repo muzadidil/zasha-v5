@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\Bidding\OrderApiController;
 use App\Http\Controllers\Api\Bidding\RatingApiController;
 use App\Http\Controllers\Api\HomeApiController;
 use App\Http\Controllers\Api\KategoriApiController;
+use App\Http\Controllers\Api\Mitra\AlamatApiController as MitraAlamatApiController;
 use App\Http\Controllers\Api\Pelanggan\AlamatApiController;
 use App\Http\Controllers\Api\Pelanggan\LaporanApiController;
 use App\Http\Controllers\Api\Pelanggan\NotificationApiController;
@@ -143,6 +144,26 @@ Route::prefix('v1')->group(function () {
 
         Route::middleware('throttle:30,1')->group(function () {
             Route::post('/zasha/topup', [ZashaTopupController::class, 'store']);
+        });
+
+        // CRUD alamat tersimpan mitra + proxy Google Places. Mirror pola
+        // pelanggan (AlamatApiController + PlacesController — cache & response
+        // sama). Throttle 60/min cukup untuk UI CRUD + autocomplete search
+        // (sudah di-debounce di client).
+        Route::middleware('throttle:60,1')->group(function () {
+            Route::prefix('zasha/alamats')->group(function () {
+                Route::get('/',              [MitraAlamatApiController::class, 'index']);
+                Route::post('/',             [MitraAlamatApiController::class, 'store']);
+                Route::put('/{id}',          [MitraAlamatApiController::class, 'update'])->whereNumber('id');
+                Route::delete('/{id}',       [MitraAlamatApiController::class, 'destroy'])->whereNumber('id');
+                Route::post('/{id}/default', [MitraAlamatApiController::class, 'setDefault'])->whereNumber('id');
+            });
+
+            Route::prefix('zasha/places')->group(function () {
+                Route::get('/autocomplete', [PlacesController::class, 'autocomplete']);
+                Route::get('/details',      [PlacesController::class, 'details']);
+                Route::get('/reverse',      [PlacesController::class, 'reverse']);
+            });
         });
     });
 

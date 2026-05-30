@@ -39,6 +39,8 @@ class OrderOffer extends Model
         'order_id',
         'zasha_id',
         'harga_tawar',
+        'lokasi_lat',
+        'lokasi_lng',
         'status',
         'accepted_at',
         'rejected_at',
@@ -48,6 +50,8 @@ class OrderOffer extends Model
     {
         return [
             'harga_tawar' => 'integer',
+            'lokasi_lat'  => 'float',
+            'lokasi_lng'  => 'float',
             'accepted_at' => 'datetime',
             'rejected_at' => 'datetime',
         ];

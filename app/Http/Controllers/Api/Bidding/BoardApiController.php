@@ -112,7 +112,15 @@ class BoardApiController extends Controller
         }
 
         try {
-            $offer = $this->bidding->submitOffer($order, $zasha, (int) $request->input('harga_tawar'));
+            $offer = $this->bidding->submitOffer(
+                $order,
+                $zasha,
+                (int) $request->input('harga_tawar'),
+                // Lokasi mitra (mode dinamis). Absent → null → backend pakai
+                // alamat default mitra (mode tetap).
+                $request->filled('lat') ? (float) $request->input('lat') : null,
+                $request->filled('lng') ? (float) $request->input('lng') : null,
+            );
         } catch (BiddingException | OrderException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }

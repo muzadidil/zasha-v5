@@ -199,6 +199,11 @@ class ZashaAuthController extends Controller
         $komisi = (float) $zasha->walletKomisi()->balanceFloat;
         $utama  = (float) $zasha->walletUtama()->balanceFloat;
 
+        // Alamat default (home base) dari tabel zasha_alamats — null kalau
+        // mitra belum menyimpan alamat. Dipakai Flutter untuk Lokasi
+        // Operasional (additive, defensif di sisi client).
+        $alamat = $zasha->alamatDefault;
+
         return [
             'id'           => $zasha->id,
             'uuid'         => $zasha->uuid,
@@ -212,6 +217,10 @@ class ZashaAuthController extends Controller
             'rating_avg'   => (float) ($zasha->rating_avg ?? 0),
             'total_order'  => (int) ($zasha->total_order ?? 0),
             'role'         => 'zasha',
+            'alamat'       => $alamat?->alamat,
+            'lokasi_lat'   => $alamat?->lokasi_lat !== null ? (float) $alamat->lokasi_lat : null,
+            'lokasi_lng'   => $alamat?->lokasi_lng !== null ? (float) $alamat->lokasi_lng : null,
+            'created_at'   => $zasha->created_at?->toIso8601String(),
         ];
     }
 }

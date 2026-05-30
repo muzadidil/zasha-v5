@@ -185,13 +185,13 @@ class BiddingService
      *
      * @throws BiddingException
      */
-    public function submitOffer(Order $order, Zasha $zasha, int $hargaTawar): OrderOffer
+    public function submitOffer(Order $order, Zasha $zasha, int $hargaTawar, ?float $lat = null, ?float $lng = null): OrderOffer
     {
         if (! $zasha->isActive()) {
             throw OrderException::notTakeable("Zasha berstatus '{$zasha->status}', tidak boleh submit offer.");
         }
 
-        $offer = DB::transaction(function () use ($order, $zasha, $hargaTawar) {
+        $offer = DB::transaction(function () use ($order, $zasha, $hargaTawar, $lat, $lng) {
             // Lock order biar status konsisten saat banyak mitra submit barengan
             $locked = Order::whereKey($order->id)->lockForUpdate()->first();
             if ($locked === null) {
@@ -226,6 +226,10 @@ class BiddingService
                 'order_id'    => $locked->id,
                 'zasha_id'    => $zasha->id,
                 'harga_tawar' => $hargaTawar,
+                // Snapshot lokasi mitra saat menawar (mode "dinamis"). Null →
+                // mode "tetap", presenter fallback ke alamat default mitra.
+                'lokasi_lat'  => $lat,
+                'lokasi_lng'  => $lng,
                 'status'      => OrderOffer::STATUS_PENDING,
             ]);
 
