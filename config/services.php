@@ -68,4 +68,10 @@ return [
         'language'   => env('GOOGLE_MAPS_LANGUAGE', 'id'),
     ],
 
+    'firebase' => [
+        // Path ke service account JSON. Simpan di storage/app/firebase/service-account.json
+        // (sudah masuk .gitignore — JANGAN commit file ini).
+        'credentials' => env('FIREBASE_CREDENTIALS', storage_path('app/firebase/service-account.json')),
+    ],
+
 ];
