@@ -16,7 +16,7 @@ class LoginController extends Controller
     public function showForm()
     {
         if (Auth::guard('pelanggan')->check()) {
-            return redirect()->route('landing');
+            return redirect()->route('beranda');
         }
         return view('auth.login');
     }
@@ -63,7 +63,7 @@ class LoginController extends Controller
         $pelanggan->update(['last_login_at' => now()]);
         $request->session()->regenerate();
 
-        return redirect()->intended(route('dashboard'))
+        return redirect()->intended(route('beranda'))
             ->with('success', "Selamat datang kembali, {$pelanggan->nama}! 👋");
     }
 

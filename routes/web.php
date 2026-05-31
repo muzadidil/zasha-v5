@@ -7,6 +7,7 @@ use App\Http\Controllers\Auth\Mitra\LoginController as MitraLoginController;
 use App\Http\Controllers\Auth\Mitra\RegisterController as MitraRegisterController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Mitra\AlamatController as MitraAlamatController;
+use App\Http\Controllers\Mitra\BerandaController as MitraBerandaController;
 use App\Http\Controllers\Mitra\BoardController as MitraBoardController;
 use App\Http\Controllers\Mitra\DashboardController as MitraDashboardController;
 use App\Http\Controllers\Mitra\MutasiController as MitraMutasiController;
@@ -18,6 +19,7 @@ use App\Http\Controllers\OrderController;
 use App\Http\Controllers\OrderRatingController;
 use App\Http\Controllers\Pelanggan\AkunController as PelangganAkunController;
 use App\Http\Controllers\Pelanggan\AlamatController as PelangganAlamatController;
+use App\Http\Controllers\Pelanggan\BerandaController as PelangganBerandaController;
 use App\Http\Controllers\Pelanggan\DashboardController as PelangganDashboardController;
 use App\Http\Controllers\Pelanggan\NotifikasiController as PelangganNotifikasiController;
 use App\Http\Controllers\Pelanggan\PlacesController as PelangganPlacesController;
@@ -92,7 +94,10 @@ $pelangganGroup = function () use ($useMultiDomain, $mitraDomain): void {
 
     // Order pelanggan
     Route::middleware('auth:pelanggan')->group(function () {
-        // Dashboard utama setelah login
+        // Beranda — landing setelah login (gerbang download aplikasi)
+        Route::get('/beranda',              [PelangganBerandaController::class, 'index'])->name('beranda');
+
+        // Dashboard utama (route lama — tetap ada)
         Route::get('/dashboard',            [PelangganDashboardController::class, 'index'])->name('dashboard');
 
         // Posting & tracking order
@@ -179,6 +184,10 @@ $mitraGroup = function (): void {
 
     // Auth zasha
     Route::middleware('auth:zasha')->group(function () {
+        // Beranda — landing setelah login (gerbang download aplikasi)
+        Route::get('/beranda',               [MitraBerandaController::class, 'index'])->name('beranda');
+
+        // Dashboard utama (route lama — tetap ada)
         Route::get('/dashboard',             [MitraDashboardController::class, 'index'])->name('dashboard');
         Route::get('/profile',               [MitraProfileController::class, 'show'])->name('profile');
         Route::post('/profile',              [MitraProfileController::class, 'update'])->name('profile.update');
