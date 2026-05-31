@@ -35,6 +35,7 @@ class RoleSeeder extends Seeder
             'manage_bug_reports',
             'manage_topup_requests',
             'manage_kategoris',
+            'manage_app_releases',
             'manage_moderation_keywords',
             'manage_ratings',
 
