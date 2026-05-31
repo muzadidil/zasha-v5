@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Events\HargaDinaikkan;
 use App\Events\OrderBaru;
 use App\Events\OrderDibatalkan;
+use App\Events\OrderDiambil;
 use App\Events\OrderSepakat;
 use App\Events\OrderStatusChanged;
 use App\Events\TawaranMasuk;
@@ -323,6 +324,7 @@ class BiddingService
             $this->broadcastSafely(function () use ($fresh, $lockedOffer) {
                 event(new OrderSepakat($fresh, $lockedOffer->refresh()));
                 event(new OrderStatusChanged($fresh));  // backward compat untuk listener lama
+                event(new OrderDiambil($fresh));        // hapus card dari board mitra lain
             });
 
             return $fresh;
