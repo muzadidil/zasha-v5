@@ -52,7 +52,11 @@ class BiddingPresenter
      */
     public static function order(Order $order, string $audience, ?Zasha $viewer = null): array
     {
-        $order->loadMissing(['kategoriRef:id,nama,icon,harga_minimum', 'zasha:id,nama,hp,rating_avg,total_order', 'pelanggan:id,nama,hp']);
+        $order->loadMissing([
+            'kategoriRef' => fn ($q) => $q->withTrashed()->select('id', 'nama', 'icon', 'harga_minimum'),
+            'zasha:id,nama,hp,rating_avg,total_order',
+            'pelanggan:id,nama,hp',
+        ]);
 
         $base = [
             'uuid'              => $order->uuid,
@@ -62,7 +66,12 @@ class BiddingPresenter
                 'nama'           => $order->kategoriRef->nama,
                 'icon'           => $order->kategoriRef->icon,
                 'harga_minimum'  => (int) $order->kategoriRef->harga_minimum,
-            ] : ['nama' => $order->kategori],
+            ] : [
+                'id'             => 0,
+                'nama'           => $order->kategori ?? 'Kategori dihapus',
+                'icon'           => null,
+                'harga_minimum'  => 0,
+            ],
             'title'             => $order->title,
             'deskripsi'         => $order->deskripsi,
             'rincian'           => $order->rincian,

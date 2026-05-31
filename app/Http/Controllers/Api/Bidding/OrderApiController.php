@@ -54,7 +54,7 @@ class OrderApiController extends Controller
         $orders = Order::query()
             ->where('pelanggan_id', $pelanggan->id)
             ->with([
-                'kategoriRef:id,nama,icon,harga_minimum',
+                'kategoriRef' => fn ($q) => $q->withTrashed()->select('id', 'nama', 'icon', 'harga_minimum'),
                 'zasha:id,nama,hp,rating_avg,total_order',
                 'pelanggan:id,nama,hp',
             ])
