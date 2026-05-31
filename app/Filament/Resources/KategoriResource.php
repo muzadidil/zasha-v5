@@ -117,10 +117,24 @@ class KategoriResource extends Resource
                     ->sortable()
                     ->toggleable(),
 
-                Tables\Columns\IconColumn::make('icon')
+                Tables\Columns\TextColumn::make('icon')
                     ->label('Icon')
-                    ->icon(fn (?string $state): ?string => $state)
-                    ->color('gray')
+                    ->formatStateUsing(function (?string $state): string {
+                        if (empty($state)) {
+                            return '📦';
+                        }
+                        // Heroicon: coba render SVG, fallback kalau nama tidak valid.
+                        if (str_starts_with($state, 'heroicon-')) {
+                            try {
+                                return (string) svg($state, 'w-5 h-5 inline');
+                            } catch (\Throwable) {
+                                return '📦';
+                            }
+                        }
+                        // Emoji / teks biasa → tampil apa adanya (escaped).
+                        return e($state);
+                    })
+                    ->html()
                     ->toggleable(),
 
                 Tables\Columns\TextColumn::make('nama')
