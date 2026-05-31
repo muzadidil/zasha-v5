@@ -46,9 +46,11 @@ class BoardApiController extends Controller
 
         $orders = $query->latest('created_at')->paginate(20);
 
+        $mitra = $request->user();
+
         return response()->json([
             'orders' => $orders->getCollection()
-                ->map(fn (Order $o) => BiddingPresenter::order($o, 'mitra_board'))
+                ->map(fn (Order $o) => BiddingPresenter::order($o, 'mitra_board', $mitra))
                 ->all(),
             'pagination' => [
                 'current_page' => $orders->currentPage(),

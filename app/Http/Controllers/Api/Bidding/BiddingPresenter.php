@@ -45,7 +45,12 @@ class BiddingPresenter
      *  - 'mitra_active' : mitra menang offer — full alamat + HP pelanggan
      *                     (sudah sepakat, butuh kontak)
      */
-    public static function order(Order $order, string $audience): array
+    /**
+     * @param  Zasha|null  $viewer  Mitra yang sedang request (audience=mitra_board).
+     *                              Dipakai untuk hitung jarak_km server-side.
+     *                              Koordinat order TIDAK pernah dikirim ke client.
+     */
+    public static function order(Order $order, string $audience, ?Zasha $viewer = null): array
     {
         $order->loadMissing(['kategoriRef:id,nama,icon,harga_minimum', 'zasha:id,nama,hp,rating_avg,total_order', 'pelanggan:id,nama,hp']);
 
@@ -84,7 +89,18 @@ class BiddingPresenter
                 ? \Illuminate\Support\Str::limit($order->alamat, 40, '...')
                 : null;
             // Tidak tampilkan lokasi_lat/lng → cegah mitra "ngintai" lokasi
-            // sebelum offer diterima
+            // sebelum offer diterima.
+            // jarak_km dihitung SERVER-SIDE dari koordinat order (tidak dikirim)
+            // vs alamat default mitra — aman untuk privasi pelanggan.
+            if ($viewer !== null) {
+                $viewer->loadMissing('alamatDefault:id,zasha_id,lokasi_lat,lokasi_lng');
+                $base['jarak_km'] = self::jarakKm(
+                    $order->lokasi_lat,
+                    $order->lokasi_lng,
+                    $viewer->alamatDefault?->lokasi_lat,
+                    $viewer->alamatDefault?->lokasi_lng,
+                );
+            }
         }
 
         // Pelanggan info (visible to mitra yang sudah ACTIVE, pelanggan sendiri)
