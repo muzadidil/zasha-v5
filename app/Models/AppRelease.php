@@ -17,7 +17,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property string  $app_type   'pelanggan'|'mitra'
  * @property string  $platform   'web'|'playstore'|'ios'
  * @property ?string $version    mis. "1.2.0"
- * @property ?string $url        link APK atau store
+ * @property ?string $url        link store (playstore/ios)
+ * @property ?string $file_path  path APK di disk 'public' (platform web)
  */
 class AppRelease extends Model
 {
@@ -26,6 +27,7 @@ class AppRelease extends Model
         'platform',
         'version',
         'url',
+        'file_path',
     ];
 
     /** Label tampil untuk app_type. */
