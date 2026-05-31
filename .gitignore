@@ -26,6 +26,8 @@ Thumbs.db
 # Storage runtime
 /storage/app/private/*
 !/storage/app/private/.gitkeep
+/storage/app/firebase/*
+!/storage/app/firebase/.gitkeep
 /storage/app/public/*
 !/storage/app/public/.gitkeep
 /storage/framework/cache/data/*

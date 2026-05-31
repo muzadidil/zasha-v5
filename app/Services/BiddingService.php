@@ -17,6 +17,7 @@ use App\Models\OrderOffer;
 use App\Models\Pelanggan;
 use App\Models\Rating;
 use App\Models\Zasha;
+use App\Services\FcmService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -168,6 +169,10 @@ class BiddingService
         // 4. Broadcast OrderBaru ke channel kategori (semua mitra aktif kategori)
         $this->broadcastSafely(fn () => event(new OrderBaru($order)));
 
+        // 5. FCM — kirim ke mitra aktif berkategori yang punya token (background/killed-app).
+        //    Sinkron + wrapped try/catch di FcmService — tidak akan throw ke sini.
+        $this->sendFcmOrderBaru($order);
+
         return $order;
     }
 
@@ -247,6 +252,9 @@ class BiddingService
 
         // Broadcast ke pelanggan
         $this->broadcastSafely(fn () => event(new TawaranMasuk($offer)));
+
+        // FCM — notif pelanggan pemilik order kalau app di background/killed.
+        $this->sendFcmTawaranMasuk($offer);
 
         return $offer;
     }
@@ -646,6 +654,59 @@ class BiddingService
             \Illuminate\Support\Facades\Log::warning('Bidding broadcast failed', [
                 'error' => $e->getMessage(),
             ]);
+        }
+    }
+
+    /**
+     * FCM multicast ke semua mitra aktif yang punya fcm_token.
+     * Dipanggil setelah OrderBaru broadcast — tidak blok flow order.
+     */
+    private function sendFcmOrderBaru(Order $order): void
+    {
+        try {
+            $tokens = Zasha::query()
+                ->where('status', 'active')
+                ->whereNotNull('fcm_token')
+                ->pluck('fcm_token')
+                ->all();
+
+            if (empty($tokens)) {
+                return;
+            }
+
+            $title = 'Order baru masuk!';
+            $body  = trim(($order->title ? $order->title . ' — ' : '') . 'Rp ' . number_format((int) $order->harga_ajuan, 0, ',', '.'));
+
+            FcmService::sendMulticast($tokens, $title, $body, [
+                'type'       => 'order_baru',
+                'order_uuid' => $order->uuid,
+            ]);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('sendFcmOrderBaru failed', ['error' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * FCM ke pelanggan pemilik order saat mitra submit tawaran baru.
+     * Dipanggil setelah TawaranMasuk broadcast — tidak blok flow offer.
+     */
+    private function sendFcmTawaranMasuk(OrderOffer $offer): void
+    {
+        try {
+            $offer->loadMissing('order.pelanggan:id,fcm_token');
+            $token = $offer->order?->pelanggan?->fcm_token;
+
+            if (empty($token)) {
+                return;
+            }
+
+            $harga = 'Rp ' . number_format((int) $offer->harga_tawar, 0, ',', '.');
+            FcmService::send($token, 'Ada tawaran masuk!', "Mitra menawar {$harga} untuk ordermu.", [
+                'type'       => 'tawaran_masuk',
+                'order_uuid' => $offer->order->uuid,
+            ]);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('sendFcmTawaranMasuk failed', ['error' => $e->getMessage()]);
         }
     }
 }
