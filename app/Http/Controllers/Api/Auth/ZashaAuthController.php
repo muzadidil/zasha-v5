@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\Zasha;
 use App\Models\ZashaAlamat;
+use App\Services\AvatarService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -177,6 +178,35 @@ class ZashaAuthController extends Controller
     {
         return response()->json([
             'user' => $this->presentUser($request->user()),
+        ]);
+    }
+
+    public function uploadAvatar(Request $request, AvatarService $avatarService): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'avatar' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+        ], [
+            'avatar.required' => 'Pilih foto dulu.',
+            'avatar.image'    => 'File harus berupa gambar.',
+            'avatar.mimes'    => 'Format harus JPG, PNG, atau WebP.',
+            'avatar.max'      => 'Ukuran maksimal 5 MB.',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'message' => 'Validasi gagal',
+                'errors'  => $validator->errors(),
+            ], 422);
+        }
+
+        /** @var Zasha $zasha */
+        $zasha = $request->user();
+        $path  = $avatarService->store($request->file('avatar'), $zasha->avatar);
+        $zasha->update(['avatar' => $path]);
+
+        return response()->json([
+            'message'    => 'Foto profil berhasil diperbarui.',
+            'avatar_url' => $zasha->avatar_url,
         ]);
     }
 

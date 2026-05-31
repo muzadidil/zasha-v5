@@ -153,6 +153,7 @@ Route::prefix('v1')->group(function () {
             Route::post('/zasha/topup',        [ZashaTopupController::class, 'store']);
             Route::put('/zasha/fcm-token',     [FcmTokenController::class, 'store']);
             Route::delete('/zasha/fcm-token',  [FcmTokenController::class, 'destroy']);
+            Route::post('/zasha/avatar',       [ZashaAuthController::class, 'uploadAvatar']);
         });
 
         // CRUD alamat tersimpan mitra + proxy Google Places. Mirror pola
