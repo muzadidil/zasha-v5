@@ -114,7 +114,7 @@ class ForgotPasswordController extends Controller
         session()->forget('forgot_zasha_id');
         Auth::guard('zasha')->login($zasha);
 
-        return redirect()->route('mitra.dashboard')
+        return redirect()->route('mitra.beranda')
             ->with('success', 'Password berhasil direset. Kamu sudah login. 🔓');
     }
 

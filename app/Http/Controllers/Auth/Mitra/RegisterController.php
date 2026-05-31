@@ -33,7 +33,7 @@ class RegisterController extends Controller
     public function showForm()
     {
         if (Auth::guard('zasha')->check()) {
-            return redirect()->route('mitra.dashboard');
+            return redirect()->route('mitra.beranda');
         }
         return view('auth.mitra.register', [
             // Pass-through ?ref=KODE URL → hidden input di form. Saat user
@@ -251,7 +251,7 @@ class RegisterController extends Controller
         session()->forget('register_zasha_id');
         Auth::guard('zasha')->login($zasha, true);
 
-        return redirect()->route('mitra.dashboard')
+        return redirect()->route('mitra.beranda')
             ->with('success', "Pendaftaran berhasil! Dokumen kamu sedang direview admin. Maks 1x24 jam. 🎉");
     }
 
