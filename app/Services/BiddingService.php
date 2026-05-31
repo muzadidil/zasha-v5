@@ -155,6 +155,7 @@ class BiddingService
                 'alamat'               => $data['alamat']      ?? '',
                 'metode_bayar'         => $data['metode_bayar'] ?? 'cash',
                 'metode_bayar_detail'  => $data['metode_bayar_detail'] ?? null,
+                'rincian'              => $data['rincian'] ?? null,
                 'timeout_type'         => $data['timeout_type'] ?? 'singkat',
                 'timeout_at'           => $timeoutAt,
                 'tier_required'        => '1',  // legacy field — Tier dihapus Batch 2
