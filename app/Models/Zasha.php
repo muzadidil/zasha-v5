@@ -86,6 +86,7 @@ class Zasha extends Authenticatable implements HasMedia, Wallet
         'email',
         'hp',
         'avatar',
+        'fcm_token',
         'password',
         'otp_code',
         'otp_expired_at',

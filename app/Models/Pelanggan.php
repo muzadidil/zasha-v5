@@ -48,6 +48,7 @@ class Pelanggan extends Authenticatable
         'email',
         'hp',
         'avatar',
+        'fcm_token',
         'password',
         'status',
         'otp_code',

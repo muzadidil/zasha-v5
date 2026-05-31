@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\Bidding\BoardApiController;
 use App\Http\Controllers\Api\Bidding\MitraOrderApiController;
 use App\Http\Controllers\Api\Bidding\OrderApiController;
 use App\Http\Controllers\Api\Bidding\RatingApiController;
+use App\Http\Controllers\Api\FcmTokenController;
 use App\Http\Controllers\Api\HomeApiController;
 use App\Http\Controllers\Api\KategoriApiController;
 use App\Http\Controllers\Api\Mitra\AlamatApiController as MitraAlamatApiController;
@@ -120,6 +121,13 @@ Route::prefix('v1')->group(function () {
             Route::post('/{id}/read',    [NotificationApiController::class, 'markRead']);
         });
 
+        // FCM token — simpan device token untuk push notification.
+        // Throttle longgar: operasi idempotent, jarang dipanggil (cuma saat login/refresh token).
+        Route::middleware('throttle:30,1')->group(function () {
+            Route::put('/pelanggan/fcm-token',    [FcmTokenController::class, 'store']);
+            Route::delete('/pelanggan/fcm-token', [FcmTokenController::class, 'destroy']);
+        });
+
         // Lapor Pelanggan (abuse + bug, satu pintu via kolom kategori).
         // Storage reuse tabel existing `bug_reports`. Throttle ketat 5/jam
         // per user — anti-spam laporan.
@@ -142,7 +150,9 @@ Route::prefix('v1')->group(function () {
         });
 
         Route::middleware('throttle:30,1')->group(function () {
-            Route::post('/zasha/topup', [ZashaTopupController::class, 'store']);
+            Route::post('/zasha/topup',        [ZashaTopupController::class, 'store']);
+            Route::put('/zasha/fcm-token',     [FcmTokenController::class, 'store']);
+            Route::delete('/zasha/fcm-token',  [FcmTokenController::class, 'destroy']);
         });
 
         // CRUD alamat tersimpan mitra + proxy Google Places. Mirror pola
