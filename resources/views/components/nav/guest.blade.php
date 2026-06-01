@@ -22,7 +22,7 @@
         <a href="{{ route('faq') }}" class="text-sm font-medium text-slate-600 hover:text-navy-700 transition {{ request()->routeIs('faq') ? 'text-navy-700 font-semibold' : '' }}">FAQ</a>
         <a href="{{ route('contact') }}" class="text-sm font-medium text-slate-600 hover:text-navy-700 transition {{ request()->routeIs('contact') ? 'text-navy-700 font-semibold' : '' }}">Kontak</a>
         <a href="{{ route('mitra.home') }}" class="text-sm font-medium text-slate-600 hover:text-navy-700 transition {{ request()->routeIs('mitra') ? 'text-navy-700 font-semibold' : '' }}">Mitra</a>
-        <a href="{{ route('landing') }}" class="text-sm font-medium text-slate-600 hover:text-navy-700 transition">Download App</a>
+        <a href="{{ route('landing') . '#download' }}" class="text-sm font-medium text-slate-600 hover:text-navy-700 transition">Download App</a>
       </div>
       <div class="flex items-center gap-3">
         @auth('pelanggan')
