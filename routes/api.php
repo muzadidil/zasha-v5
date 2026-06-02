@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\Mitra\KategoriMitraController;
 use App\Http\Controllers\Api\Pelanggan\AlamatApiController;
 use App\Http\Controllers\Api\Pelanggan\LaporanApiController;
 use App\Http\Controllers\Api\Pelanggan\NotificationApiController;
+use App\Http\Controllers\Api\ZashaDashboardController;
 use App\Http\Controllers\Api\ZashaTopupController;
 use App\Http\Controllers\Api\ZashaWalletController;
 use App\Http\Controllers\Pelanggan\PlacesController;
@@ -111,6 +112,9 @@ Route::prefix('v1')->group(function () {
             Route::get('/reverse',      [PlacesController::class, 'reverse']);
         });
 
+        // Rating yang diterima pelanggan (dari mitra).
+        Route::middleware('throttle:120,1')->get('/pelanggan/ratings', [RatingApiController::class, 'pelangganRatings']);
+
         // Notifikasi pelanggan (LAYER 1 — read/mark-read only). Backing store
         // tabel `notifications` standar Laravel via Notifiable trait di Pelanggan.
         // unread-count rawan di-poll Flutter (badge update) → pakai throttle
@@ -145,6 +149,8 @@ Route::prefix('v1')->group(function () {
 
         Route::middleware('throttle:120,1')->group(function () {
             Route::get('/zasha/profile',              [ZashaAuthController::class, 'profile']);
+            Route::get('/zasha/dashboard',            [ZashaDashboardController::class, 'index']);
+            Route::get('/zasha/ratings',              [RatingApiController::class, 'zashaRatings']);
             Route::get('/zasha/wallet',               [ZashaWalletController::class, 'index']);
             Route::get('/zasha/wallet/transactions',  [ZashaWalletController::class, 'transactions']);
             Route::get('/zasha/topup/{id}/status',    [ZashaTopupController::class, 'status'])->whereNumber('id');

@@ -17,8 +17,10 @@ use App\Models\OrderOffer;
 use App\Models\Pelanggan;
 use App\Models\Rating;
 use App\Models\Zasha;
+use App\Notifications\OrderStatusNotification;
 use App\Services\FcmService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 
 /**
@@ -256,6 +258,18 @@ class BiddingService
         // FCM — notif pelanggan pemilik order kalau app di background/killed.
         $this->sendFcmTawaranMasuk($offer);
 
+        // In-app notif — hitung jumlah offer saat ini (termasuk yang baru saja dibuat)
+        $this->notifyPelangganSafely($order, function () use ($order) {
+            $jumlahOffer = OrderOffer::query()
+                ->where('order_id', $order->id)
+                ->where('status', OrderOffer::STATUS_PENDING)
+                ->count();
+            $pelanggan = Pelanggan::find($order->pelanggan_id);
+            if ($pelanggan !== null) {
+                Notification::send($pelanggan, OrderStatusNotification::tawaranMasuk($order, $jumlahOffer));
+            }
+        });
+
         return $offer;
     }
 
@@ -341,6 +355,22 @@ class BiddingService
     }
 
     /* =========================================================================
+     | Helper: kirim in-app notif ke pelanggan tanpa throw
+     | =======================================================================*/
+
+    private function notifyPelangganSafely(Order $order, callable $fn): void
+    {
+        try {
+            $fn();
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('In-app notification failed', [
+                'order_id' => $order->id,
+                'error'    => $e->getMessage(),
+            ]);
+        }
+    }
+
+    /* =========================================================================
      | 4. CONFIRM PIN (mitra input PIN, POTONG KOMISI, langsung SELESAI)
      | =======================================================================*/
 
@@ -405,6 +435,14 @@ class BiddingService
             $fresh = $lockedOrder->refresh();
             $this->broadcastSafely(function () use ($fresh) {
                 event(new OrderStatusChanged($fresh));
+            });
+
+            // In-app notif ke pelanggan: order selesai, minta rating
+            $this->notifyPelangganSafely($fresh, function () use ($fresh) {
+                $pelanggan = Pelanggan::find($fresh->pelanggan_id);
+                if ($pelanggan !== null) {
+                    Notification::send($pelanggan, OrderStatusNotification::orderSelesai($fresh));
+                }
             });
 
             return $fresh;
@@ -576,6 +614,16 @@ class BiddingService
             $fresh = $locked->refresh();
             $this->broadcastSafely(fn () => event(new OrderStatusChanged($fresh)));
             $this->broadcastSafely(fn () => event(new OrderDibatalkan($fresh)));
+
+            // In-app notif ke pelanggan kalau yang membatalkan adalah mitra
+            if ($zasha !== null) {
+                $this->notifyPelangganSafely($fresh, function () use ($fresh, $reason) {
+                    $pelanggan = Pelanggan::find($fresh->pelanggan_id);
+                    if ($pelanggan !== null) {
+                        Notification::send($pelanggan, OrderStatusNotification::orderBatal($fresh, $reason));
+                    }
+                });
+            }
 
             return $fresh;
         });
