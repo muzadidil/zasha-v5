@@ -9,7 +9,7 @@
 | pakai <x-nav.pelanggan>.
 --}}
 
-<nav class="fixed top-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-100">
+<nav x-data="{ downloadOpen: false, mobileOpen: false }" class="fixed top-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-100">
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
     <div class="flex items-center justify-between h-16">
       <a href="{{ route('landing') }}" class="flex items-center" aria-label="Zasha.Online — Beranda">
@@ -22,7 +22,26 @@
         <a href="{{ route('faq') }}" class="text-sm font-medium text-slate-600 hover:text-navy-700 transition {{ request()->routeIs('faq') ? 'text-navy-700 font-semibold' : '' }}">FAQ</a>
         <a href="{{ route('contact') }}" class="text-sm font-medium text-slate-600 hover:text-navy-700 transition {{ request()->routeIs('contact') ? 'text-navy-700 font-semibold' : '' }}">Kontak</a>
         <a href="{{ route('mitra.home') }}" class="text-sm font-medium text-slate-600 hover:text-navy-700 transition {{ request()->routeIs('mitra') ? 'text-navy-700 font-semibold' : '' }}">Mitra</a>
-        <a href="{{ route('landing') . '#download' }}" class="text-sm font-medium text-slate-600 hover:text-navy-700 transition">Download App</a>
+        <div class="relative" @click.outside="downloadOpen = false">
+          <button @click="downloadOpen = !downloadOpen"
+                  type="button"
+                  class="flex items-center gap-1 text-sm font-medium text-slate-600 hover:text-navy-700 transition"
+                  :aria-expanded="downloadOpen.toString()">
+            Download
+            <svg class="w-4 h-4 transition-transform duration-200" :class="downloadOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+          </button>
+          <div x-show="downloadOpen"
+               x-transition
+               x-cloak
+               class="absolute right-0 mt-2 w-48 bg-white rounded-xl shadow-xl border border-slate-100 py-2 z-50">
+            <a href="/downloads/zasha-mitra.apk" class="flex items-center gap-2 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 hover:text-navy-700 transition">
+              <span>🛠️</span> Aplikasi Mitra
+            </a>
+            <a href="/downloads/zasha-pelanggan.apk" class="flex items-center gap-2 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 hover:text-navy-700 transition">
+              <span>👤</span> Aplikasi Pelanggan
+            </a>
+          </div>
+        </div>
       </div>
       <div class="flex items-center gap-3">
         @auth('pelanggan')

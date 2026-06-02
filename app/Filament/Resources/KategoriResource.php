@@ -95,6 +95,16 @@ class KategoriResource extends Resource
             Forms\Components\Section::make('Flag')
                 ->columns(2)
                 ->schema([
+                    Forms\Components\Select::make('radius_notifikasi_km')
+                        ->label('Radius Notifikasi')
+                        ->options([
+                            1  => '1 km',
+                            3  => '3 km',
+                            10 => '10 km',
+                        ])
+                        ->placeholder('Tanpa batas (WFH)')
+                        ->helperText('NULL = notifikasi ke semua mitra aktif kategori ini tanpa batas jarak'),
+
                     Forms\Components\Toggle::make('is_active')
                         ->label('Aktif')
                         ->default(true)

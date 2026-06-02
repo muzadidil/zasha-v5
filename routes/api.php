@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\FcmTokenController;
 use App\Http\Controllers\Api\HomeApiController;
 use App\Http\Controllers\Api\KategoriApiController;
 use App\Http\Controllers\Api\Mitra\AlamatApiController as MitraAlamatApiController;
+use App\Http\Controllers\Api\Mitra\KategoriMitraController;
 use App\Http\Controllers\Api\Pelanggan\AlamatApiController;
 use App\Http\Controllers\Api\Pelanggan\LaporanApiController;
 use App\Http\Controllers\Api\Pelanggan\NotificationApiController;
@@ -173,6 +174,15 @@ Route::prefix('v1')->group(function () {
                 Route::get('/autocomplete', [PlacesController::class, 'autocomplete']);
                 Route::get('/details',      [PlacesController::class, 'details']);
                 Route::get('/reverse',      [PlacesController::class, 'reverse']);
+            });
+
+            // Kategori mitra — mitra atur sendiri kategori yang dilayani.
+            // GET reads + POST sync masuk throttle 60/min (jarang berubah,
+            // bukan endpoint kritis — limit ini sudah sangat longgar).
+            Route::prefix('zasha/kategori')->group(function () {
+                Route::get('/',        [KategoriMitraController::class, 'index']);
+                Route::get('/saya',    [KategoriMitraController::class, 'mySetting']);
+                Route::post('/simpan', [KategoriMitraController::class, 'save']);
             });
         });
     });
