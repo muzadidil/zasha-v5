@@ -95,6 +95,27 @@ class KategoriResource extends Resource
             Forms\Components\Section::make('Flag')
                 ->columns(2)
                 ->schema([
+                    Forms\Components\Select::make('radius_notifikasi_km')
+                        ->label('Radius Notifikasi')
+                        ->options([
+                            1  => '1 km',
+                            3  => '3 km',
+                            10 => '10 km',
+                        ])
+                        ->placeholder('Tanpa batas (WFH)')
+                        ->helperText('NULL = notifikasi ke semua mitra aktif kategori ini tanpa batas jarak'),
+
+                    Forms\Components\Select::make('timeout_menit')
+                        ->label('Timeout Order')
+                        ->options([
+                            60   => '1 Jam',
+                            240  => '4 Jam',
+                            480  => '8 Jam',
+                            1380 => '23 Jam',
+                        ])
+                        ->placeholder('1 Menit (Default)')
+                        ->helperText('NULL = pakai default 1 menit. Timeout dihitung dari created_at order.'),
+
                     Forms\Components\Toggle::make('is_active')
                         ->label('Aktif')
                         ->default(true)

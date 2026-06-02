@@ -9,6 +9,7 @@ use Bavix\Wallet\Traits\HasWallets;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -107,6 +108,8 @@ class Zasha extends Authenticatable implements HasMedia, Wallet
         'suspended_at',
         'verified_at',
         'verified_by',
+        'lokasi_lat',
+        'lokasi_lng',
     ];
 
     protected $hidden = [
@@ -163,6 +166,14 @@ class Zasha extends Authenticatable implements HasMedia, Wallet
     /* =========================================================================
      | Relasi
      | =======================================================================*/
+
+    /**
+     * Kategori yang dilayani mitra ini (pivot: kategori_zasha).
+     */
+    public function kategoris(): BelongsToMany
+    {
+        return $this->belongsToMany(Kategori::class, 'kategori_zasha');
+    }
 
     /**
      * Admin (user Filament) yang melakukan verifikasi.

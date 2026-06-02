@@ -20,11 +20,86 @@ use Illuminate\Support\Facades\Validator;
  *
  * Web equivalent: OrderRatingController + MitraBoardController::rate
  * (sama-sama panggil RatingService::createRating — sumber tunggal).
+ *
+ * Endpoint:
+ *  - GET  /api/v1/pelanggan/ratings              → list rating yang DITERIMA pelanggan
+ *  - GET  /api/v1/zasha/ratings                  → list rating yang DITERIMA mitra
+ *  - POST /api/v1/bidding/orders/{uuid}/rate      → pelanggan → zasha
+ *  - POST /api/v1/bidding/orders/{uuid}/rate-pelanggan → zasha → pelanggan
  */
 class RatingApiController extends Controller
 {
     public function __construct(protected RatingService $ratingService)
     {
+    }
+
+    /* =========================================================================
+     | GET /api/v1/pelanggan/ratings (auth:sanctum_pelanggan)
+     | Rating yang diterima oleh pelanggan ini (dari zasha)
+     | =======================================================================*/
+    public function pelangganRatings(Request $request): \Illuminate\Http\JsonResponse
+    {
+        $pelanggan = $request->user();
+
+        $paginator = Rating::query()
+            ->where('to_type', Rating::TO_PELANGGAN)
+            ->where('to_id', $pelanggan->id)
+            ->with('order:id,uuid,kategori')
+            ->latest()
+            ->paginate(15);
+
+        return response()->json([
+            'stats' => [
+                'rating_avg'   => Rating::query()
+                    ->where('to_type', Rating::TO_PELANGGAN)
+                    ->where('to_id', $pelanggan->id)
+                    ->avg('bintang'),
+                'total_rating' => Rating::query()
+                    ->where('to_type', Rating::TO_PELANGGAN)
+                    ->where('to_id', $pelanggan->id)
+                    ->count(),
+            ],
+            'ratings'    => collect($paginator->items())->map(fn (Rating $r) => $this->presentRating($r))->all(),
+            'pagination' => [
+                'current_page' => $paginator->currentPage(),
+                'last_page'    => $paginator->lastPage(),
+                'per_page'     => $paginator->perPage(),
+                'total'        => $paginator->total(),
+            ],
+        ]);
+    }
+
+    /* =========================================================================
+     | GET /api/v1/zasha/ratings (auth:sanctum_zasha)
+     | Rating yang diterima oleh mitra ini (dari pelanggan)
+     | =======================================================================*/
+    public function zashaRatings(Request $request): \Illuminate\Http\JsonResponse
+    {
+        $zasha = $request->user();
+
+        $paginator = Rating::query()
+            ->where('to_type', Rating::TO_ZASHA)
+            ->where('to_id', $zasha->id)
+            ->with('order:id,uuid,kategori')
+            ->latest()
+            ->paginate(15);
+
+        return response()->json([
+            'stats' => [
+                'rating_avg'   => $zasha->rating_avg !== null ? round((float) $zasha->rating_avg, 2) : null,
+                'total_rating' => Rating::query()
+                    ->where('to_type', Rating::TO_ZASHA)
+                    ->where('to_id', $zasha->id)
+                    ->count(),
+            ],
+            'ratings'    => collect($paginator->items())->map(fn (Rating $r) => $this->presentRating($r))->all(),
+            'pagination' => [
+                'current_page' => $paginator->currentPage(),
+                'last_page'    => $paginator->lastPage(),
+                'per_page'     => $paginator->perPage(),
+                'total'        => $paginator->total(),
+            ],
+        ]);
     }
 
     /* =========================================================================
@@ -137,7 +212,8 @@ class RatingApiController extends Controller
     {
         return [
             'id'         => $rating->id,
-            'order_id'   => $rating->order_id,
+            'order_uuid' => $rating->order?->uuid,
+            'kategori'   => $rating->order?->kategori,
             'from_type'  => $rating->from_type,
             'to_type'    => $rating->to_type,
             'bintang'    => (int) $rating->bintang,

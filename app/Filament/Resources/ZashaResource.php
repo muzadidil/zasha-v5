@@ -7,6 +7,7 @@ use App\Filament\Resources\ZashaResource\Pages;
 use App\Models\Zasha;
 use App\Services\AdminWalletService;
 use Filament\Forms;
+use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\SpatieMediaLibraryFileUpload;
 use Filament\Forms\Form;
 use Filament\Notifications\Notification;
@@ -118,7 +119,18 @@ class ZashaResource extends Resource
                         ->required(fn (string $operation): bool => $operation === 'create'),
                 ]),
 
-            /* Section 3: Status & Bonus --------------------------------------*/
+            /* Section 3: Kategori yang Dikuasai ---------------------------------*/
+            Forms\Components\Section::make('Kategori yang Dikuasai')
+                ->schema([
+                    CheckboxList::make('kategoris')
+                        ->label('Kategori yang Dikuasai')
+                        ->relationship('kategoris', 'nama')
+                        ->columns(2)
+                        ->helperText('Centang kategori yang bisa dikerjakan mitra ini')
+                        ->searchable(),
+                ]),
+
+            /* Section 4: Status & Bonus --------------------------------------*/
             Forms\Components\Section::make('Status & Bonus')
                 ->columns(2)
                 ->schema([

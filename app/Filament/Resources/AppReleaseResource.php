@@ -17,7 +17,9 @@ use Filament\Tables\Table;
  * Panel: muzadidil → grup "Master Data"
  *
  * 6 baris fix: (pelanggan|mitra) × (web|playstore|ios).
- * Create & Delete dimatikan — admin hanya EDIT version + url.
+ * Create & Delete dimatikan — admin hanya EDIT.
+ *  - Platform 'web'              → upload file APK (kolom file_path, disk public).
+ *  - Platform 'playstore'/'ios'  → isi URL store (kolom url).
  * updated_at otomatis terupdate setiap save (Laravel default).
  */
 class AppReleaseResource extends Resource
@@ -60,12 +62,31 @@ class AppReleaseResource extends Resource
                         ->placeholder('1.2.0')
                         ->helperText('Nomor versi terbaru (mis. 1.2.0). Kosongkan jika belum ada rilis.'),
 
+                    // WEB → upload file APK (disk public). Field hanya muncul
+                    // untuk baris platform 'web'. Field 'url' tersembunyi di sini
+                    // (hidden field tidak ter-dehydrate → nilai lama tidak tertimpa).
+                    Forms\Components\FileUpload::make('file_path')
+                        ->label('File APK (Android)')
+                        ->disk('public')
+                        ->directory('app-releases')
+                        ->visibility('public')
+                        ->acceptedFileTypes(['application/vnd.android.package-archive'])
+                        ->maxSize(102400) // 100 MB — pastikan php.ini upload_max_filesize/post_max_size cukup
+                        ->downloadable()
+                        ->previewable(false)
+                        ->visible(fn (?AppRelease $record): bool => $record?->platform === 'web')
+                        ->helperText('Upload file .apk. Maksimal 100 MB. Tersimpan di disk publik.')
+                        ->columnSpanFull(),
+
+                    // PLAYSTORE / IOS → link store. Field hanya muncul untuk baris
+                    // platform non-'web'.
                     Forms\Components\TextInput::make('url')
-                        ->label('URL Download / Store')
+                        ->label('URL Store')
                         ->maxLength(500)
                         ->url()
-                        ->placeholder('https://...')
-                        ->helperText('Link APK (web) atau link Play Store / App Store.')
+                        ->placeholder('https://play.google.com/... atau https://apps.apple.com/...')
+                        ->visible(fn (?AppRelease $record): bool => $record?->platform !== 'web')
+                        ->helperText('Link Play Store / App Store.')
                         ->columnSpanFull(),
                 ]),
         ]);
@@ -100,8 +121,9 @@ class AppReleaseResource extends Resource
                     ->copyable(),
 
                 Tables\Columns\TextColumn::make('url')
-                    ->label('URL')
-                    ->placeholder('—')
+                    ->label('Link / File')
+                    ->state(fn (AppRelease $record): string => $record->url
+                        ?: ($record->file_path ? 'APK: ' . basename($record->file_path) : '—'))
                     ->limit(50)
                     ->toggleable(),
 

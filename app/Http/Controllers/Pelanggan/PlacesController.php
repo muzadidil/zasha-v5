@@ -77,7 +77,9 @@ class PlacesController extends Controller
 
         // Round ke 5 decimal (≈ 1.1m presisi) supaya cache hit untuk pin yang
         // hampir sama. Posisi <1m beda tidak ada gunanya jadi cache miss.
-        $cacheKey = sprintf('places.rev.%.5f.%.5f', (float) $data['lat'], (float) $data['lng']);
+        // Versi `v2` di prefix invalidate cache lama yang masih nyimpen Plus
+        // Code (Rj9+vf) — bump kalau format output reverseGeocode berubah.
+        $cacheKey = sprintf('places.rev.v2.%.5f.%.5f', (float) $data['lat'], (float) $data['lng']);
 
         $address = Cache::remember(
             $cacheKey,

@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
@@ -39,6 +40,8 @@ class Kategori extends Model
         'icon',
         'is_sensitif',
         'harga_minimum',
+        'radius_notifikasi_km',
+        'timeout_menit',
         'is_active',
         'urutan',
     ];
@@ -50,6 +53,7 @@ class Kategori extends Model
             'harga_minimum' => 'integer',
             'is_active'     => 'boolean',
             'urutan'        => 'integer',
+            'timeout_menit' => 'integer',
         ];
     }
 
@@ -73,6 +77,14 @@ class Kategori extends Model
     public function orders(): HasMany
     {
         return $this->hasMany(Order::class, 'kategori_id');
+    }
+
+    /**
+     * Mitra (Zasha) yang melayani kategori ini (pivot: kategori_zasha).
+     */
+    public function zashas(): BelongsToMany
+    {
+        return $this->belongsToMany(Zasha::class, 'kategori_zasha');
     }
 
     /* =========================================================================

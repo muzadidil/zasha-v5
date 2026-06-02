@@ -11,9 +11,13 @@
 | ter-migrate / error → degrade jadi koleksi kosong (semua kartu "Segera
 | hadir") tanpa mematikan halaman.
 |
+| Aturan link per platform:
+|   - web              → download file APK: Storage::disk('public')->url(file_path)
+|   - playstore / ios  → link store: url
+|
 | Aturan kartu:
-|   - url ADA   → kartu jadi link (buka url, target _blank).
-|   - url KOSONG→ kartu disabled + badge "Segera hadir" (tidak bisa diklik).
+|   - link ADA   → kartu jadi link (web: download APK; store: buka url _blank).
+|   - link KOSONG→ kartu disabled + badge "Segera hadir" (tidak bisa diklik).
 |
 | Urutan platform tetap: Web · Play Store · App Store.
 --}}
@@ -47,13 +51,21 @@
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
         @foreach ($platforms as $key => $meta)
             @php
-                $rel    = $releases[$key] ?? null;
-                $hasUrl = $rel && filled($rel->url);
+                $rel = $releases[$key] ?? null;
+
+                // Web → download APK dari disk public. Store → url.
+                $link = null;
+                if ($rel) {
+                    $link = $key === 'web'
+                        ? (filled($rel->file_path) ? \Illuminate\Support\Facades\Storage::disk('public')->url($rel->file_path) : null)
+                        : (filled($rel->url) ? $rel->url : null);
+                }
+                $hasLink = filled($link);
             @endphp
 
-            @if ($hasUrl)
-                {{-- Kartu AKTIF — link ke url rilis --}}
-                <a href="{{ $rel->url }}" target="_blank" rel="noopener noreferrer"
+            @if ($hasLink)
+                {{-- Kartu AKTIF — link download (web: APK, store: url) --}}
+                <a href="{{ $link }}" @if ($key === 'web') download @else target="_blank" rel="noopener noreferrer" @endif
                    class="group flex flex-col bg-white rounded-2xl shadow-sm border border-slate-100 {{ $accentRing }} hover:shadow-md p-4 transition">
                     <div class="flex items-center justify-between mb-3">
                         <div class="w-11 h-11 rounded-2xl {{ $iconWrap }} flex items-center justify-center group-hover:scale-105 transition flex-shrink-0">

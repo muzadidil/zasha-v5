@@ -111,7 +111,20 @@ class GoogleMapsService
     }
 
     /**
-     * Konversi koordinat ke formatted address (saat user pin di peta).
+     * Konversi koordinat ke alamat singkat untuk display di app.
+     *
+     * Strategi: parse `address_components` dan ambil "Desa, Kecamatan".
+     * Kenapa bukan langsung `results.0.formatted_address`? Di area pedesaan
+     * Indonesia, Google sering mengembalikan Plus Code di sana (mis.
+     * "Rj9+vf Gugut, Rambipuji") — gak useful untuk user. Kita pilih
+     * desa/kelurahan + kecamatan dari address_components karena selalu
+     * tersedia dan lebih jelas ("Gugut, Rambipuji").
+     *
+     * Fallback chain:
+     *  1. "Desa, Kecamatan"   (kalau dua-duanya ada)
+     *  2. "Desa" / "Kecamatan" (kalau salah satu hilang)
+     *  3. formatted_address pertama yang BUKAN plus code
+     *  4. formatted_address mentah (last resort)
      */
     public function reverseGeocode(float $lat, float $lng): ?string
     {
@@ -130,6 +143,78 @@ class GoogleMapsService
             return null;
         }
 
-        return $r->json('results.0.formatted_address');
+        $results = $r->json('results') ?? [];
+        if (empty($results)) {
+            return null;
+        }
+
+        // Scan SEMUA results — Google return banyak granularitas (street,
+        // sublocality, locality, dst). Tiap result punya address_components
+        // sendiri. Kita kumpulin desa & kecamatan dari yang mana pun yg punya.
+        $desa = null;
+        $kecamatan = null;
+        foreach ($results as $result) {
+            foreach (($result['address_components'] ?? []) as $comp) {
+                $types = $comp['types'] ?? [];
+                $name = (string) ($comp['long_name'] ?? '');
+                if ($name === '') {
+                    continue;
+                }
+                // Indonesia: administrative_area_level_4 = desa/kelurahan.
+                // sublocality_level_1 jadi fallback (kadang Google pakai itu).
+                if (! $desa && (
+                    in_array('administrative_area_level_4', $types, true) ||
+                    in_array('sublocality_level_1', $types, true) ||
+                    in_array('sublocality', $types, true)
+                )) {
+                    $desa = $this->stripAdminPrefix($name);
+                }
+                // Indonesia: administrative_area_level_3 = kecamatan.
+                if (! $kecamatan && in_array('administrative_area_level_3', $types, true)) {
+                    $kecamatan = $this->stripAdminPrefix($name);
+                }
+                if ($desa && $kecamatan) {
+                    break 2;
+                }
+            }
+        }
+
+        if ($desa && $kecamatan) {
+            return "{$desa}, {$kecamatan}";
+        }
+        if ($desa) {
+            return $desa;
+        }
+        if ($kecamatan) {
+            return $kecamatan;
+        }
+
+        // Fallback: cari formatted_address pertama yang bukan plus code.
+        // Plus code format: 4-8 char alphanumeric + '+' + 2+ char (mis. "Rj9+vf").
+        foreach ($results as $result) {
+            $formatted = $result['formatted_address'] ?? null;
+            if (! is_string($formatted) || $formatted === '') {
+                continue;
+            }
+            if (preg_match('/^[A-Z0-9]{4,8}\+[A-Z0-9]{2,}/i', $formatted)) {
+                continue;
+            }
+            return $formatted;
+        }
+
+        return $results[0]['formatted_address'] ?? null;
+    }
+
+    /**
+     * Buang prefix admin Indonesia ("Desa ", "Kelurahan ", "Kecamatan ", "Kec. ")
+     * supaya hasil display lebih bersih ("Gugut" bukan "Desa Gugut").
+     */
+    private function stripAdminPrefix(string $name): string
+    {
+        return trim(preg_replace(
+            '/^(Desa|Kelurahan|Kecamatan|Kec\.|Kel\.)\s+/i',
+            '',
+            $name,
+        ) ?? $name);
     }
 }

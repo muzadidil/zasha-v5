@@ -17,8 +17,10 @@ use App\Models\OrderOffer;
 use App\Models\Pelanggan;
 use App\Models\Rating;
 use App\Models\Zasha;
+use App\Notifications\OrderStatusNotification;
 use App\Services\FcmService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 
 /**
@@ -256,6 +258,18 @@ class BiddingService
         // FCM — notif pelanggan pemilik order kalau app di background/killed.
         $this->sendFcmTawaranMasuk($offer);
 
+        // In-app notif — hitung jumlah offer saat ini (termasuk yang baru saja dibuat)
+        $this->notifyPelangganSafely($order, function () use ($order) {
+            $jumlahOffer = OrderOffer::query()
+                ->where('order_id', $order->id)
+                ->where('status', OrderOffer::STATUS_PENDING)
+                ->count();
+            $pelanggan = Pelanggan::find($order->pelanggan_id);
+            if ($pelanggan !== null) {
+                Notification::send($pelanggan, OrderStatusNotification::tawaranMasuk($order, $jumlahOffer));
+            }
+        });
+
         return $offer;
     }
 
@@ -341,6 +355,22 @@ class BiddingService
     }
 
     /* =========================================================================
+     | Helper: kirim in-app notif ke pelanggan tanpa throw
+     | =======================================================================*/
+
+    private function notifyPelangganSafely(Order $order, callable $fn): void
+    {
+        try {
+            $fn();
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('In-app notification failed', [
+                'order_id' => $order->id,
+                'error'    => $e->getMessage(),
+            ]);
+        }
+    }
+
+    /* =========================================================================
      | 4. CONFIRM PIN (mitra input PIN, POTONG KOMISI, langsung SELESAI)
      | =======================================================================*/
 
@@ -405,6 +435,14 @@ class BiddingService
             $fresh = $lockedOrder->refresh();
             $this->broadcastSafely(function () use ($fresh) {
                 event(new OrderStatusChanged($fresh));
+            });
+
+            // In-app notif ke pelanggan: order selesai, minta rating
+            $this->notifyPelangganSafely($fresh, function () use ($fresh) {
+                $pelanggan = Pelanggan::find($fresh->pelanggan_id);
+                if ($pelanggan !== null) {
+                    Notification::send($pelanggan, OrderStatusNotification::orderSelesai($fresh));
+                }
             });
 
             return $fresh;
@@ -577,6 +615,16 @@ class BiddingService
             $this->broadcastSafely(fn () => event(new OrderStatusChanged($fresh)));
             $this->broadcastSafely(fn () => event(new OrderDibatalkan($fresh)));
 
+            // In-app notif ke pelanggan kalau yang membatalkan adalah mitra
+            if ($zasha !== null) {
+                $this->notifyPelangganSafely($fresh, function () use ($fresh, $reason) {
+                    $pelanggan = Pelanggan::find($fresh->pelanggan_id);
+                    if ($pelanggan !== null) {
+                        Notification::send($pelanggan, OrderStatusNotification::orderBatal($fresh, $reason));
+                    }
+                });
+            }
+
             return $fresh;
         });
     }
@@ -658,23 +706,95 @@ class BiddingService
     }
 
     /**
-     * FCM multicast ke semua mitra aktif yang punya fcm_token.
+     * Pilih mitra yang berhak dapat notifikasi FCM untuk order baru.
+     *
+     * Kriteria:
+     *  1. Status active
+     *  2. Punya fcm_token (tidak null/kosong)
+     *  3. Terdaftar di kategori order (via pivot kategori_zasha)
+     *  4. Filter jarak (Haversine):
+     *     - Jika kategori.radius_notifikasi_km = NULL → semua mitra lolos
+     *     - Jika ada radius → hitung jarak PHP-side:
+     *       a. Mitra tanpa lokasi_lat/lokasi_lng → tetap include (no location = anggap dalam radius)
+     *       b. Mitra dengan lokasi → cek jarak ≤ radius
+     *
+     * @return \Illuminate\Support\Collection<int, Zasha>
+     */
+    public function getMitraUntukNotifOrder(Order $order): \Illuminate\Support\Collection
+    {
+        // Ambil mitra aktif + punya fcm_token + terdaftar di kategori order
+        $mitras = Zasha::query()
+            ->where('status', 'active')
+            ->whereNotNull('fcm_token')
+            ->whereHas('kategoris', function ($q) use ($order) {
+                $q->where('kategoris.id', $order->kategori_id);
+            })
+            ->select(['id', 'fcm_token', 'lokasi_lat', 'lokasi_lng'])
+            ->get();
+
+        // Load kategori untuk cek radius
+        $kategori = $order->relationLoaded('kategoriRelasi')
+            ? $order->kategoriRelasi
+            : \App\Models\Kategori::find($order->kategori_id, ['id', 'radius_notifikasi_km']);
+
+        $radiusKm = $kategori?->radius_notifikasi_km;
+
+        // Tidak ada radius → kirim ke semua mitra yang lolos filter 1-3
+        if ($radiusKm === null) {
+            return $mitras;
+        }
+
+        $orderLat = (float) $order->lokasi_lat;
+        $orderLng = (float) $order->lokasi_lng;
+
+        // Order tidak punya lokasi → kirim ke semua (tidak bisa filter jarak)
+        if ($order->lokasi_lat === null || $order->lokasi_lng === null) {
+            return $mitras;
+        }
+
+        return $mitras->filter(function (Zasha $mitra) use ($orderLat, $orderLng, $radiusKm) {
+            // TODO: mitra belum punya lokasi — filter jarak dinonaktifkan untuk mitra ini
+            if ($mitra->lokasi_lat === null || $mitra->lokasi_lng === null) {
+                return true;
+            }
+
+            $lat1 = deg2rad((float) $mitra->lokasi_lat);
+            $lat2 = deg2rad($orderLat);
+            $lng1 = deg2rad((float) $mitra->lokasi_lng);
+            $lng2 = deg2rad($orderLng);
+
+            $distance = 6371 * acos(
+                cos($lat1) * cos($lat2) * cos($lng2 - $lng1)
+                + sin($lat1) * sin($lat2)
+            );
+
+            return $distance <= $radiusKm;
+        })->values();
+    }
+
+    /**
+     * FCM multicast ke mitra terpilih untuk order baru.
      * Dipanggil setelah OrderBaru broadcast — tidak blok flow order.
+     *
+     * Seleksi penerima via getMitraUntukNotifOrder:
+     *  - Status active + punya fcm_token + terdaftar di kategori order
+     *  - Filter jarak Haversine jika kategori.radius_notifikasi_km diset
      */
     private function sendFcmOrderBaru(Order $order): void
     {
         try {
-            $tokens = Zasha::query()
-                ->where('status', 'active')
-                ->whereNotNull('fcm_token')
+            $tokens = $this->getMitraUntukNotifOrder($order)
                 ->pluck('fcm_token')
+                ->filter()
+                ->values()
                 ->all();
 
             if (empty($tokens)) {
                 return;
             }
 
-            $title = 'Order baru masuk!';
+            $namaKategori = $order->kategori ?? 'Order';
+            $title = "{$namaKategori} — Order Baru";
             $body  = trim(($order->title ? $order->title . ' — ' : '') . 'Rp ' . number_format((int) $order->harga_ajuan, 0, ',', '.'));
 
             FcmService::sendMulticast($tokens, $title, $body, [

@@ -35,18 +35,26 @@ class BoardApiController extends Controller
     public function index(Request $request): JsonResponse
     {
         $kategoriId = $request->integer('kategori') ?: null;
+        $mitra      = $request->user();
+
+        // Ambil kategori yang dipilih mitra dari pivot.
+        // Kosong = mitra belum pilih kategori → fallback tampil semua (biar gak blank).
+        $mitraKategoriIds = $mitra->kategoris()->pluck('kategoris.id');
 
         $query = Order::query()
             ->biddable()
             ->with(['kategoriRef:id,nama,icon,harga_minimum', 'pelanggan:id,nama']);
+
+        // Filter kategori mitra (skip kalau pivot kosong — fallback semua)
+        if ($mitraKategoriIds->isNotEmpty()) {
+            $query->whereIn('kategori_id', $mitraKategoriIds);
+        }
 
         if ($kategoriId !== null) {
             $query->where('kategori_id', $kategoriId);
         }
 
         $orders = $query->latest('created_at')->paginate(20);
-
-        $mitra = $request->user();
 
         return response()->json([
             'orders' => $orders->getCollection()
