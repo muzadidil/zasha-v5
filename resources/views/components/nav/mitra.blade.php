@@ -56,6 +56,7 @@
           <a href="{{ route('mitra.home') }}" class="text-sm font-medium text-slate-600 hover:text-emerald-700 transition {{ request()->routeIs('mitra.home') ? 'text-emerald-700 font-semibold' : '' }}">Beranda</a>
           <a href="{{ route('faq') }}" class="text-sm font-medium text-slate-600 hover:text-emerald-700 transition">FAQ</a>
           <a href="{{ route('contact') }}" class="text-sm font-medium text-slate-600 hover:text-emerald-700 transition">Kontak</a>
+          <a href="{{ route('mitra.home') . '#download' }}" class="text-sm font-medium text-slate-600 hover:text-emerald-700 transition">Download App</a>
         @endauth
       </div>
 

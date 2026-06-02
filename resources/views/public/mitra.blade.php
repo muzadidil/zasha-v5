@@ -485,6 +485,29 @@
   </div>
 </section>
 
+{{-- DOWNLOAD APP MITRA --}}
+<section id="download" class="py-16 sm:py-24 bg-white scroll-mt-20">
+  <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="bg-gradient-to-br from-emerald-600 to-emerald-800 rounded-3xl p-8 sm:p-12 lg:p-16 text-center relative overflow-hidden">
+      <div class="blob bg-gold-400" style="width: 300px; height: 300px; top: -50px; right: -50px; opacity: 0.2;"></div>
+      <div class="blob bg-emerald-300" style="width: 250px; height: 250px; bottom: -50px; left: -50px; opacity: 0.25;"></div>
+      <div class="relative z-10">
+        <div class="inline-flex items-center gap-2 bg-white/15 text-white px-3 py-1.5 rounded-full text-xs font-bold mb-5">
+          <span>📱</span><span>APLIKASI MITRA ANDROID</span>
+        </div>
+        <h2 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-white mb-4">Pasang Aplikasi Mitra Zasha</h2>
+        <p class="text-base sm:text-lg text-emerald-50 mb-8 max-w-xl mx-auto">Pantau order masuk & ambil order langsung dari HP. Unduh aplikasi Android Mitra Zasha — gratis.</p>
+        <a href="https://zasha.online/downloads/mitra.apk"
+           class="inline-flex items-center justify-center gap-3 bg-white text-emerald-700 font-bold px-8 py-4 rounded-full hover:bg-emerald-50 transition shadow-lg text-base sm:text-lg">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+          Download Aplikasi Mitra Zasha
+        </a>
+        <p class="text-xs text-emerald-100 mt-4">File .APK untuk Android · Aktifkan "Instal dari sumber tidak dikenal" saat memasang.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
 {{-- CTA FOOTER --}}
 <section id="daftar" class="py-16 sm:py-24 bg-gradient-to-br from-navy-700 to-navy-900 relative overflow-hidden">
   <div class="absolute inset-0 opacity-10">

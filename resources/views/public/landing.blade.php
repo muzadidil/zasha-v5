@@ -578,6 +578,29 @@
   </div>
 </section>
 
+{{-- DOWNLOAD APP --}}
+<section id="download" class="py-16 sm:py-24 scroll-mt-20">
+  <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="bg-gradient-to-br from-navy-700 to-navy-900 rounded-3xl p-8 sm:p-12 lg:p-16 text-center relative overflow-hidden">
+      <div class="blob bg-gold-500" style="width: 300px; height: 300px; top: -50px; right: -50px; opacity: 0.25;"></div>
+      <div class="blob bg-navy-300" style="width: 250px; height: 250px; bottom: -50px; left: -50px; opacity: 0.2;"></div>
+      <div class="relative z-10">
+        <div class="inline-flex items-center gap-2 bg-gold-500/20 text-gold-300 px-3 py-1.5 rounded-full text-xs font-bold mb-5">
+          <span>📱</span><span>APLIKASI ANDROID</span>
+        </div>
+        <h2 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-white mb-4">Pasang Aplikasi Zasha</h2>
+        <p class="text-base sm:text-lg text-navy-100 mb-8 max-w-xl mx-auto">Posting order lebih cepat langsung dari HP. Unduh aplikasi Android Zasha sekarang — gratis.</p>
+        <a href="https://zasha.online/downloads/pelanggan.apk"
+           class="inline-flex items-center justify-center gap-3 bg-gold-500 text-navy-900 font-bold px-8 py-4 rounded-full hover:bg-gold-400 transition shadow-lg shadow-gold-500/30 text-base sm:text-lg">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+          Download Aplikasi Zasha
+        </a>
+        <p class="text-xs text-navy-200 mt-4">File .APK untuk Android · Aktifkan "Instal dari sumber tidak dikenal" saat memasang.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
 {{-- CTA --}}
 @guest('pelanggan')
 <section class="py-16 sm:py-24">
