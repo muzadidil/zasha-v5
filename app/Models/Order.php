@@ -334,7 +334,17 @@ class Order extends Model
     {
         return $q->whereIn('status', self::STATUSES_BIDDABLE)
             ->where('moderation_status', 'clean')
-            ->where('timeout_at', '>', now());
+            ->where('timeout_at', '>', now())
+            // Lazy expiry per kategori: kalau kategori.timeout_menit diisi,
+            // saring order yang created_at + timeout_menit menit sudah lewat.
+            // NULL timeout_menit = pakai default 1 menit (existing timeout_at behavior).
+            ->where(function (Builder $sub) {
+                $sub->whereDoesntHave('kategoriRef', function (Builder $k) {
+                    // Kategori punya timeout_menit DAN sudah lewat → exclude
+                    $k->whereNotNull('timeout_menit')
+                      ->whereRaw('orders.created_at <= DATE_SUB(NOW(), INTERVAL kategoris.timeout_menit MINUTE)');
+                });
+            });
     }
 
     /* =========================================================================

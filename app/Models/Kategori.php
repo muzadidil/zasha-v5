@@ -41,6 +41,7 @@ class Kategori extends Model
         'is_sensitif',
         'harga_minimum',
         'radius_notifikasi_km',
+        'timeout_menit',
         'is_active',
         'urutan',
     ];
@@ -52,6 +53,7 @@ class Kategori extends Model
             'harga_minimum' => 'integer',
             'is_active'     => 'boolean',
             'urutan'        => 'integer',
+            'timeout_menit' => 'integer',
         ];
     }
 
