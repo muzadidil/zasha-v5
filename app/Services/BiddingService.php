@@ -745,7 +745,8 @@ class BiddingService
                 return;
             }
 
-            $title = 'Order baru masuk!';
+            $namaKategori = $order->kategori ?? 'Order';
+            $title = "{$namaKategori} — Order Baru";
             $body  = trim(($order->title ? $order->title . ' — ' : '') . 'Rp ' . number_format((int) $order->harga_ajuan, 0, ',', '.'));
 
             FcmService::sendMulticast($tokens, $title, $body, [
