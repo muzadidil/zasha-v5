@@ -44,13 +44,16 @@ class KategoriApiController extends Controller
             return Kategori::query()
                 ->active()
                 ->ordered()
-                ->get(['id', 'nama', 'slug', 'icon', 'harga_minimum'])
+                ->get(['id', 'nama', 'slug', 'icon', 'harga_minimum', 'butuh_alamat_pickup', 'estimasi_harga_aktif', 'tarif_per_km'])
                 ->map(fn (Kategori $k) => [
-                    'id'            => (int) $k->id,
-                    'nama'          => (string) $k->nama,
-                    'slug'          => (string) $k->slug,
-                    'icon'          => $k->icon,
-                    'harga_minimum' => (int) $k->harga_minimum,
+                    'id'                   => (int) $k->id,
+                    'nama'                 => (string) $k->nama,
+                    'slug'                 => (string) $k->slug,
+                    'icon'                 => $k->icon,
+                    'harga_minimum'        => (int) $k->harga_minimum,
+                    'butuh_alamat_pickup'  => (bool) $k->butuh_alamat_pickup,
+                    'estimasi_harga_aktif' => (bool) $k->estimasi_harga_aktif,
+                    'tarif_per_km'         => (int) $k->tarif_per_km,
                 ])
                 ->values()
                 ->all();
