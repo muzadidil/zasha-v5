@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\KategoriApiController;
 use App\Http\Controllers\Api\Mitra\AlamatApiController as MitraAlamatApiController;
 use App\Http\Controllers\Api\Mitra\KategoriMitraController;
 use App\Http\Controllers\Api\Pelanggan\AlamatApiController;
+use App\Http\Controllers\Api\Pelanggan\EstimasiHargaController;
 use App\Http\Controllers\Api\Pelanggan\LaporanApiController;
 use App\Http\Controllers\Api\Pelanggan\NotificationApiController;
 use App\Http\Controllers\Api\ZashaDashboardController;
@@ -111,6 +112,11 @@ Route::prefix('v1')->group(function () {
             Route::get('/details',      [PlacesController::class, 'details']);
             Route::get('/reverse',      [PlacesController::class, 'reverse']);
         });
+
+        // Estimasi harga order berdasarkan jarak pickup → tujuan (OSRM, fallback Haversine).
+        // Throttle 30/min — kalkulasi ini call HTTP eksternal, tidak perlu polling ketat.
+        Route::middleware('throttle:30,1')
+             ->post('/pelanggan/order/estimasi-harga', EstimasiHargaController::class);
 
         // Rating yang diterima pelanggan (dari mitra).
         Route::middleware('throttle:120,1')->get('/pelanggan/ratings', [RatingApiController::class, 'pelangganRatings']);

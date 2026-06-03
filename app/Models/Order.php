@@ -161,6 +161,10 @@ class Order extends Model
         'lokasi_mitra_lat',
         'lokasi_mitra_lng',
         'lokasi_mitra_updated_at',
+        // Jastip / kurir — alamat & koordinat titik pickup (toko/warung)
+        'alamat_pickup',
+        'alamat_pickup_lat',
+        'alamat_pickup_lng',
     ];
 
     protected function casts(): array
@@ -187,6 +191,8 @@ class Order extends Model
             'lokasi_mitra_lat'    => 'float',
             'lokasi_mitra_lng'    => 'float',
             'lokasi_mitra_updated_at' => 'datetime',
+            'alamat_pickup_lat'   => 'float',
+            'alamat_pickup_lng'   => 'float',
         ];
     }
 

@@ -44,16 +44,23 @@ class Kategori extends Model
         'timeout_menit',
         'is_active',
         'urutan',
+        // Jastip / kurir — alamat pickup + estimasi harga
+        'butuh_alamat_pickup',
+        'estimasi_harga_aktif',
+        'tarif_per_km',
     ];
 
     protected function casts(): array
     {
         return [
-            'is_sensitif'   => 'boolean',
-            'harga_minimum' => 'integer',
-            'is_active'     => 'boolean',
-            'urutan'        => 'integer',
-            'timeout_menit' => 'integer',
+            'is_sensitif'          => 'boolean',
+            'harga_minimum'        => 'integer',
+            'is_active'            => 'boolean',
+            'urutan'               => 'integer',
+            'timeout_menit'        => 'integer',
+            'butuh_alamat_pickup'  => 'boolean',
+            'estimasi_harga_aktif' => 'boolean',
+            'tarif_per_km'         => 'integer',
         ];
     }
 
