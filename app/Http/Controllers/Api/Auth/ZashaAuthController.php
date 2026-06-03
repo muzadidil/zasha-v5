@@ -107,7 +107,8 @@ class ZashaAuthController extends Controller
             'alamat'      => ['required', 'string', 'min:5', 'max:255'],
             'lokasi_lat'  => ['required', 'numeric', 'between:-90,90'],
             'lokasi_lng'  => ['required', 'numeric', 'between:-180,180'],
-            'device_name' => ['nullable', 'string', 'max:255'],
+            'device_name'    => ['nullable', 'string', 'max:255'],
+            'referral_code'  => ['nullable', 'string', 'max:16'],
         ], [
             'nama.required'       => 'Nama wajib diisi.',
             'nama.min'            => 'Nama minimal 3 karakter.',
@@ -145,6 +146,9 @@ class ZashaAuthController extends Controller
                 'hp_verified_at' => now(),
                 'verified_at'    => now(),
                 'last_login_at'  => now(),
+                // null kalau referral_code kosong/invalid → KomisiPayoutService
+                // fallback ke systemUplineId (env SYSTEM_UPLINE_ZASHA_ID).
+                'upline_id'      => Zasha::resolveUplineIdFromCode($request->input('referral_code')),
             ]);
 
             // Alamat default WAJIB di-set saat register supaya `alamatDefault`
