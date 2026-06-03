@@ -70,71 +70,48 @@ $pelangganGroup = function () use ($useMultiDomain, $mitraDomain): void {
     Route::get('/faq',      fn () => view('public.faq'))->name('faq');
 
 
-    // Auth pelanggan — guest only
-    Route::middleware('guest:pelanggan')->group(function () {
-        Route::get('/login',                [LoginController::class, 'showForm'])->name('login');
-        Route::post('/login',               [LoginController::class, 'login']);
+    // Auth pelanggan — web ditutup, redirect ke halaman download
+    // Controller/view tetap ada untuk rollback. Flutter pakai /api/v1/auth/*.
+    Route::get('/login',                fn () => redirect('/#download'))->name('login');
+    Route::post('/login',               fn () => redirect('/'));
+    Route::get('/register',             fn () => redirect('/#download'))->name('register');
+    Route::post('/register',            fn () => redirect('/'));
+    Route::get('/register/otp',         fn () => redirect('/#download'))->name('register.otp');
+    Route::post('/register/otp/verify', fn () => redirect('/'))->name('register.otp.verify');
+    Route::post('/register/otp/resend', fn () => redirect('/'))->name('register.otp.resend');
+    Route::get('/forgot-password',      fn () => redirect('/#download'))->name('password.forgot');
+    Route::post('/forgot-password',     fn () => redirect('/'))->name('password.forgot.send');
+    Route::get('/reset-password',       fn () => redirect('/#download'))->name('password.reset.form');
+    Route::post('/reset-password',      fn () => redirect('/'))->name('password.reset');
+    Route::post('/logout',              fn () => redirect('/'))->name('logout');
 
-        Route::get('/register',             [RegisterController::class, 'showForm'])->name('register');
-        Route::post('/register',            [RegisterController::class, 'register']);
-        Route::get('/register/otp',         [RegisterController::class, 'showOtp'])->name('register.otp');
-        Route::post('/register/otp/verify', [RegisterController::class, 'verifyOtp'])->name('register.otp.verify');
-        Route::post('/register/otp/resend', [RegisterController::class, 'resendOtp'])->name('register.otp.resend');
-
-        Route::get('/forgot-password',      [ForgotPasswordController::class, 'showRequestForm'])->name('password.forgot');
-        Route::post('/forgot-password',     [ForgotPasswordController::class, 'sendOtp'])->name('password.forgot.send');
-        Route::get('/reset-password',       [ForgotPasswordController::class, 'showResetForm'])->name('password.reset.form');
-        Route::post('/reset-password',      [ForgotPasswordController::class, 'reset'])->name('password.reset');
-    });
-
-    // Logout pelanggan
-    Route::post('/logout', [LoginController::class, 'logout'])
-        ->middleware('auth:pelanggan')
-        ->name('logout');
-
-    // Order pelanggan
-    Route::middleware('auth:pelanggan')->group(function () {
-        // Beranda — landing setelah login (gerbang download aplikasi)
-        Route::get('/beranda',              [PelangganBerandaController::class, 'index'])->name('beranda');
-
-        // Dashboard utama (route lama — tetap ada)
-        Route::get('/dashboard',            [PelangganDashboardController::class, 'index'])->name('dashboard');
-
-        // Posting & tracking order
-        Route::get('/order/create',         [OrderController::class, 'create'])->name('order.create');
-        Route::post('/order',               [OrderController::class, 'store'])->name('order.store');
-        Route::get('/order/saya',           [OrderController::class, 'saya'])->name('order.saya');
-        Route::get('/order/{uuid}/success', [OrderController::class, 'success'])->name('order.success');
-        Route::get('/order/{uuid}/status',  [OrderController::class, 'statusJson'])->name('order.status');
-        Route::get('/order/{uuid}',         [OrderController::class, 'show'])->name('order.show');
-        Route::post('/order/{uuid}/cancel', [OrderController::class, 'cancel'])->name('order.cancel');
-        Route::post('/order/{uuid}/rate',   [OrderRatingController::class, 'store'])->name('order.rate');
-
-        // Akun & notifikasi & jadi-zasha
-        Route::get('/notifikasi',                        [PelangganNotifikasiController::class, 'index'])->name('notifikasi');
-        Route::post('/notifikasi/mark-all-read',         [PelangganNotifikasiController::class, 'markAllRead'])->name('notifikasi.markAllRead');
-        Route::post('/notifikasi/{id}/read',             [PelangganNotifikasiController::class, 'markRead'])->name('notifikasi.read');
-        Route::get('/akun',                 [PelangganAkunController::class, 'index'])->name('akun');
-        Route::post('/akun/avatar',         [PelangganAkunController::class, 'uploadAvatar'])->name('akun.avatar.upload');
-        Route::delete('/akun/avatar',       [PelangganAkunController::class, 'deleteAvatar'])->name('akun.avatar.delete');
-        Route::get('/jadi-zasha',           fn () => view('pelanggan.jadi-zasha'))->name('jadi-zasha');
-
-        // CRUD alamat tersimpan pelanggan
-        Route::prefix('profil/alamat')->name('pelanggan.alamat.')->group(function () {
-            Route::get('/',          [PelangganAlamatController::class, 'index'])->name('index');
-            Route::post('/',         [PelangganAlamatController::class, 'store'])->name('store');
-            Route::put('/{id}',      [PelangganAlamatController::class, 'update'])->name('update')->whereNumber('id');
-            Route::delete('/{id}',   [PelangganAlamatController::class, 'destroy'])->name('destroy')->whereNumber('id');
-            Route::post('/{id}/default', [PelangganAlamatController::class, 'setDefault'])->name('default')->whereNumber('id');
-        });
-
-        // Proxy Google Places + Geocoding (cached + rate-limited per user)
-        Route::middleware('throttle:60,1')->prefix('api/places')->name('places.')->group(function () {
-            Route::get('/autocomplete', [PelangganPlacesController::class, 'autocomplete'])->name('autocomplete');
-            Route::get('/details',      [PelangganPlacesController::class, 'details'])->name('details');
-            Route::get('/reverse',      [PelangganPlacesController::class, 'reverse'])->name('reverse');
-        });
-    });
+    // Halaman transaksional pelanggan — redirect ke landing#download
+    // Semua GET → /#download, semua POST/PUT/DELETE → / (hindari error form submit)
+    Route::get('/beranda',              fn () => redirect('/#download'))->name('beranda');
+    Route::get('/dashboard',            fn () => redirect('/#download'))->name('dashboard');
+    Route::get('/order/create',         fn () => redirect('/#download'))->name('order.create');
+    Route::post('/order',               fn () => redirect('/'))->name('order.store');
+    Route::get('/order/saya',           fn () => redirect('/#download'))->name('order.saya');
+    Route::get('/order/{uuid}/success', fn () => redirect('/#download'))->name('order.success');
+    Route::get('/order/{uuid}/status',  fn () => redirect('/#download'))->name('order.status');
+    Route::get('/order/{uuid}',         fn () => redirect('/#download'))->name('order.show');
+    Route::post('/order/{uuid}/cancel', fn () => redirect('/'))->name('order.cancel');
+    Route::post('/order/{uuid}/rate',   fn () => redirect('/'))->name('order.rate');
+    Route::get('/notifikasi',           fn () => redirect('/#download'))->name('notifikasi');
+    Route::post('/notifikasi/mark-all-read', fn () => redirect('/'))->name('notifikasi.markAllRead');
+    Route::post('/notifikasi/{id}/read',     fn () => redirect('/'))->name('notifikasi.read');
+    Route::get('/akun',                 fn () => redirect('/#download'))->name('akun');
+    Route::post('/akun/avatar',         fn () => redirect('/'))->name('akun.avatar.upload');
+    Route::delete('/akun/avatar',       fn () => redirect('/'))->name('akun.avatar.delete');
+    Route::get('/jadi-zasha',           fn () => redirect('/#download'))->name('jadi-zasha');
+    Route::get('/profil/alamat',        fn () => redirect('/#download'))->name('pelanggan.alamat.index');
+    Route::post('/profil/alamat',       fn () => redirect('/'))->name('pelanggan.alamat.store');
+    Route::put('/profil/alamat/{id}',   fn () => redirect('/'))->name('pelanggan.alamat.update')->whereNumber('id');
+    Route::delete('/profil/alamat/{id}',fn () => redirect('/'))->name('pelanggan.alamat.destroy')->whereNumber('id');
+    Route::post('/profil/alamat/{id}/default', fn () => redirect('/'))->name('pelanggan.alamat.default')->whereNumber('id');
+    Route::get('/api/places/autocomplete', fn () => redirect('/'))->name('places.autocomplete');
+    Route::get('/api/places/details',      fn () => redirect('/'))->name('places.details');
+    Route::get('/api/places/reverse',      fn () => redirect('/'))->name('places.reverse');
 
     // Webhook payment gateway (no auth, no CSRF — handled in bootstrap/app.php)
     Route::post('/webhook/tokopay', [TokopayWebhookController::class, 'handle'])->name('webhook.tokopay');

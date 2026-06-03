@@ -44,14 +44,7 @@
         </div>
       </div>
       <div class="flex items-center gap-3">
-        @auth('pelanggan')
-          {{-- Pelanggan login & buka halaman guest → kasih shortcut balik ke dashboard --}}
-          <a href="{{ route('dashboard') }}" class="hidden sm:inline-block text-sm font-semibold text-slate-700 hover:text-navy-700 transition">Dashboard</a>
-          <a href="{{ route('order.create') }}" class="text-sm font-semibold bg-navy-700 text-white px-4 py-2 rounded-full hover:bg-navy-800 transition shadow-md shadow-navy-700/20">Posting Order</a>
-        @else
-          <a href="@authRoute('login')" class="hidden sm:inline-block text-sm font-semibold text-slate-700 hover:text-navy-700 transition">Masuk</a>
-          <a href="@authRoute('register')" class="text-sm font-semibold bg-navy-700 text-white px-4 py-2 rounded-full hover:bg-navy-800 transition shadow-md shadow-navy-700/20">Daftar</a>
-        @endauth
+        <a href="{{ route('landing') . '#download' }}" class="text-sm font-semibold bg-navy-700 text-white px-4 py-2 rounded-full hover:bg-navy-800 transition shadow-md shadow-navy-700/20">Download App</a>
       </div>
     </div>
   </div>
