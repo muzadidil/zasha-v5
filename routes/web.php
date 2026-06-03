@@ -134,85 +134,59 @@ $pelangganGroup = function () use ($useMultiDomain, $mitraDomain): void {
 
 $mitraGroup = function (): void {
 
-    // Root mitra (subdomain mitra.zasha.online di production, /mitra di local).
-    // Di kedua mode: tampilkan landing info mitra. Mitra yang sudah login
-    // akan auto-redirect ke dashboard di showForm.
+    // Root mitra — landing info tetap aktif
     Route::get('/', fn () => view('public.mitra'))->name('home');
 
-    // Guest only — belum login sebagai zasha
-    Route::middleware('guest:zasha')->group(function () {
-        Route::get('/login',                       [MitraLoginController::class, 'showForm'])->name('login');
-        Route::post('/login',                      [MitraLoginController::class, 'login']);
+    // Auth mitra — web ditutup, redirect ke halaman download
+    // Controller/view tetap ada untuk rollback. Flutter pakai /api/v1/auth/*.
+    Route::get('/login',                       fn () => redirect('/#download'))->name('login');
+    Route::post('/login',                      fn () => redirect('/'));
+    Route::get('/register',                    fn () => redirect('/#download'))->name('register');
+    Route::post('/register',                   fn () => redirect('/'));
+    Route::get('/register/otp',                fn () => redirect('/#download'))->name('register.otp');
+    Route::post('/register/otp/verify',        fn () => redirect('/'))->name('register.otp.verify');
+    Route::post('/register/otp/resend',        fn () => redirect('/'))->name('register.otp.resend');
+    Route::get('/register/dokumen',            fn () => redirect('/#download'))->name('register.dokumen');
+    Route::post('/register/dokumen',           fn () => redirect('/'))->name('register.dokumen.upload');
+    Route::get('/forgot-password',             fn () => redirect('/#download'))->name('password.forgot');
+    Route::post('/forgot-password',            fn () => redirect('/'))->name('password.forgot.send');
+    Route::get('/reset-password',              fn () => redirect('/#download'))->name('password.reset.form');
+    Route::post('/reset-password',             fn () => redirect('/'))->name('password.reset');
+    Route::post('/logout',                     fn () => redirect('/'))->name('logout');
 
-        // Register (3 step: data → otp → dokumen)
-        Route::get('/register',                    [MitraRegisterController::class, 'showForm'])->name('register');
-        Route::post('/register',                   [MitraRegisterController::class, 'register']);
-        Route::get('/register/otp',                [MitraRegisterController::class, 'showOtp'])->name('register.otp');
-        Route::post('/register/otp/verify',        [MitraRegisterController::class, 'verifyOtp'])->name('register.otp.verify');
-        Route::post('/register/otp/resend',        [MitraRegisterController::class, 'resendOtp'])->name('register.otp.resend');
-        Route::get('/register/dokumen',            [MitraRegisterController::class, 'showDokumen'])->name('register.dokumen');
-        Route::post('/register/dokumen',           [MitraRegisterController::class, 'uploadDokumen'])->name('register.dokumen.upload');
-
-        Route::get('/forgot-password',             [MitraForgotPasswordController::class, 'showRequestForm'])->name('password.forgot');
-        Route::post('/forgot-password',            [MitraForgotPasswordController::class, 'sendOtp'])->name('password.forgot.send');
-        Route::get('/reset-password',              [MitraForgotPasswordController::class, 'showResetForm'])->name('password.reset.form');
-        Route::post('/reset-password',             [MitraForgotPasswordController::class, 'reset'])->name('password.reset');
-    });
-
-    // Auth zasha
-    Route::middleware('auth:zasha')->group(function () {
-        // Beranda — landing setelah login (gerbang download aplikasi)
-        Route::get('/beranda',               [MitraBerandaController::class, 'index'])->name('beranda');
-
-        // Dashboard utama (route lama — tetap ada)
-        Route::get('/dashboard',             [MitraDashboardController::class, 'index'])->name('dashboard');
-        Route::get('/profile',               [MitraProfileController::class, 'show'])->name('profile');
-        Route::post('/profile',              [MitraProfileController::class, 'update'])->name('profile.update');
-        Route::post('/profile/avatar',       [MitraProfileController::class, 'uploadAvatar'])->name('profile.avatar.upload');
-        Route::delete('/profile/avatar',     [MitraProfileController::class, 'deleteAvatar'])->name('profile.avatar.delete');
-
-        Route::get('/board',                 [MitraBoardController::class, 'index'])->name('board');
-        Route::get('/board/{uuid}',          [MitraBoardController::class, 'show'])->name('board.show');
-        Route::post('/board/{uuid}/ambil',   [MitraBoardController::class, 'take'])->name('board.take');
-        Route::post('/board/{uuid}/selesai', [MitraBoardController::class, 'complete'])->name('board.complete');
-        Route::post('/board/{uuid}/rate',    [MitraBoardController::class, 'rate'])->name('board.rate');
-
-        Route::get('/orders',                [MitraOrderController::class, 'index'])->name('orders');
-
-        // Notifikasi mitra (mirror pelanggan)
-        Route::get('/notifikasi',                  [MitraNotifikasiController::class, 'index'])->name('notifikasi');
-        Route::post('/notifikasi/{id}/read',       [MitraNotifikasiController::class, 'markRead'])->name('notifikasi.read')->whereNumber('id');
-        Route::post('/notifikasi/mark-all-read',   [MitraNotifikasiController::class, 'markAllRead'])->name('notifikasi.markAllRead');
-
-        // Mutasi saldo (audit trail dari bavix-wallet transactions)
-        Route::get('/mutasi',           [MitraMutasiController::class, 'index'])->name('mutasi');
-        Route::get('/mutasi/export',    [MitraMutasiController::class, 'export'])->name('mutasi.export');
-
-        Route::get('/topup',                 [MitraTopupController::class, 'index'])->name('topup');
-        Route::get('/topup/create',          [MitraTopupController::class, 'create'])->name('topup.create');
-        Route::post('/topup',                [MitraTopupController::class, 'store'])->name('topup.store');
-        Route::get('/topup/{id}',            [MitraTopupController::class, 'show'])->name('topup.show')->whereNumber('id');
-        Route::get('/topup/{id}/status',     [MitraTopupController::class, 'status'])->name('topup.status')->whereNumber('id');
-        Route::post('/topup/{id}/fake-pay',  [MitraTopupController::class, 'fakeMarkPaid'])->name('topup.fakePay')->whereNumber('id');
-
-        // CRUD alamat tersimpan zasha (mirror pelanggan side)
-        Route::prefix('profil/alamat')->name('alamat.')->group(function () {
-            Route::get('/',              [MitraAlamatController::class, 'index'])->name('index');
-            Route::post('/',             [MitraAlamatController::class, 'store'])->name('store');
-            Route::put('/{id}',          [MitraAlamatController::class, 'update'])->name('update')->whereNumber('id');
-            Route::delete('/{id}',       [MitraAlamatController::class, 'destroy'])->name('destroy')->whereNumber('id');
-            Route::post('/{id}/default', [MitraAlamatController::class, 'setDefault'])->name('default')->whereNumber('id');
-        });
-
-        // Proxy Google Places + Geocoding (reuse controller pelanggan — tidak user-specific)
-        Route::middleware('throttle:60,1')->prefix('api/places')->name('places.')->group(function () {
-            Route::get('/autocomplete', [PelangganPlacesController::class, 'autocomplete'])->name('autocomplete');
-            Route::get('/details',      [PelangganPlacesController::class, 'details'])->name('details');
-            Route::get('/reverse',      [PelangganPlacesController::class, 'reverse'])->name('reverse');
-        });
-
-        Route::post('/logout', [MitraLoginController::class, 'logout'])->name('logout');
-    });
+    // Halaman transaksional mitra — redirect ke landing#download
+    // Semua GET → /#download, semua POST/PUT/DELETE → /
+    Route::get('/beranda',               fn () => redirect('/#download'))->name('beranda');
+    Route::get('/dashboard',             fn () => redirect('/#download'))->name('dashboard');
+    Route::get('/profile',               fn () => redirect('/#download'))->name('profile');
+    Route::post('/profile',              fn () => redirect('/'))->name('profile.update');
+    Route::post('/profile/avatar',       fn () => redirect('/'))->name('profile.avatar.upload');
+    Route::delete('/profile/avatar',     fn () => redirect('/'))->name('profile.avatar.delete');
+    Route::get('/board',                 fn () => redirect('/#download'))->name('board');
+    Route::get('/board/{uuid}',          fn () => redirect('/#download'))->name('board.show');
+    Route::post('/board/{uuid}/ambil',   fn () => redirect('/'))->name('board.take');
+    Route::post('/board/{uuid}/selesai', fn () => redirect('/'))->name('board.complete');
+    Route::post('/board/{uuid}/rate',    fn () => redirect('/'))->name('board.rate');
+    Route::get('/orders',                fn () => redirect('/#download'))->name('orders');
+    Route::get('/notifikasi',            fn () => redirect('/#download'))->name('notifikasi');
+    Route::post('/notifikasi/{id}/read', fn () => redirect('/'))->name('notifikasi.read')->whereNumber('id');
+    Route::post('/notifikasi/mark-all-read', fn () => redirect('/'))->name('notifikasi.markAllRead');
+    Route::get('/mutasi',                fn () => redirect('/#download'))->name('mutasi');
+    Route::get('/mutasi/export',         fn () => redirect('/#download'))->name('mutasi.export');
+    Route::get('/topup',                 fn () => redirect('/#download'))->name('topup');
+    Route::get('/topup/create',          fn () => redirect('/#download'))->name('topup.create');
+    Route::post('/topup',                fn () => redirect('/'))->name('topup.store');
+    Route::get('/topup/{id}',            fn () => redirect('/#download'))->name('topup.show')->whereNumber('id');
+    Route::get('/topup/{id}/status',     fn () => redirect('/#download'))->name('topup.status')->whereNumber('id');
+    Route::post('/topup/{id}/fake-pay',  fn () => redirect('/'))->name('topup.fakePay')->whereNumber('id');
+    Route::get('/profil/alamat',         fn () => redirect('/#download'))->name('alamat.index');
+    Route::post('/profil/alamat',        fn () => redirect('/'))->name('alamat.store');
+    Route::put('/profil/alamat/{id}',    fn () => redirect('/'))->name('alamat.update')->whereNumber('id');
+    Route::delete('/profil/alamat/{id}', fn () => redirect('/'))->name('alamat.destroy')->whereNumber('id');
+    Route::post('/profil/alamat/{id}/default', fn () => redirect('/'))->name('alamat.default')->whereNumber('id');
+    Route::get('/api/places/autocomplete', fn () => redirect('/'))->name('places.autocomplete');
+    Route::get('/api/places/details',      fn () => redirect('/'))->name('places.details');
+    Route::get('/api/places/reverse',      fn () => redirect('/'))->name('places.reverse');
 };
 
 /*
