@@ -117,7 +117,7 @@ class KomisiPayoutService
         // Resolve by NAME (idempotent across env) — bukan findOrFail(systemUplineId)
         // yang fragile.
         if ($lockedUpline === null) {
-            $lockedUpline = Zasha::lockForUpdate()
+            $lockedUpline = Zasha::withTrashed()->lockForUpdate()
                 ->where('nama', 'Zasha System')
                 ->first();
             if ($lockedUpline === null) {
