@@ -53,10 +53,21 @@ class JastipProdukResource extends Resource
                         ->preload()
                         ->required(),
 
+                    Forms\Components\Select::make('kategori')
+                        ->label('Kategori Produk')
+                        ->options(\App\Models\JastipProduk::KATEGORI_OPTIONS)
+                        ->placeholder('Pilih kategori...')
+                        ->nullable(),
+
                     Forms\Components\Toggle::make('is_tersedia')
                         ->label('Tersedia')
                         ->default(true)
                         ->helperText('Produk tidak tersedia tidak tampil di app.'),
+
+                    Forms\Components\Toggle::make('is_promo')
+                        ->label('Sedang Promo')
+                        ->default(false)
+                        ->helperText('Tampil di halaman Promo app pelanggan.'),
                 ]),
 
             Forms\Components\Section::make('Detail Produk')
@@ -132,9 +143,22 @@ class JastipProdukResource extends Resource
                     ->alignRight()
                     ->sortable(),
 
+                Tables\Columns\TextColumn::make('kategori')
+                    ->label('Kategori')
+                    ->badge()
+                    ->color('info')
+                    ->placeholder('-')
+                    ->sortable(),
+
                 Tables\Columns\IconColumn::make('is_tersedia')
                     ->label('Tersedia')
                     ->boolean(),
+
+                Tables\Columns\IconColumn::make('is_promo')
+                    ->label('Promo')
+                    ->boolean()
+                    ->trueIcon('heroicon-o-fire')
+                    ->trueColor('warning'),
 
                 Tables\Columns\TextColumn::make('urutan')
                     ->label('#')
@@ -157,6 +181,11 @@ class JastipProdukResource extends Resource
                     ->preload(),
                 Tables\Filters\TernaryFilter::make('is_tersedia')
                     ->label('Tersedia'),
+                Tables\Filters\TernaryFilter::make('is_promo')
+                    ->label('Promo'),
+                Tables\Filters\SelectFilter::make('kategori')
+                    ->label('Kategori')
+                    ->options(\App\Models\JastipProduk::KATEGORI_OPTIONS),
                 Tables\Filters\TrashedFilter::make(),
             ])
             ->actions([
