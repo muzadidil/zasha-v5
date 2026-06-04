@@ -129,6 +129,17 @@ Route::prefix('v1')->group(function () {
         // Rating yang diterima pelanggan (dari mitra).
         Route::middleware('throttle:120,1')->get('/pelanggan/ratings', [RatingApiController::class, 'pelangganRatings']);
 
+        // Jastip Katalog — READ-ONLY untuk app pelanggan (Tahap 2a).
+        // Throttle 120/min (boleh polling/refresh produk).
+        // /produk/promo HARUS didaftarkan SEBELUM /produk/{id} agar route
+        // tidak salah resolve "promo" sebagai integer {id}.
+        Route::middleware('throttle:120,1')->prefix('jastip')->group(function () {
+            Route::get('/produk',           [\App\Http\Controllers\Api\Jastip\JastipApiController::class, 'produkList']);
+            Route::get('/produk/promo',     [\App\Http\Controllers\Api\Jastip\JastipApiController::class, 'produkPromo']);
+            Route::get('/produk/{id}',      [\App\Http\Controllers\Api\Jastip\JastipApiController::class, 'produkDetail'])->whereNumber('id');
+            Route::get('/toko/{id}',        [\App\Http\Controllers\Api\Jastip\JastipApiController::class, 'tokoDetail'])->whereNumber('id');
+        });
+
         // Notifikasi pelanggan (LAYER 1 — read/mark-read only). Backing store
         // tabel `notifications` standar Laravel via Notifiable trait di Pelanggan.
         // unread-count rawan di-poll Flutter (badge update) → pakai throttle

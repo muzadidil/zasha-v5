@@ -1,0 +1,228 @@
+<?php
+
+namespace App\Filament\Resources;
+
+use App\Filament\Concerns\GatesAccessByPermission;
+use App\Filament\Resources\JastipProdukResource\Pages;
+use App\Models\JastipProduk;
+use Filament\Forms;
+use Filament\Forms\Form;
+use Filament\Resources\Resource;
+use Filament\Tables;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
+
+/**
+ * Filament Resource: JastipProduk (Fase 1 — CRUD admin).
+ *
+ * Panel: muzadidil → grup "Jastip"
+ */
+class JastipProdukResource extends Resource
+{
+    use GatesAccessByPermission;
+
+    public const PERMISSION = 'manage_jastip';
+
+    protected static ?string $model = JastipProduk::class;
+
+    protected static ?string $navigationIcon = 'heroicon-o-shopping-bag';
+
+    protected static ?string $navigationGroup = 'Jastip';
+
+    protected static ?string $modelLabel = 'Produk Jastip';
+
+    protected static ?string $pluralModelLabel = 'Produk Jastip';
+
+    protected static ?int $navigationSort = 61;
+
+    /* =========================================================================
+     | Form
+     | =======================================================================*/
+
+    public static function form(Form $form): Form
+    {
+        return $form->schema([
+            Forms\Components\Section::make('Toko & Status')
+                ->columns(2)
+                ->schema([
+                    Forms\Components\Select::make('toko_id')
+                        ->label('Toko')
+                        ->relationship('toko', 'nama_toko')
+                        ->searchable()
+                        ->preload()
+                        ->required(),
+
+                    Forms\Components\Select::make('kategori')
+                        ->label('Kategori Produk')
+                        ->options(\App\Models\JastipProduk::KATEGORI_OPTIONS)
+                        ->placeholder('Pilih kategori...')
+                        ->nullable(),
+
+                    Forms\Components\Toggle::make('is_tersedia')
+                        ->label('Tersedia')
+                        ->default(true)
+                        ->helperText('Produk tidak tersedia tidak tampil di app.'),
+
+                    Forms\Components\Toggle::make('is_promo')
+                        ->label('Sedang Promo')
+                        ->default(false)
+                        ->helperText('Tampil di halaman Promo app pelanggan.'),
+                ]),
+
+            Forms\Components\Section::make('Detail Produk')
+                ->columns(2)
+                ->schema([
+                    Forms\Components\TextInput::make('nama')
+                        ->label('Nama Produk')
+                        ->required()
+                        ->maxLength(200),
+
+                    Forms\Components\TextInput::make('harga')
+                        ->label('Harga')
+                        ->numeric()
+                        ->prefix('Rp')
+                        ->required()
+                        ->minValue(0)
+                        ->step(500)
+                        ->helperText('Harga TETAP (bukan bidding).'),
+
+                    Forms\Components\Textarea::make('deskripsi')
+                        ->label('Deskripsi')
+                        ->rows(3)
+                        ->maxLength(1000)
+                        ->columnSpanFull(),
+
+                    Forms\Components\FileUpload::make('foto')
+                        ->label('Foto Produk')
+                        ->image()
+                        ->imageResizeMode('cover')
+                        ->imageCropAspectRatio('1:1')
+                        ->directory('jastip/produk')
+                        ->maxSize(2048)
+                        ->helperText('Max 2 MB. Rasio 1:1 (square) disarankan.')
+                        ->columnSpanFull(),
+
+                    Forms\Components\TextInput::make('urutan')
+                        ->label('Urutan Tampil')
+                        ->numeric()
+                        ->default(0)
+                        ->minValue(0)
+                        ->maxValue(9999)
+                        ->helperText('Angka kecil tampil lebih atas dalam toko.'),
+                ]),
+        ]);
+    }
+
+    /* =========================================================================
+     | Table
+     | =======================================================================*/
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->columns([
+                Tables\Columns\ImageColumn::make('foto')
+                    ->label('Foto')
+                    ->square()
+                    ->toggleable(),
+
+                Tables\Columns\TextColumn::make('nama')
+                    ->label('Nama Produk')
+                    ->searchable()
+                    ->sortable(),
+
+                Tables\Columns\TextColumn::make('toko.nama_toko')
+                    ->label('Toko')
+                    ->searchable()
+                    ->sortable(),
+
+                Tables\Columns\TextColumn::make('harga')
+                    ->label('Harga')
+                    ->money('IDR', divideBy: 1)
+                    ->alignRight()
+                    ->sortable(),
+
+                Tables\Columns\TextColumn::make('kategori')
+                    ->label('Kategori')
+                    ->badge()
+                    ->color('info')
+                    ->placeholder('-')
+                    ->sortable(),
+
+                Tables\Columns\IconColumn::make('is_tersedia')
+                    ->label('Tersedia')
+                    ->boolean(),
+
+                Tables\Columns\IconColumn::make('is_promo')
+                    ->label('Promo')
+                    ->boolean()
+                    ->trueIcon('heroicon-o-fire')
+                    ->trueColor('warning'),
+
+                Tables\Columns\TextColumn::make('urutan')
+                    ->label('#')
+                    ->alignRight()
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+
+                Tables\Columns\TextColumn::make('created_at')
+                    ->label('Dibuat')
+                    ->dateTime('d M Y')
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+            ])
+            ->defaultSort('toko_id')
+            ->filters([
+                Tables\Filters\SelectFilter::make('toko_id')
+                    ->label('Toko')
+                    ->relationship('toko', 'nama_toko')
+                    ->searchable()
+                    ->preload(),
+                Tables\Filters\TernaryFilter::make('is_tersedia')
+                    ->label('Tersedia'),
+                Tables\Filters\TernaryFilter::make('is_promo')
+                    ->label('Promo'),
+                Tables\Filters\SelectFilter::make('kategori')
+                    ->label('Kategori')
+                    ->options(\App\Models\JastipProduk::KATEGORI_OPTIONS),
+                Tables\Filters\TrashedFilter::make(),
+            ])
+            ->actions([
+                Tables\Actions\EditAction::make(),
+                Tables\Actions\DeleteAction::make()->requiresConfirmation(),
+            ])
+            ->bulkActions([
+                Tables\Actions\BulkActionGroup::make([
+                    Tables\Actions\DeleteBulkAction::make()->requiresConfirmation(),
+                    Tables\Actions\ForceDeleteBulkAction::make()->requiresConfirmation(),
+                    Tables\Actions\RestoreBulkAction::make(),
+                ]),
+            ]);
+    }
+
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()
+            ->withoutGlobalScopes([SoftDeletingScope::class]);
+    }
+
+    public static function getRelations(): array
+    {
+        return [];
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index'  => Pages\ListJastipProduks::route('/'),
+            'create' => Pages\CreateJastipProduk::route('/create'),
+            'edit'   => Pages\EditJastipProduk::route('/{record}/edit'),
+        ];
+    }
+
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['nama'];
+    }
+}
