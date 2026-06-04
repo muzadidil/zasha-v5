@@ -412,7 +412,10 @@ class BiddingService
             $hargaSepakat = (int) $lockedOrder->harga_sepakat;
 
             // Lock downline; payout service akan lock upline sendiri.
-            $lockedDownline = Zasha::lockForUpdate()->findOrFail($zasha->id);
+            $lockedDownline = Zasha::lockForUpdate()->find($zasha->id);
+            if ($lockedDownline === null) {
+                throw new BiddingException('Data mitra tidak ditemukan, coba lagi.');
+            }
 
             // Komisi 5% potong + referral 1% payout + 4% app meta — semua via
             // single source of truth. Throws saldoKurangUntukKomisi kalau

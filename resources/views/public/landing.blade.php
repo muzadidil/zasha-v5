@@ -145,26 +145,17 @@
           <span class="w-2 h-2 bg-gold-500 rounded-full"></span>
           Untuk warga Jember & sekitarnya
         </div>
-        @auth('pelanggan')
-          <h1 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold leading-tight text-navy-800 mb-5">
-            Halo, <span class="gradient-text">{{ Str::limit(auth('pelanggan')->user()->nama, 20) }}</span> 👋
-          </h1>
-          <p class="text-base sm:text-lg text-slate-600 mb-8 max-w-xl mx-auto lg:mx-0 leading-relaxed">
-            Butuh sesuatu hari ini? Posting order kamu, biar Zasha lokal yang bantu. Mudah dan cepat.
-          </p>
-        @else
-          <h1 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold leading-tight text-navy-800 mb-5">
-            Butuh <span id="typer-hero">apa aja</span>,<br/><span class="gradient-text">Zasha aja</span>
-          </h1>
-          <p class="text-base sm:text-lg text-slate-600 mb-8 max-w-xl mx-auto lg:mx-0 leading-relaxed">
-            Posting kebutuhanmu, atur sendiri harganya. Zasha yang sanggup akan langsung jawab. Cepat, mudah, lokal.
-          </p>
-        @endauth
+        <h1 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold leading-tight text-navy-800 mb-5">
+          Butuh <span id="typer-hero">apa aja</span>,<br/><span class="gradient-text">Zasha aja</span>
+        </h1>
+        <p class="text-base sm:text-lg text-slate-600 mb-8 max-w-xl mx-auto lg:mx-0 leading-relaxed">
+          Posting kebutuhanmu, atur sendiri harganya. Zasha yang sanggup akan langsung jawab. Cepat, mudah, lokal.
+        </p>
 
         <div class="flex flex-col sm:flex-row gap-3 justify-center lg:justify-start">
-          <a href="{{ auth('pelanggan')->check() ? route('order.create') : route('register') }}" class="inline-flex items-center justify-center gap-2 bg-navy-700 text-white font-semibold px-7 py-4 rounded-full hover:bg-navy-800 transition shadow-lg shadow-navy-700/30 text-base">
-            Posting Order Sekarang
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+          <a href="#download" class="inline-flex items-center justify-center gap-2 bg-navy-700 text-white font-semibold px-7 py-4 rounded-full hover:bg-navy-800 transition shadow-lg shadow-navy-700/30 text-base">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            Download Aplikasi
           </a>
           <a href="#cara-kerja" class="inline-flex items-center justify-center gap-2 bg-white text-navy-700 font-semibold px-7 py-4 rounded-full border-2 border-navy-200 hover:border-gold-400 hover:text-gold-700 transition text-base">Lihat Cara Kerja</a>
         </div>
@@ -601,25 +592,7 @@
   </div>
 </section>
 
-{{-- CTA --}}
-@guest('pelanggan')
-<section class="py-16 sm:py-24">
-  <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-    <div class="bg-gradient-to-br from-navy-700 to-navy-900 rounded-3xl p-8 sm:p-12 lg:p-16 text-center relative overflow-hidden">
-      <div class="blob bg-gold-500" style="width: 300px; height: 300px; top: -50px; right: -50px; opacity: 0.25;"></div>
-      <div class="blob bg-navy-300" style="width: 250px; height: 250px; bottom: -50px; left: -50px; opacity: 0.2;"></div>
-      <div class="relative z-10">
-        <h2 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-white mb-4">Siap mulai?</h2>
-        <p class="text-base sm:text-lg text-navy-100 mb-8 max-w-xl mx-auto">Gabung sekarang, posting order pertama dalam 1 menit.</p>
-        <div class="flex flex-col sm:flex-row gap-3 justify-center">
-          <a href="{{ route('register') }}" class="inline-flex items-center justify-center gap-2 bg-gold-500 text-navy-900 font-bold px-7 py-4 rounded-full hover:bg-gold-400 transition shadow-lg text-base">Daftar Gratis</a>
-          <a href="{{ route('mitra.register') }}" class="inline-flex items-center justify-center gap-2 bg-transparent text-white font-bold px-7 py-4 rounded-full border-2 border-white/30 hover:bg-white/10 transition text-base">Daftar Jadi Zasha</a>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-@endguest
+{{-- CTA — dihapus (web jadi info-only, aksi utama di section #download) --}}
 
 {{-- Hero typer effect — rotate kategori populer di kata "apa aja".
      Cuma jalan untuk guest (saat heading "Butuh apa aja..." di-render).

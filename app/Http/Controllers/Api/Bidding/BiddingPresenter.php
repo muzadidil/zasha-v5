@@ -59,6 +59,7 @@ class BiddingPresenter
         ]);
 
         $base = [
+            'id'                => $order->id,
             'uuid'              => $order->uuid,
             'status'            => $order->status,
             'kategori'          => $order->kategoriRef ? [

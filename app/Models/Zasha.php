@@ -135,6 +135,19 @@ class Zasha extends Authenticatable implements HasMedia, Wallet
     }
 
     /**
+     * Resolve referral code ke upline_id. Case-insensitive.
+     * Return null kalau kosong/invalid — KomisiPayoutService fallback ke systemUplineId.
+     */
+    public static function resolveUplineIdFromCode(?string $code): ?int
+    {
+        if (empty($code)) {
+            return null;
+        }
+        $upline = self::where('referral_code', strtoupper(trim($code)))->first();
+        return $upline?->id;
+    }
+
+    /**
      * Boot model — auto-generate UUID + referral_code saat record dibuat.
      */
     protected static function booted(): void

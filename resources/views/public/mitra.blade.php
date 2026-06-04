@@ -32,19 +32,11 @@
         </p>
 
         <div class="flex flex-col sm:flex-row gap-3 justify-center lg:justify-start mb-8">
-          @auth('zasha')
-            <a href="{{ route('mitra.dashboard') }}"
-               class="inline-flex items-center justify-center gap-2 bg-emerald-600 text-white font-semibold px-7 py-4 rounded-full hover:bg-emerald-700 transition shadow-lg shadow-emerald-600/30 text-base">
-              Ke Dashboard Mitra
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
-            </a>
-          @else
-            <a href="{{ route('mitra.register') }}"
-               class="inline-flex items-center justify-center gap-2 bg-navy-700 text-white font-semibold px-7 py-4 rounded-full hover:bg-navy-800 transition shadow-lg shadow-navy-700/30 text-base">
-              Daftar Sebagai Mitra
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
-            </a>
-          @endauth
+          <a href="#download"
+             class="inline-flex items-center justify-center gap-2 bg-navy-700 text-white font-semibold px-7 py-4 rounded-full hover:bg-navy-800 transition shadow-lg shadow-navy-700/30 text-base">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            Download Aplikasi Mitra
+          </a>
           <a href="#cara-kerja"
              class="inline-flex items-center justify-center gap-2 bg-white text-navy-700 font-semibold px-7 py-4 rounded-full border-2 border-navy-200 hover:border-gold-400 hover:text-gold-700 transition text-base">
             Cara Kerjanya
@@ -525,31 +517,17 @@
     </p>
 
     <div class="flex flex-col sm:flex-row gap-3 justify-center">
-      @auth('zasha')
-        <a href="{{ route('mitra.dashboard') }}"
-           class="inline-flex items-center justify-center gap-2 bg-gold-500 text-navy-900 font-bold px-8 py-4 rounded-full hover:bg-gold-400 transition shadow-2xl shadow-gold-500/30 text-base">
-          Ke Dashboard Mitra
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
-        </a>
-      @else
-        <a href="{{ route('mitra.register') }}"
-           class="inline-flex items-center justify-center gap-2 bg-gold-500 text-navy-900 font-bold px-8 py-4 rounded-full hover:bg-gold-400 transition shadow-2xl shadow-gold-500/30 text-base">
-          Daftar Sebagai Mitra
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
-        </a>
-      @endauth
+      <a href="#download"
+         class="inline-flex items-center justify-center gap-3 bg-gold-500 text-navy-900 font-bold px-8 py-4 rounded-full hover:bg-gold-400 transition shadow-2xl shadow-gold-500/30 text-base">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+        Download Aplikasi Mitra
+      </a>
       <a href="https://wa.me/6282232458226?text=Halo%20admin%20Zasha%2C%20saya%20mau%20tanya%20soal%20daftar%20mitra"
          target="_blank" rel="noopener"
          class="inline-flex items-center justify-center gap-2 bg-white/10 text-white font-semibold px-8 py-4 rounded-full border-2 border-white/20 hover:bg-white/20 transition text-base">
         <span>💬</span> Tanya Admin Dulu
       </a>
     </div>
-
-    @guest('zasha')
-      <p class="mt-8 text-sm text-navy-200">
-        Sudah jadi mitra? <a href="{{ route('mitra.login') }}" class="text-gold-400 font-semibold underline hover:text-gold-300">Login di sini</a>
-      </p>
-    @endguest
   </div>
 </section>
 

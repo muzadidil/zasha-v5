@@ -266,12 +266,7 @@ class RegisterController extends Controller
      */
     protected function resolveUplineId(?string $ref): ?int
     {
-        if (empty($ref)) {
-            return null;
-        }
-        $code = strtoupper(trim($ref));
-        $upline = Zasha::where('referral_code', $code)->first();
-        return $upline?->id;
+        return Zasha::resolveUplineIdFromCode($ref);
     }
 
     protected function normalizeHpToLocal(string $hp): string

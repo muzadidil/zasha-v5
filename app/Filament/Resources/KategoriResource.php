@@ -7,6 +7,7 @@ use App\Filament\Resources\KategoriResource\Pages;
 use App\Models\Kategori;
 use Filament\Forms;
 use Filament\Forms\Form;
+use Filament\Forms\Get;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -125,6 +126,31 @@ class KategoriResource extends Resource
                         ->label('Kategori Sensitif')
                         ->default(false)
                         ->helperText('Order kategori ini masuk admin review (moderation_status=review).'),
+                ]),
+
+            Forms\Components\Section::make('Pengiriman & Estimasi')
+                ->columns(2)
+                ->schema([
+                    Forms\Components\Toggle::make('butuh_alamat_pickup')
+                        ->label('Butuh Alamat Pickup')
+                        ->default(false)
+                        ->helperText('Order kategori ini wajib isi alamat toko/pickup (jastip, kurir).'),
+
+                    Forms\Components\Toggle::make('estimasi_harga_aktif')
+                        ->label('Aktifkan Estimasi Harga per KM')
+                        ->default(false)
+                        ->live()
+                        ->helperText('Hitung estimasi harga otomatis dari jarak × tarif per km.'),
+
+                    Forms\Components\TextInput::make('tarif_per_km')
+                        ->label('Tarif per KM')
+                        ->numeric()
+                        ->prefix('Rp')
+                        ->default(0)
+                        ->minValue(0)
+                        ->maxValue(100_000)
+                        ->helperText('Tarif dalam rupiah per km. Dipakai saat estimasi aktif.')
+                        ->visible(fn (Get $get): bool => (bool) $get('estimasi_harga_aktif')),
                 ]),
         ]);
     }

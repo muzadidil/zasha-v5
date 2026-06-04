@@ -43,6 +43,24 @@ return [
             ],
         ],
 
+        // Pusher cloud — khusus untuk chat per-order (ChatMessageSent event).
+        // PENTING: tidak set 'host' agar pakai Pusher cloud asli (api-ap1.pusher.com).
+        // Connection 'pusher' di atas mengarah ke Reverb (PUSHER_HOST=ws.zasha.online)
+        // — JANGAN reuse untuk chat, atau event nyasar ke VPS.
+        'pusher_cloud' => [
+            'driver' => 'pusher',
+            'key'    => env('PUSHER_CLOUD_APP_KEY'),
+            'secret' => env('PUSHER_CLOUD_APP_SECRET'),
+            'app_id' => env('PUSHER_CLOUD_APP_ID'),
+            'options' => [
+                'cluster' => env('PUSHER_CLOUD_APP_CLUSTER', 'ap1'),
+                'useTLS'  => true,
+                // Tidak set 'host' — biarkan Pusher PHP SDK resolve ke
+                // api-{cluster}.pusher.com (Pusher cloud). Kalau di-set ke
+                // PUSHER_HOST, akan nyasar ke Reverb VPS lagi.
+            ],
+        ],
+
         'log' => [
             'driver' => 'log',
         ],
