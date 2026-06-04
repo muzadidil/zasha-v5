@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Events\ChatMessageSent;
+use App\Events\ChatRead;
 use App\Models\ChatMessage;
 use App\Models\Order;
 use App\Models\Pelanggan;
@@ -99,6 +100,51 @@ class ChatController extends Controller
      *
      * Return: [senderType, senderId] kalau authorized, atau JsonResponse 403 kalau tidak.
      */
+    /**
+     * POST /api/v1/chat/{order}/read
+     *
+     * Mark semua pesan dari LAWAN (sender_type berbeda, read_at null) sebagai dibaca.
+     * Broadcast ChatRead ke Pusher cloud — lawan update ceklist jadi biru di Flutter.
+     * Toleransi error sama dengan send: DB update tetap valid walau broadcast gagal.
+     */
+    public function markRead(Request $request, Order $order): JsonResponse
+    {
+        $gate = $this->authorizeParticipant($request, $order);
+        if ($gate instanceof JsonResponse) {
+            return $gate;
+        }
+
+        [$readerType] = $gate;
+
+        // Lawan = sender_type yang BUKAN requester.
+        $lawanType = $readerType === 'pelanggan' ? 'mitra' : 'pelanggan';
+
+        // Mark semua pesan lawan yang belum dibaca — ambil ids dulu untuk payload broadcast.
+        $ids = ChatMessage::forOrder($order->id)
+            ->where('sender_type', $lawanType)
+            ->whereNull('read_at')
+            ->pluck('id')
+            ->all();
+
+        if (! empty($ids)) {
+            ChatMessage::whereIn('id', $ids)->update(['read_at' => now()]);
+
+            try {
+                event(new ChatRead($order->id, $ids, $readerType));
+            } catch (\Throwable $e) {
+                Log::warning('ChatRead broadcast gagal (Pusher down/limit): ' . $e->getMessage(), [
+                    'order_id'    => $order->id,
+                    'reader_type' => $readerType,
+                    'ids_count'   => count($ids),
+                ]);
+            }
+        }
+
+        return response()->json([
+            'data' => ['marked_ids' => $ids],
+        ]);
+    }
+
     private function authorizeParticipant(Request $request, Order $order): array|JsonResponse
     {
         $user = $request->user();
