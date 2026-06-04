@@ -152,11 +152,6 @@ Route::prefix('v1')->group(function () {
         // per user — anti-spam laporan.
         Route::middleware('throttle:5,60')->post('/pelanggan/laporan', [LaporanApiController::class, 'store']);
 
-        // Chat per-order — pelanggan side.
-        // Throttle: 60/min untuk kirim (anti-spam), 120/min untuk history (polling-friendly).
-        // Broadcast Pusher toleransi error: pesan tersimpan walau Pusher down.
-        Route::middleware('throttle:60,1')->post('/chat/{order}/send', [ChatController::class, 'send']);
-        Route::middleware('throttle:120,1')->get('/chat/{order}/history', [ChatController::class, 'history']);
     });
 
     // Protected — zasha
@@ -182,12 +177,6 @@ Route::prefix('v1')->group(function () {
             Route::delete('/zasha/fcm-token',  [FcmTokenController::class, 'destroy']);
             Route::post('/zasha/avatar',       [ZashaAuthController::class, 'uploadAvatar']);
         });
-
-        // Chat per-order — mitra side.
-        // Satu controller yang sama dengan pelanggan; gate di dalam controller
-        // cek instanceof Zasha vs Pelanggan untuk tentukan sender_type.
-        Route::middleware('throttle:60,1')->post('/chat/{order}/send', [ChatController::class, 'send']);
-        Route::middleware('throttle:120,1')->get('/chat/{order}/history', [ChatController::class, 'history']);
 
         // CRUD alamat tersimpan mitra + proxy Google Places. Mirror pola
         // pelanggan (AlamatApiController + PlacesController — cache & response
@@ -217,6 +206,25 @@ Route::prefix('v1')->group(function () {
                 Route::post('/simpan', [KategoriMitraController::class, 'save']);
             });
         });
+    });
+
+    /*
+    |-------------------------------------------------------------------------
+    | Chat API — dual-guard (pelanggan + mitra)
+    |-------------------------------------------------------------------------
+    |
+    | Kedua pihak (pelanggan owner + mitra yang ambil order) pakai endpoint
+    | yang sama. Guard dual: sanctum_pelanggan | sanctum_zasha — Laravel coba
+    | guard satu per satu, pertama yang valid jadi $request->user().
+    | ChatController::authorizeParticipant() verifikasi lebih lanjut via
+    | instanceof Pelanggan vs Zasha.
+    |
+    | Chat aktif hanya saat order status sepakat | berjalan (dicek di controller).
+    */
+    Route::middleware('auth:sanctum_zasha,sanctum_pelanggan')->group(function () {
+        // Throttle: 60/min kirim (anti-spam), 120/min history (polling-friendly).
+        Route::middleware('throttle:60,1')->post('/v1/chat/{order}/send', [ChatController::class, 'send']);
+        Route::middleware('throttle:120,1')->get('/v1/chat/{order}/history', [ChatController::class, 'history']);
     });
 
     /*
