@@ -33,10 +33,21 @@ class JastipProduk extends Model
         'toko_id',
         'nama',
         'deskripsi',
+        'kategori',
         'harga',
         'foto',
         'is_tersedia',
+        'is_promo',
         'urutan',
+    ];
+
+    /** Opsi kategori produk — single source of truth untuk form + API. */
+    public const KATEGORI_OPTIONS = [
+        'Makanan'  => 'Makanan',
+        'Minuman'  => 'Minuman',
+        'Snack'    => 'Snack',
+        'Sembako'  => 'Sembako',
+        'Lainnya'  => 'Lainnya',
     ];
 
     protected function casts(): array
@@ -44,6 +55,7 @@ class JastipProduk extends Model
         return [
             'harga'       => 'decimal:2',
             'is_tersedia' => 'boolean',
+            'is_promo'    => 'boolean',
             'urutan'      => 'integer',
         ];
     }
