@@ -288,6 +288,14 @@ class Zasha extends Authenticatable implements HasMedia, Wallet
     }
 
     /**
+     * Toko jastip milik mitra ini (Fase 1: 1 mitra = 1 toko).
+     */
+    public function jastipToko(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(JastipToko::class, 'zasha_id');
+    }
+
+    /**
      * True jika ada order selesai dimana zasha belum kasih rating
      * ke pelanggan (lonceng kedip merah di Zasha App).
      */
