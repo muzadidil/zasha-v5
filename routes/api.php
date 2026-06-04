@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\Bidding\BoardApiController;
 use App\Http\Controllers\Api\Bidding\MitraOrderApiController;
 use App\Http\Controllers\Api\Bidding\OrderApiController;
 use App\Http\Controllers\Api\Bidding\RatingApiController;
+use App\Http\Controllers\Api\ChatController;
 use App\Http\Controllers\Api\FcmTokenController;
 use App\Http\Controllers\Api\HomeApiController;
 use App\Http\Controllers\Api\KategoriApiController;
@@ -143,6 +144,12 @@ Route::prefix('v1')->group(function () {
         // Storage reuse tabel existing `bug_reports`. Throttle ketat 5/jam
         // per user — anti-spam laporan.
         Route::middleware('throttle:5,60')->post('/pelanggan/laporan', [LaporanApiController::class, 'store']);
+
+        // Chat per-order — pelanggan side.
+        // Throttle: 60/min untuk kirim (anti-spam), 120/min untuk history (polling-friendly).
+        // Broadcast Pusher toleransi error: pesan tersimpan walau Pusher down.
+        Route::middleware('throttle:60,1')->post('/chat/{order}/send', [ChatController::class, 'send']);
+        Route::middleware('throttle:120,1')->get('/chat/{order}/history', [ChatController::class, 'history']);
     });
 
     // Protected — zasha
@@ -168,6 +175,12 @@ Route::prefix('v1')->group(function () {
             Route::delete('/zasha/fcm-token',  [FcmTokenController::class, 'destroy']);
             Route::post('/zasha/avatar',       [ZashaAuthController::class, 'uploadAvatar']);
         });
+
+        // Chat per-order — mitra side.
+        // Satu controller yang sama dengan pelanggan; gate di dalam controller
+        // cek instanceof Zasha vs Pelanggan untuk tentukan sender_type.
+        Route::middleware('throttle:60,1')->post('/chat/{order}/send', [ChatController::class, 'send']);
+        Route::middleware('throttle:120,1')->get('/chat/{order}/history', [ChatController::class, 'history']);
 
         // CRUD alamat tersimpan mitra + proxy Google Places. Mirror pola
         // pelanggan (AlamatApiController + PlacesController — cache & response

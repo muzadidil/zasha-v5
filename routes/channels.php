@@ -1,6 +1,8 @@
 <?php
 
 use App\Models\Order;
+use App\Models\Pelanggan;
+use App\Models\Zasha;
 use Illuminate\Support\Facades\Broadcast;
 
 /**
@@ -48,3 +50,35 @@ Broadcast::channel('zasha.{id}.notifications', function ($zasha, $id) {
 Broadcast::channel('kategori.{id}', function ($zasha, $id) {
     return $zasha->isActive();
 }, ['guards' => ['zasha', 'sanctum_zasha']]);
+
+/**
+ * Private channel "chat.order.{orderId}" — chat per-order antara pelanggan
+ * dan mitra yang mengambil order tersebut.
+ *
+ * Multi-guard eksplisit: resolve $user dari sanctum_pelanggan ATAU sanctum_zasha
+ * (dua guard terpisah — tidak bisa digabung satu middleware). Channel callback
+ * dipanggil setelah /broadcasting/auth middleware autentikasi user; di sini kita
+ * hanya validasi apakah user adalah peserta order yang tepat.
+ *
+ * Aturan akses:
+ *   - Pelanggan: hanya pelanggan_id yang match order
+ *   - Mitra (Zasha): hanya zasha_id yang match order (sudah ambil order)
+ */
+Broadcast::channel('chat.order.{orderId}', function ($user, int $orderId) {
+    $order = Order::find($orderId);
+
+    if (! $order) {
+        return false;
+    }
+
+    if ($user instanceof Pelanggan) {
+        return (int) $order->pelanggan_id === (int) $user->id;
+    }
+
+    if ($user instanceof Zasha) {
+        return $order->zasha_id !== null
+            && (int) $order->zasha_id === (int) $user->id;
+    }
+
+    return false;
+}, ['guards' => ['sanctum_pelanggan', 'sanctum_zasha', 'pelanggan', 'zasha']]);
