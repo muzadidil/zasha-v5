@@ -33,7 +33,7 @@ class ChatMessageSent implements ShouldBroadcastNow
      */
     public function broadcastVia(): string
     {
-        return 'pusher';
+        return 'pusher_cloud';
     }
 
     public function broadcastOn(): array

@@ -66,7 +66,7 @@ Route::middleware('auth:sanctum_zasha,sanctum_pelanggan')->post('/broadcasting/a
 // Flutter pakai endpoint ini khusus untuk subscribe private-chat.order.* channel.
 // Multi-guard sama dengan endpoint Reverb di atas.
 Route::middleware('auth:sanctum_zasha,sanctum_pelanggan')->post('/chat/broadcasting/auth', function (Request $request) {
-    return Broadcast::driver('pusher')->auth($request);
+    return Broadcast::driver('pusher_cloud')->auth($request);
 });
 
 Route::prefix('v1')->group(function () {
