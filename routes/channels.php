@@ -82,3 +82,34 @@ Broadcast::channel('chat.order.{orderId}', function ($user, int $orderId) {
 
     return false;
 }, ['guards' => ['sanctum_pelanggan', 'sanctum_zasha', 'pelanggan', 'zasha']]);
+
+/**
+ * Register channel yang SAMA ke broadcaster pusher_cloud.
+ *
+ * Broadcast::channel() di atas nempel ke default broadcaster (Reverb).
+ * Broadcast::driver('pusher_cloud')->auth() di /chat/broadcasting/auth
+ * hanya tahu channel yang terdaftar di broadcaster pusher_cloud — kalau
+ * tidak didaftarkan di sini, verifyUserCanAccessChannel() tidak temukan
+ * callback → tolak 403 untuk semua subscriber.
+ *
+ * Logic identik dengan callback default di atas — sengaja tidak di-extract
+ * ke closure shared agar mudah dibaca dan tidak ada coupling tersembunyi.
+ */
+Broadcast::driver('pusher_cloud')->channel('chat.order.{orderId}', function ($user, int $orderId) {
+    $order = Order::find($orderId);
+
+    if (! $order) {
+        return false;
+    }
+
+    if ($user instanceof Pelanggan) {
+        return (int) $order->pelanggan_id === (int) $user->id;
+    }
+
+    if ($user instanceof Zasha) {
+        return $order->zasha_id !== null
+            && (int) $order->zasha_id === (int) $user->id;
+    }
+
+    return false;
+}, ['guards' => ['sanctum_pelanggan', 'sanctum_zasha']]);
