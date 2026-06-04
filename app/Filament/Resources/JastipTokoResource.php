@@ -1,0 +1,198 @@
+<?php
+
+namespace App\Filament\Resources;
+
+use App\Filament\Concerns\GatesAccessByPermission;
+use App\Filament\Resources\JastipTokoResource\Pages;
+use App\Models\JastipToko;
+use App\Models\Zasha;
+use Filament\Forms;
+use Filament\Forms\Form;
+use Filament\Resources\Resource;
+use Filament\Tables;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
+
+/**
+ * Filament Resource: JastipToko (Fase 1 — CRUD admin).
+ *
+ * Panel: muzadidil → grup "Jastip"
+ */
+class JastipTokoResource extends Resource
+{
+    use GatesAccessByPermission;
+
+    public const PERMISSION = 'manage_jastip';
+
+    protected static ?string $model = JastipToko::class;
+
+    protected static ?string $navigationIcon = 'heroicon-o-building-storefront';
+
+    protected static ?string $navigationGroup = 'Jastip';
+
+    protected static ?string $modelLabel = 'Toko Jastip';
+
+    protected static ?string $pluralModelLabel = 'Toko Jastip';
+
+    protected static ?int $navigationSort = 60;
+
+    /* =========================================================================
+     | Form
+     | =======================================================================*/
+
+    public static function form(Form $form): Form
+    {
+        return $form->schema([
+            Forms\Components\Section::make('Mitra & Status')
+                ->columns(2)
+                ->schema([
+                    Forms\Components\Select::make('zasha_id')
+                        ->label('Mitra (Zasha)')
+                        ->relationship('zasha', 'nama')
+                        ->searchable()
+                        ->preload()
+                        ->required()
+                        ->unique(ignoreRecord: true)
+                        ->helperText('Fase 1: 1 mitra = 1 toko. Mitra yang sudah punya toko tidak bisa dipilih lagi.'),
+
+                    Forms\Components\Toggle::make('is_aktif')
+                        ->label('Toko Aktif')
+                        ->default(true)
+                        ->helperText('Toko nonaktif tidak tampil di app pelanggan.'),
+                ]),
+
+            Forms\Components\Section::make('Profil Toko')
+                ->columns(2)
+                ->schema([
+                    Forms\Components\TextInput::make('nama_toko')
+                        ->label('Nama Toko')
+                        ->required()
+                        ->maxLength(150),
+
+                    Forms\Components\Textarea::make('deskripsi')
+                        ->label('Deskripsi')
+                        ->rows(3)
+                        ->maxLength(1000)
+                        ->columnSpanFull(),
+
+                    Forms\Components\FileUpload::make('foto')
+                        ->label('Foto Toko')
+                        ->image()
+                        ->imageResizeMode('cover')
+                        ->imageCropAspectRatio('16:9')
+                        ->directory('jastip/toko')
+                        ->maxSize(2048)
+                        ->helperText('Max 2 MB. Rasio 16:9 disarankan.')
+                        ->columnSpanFull(),
+                ]),
+
+            Forms\Components\Section::make('Lokasi')
+                ->columns(2)
+                ->schema([
+                    Forms\Components\TextInput::make('alamat')
+                        ->label('Alamat')
+                        ->maxLength(255)
+                        ->columnSpanFull(),
+
+                    Forms\Components\TextInput::make('lat')
+                        ->label('Latitude')
+                        ->numeric()
+                        ->step(0.0000001)
+                        ->minValue(-90)
+                        ->maxValue(90),
+
+                    Forms\Components\TextInput::make('lng')
+                        ->label('Longitude')
+                        ->numeric()
+                        ->step(0.0000001)
+                        ->minValue(-180)
+                        ->maxValue(180),
+                ]),
+        ]);
+    }
+
+    /* =========================================================================
+     | Table
+     | =======================================================================*/
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->columns([
+                Tables\Columns\ImageColumn::make('foto')
+                    ->label('Foto')
+                    ->square()
+                    ->defaultImageUrl(fn () => null)
+                    ->toggleable(),
+
+                Tables\Columns\TextColumn::make('nama_toko')
+                    ->label('Nama Toko')
+                    ->searchable()
+                    ->sortable(),
+
+                Tables\Columns\TextColumn::make('zasha.nama')
+                    ->label('Mitra')
+                    ->searchable()
+                    ->sortable(),
+
+                Tables\Columns\TextColumn::make('produks_count')
+                    ->label('Produk')
+                    ->counts('produks')
+                    ->alignRight()
+                    ->sortable(),
+
+                Tables\Columns\IconColumn::make('is_aktif')
+                    ->label('Aktif')
+                    ->boolean(),
+
+                Tables\Columns\TextColumn::make('created_at')
+                    ->label('Dibuat')
+                    ->dateTime('d M Y')
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+            ])
+            ->defaultSort('created_at', 'desc')
+            ->filters([
+                Tables\Filters\TernaryFilter::make('is_aktif')
+                    ->label('Status Aktif'),
+                Tables\Filters\TrashedFilter::make(),
+            ])
+            ->actions([
+                Tables\Actions\EditAction::make(),
+                Tables\Actions\DeleteAction::make()->requiresConfirmation(),
+            ])
+            ->bulkActions([
+                Tables\Actions\BulkActionGroup::make([
+                    Tables\Actions\DeleteBulkAction::make()->requiresConfirmation(),
+                    Tables\Actions\ForceDeleteBulkAction::make()->requiresConfirmation(),
+                    Tables\Actions\RestoreBulkAction::make(),
+                ]),
+            ]);
+    }
+
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()
+            ->withoutGlobalScopes([SoftDeletingScope::class]);
+    }
+
+    public static function getRelations(): array
+    {
+        return [];
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index'  => Pages\ListJastipTokos::route('/'),
+            'create' => Pages\CreateJastipToko::route('/create'),
+            'edit'   => Pages\EditJastipToko::route('/{record}/edit'),
+        ];
+    }
+
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['nama_toko'];
+    }
+}
