@@ -62,6 +62,13 @@ Route::middleware('auth:sanctum_zasha,sanctum_pelanggan')->post('/broadcasting/a
     return Broadcast::auth($request);
 });
 
+// Chat broadcasting auth — sign via Pusher cloud (bukan Reverb default).
+// Flutter pakai endpoint ini khusus untuk subscribe private-chat.order.* channel.
+// Multi-guard sama dengan endpoint Reverb di atas.
+Route::middleware('auth:sanctum_zasha,sanctum_pelanggan')->post('/chat/broadcasting/auth', function (Request $request) {
+    return Broadcast::driver('pusher')->auth($request);
+});
+
 Route::prefix('v1')->group(function () {
 
     // Public — master data (kategori). Throttle 60/min cukup dgn cache 5m.
