@@ -28,12 +28,14 @@ class ChatMessageSent implements ShouldBroadcastNow
     public function __construct(public readonly ChatMessage $message) {}
 
     /**
-     * Override connection ke Pusher cloud — JANGAN hapus.
-     * Tanpa ini, event ikut default connection (Reverb) dan VPS 2GB overload.
+     * Paksa broadcast ke connection pusher_cloud (Pusher cloud asli).
+     * broadcastConnections() adalah getter yang dibaca Laravel — berbeda
+     * dengan broadcastVia() yang merupakan setter trait (diabaikan Laravel
+     * sebagai connection selector, event jatuh ke default Reverb).
      */
-    public function broadcastVia(): string
+    public function broadcastConnections(): array
     {
-        return 'pusher_cloud';
+        return ['pusher_cloud'];
     }
 
     public function broadcastOn(): array
