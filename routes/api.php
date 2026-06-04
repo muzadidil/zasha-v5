@@ -223,8 +223,8 @@ Route::prefix('v1')->group(function () {
     */
     Route::middleware('auth:sanctum_zasha,sanctum_pelanggan')->group(function () {
         // Throttle: 60/min kirim (anti-spam), 120/min history (polling-friendly).
-        Route::middleware('throttle:60,1')->post('/v1/chat/{order}/send', [ChatController::class, 'send']);
-        Route::middleware('throttle:120,1')->get('/v1/chat/{order}/history', [ChatController::class, 'history']);
+        Route::middleware('throttle:60,1')->post('/chat/{order}/send', [ChatController::class, 'send']);
+        Route::middleware('throttle:120,1')->get('/chat/{order}/history', [ChatController::class, 'history']);
     });
 
     /*
