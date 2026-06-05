@@ -149,6 +149,9 @@ Route::prefix('v1')->group(function () {
             Route::get('/unread-count',  [NotificationApiController::class, 'unreadCount']);
             Route::post('/read-all',     [NotificationApiController::class, 'markAllRead']);
             Route::post('/{id}/read',    [NotificationApiController::class, 'markRead']);
+            // DELETE /read HARUS sebelum DELETE /{id} — cegah "read" di-resolve sebagai {id}.
+            Route::delete('/read',       [NotificationApiController::class, 'destroyRead']);
+            Route::delete('/{id}',       [NotificationApiController::class, 'destroy']);
         });
 
         // FCM token — simpan device token untuk push notification.

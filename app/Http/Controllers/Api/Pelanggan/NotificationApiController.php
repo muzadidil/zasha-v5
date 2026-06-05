@@ -16,10 +16,12 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
  * `Notification::send($pelanggan, ...)` — itu LAYER 2 di sesi terpisah.
  *
  * Endpoint:
- *  - GET  /api/v1/pelanggan/notifications              → paginated list
- *  - GET  /api/v1/pelanggan/notifications/unread-count → { count: N }
- *  - POST /api/v1/pelanggan/notifications/read-all     → mark semua unread
- *  - POST /api/v1/pelanggan/notifications/{id}/read    → mark satu
+ *  - GET    /api/v1/pelanggan/notifications              → paginated list
+ *  - GET    /api/v1/pelanggan/notifications/unread-count → { count: N }
+ *  - POST   /api/v1/pelanggan/notifications/read-all     → mark semua unread
+ *  - POST   /api/v1/pelanggan/notifications/{id}/read    → mark satu
+ *  - DELETE /api/v1/pelanggan/notifications/{id}         → hapus satu notif
+ *  - DELETE /api/v1/pelanggan/notifications/read         → hapus semua yang sudah dibaca
  *
  * Privacy guard: setiap query lewat $pelanggan->notifications() (morphMany
  * scope ke notifiable_type=Pelanggan + notifiable_id=auth user) — tidak
@@ -73,6 +75,39 @@ class NotificationApiController extends Controller
 
         return response()->json([
             'message' => 'Semua notifikasi ditandai sudah dibaca.',
+            'count'   => $count,
+        ]);
+    }
+
+    /* =========================================================================
+     | DELETE /{id} — hapus satu notif (read maupun unread)
+     | =======================================================================*/
+    public function destroy(Request $request, string $id): JsonResponse
+    {
+        $pelanggan = $request->user();
+
+        $notification = $pelanggan->notifications()->whereKey($id)->first();
+
+        if ($notification === null) {
+            return response()->json(['message' => 'Notifikasi tidak ditemukan.'], 404);
+        }
+
+        $notification->delete();
+
+        return response()->json(['message' => 'Notifikasi dihapus.']);
+    }
+
+    /* =========================================================================
+     | DELETE /read — hapus semua notif yang sudah dibaca
+     | =======================================================================*/
+    public function destroyRead(Request $request): JsonResponse
+    {
+        $pelanggan = $request->user();
+
+        $count = $pelanggan->readNotifications()->delete();
+
+        return response()->json([
+            'message' => 'Notifikasi yang sudah dibaca dihapus.',
             'count'   => $count,
         ]);
     }
