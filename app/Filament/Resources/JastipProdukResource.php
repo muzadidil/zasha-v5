@@ -103,6 +103,15 @@ class JastipProdukResource extends Resource
                         ->minValue(0)
                         ->helperText('0 = tidak terbatas / tidak tracking stok.'),
 
+                    Forms\Components\TextInput::make('biaya_admin')
+                        ->label('Biaya Admin')
+                        ->numeric()
+                        ->prefix('Rp')
+                        ->nullable()
+                        ->minValue(0)
+                        ->step(500)
+                        ->helperText('Fee per produk untuk admin. Kosongkan kalau tidak ada.'),
+
                     Forms\Components\Textarea::make('deskripsi')
                         ->label('Deskripsi')
                         ->rows(3)
