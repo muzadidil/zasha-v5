@@ -33,7 +33,7 @@ class JastipApiController extends Controller
             ->whereHas('toko', fn ($q) => $q->where('is_aktif', true)->whereNull('deleted_at'))
             ->where('is_tersedia', true)
             ->whereNull('deleted_at')
-            ->with('toko:id,nama_toko,foto,alamat');
+            ->with('toko:id,nama_toko,foto,alamat,lat,lng,tarif_per_km');
 
         // Filter kategori opsional
         if ($request->filled('kategori')) {
@@ -101,13 +101,14 @@ class JastipApiController extends Controller
 
         return response()->json([
             'toko' => [
-                'id'        => $toko->id,
-                'nama_toko' => $toko->nama_toko,
-                'deskripsi' => $toko->deskripsi,
-                'foto'      => $this->fotoUrl($toko->foto),
-                'alamat'    => $toko->alamat,
-                'lat'       => $toko->lat,
-                'lng'       => $toko->lng,
+                'id'           => $toko->id,
+                'nama_toko'    => $toko->nama_toko,
+                'deskripsi'    => $toko->deskripsi,
+                'foto'         => $this->fotoUrl($toko->foto),
+                'alamat'       => $toko->alamat,
+                'lat'          => $toko->lat,
+                'lng'          => $toko->lng,
+                'tarif_per_km' => $toko->tarif_per_km !== null ? (float) $toko->tarif_per_km : null,
             ],
             'produks' => $toko->produks->map(fn ($p) => $this->presentProduk($p, includeToko: false))->all(),
         ]);
@@ -159,10 +160,13 @@ class JastipApiController extends Controller
 
         if ($includeToko && $p->relationLoaded('toko') && $p->toko !== null) {
             $data['toko'] = [
-                'id'         => $p->toko->id,
-                'nama_toko'  => $p->toko->nama_toko,
-                'foto'       => $this->fotoUrl($p->toko->foto),
+                'id'          => $p->toko->id,
+                'nama_toko'   => $p->toko->nama_toko,
+                'foto'        => $this->fotoUrl($p->toko->foto),
                 'alamat_toko' => $p->toko->alamat,
+                'lat'         => $p->toko->lat,
+                'lng'         => $p->toko->lng,
+                'tarif_per_km'=> $p->toko->tarif_per_km !== null ? (float) $p->toko->tarif_per_km : null,
             ];
         }
 
