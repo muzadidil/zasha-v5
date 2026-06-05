@@ -44,6 +44,12 @@ class KategoriApiController extends Controller
             return Kategori::query()
                 ->active()
                 ->ordered()
+                ->withCount([
+                    // mitra_count: hanya mitra status=active di pivot kategori_zasha
+                    'zashas as mitra_count' => fn ($q) => $q->where('zashas.status', 'active'),
+                    // order_count: semua order di kategori ini (semua status)
+                    'orders as order_count',
+                ])
                 ->get(['id', 'nama', 'slug', 'icon', 'harga_minimum', 'butuh_alamat_pickup', 'estimasi_harga_aktif', 'tarif_per_km'])
                 ->map(fn (Kategori $k) => [
                     'id'                   => (int) $k->id,
@@ -54,6 +60,8 @@ class KategoriApiController extends Controller
                     'butuh_alamat_pickup'  => (bool) $k->butuh_alamat_pickup,
                     'estimasi_harga_aktif' => (bool) $k->estimasi_harga_aktif,
                     'tarif_per_km'         => (int) $k->tarif_per_km,
+                    'mitra_count'          => (int) $k->mitra_count,
+                    'order_count'          => (int) $k->order_count,
                 ])
                 ->values()
                 ->all();
