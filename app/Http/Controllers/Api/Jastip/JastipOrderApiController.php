@@ -181,7 +181,7 @@ class JastipOrderApiController extends Controller
 
         return response()->json([
             'message' => 'Order jastip berhasil dibuat. Menunggu konfirmasi mitra.',
-            'order'   => [
+            'data'    => [
                 'uuid'          => $order->uuid,
                 'status'        => $order->status,
                 'kategori'      => $order->kategori,
