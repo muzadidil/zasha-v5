@@ -66,7 +66,10 @@ class JastipApiController extends Controller
             ->where('is_tersedia', true)
             ->where('is_promo', true)
             ->whereNull('deleted_at')
-            ->with('toko:id,nama_toko,foto')
+            // Eager-load lat/lng/tarif_per_km + alamat — konsisten dgn
+            // produkList. Promo card di beranda → tap → detail produk →
+            // add cart. Tanpa field ini, ongkir gak ke-hitung.
+            ->with('toko:id,nama_toko,foto,alamat,lat,lng,tarif_per_km')
             ->orderBy('urutan')
             ->limit(10)
             ->get();
@@ -124,7 +127,12 @@ class JastipApiController extends Controller
             ->where('id', $id)
             ->whereNull('deleted_at')
             ->whereHas('toko', fn ($q) => $q->where('is_aktif', true)->whereNull('deleted_at'))
-            ->with('toko:id,nama_toko,foto,alamat')
+            // Eager-load lat/lng/tarif_per_km — dipakai client buat hitung
+            // ongkir di cart (haversine × tarif). Tanpa 3 field ini, cart
+            // dapat toko incomplete → bisaHitungOngkir=false → tampil
+            // "Belum bisa dihitung" walau data sebenarnya ada di DB.
+            // Konsisten dgn produkList (line ~36).
+            ->with('toko:id,nama_toko,foto,alamat,lat,lng,tarif_per_km')
             ->first();
 
         if ($produk === null) {
