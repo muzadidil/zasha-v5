@@ -102,6 +102,11 @@ Route::prefix('v1')->group(function () {
         // /bidding GET reads (boleh polling untuk auto-refresh).
         Route::middleware('throttle:120,1')->get('/pelanggan/orders', [OrderApiController::class, 'index']);
 
+        // Order Jastip Katalog — POST buat order dari produk toko jastip.
+        // Throttle 30/min (mutasi + FCM notif ke mitra).
+        Route::middleware('throttle:30,1')
+             ->post('/pelanggan/orders/jastip', [\App\Http\Controllers\Api\Jastip\JastipOrderApiController::class, 'store']);
+
         // CRUD alamat tersimpan pelanggan. Service Pattern: delegasi ke
         // PelangganAlamatService (sama dengan web Blade controller).
         // Throttle 60/min — cukup untuk UI CRUD biasa.

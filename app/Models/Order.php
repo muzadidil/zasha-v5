@@ -124,6 +124,7 @@ class Order extends Model
         'uuid',
         'pelanggan_id',
         'kategori_id',
+        'jastip_toko_id',
         'kategori',
         'title',
         'deskripsi',
@@ -260,6 +261,18 @@ class Order extends Model
     public function offers(): HasMany
     {
         return $this->hasMany(OrderOffer::class);
+    }
+
+    /** Toko jastip asal order (null = order jasa biasa, bukan jastip). */
+    public function jastipToko(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(JastipToko::class, 'jastip_toko_id');
+    }
+
+    /** Line items produk jastip dalam order ini. */
+    public function jastipItems(): HasMany
+    {
+        return $this->hasMany(OrderJastipItem::class);
     }
 
     /* =========================================================================
