@@ -33,7 +33,7 @@ class JastipApiController extends Controller
             ->whereHas('toko', fn ($q) => $q->where('is_aktif', true)->whereNull('deleted_at'))
             ->where('is_tersedia', true)
             ->whereNull('deleted_at')
-            ->with('toko:id,nama_toko,foto');
+            ->with('toko:id,nama_toko,foto,alamat');
 
         // Filter kategori opsional
         if ($request->filled('kategori')) {
@@ -146,6 +146,10 @@ class JastipApiController extends Controller
             'nama'        => $p->nama,
             'deskripsi'   => $p->deskripsi,
             'harga'       => (float) $p->harga,
+            'harga_promo' => $p->harga_promo !== null ? (float) $p->harga_promo : null,
+            'biaya_admin' => $p->biaya_admin !== null ? (float) $p->biaya_admin : null,
+            'stok'        => (int) ($p->stok ?? 0),
+            'terjual'     => (int) ($p->terjual ?? 0),
             'foto'        => $this->fotoUrl($p->foto),
             'kategori'    => $p->kategori,
             'is_promo'    => (bool) $p->is_promo,
@@ -155,9 +159,10 @@ class JastipApiController extends Controller
 
         if ($includeToko && $p->relationLoaded('toko') && $p->toko !== null) {
             $data['toko'] = [
-                'id'        => $p->toko->id,
-                'nama_toko' => $p->toko->nama_toko,
-                'foto'      => $this->fotoUrl($p->toko->foto),
+                'id'         => $p->toko->id,
+                'nama_toko'  => $p->toko->nama_toko,
+                'foto'       => $this->fotoUrl($p->toko->foto),
+                'alamat_toko' => $p->toko->alamat,
             ];
         }
 
