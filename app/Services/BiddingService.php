@@ -107,7 +107,9 @@ class BiddingService
             throw BiddingException::hargaAjuanDibawahMinimum($hargaAjuan, (int) $kategori->harga_minimum);
         }
 
-        $timeoutAt = now()->addSeconds((int) ($data['timeout_seconds'] ?? 900));
+        $timeoutAt = ($kategori->timeout_menit !== null)
+            ? now()->addMinutes($kategori->timeout_menit)
+            : now()->addSeconds((int) ($data['timeout_seconds'] ?? 900));
 
         // 4. Anti-double-post pelanggan — simetris dgn STATUSES_LOCK_MITRA.
         //    Pelanggan tidak boleh punya order yang belum benar-benar tutup:
