@@ -85,6 +85,7 @@ class JastipProdukResource extends Resource
                         ->required()
                         ->minValue(0)
                         ->step(500)
+                        ->live(onBlur: true)
                         ->helperText('Harga TETAP (bukan bidding).'),
 
                     Forms\Components\TextInput::make('harga_promo')
@@ -94,7 +95,16 @@ class JastipProdukResource extends Resource
                         ->nullable()
                         ->minValue(0)
                         ->step(500)
-                        ->helperText('Kosongkan kalau tidak ada harga promo.'),
+                        ->helperText('Kosongkan kalau tidak ada harga promo.')
+                        ->rules([
+                            fn (Forms\Get $get): \Closure => function (string $attribute, $value, \Closure $fail) use ($get) {
+                                if ($value === null || $value === '') return;
+                                $harga = (float) ($get('harga') ?? 0);
+                                if ((float) $value >= $harga) {
+                                    $fail('Harga promo harus lebih kecil dari harga normal.');
+                                }
+                            },
+                        ]),
 
                     Forms\Components\TextInput::make('stok')
                         ->label('Stok')
@@ -167,6 +177,12 @@ class JastipProdukResource extends Resource
                     ->money('IDR', divideBy: 1)
                     ->alignRight()
                     ->sortable(),
+
+                Tables\Columns\TextColumn::make('stok')
+                    ->label('Stok')
+                    ->alignRight()
+                    ->sortable()
+                    ->formatStateUsing(fn ($state) => $state == 0 ? '∞' : $state),
 
                 Tables\Columns\TextColumn::make('kategori')
                     ->label('Kategori')
