@@ -87,6 +87,19 @@ class JastipTokoResource extends Resource
                         ->columnSpanFull(),
                 ]),
 
+            Forms\Components\Section::make('Tarif & Ongkir')
+                ->columns(2)
+                ->schema([
+                    Forms\Components\TextInput::make('tarif_per_km')
+                        ->label('Tarif per KM')
+                        ->numeric()
+                        ->prefix('Rp')
+                        ->nullable()
+                        ->minValue(0)
+                        ->step(500)
+                        ->helperText('Kosongkan kalau ongkir diurus di luar app / flat rate.'),
+                ]),
+
             Forms\Components\Section::make('Lokasi')
                 ->columns(2)
                 ->schema([
