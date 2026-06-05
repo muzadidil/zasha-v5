@@ -35,6 +35,10 @@ class JastipProduk extends Model
         'deskripsi',
         'kategori',
         'harga',
+        'harga_promo',
+        'stok',
+        'terjual',
+        'biaya_admin',
         'foto',
         'is_tersedia',
         'is_promo',
@@ -54,6 +58,10 @@ class JastipProduk extends Model
     {
         return [
             'harga'       => 'decimal:2',
+            'harga_promo' => 'decimal:2',
+            'stok'        => 'integer',
+            'terjual'     => 'integer',
+            'biaya_admin' => 'decimal:2',
             'is_tersedia' => 'boolean',
             'is_promo'    => 'boolean',
             'urutan'      => 'integer',

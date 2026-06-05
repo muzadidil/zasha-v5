@@ -40,14 +40,16 @@ class JastipToko extends Model
         'lat',
         'lng',
         'is_aktif',
+        'tarif_per_km',
     ];
 
     protected function casts(): array
     {
         return [
-            'is_aktif' => 'boolean',
-            'lat'      => 'float',
-            'lng'      => 'float',
+            'is_aktif'     => 'boolean',
+            'lat'          => 'float',
+            'lng'          => 'float',
+            'tarif_per_km' => 'decimal:2',
         ];
     }
 

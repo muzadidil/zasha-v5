@@ -79,13 +79,38 @@ class JastipProdukResource extends Resource
                         ->maxLength(200),
 
                     Forms\Components\TextInput::make('harga')
-                        ->label('Harga')
+                        ->label('Harga Normal')
                         ->numeric()
                         ->prefix('Rp')
                         ->required()
                         ->minValue(0)
                         ->step(500)
                         ->helperText('Harga TETAP (bukan bidding).'),
+
+                    Forms\Components\TextInput::make('harga_promo')
+                        ->label('Harga Promo')
+                        ->numeric()
+                        ->prefix('Rp')
+                        ->nullable()
+                        ->minValue(0)
+                        ->step(500)
+                        ->helperText('Kosongkan kalau tidak ada harga promo.'),
+
+                    Forms\Components\TextInput::make('stok')
+                        ->label('Stok')
+                        ->numeric()
+                        ->default(0)
+                        ->minValue(0)
+                        ->helperText('0 = tidak terbatas / tidak tracking stok.'),
+
+                    Forms\Components\TextInput::make('biaya_admin')
+                        ->label('Biaya Admin')
+                        ->numeric()
+                        ->prefix('Rp')
+                        ->nullable()
+                        ->minValue(0)
+                        ->step(500)
+                        ->helperText('Fee per produk untuk admin. Kosongkan kalau tidak ada.'),
 
                     Forms\Components\Textarea::make('deskripsi')
                         ->label('Deskripsi')
