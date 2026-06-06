@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\Zasha;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * Home API — data ringkas untuk landing pelanggan (Flutter / web mobile).
@@ -14,8 +15,8 @@ use Illuminate\Http\JsonResponse;
  * (count agregat + 5 order terbaru dengan whitelist kolom). Tahan kalau
  * token pelanggan expired — landing tetap bisa render.
  *
- * Tanpa cache (MVP) — query count Zasha pakai index `status`, query order
- * pakai `created_at DESC LIMIT 5` di tabel orders. Cukup ringan.
+ * Count mitra di-cache 5 menit — endpoint ini di-poll tiap kali landing
+ * dibuka, count full-scan meski ada index tetap mahal di shared hosting.
  *
  * Privasi orderan_terbaru — whitelist KERAS (uuid, title, kategori, status,
  * created_at). DILARANG expose deskripsi/rincian/alamat/lokasi/harga/PIN/
@@ -41,8 +42,10 @@ class HomeApiController extends Controller
      */
     public function index(): JsonResponse
     {
-        $mitraAktif     = Zasha::query()->where('status', 'active')->count();
-        $totalTerdaftar = Zasha::query()->count();
+        [$mitraAktif, $totalTerdaftar] = Cache::remember('home.mitra_counts', 300, fn () => [
+            Zasha::query()->where('status', 'active')->count(),
+            Zasha::query()->count(),
+        ]);
 
         $orderanTerbaru = Order::query()
             ->where('moderation_status', 'clean')

@@ -56,6 +56,11 @@ class BoardApiController extends Controller
 
         $orders = $query->latest('created_at')->paginate(20);
 
+        // Pre-load sekali sebelum loop — presenter memanggil loadMissing(alamatDefault)
+        // per item untuk hitung jarak_km. Dengan pre-load di sini, panggilan itu
+        // jadi no-op (relasi sudah tersedia), sehingga tidak ada query per order.
+        $mitra->loadMissing('alamatDefault:id,zasha_id,lokasi_lat,lokasi_lng');
+
         return response()->json([
             'orders' => $orders->getCollection()
                 ->map(fn (Order $o) => BiddingPresenter::order($o, 'mitra_board', $mitra))
