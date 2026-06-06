@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\HomeApiController;
 use App\Http\Controllers\Api\KategoriApiController;
 use App\Http\Controllers\Api\Mitra\AlamatApiController as MitraAlamatApiController;
 use App\Http\Controllers\Api\Mitra\KategoriMitraController;
+use App\Http\Controllers\Api\Mitra\LaporanBugApiController;
 use App\Http\Controllers\Api\Pelanggan\AlamatApiController;
 use App\Http\Controllers\Api\Pelanggan\EstimasiHargaController;
 use App\Http\Controllers\Api\Pelanggan\LaporanApiController;
@@ -193,6 +194,9 @@ Route::prefix('v1')->group(function () {
             Route::delete('/zasha/fcm-token',  [FcmTokenController::class, 'destroy']);
             Route::post('/zasha/avatar',       [ZashaAuthController::class, 'uploadAvatar']);
         });
+
+        // Laporan bug dari mitra. Throttle ketat 5/jam — mirror pelanggan.
+        Route::middleware('throttle:5,60')->post('/zasha/laporan-bug', [LaporanBugApiController::class, 'store']);
 
         // CRUD alamat tersimpan mitra + proxy Google Places. Mirror pola
         // pelanggan (AlamatApiController + PlacesController — cache & response

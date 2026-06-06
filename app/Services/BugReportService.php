@@ -79,7 +79,7 @@ class BugReportService
         }
 
         return BugReport::create([
-            'reporter_type'    => BugReport::REPORTER_PELANGGAN,
+            'reporter_type'    => $data['reporter_type'] ?? BugReport::REPORTER_PELANGGAN,
             'reporter_id'      => (int) $data['reporter_id'],
             'reporter_name'    => $data['reporter_name']    ?? null,
             'reporter_contact' => $data['reporter_contact'] ?? null,
