@@ -6,12 +6,14 @@ use App\Http\Controllers\Api\Bidding\BoardApiController;
 use App\Http\Controllers\Api\Bidding\MitraOrderApiController;
 use App\Http\Controllers\Api\Bidding\OrderApiController;
 use App\Http\Controllers\Api\Bidding\RatingApiController;
+use App\Http\Controllers\Api\ChatController;
 use App\Http\Controllers\Api\FcmTokenController;
 use App\Http\Controllers\Api\HomeApiController;
 use App\Http\Controllers\Api\KategoriApiController;
 use App\Http\Controllers\Api\Mitra\AlamatApiController as MitraAlamatApiController;
 use App\Http\Controllers\Api\Mitra\KategoriMitraController;
 use App\Http\Controllers\Api\Pelanggan\AlamatApiController;
+use App\Http\Controllers\Api\Pelanggan\EstimasiHargaController;
 use App\Http\Controllers\Api\Pelanggan\LaporanApiController;
 use App\Http\Controllers\Api\Pelanggan\NotificationApiController;
 use App\Http\Controllers\Api\ZashaDashboardController;
@@ -60,6 +62,13 @@ Route::middleware('auth:sanctum_zasha,sanctum_pelanggan')->post('/broadcasting/a
     return Broadcast::auth($request);
 });
 
+// Chat broadcasting auth — sign via Pusher cloud (bukan Reverb default).
+// Flutter pakai endpoint ini khusus untuk subscribe private-chat.order.* channel.
+// Multi-guard sama dengan endpoint Reverb di atas.
+Route::middleware('auth:sanctum_zasha,sanctum_pelanggan')->post('/chat/broadcasting/auth', function (Request $request) {
+    return Broadcast::driver('pusher_cloud')->auth($request);
+});
+
 Route::prefix('v1')->group(function () {
 
     // Public — master data (kategori). Throttle 60/min cukup dgn cache 5m.
@@ -93,6 +102,11 @@ Route::prefix('v1')->group(function () {
         // /bidding GET reads (boleh polling untuk auto-refresh).
         Route::middleware('throttle:120,1')->get('/pelanggan/orders', [OrderApiController::class, 'index']);
 
+        // Order Jastip Katalog — POST buat order dari produk toko jastip.
+        // Throttle 30/min (mutasi + FCM notif ke mitra).
+        Route::middleware('throttle:30,1')
+             ->post('/pelanggan/orders/jastip', [\App\Http\Controllers\Api\Jastip\JastipOrderApiController::class, 'store']);
+
         // CRUD alamat tersimpan pelanggan. Service Pattern: delegasi ke
         // PelangganAlamatService (sama dengan web Blade controller).
         // Throttle 60/min — cukup untuk UI CRUD biasa.
@@ -112,8 +126,24 @@ Route::prefix('v1')->group(function () {
             Route::get('/reverse',      [PlacesController::class, 'reverse']);
         });
 
+        // Estimasi harga order berdasarkan jarak pickup → tujuan (OSRM, fallback Haversine).
+        // Throttle 30/min — kalkulasi ini call HTTP eksternal, tidak perlu polling ketat.
+        Route::middleware('throttle:30,1')
+             ->post('/pelanggan/order/estimasi-harga', EstimasiHargaController::class);
+
         // Rating yang diterima pelanggan (dari mitra).
         Route::middleware('throttle:120,1')->get('/pelanggan/ratings', [RatingApiController::class, 'pelangganRatings']);
+
+        // Jastip Katalog — READ-ONLY untuk app pelanggan (Tahap 2a).
+        // Throttle 120/min (boleh polling/refresh produk).
+        // /produk/promo HARUS didaftarkan SEBELUM /produk/{id} agar route
+        // tidak salah resolve "promo" sebagai integer {id}.
+        Route::middleware('throttle:120,1')->prefix('jastip')->group(function () {
+            Route::get('/produk',           [\App\Http\Controllers\Api\Jastip\JastipApiController::class, 'produkList']);
+            Route::get('/produk/promo',     [\App\Http\Controllers\Api\Jastip\JastipApiController::class, 'produkPromo']);
+            Route::get('/produk/{id}',      [\App\Http\Controllers\Api\Jastip\JastipApiController::class, 'produkDetail'])->whereNumber('id');
+            Route::get('/toko/{id}',        [\App\Http\Controllers\Api\Jastip\JastipApiController::class, 'tokoDetail'])->whereNumber('id');
+        });
 
         // Notifikasi pelanggan (LAYER 1 — read/mark-read only). Backing store
         // tabel `notifications` standar Laravel via Notifiable trait di Pelanggan.
@@ -137,6 +167,7 @@ Route::prefix('v1')->group(function () {
         // Storage reuse tabel existing `bug_reports`. Throttle ketat 5/jam
         // per user — anti-spam laporan.
         Route::middleware('throttle:5,60')->post('/pelanggan/laporan', [LaporanApiController::class, 'store']);
+
     });
 
     // Protected — zasha
@@ -191,6 +222,26 @@ Route::prefix('v1')->group(function () {
                 Route::post('/simpan', [KategoriMitraController::class, 'save']);
             });
         });
+    });
+
+    /*
+    |-------------------------------------------------------------------------
+    | Chat API — dual-guard (pelanggan + mitra)
+    |-------------------------------------------------------------------------
+    |
+    | Kedua pihak (pelanggan owner + mitra yang ambil order) pakai endpoint
+    | yang sama. Guard dual: sanctum_pelanggan | sanctum_zasha — Laravel coba
+    | guard satu per satu, pertama yang valid jadi $request->user().
+    | ChatController::authorizeParticipant() verifikasi lebih lanjut via
+    | instanceof Pelanggan vs Zasha.
+    |
+    | Chat aktif hanya saat order status sepakat | berjalan (dicek di controller).
+    */
+    Route::middleware('auth:sanctum_zasha,sanctum_pelanggan')->group(function () {
+        // Throttle: 60/min kirim (anti-spam), 120/min history (polling-friendly).
+        Route::middleware('throttle:60,1')->post('/chat/{order}/send', [ChatController::class, 'send']);
+        Route::middleware('throttle:120,1')->get('/chat/{order}/history', [ChatController::class, 'history']);
+        Route::middleware('throttle:60,1')->post('/chat/{order}/read', [ChatController::class, 'markRead']);
     });
 
     /*

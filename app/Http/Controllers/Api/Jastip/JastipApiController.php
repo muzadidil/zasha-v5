@@ -1,0 +1,206 @@
+<?php
+
+namespace App\Http\Controllers\Api\Jastip;
+
+use App\Http\Controllers\Controller;
+use App\Models\JastipProduk;
+use App\Models\JastipToko;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+
+/**
+ * Jastip Katalog API — READ-ONLY untuk app pelanggan.
+ *
+ * Semua endpoint auth:sanctum_pelanggan kecuali tidak ada sensitive data
+ * (foto URL, nama toko, harga) — tetap butuh auth supaya tidak di-scrape.
+ *
+ * Endpoint:
+ *  GET /api/v1/jastip/produk           → list produk (toko aktif + is_tersedia)
+ *  GET /api/v1/jastip/produk/promo     → produk is_promo, limit 10
+ *  GET /api/v1/jastip/toko/{id}        → detail toko + daftar produk
+ *  GET /api/v1/jastip/produk/{id}      → detail 1 produk + info toko
+ */
+class JastipApiController extends Controller
+{
+    /* =========================================================================
+     | GET /api/v1/jastip/produk
+     | Query: ?kategori=Makanan  ?sort=harga_asc|harga_desc  ?page=N
+     | =======================================================================*/
+    public function produkList(Request $request): JsonResponse
+    {
+        $query = JastipProduk::query()
+            ->whereHas('toko', fn ($q) => $q->where('is_aktif', true)->whereNull('deleted_at'))
+            ->where('is_tersedia', true)
+            ->whereNull('deleted_at')
+            ->with('toko:id,nama_toko,foto,alamat,lat,lng,tarif_per_km');
+
+        // Filter kategori opsional
+        if ($request->filled('kategori')) {
+            $query->where('kategori', $request->input('kategori'));
+        }
+
+        // Sort opsional
+        match ($request->input('sort')) {
+            'harga_asc'  => $query->orderBy('harga'),
+            'harga_desc' => $query->orderByDesc('harga'),
+            default      => $query->orderBy('urutan')->orderBy('nama'),
+        };
+
+        $paginator = $query->paginate(20);
+
+        return response()->json([
+            'items'      => collect($paginator->items())->map(fn ($p) => $this->presentProduk($p))->all(),
+            'pagination' => $this->paginationMeta($paginator),
+        ]);
+    }
+
+    /* =========================================================================
+     | GET /api/v1/jastip/produk/promo
+     | Produk is_promo=true dari toko aktif, limit 10
+     | =======================================================================*/
+    public function produkPromo(): JsonResponse
+    {
+        $produks = JastipProduk::query()
+            ->whereHas('toko', fn ($q) => $q->where('is_aktif', true)->whereNull('deleted_at'))
+            ->where('is_tersedia', true)
+            ->where('is_promo', true)
+            ->whereNull('deleted_at')
+            // Eager-load lat/lng/tarif_per_km + alamat — konsisten dgn
+            // produkList. Promo card di beranda → tap → detail produk →
+            // add cart. Tanpa field ini, ongkir gak ke-hitung.
+            ->with('toko:id,nama_toko,foto,alamat,lat,lng,tarif_per_km')
+            ->orderBy('urutan')
+            ->limit(10)
+            ->get();
+
+        return response()->json([
+            'items' => $produks->map(fn ($p) => $this->presentProduk($p))->all(),
+        ]);
+    }
+
+    /* =========================================================================
+     | GET /api/v1/jastip/toko/{id}
+     | Detail toko + daftar produk (is_tersedia, ordered)
+     | =======================================================================*/
+    public function tokoDetail(int $id): JsonResponse
+    {
+        $toko = JastipToko::query()
+            ->where('id', $id)
+            ->where('is_aktif', true)
+            ->whereNull('deleted_at')
+            ->with([
+                'produks' => fn ($q) => $q
+                    ->where('is_tersedia', true)
+                    ->whereNull('deleted_at')
+                    ->orderBy('urutan')
+                    ->orderBy('nama'),
+            ])
+            ->first();
+
+        if ($toko === null) {
+            return response()->json(['message' => 'Toko tidak ditemukan.'], 404);
+        }
+
+        return response()->json([
+            'toko' => [
+                'id'           => $toko->id,
+                'nama_toko'    => $toko->nama_toko,
+                'deskripsi'    => $toko->deskripsi,
+                'foto'         => $this->fotoUrl($toko->foto),
+                'alamat'       => $toko->alamat,
+                'lat'          => $toko->lat,
+                'lng'          => $toko->lng,
+                'tarif_per_km' => $toko->tarif_per_km !== null ? (float) $toko->tarif_per_km : null,
+            ],
+            'produks' => $toko->produks->map(fn ($p) => $this->presentProduk($p, includeToko: false))->all(),
+        ]);
+    }
+
+    /* =========================================================================
+     | GET /api/v1/jastip/produk/{id}
+     | Detail 1 produk + info toko
+     | =======================================================================*/
+    public function produkDetail(int $id): JsonResponse
+    {
+        $produk = JastipProduk::query()
+            ->where('id', $id)
+            ->whereNull('deleted_at')
+            ->whereHas('toko', fn ($q) => $q->where('is_aktif', true)->whereNull('deleted_at'))
+            // Eager-load lat/lng/tarif_per_km — dipakai client buat hitung
+            // ongkir di cart (haversine × tarif). Tanpa 3 field ini, cart
+            // dapat toko incomplete → bisaHitungOngkir=false → tampil
+            // "Belum bisa dihitung" walau data sebenarnya ada di DB.
+            // Konsisten dgn produkList (line ~36).
+            ->with('toko:id,nama_toko,foto,alamat,lat,lng,tarif_per_km')
+            ->first();
+
+        if ($produk === null) {
+            return response()->json(['message' => 'Produk tidak ditemukan.'], 404);
+        }
+
+        return response()->json([
+            'produk' => $this->presentProduk($produk),
+        ]);
+    }
+
+    /* =========================================================================
+     | Helpers
+     | =======================================================================*/
+
+    private function presentProduk(JastipProduk $p, bool $includeToko = true): array
+    {
+        $data = [
+            'id'          => $p->id,
+            'nama'        => $p->nama,
+            'deskripsi'   => $p->deskripsi,
+            'harga'       => (float) $p->harga,
+            'harga_promo' => $p->harga_promo !== null ? (float) $p->harga_promo : null,
+            'biaya_admin' => $p->biaya_admin !== null ? (float) $p->biaya_admin : null,
+            'stok'        => (int) ($p->stok ?? 0),
+            'terjual'     => (int) ($p->terjual ?? 0),
+            'foto'        => $this->fotoUrl($p->foto),
+            'kategori'    => $p->kategori,
+            'is_promo'    => (bool) $p->is_promo,
+            'is_tersedia' => (bool) $p->is_tersedia,
+            'urutan'      => (int) $p->urutan,
+        ];
+
+        if ($includeToko && $p->relationLoaded('toko') && $p->toko !== null) {
+            $data['toko'] = [
+                'id'          => $p->toko->id,
+                'nama_toko'   => $p->toko->nama_toko,
+                'foto'        => $this->fotoUrl($p->toko->foto),
+                'alamat_toko' => $p->toko->alamat,
+                'lat'         => $p->toko->lat,
+                'lng'         => $p->toko->lng,
+                'tarif_per_km'=> $p->toko->tarif_per_km !== null ? (float) $p->toko->tarif_per_km : null,
+            ];
+        }
+
+        return $data;
+    }
+
+    /** Resolve path relatif ke URL publik lengkap. */
+    private function fotoUrl(?string $path): ?string
+    {
+        if ($path === null || $path === '') {
+            return null;
+        }
+        // Kalau sudah URL penuh (http/https) — kembalikan apa adanya
+        if (str_starts_with($path, 'http')) {
+            return $path;
+        }
+        return Storage::disk('public')->url($path);
+    }
+
+    private function paginationMeta(\Illuminate\Pagination\LengthAwarePaginator $p): array
+    {
+        return [
+            'current_page' => $p->currentPage(),
+            'last_page'    => $p->lastPage(),
+            'per_page'     => $p->perPage(),
+            'total'        => $p->total(),
+        ];
+    }
+}

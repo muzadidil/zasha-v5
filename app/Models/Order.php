@@ -124,6 +124,7 @@ class Order extends Model
         'uuid',
         'pelanggan_id',
         'kategori_id',
+        'jastip_toko_id',
         'kategori',
         'title',
         'deskripsi',
@@ -161,6 +162,10 @@ class Order extends Model
         'lokasi_mitra_lat',
         'lokasi_mitra_lng',
         'lokasi_mitra_updated_at',
+        // Jastip / kurir — alamat & koordinat titik pickup (toko/warung)
+        'alamat_pickup',
+        'alamat_pickup_lat',
+        'alamat_pickup_lng',
     ];
 
     protected function casts(): array
@@ -187,6 +192,8 @@ class Order extends Model
             'lokasi_mitra_lat'    => 'float',
             'lokasi_mitra_lng'    => 'float',
             'lokasi_mitra_updated_at' => 'datetime',
+            'alamat_pickup_lat'   => 'float',
+            'alamat_pickup_lng'   => 'float',
         ];
     }
 
@@ -254,6 +261,18 @@ class Order extends Model
     public function offers(): HasMany
     {
         return $this->hasMany(OrderOffer::class);
+    }
+
+    /** Toko jastip asal order (null = order jasa biasa, bukan jastip). */
+    public function jastipToko(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(JastipToko::class, 'jastip_toko_id');
+    }
+
+    /** Line items produk jastip dalam order ini. */
+    public function jastipItems(): HasMany
+    {
+        return $this->hasMany(OrderJastipItem::class);
     }
 
     /* =========================================================================

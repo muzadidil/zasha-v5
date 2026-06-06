@@ -1,0 +1,286 @@
+<?php
+
+namespace App\Http\Controllers\Api\Jastip;
+
+use App\Http\Controllers\Controller;
+use App\Models\JastipProduk;
+use App\Models\JastipToko;
+use App\Models\Order;
+use App\Models\OrderJastipItem;
+use App\Notifications\OrderStatusNotification;
+use App\Services\FcmService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Log;
+
+/**
+ * JastipOrderApiController — order dari katalog jastip (pelanggan).
+ *
+ * REUSE tabel orders + model Order existing. TIDAK sentuh BiddingService
+ * atau OrderApiController — controller ini standalone untuk flow jastip.
+ *
+ * Endpoint:
+ *  POST /api/v1/pelanggan/orders/jastip  → buat order jastip
+ *
+ * Setelah order dibuat (status=mencari), mitra pemilik toko menerima
+ * notif FCM + in-app. Mitra lalu bisa offer via BoardApiController
+ * existing (flow bidding normal).
+ */
+class JastipOrderApiController extends Controller
+{
+    /**
+     * POST /api/v1/pelanggan/orders/jastip
+     *
+     * Body JSON:
+     *  toko_id   int             wajib
+     *  items     [{produk_id, qty}]  wajib, min 1 item
+     *  alamat    string          wajib — alamat pengiriman pelanggan
+     *  lat       float           wajib
+     *  lng       float           wajib
+     *  catatan   string?         opsional
+     */
+    public function store(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'toko_id'            => ['required', 'integer'],
+            'items'              => ['required', 'array', 'min:1'],
+            'items.*.produk_id'  => ['required', 'integer'],
+            'items.*.qty'        => ['required', 'integer', 'min:1', 'max:99'],
+            'alamat'             => ['required', 'string', 'max:500'],
+            'lat'                => ['required', 'numeric', 'between:-90,90'],
+            'lng'                => ['required', 'numeric', 'between:-180,180'],
+            'catatan'            => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $pelanggan = $request->user();
+
+        // ── 1. Resolve & validasi toko ──────────────────────────────────────
+        $toko = JastipToko::query()
+            ->where('id', $validated['toko_id'])
+            ->where('is_aktif', true)
+            ->whereNull('deleted_at')
+            ->with('zasha:id,nama,fcm_token,hp,status')
+            ->first();
+
+        if ($toko === null) {
+            return response()->json(['message' => 'Toko tidak ditemukan atau tidak aktif.'], 422);
+        }
+
+        // ── 2. Resolve produk + validasi stok ───────────────────────────────
+        $produkIds = collect($validated['items'])->pluck('produk_id')->unique()->all();
+
+        $produks = JastipProduk::query()
+            ->whereIn('id', $produkIds)
+            ->where('toko_id', $toko->id)
+            ->where('is_tersedia', true)
+            ->whereNull('deleted_at')
+            ->get()
+            ->keyBy('id');
+
+        // Cek semua produk ditemukan + milik toko ini
+        foreach ($validated['items'] as $item) {
+            $produk = $produks->get($item['produk_id']);
+            if ($produk === null) {
+                return response()->json([
+                    'message' => "Produk ID {$item['produk_id']} tidak tersedia atau bukan milik toko ini.",
+                ], 422);
+            }
+
+            // stok 0 = tidak terbatas; stok > 0 = ada batas
+            if ($produk->stok > 0 && $produk->stok < $item['qty']) {
+                return response()->json([
+                    'message' => "Stok produk \"{$produk->nama}\" tidak cukup. Tersedia: {$produk->stok}.",
+                ], 422);
+            }
+        }
+
+        // ── 3. Hitung budget (total harga + biaya_admin × qty) ───────────────
+        $budget = 0;
+        foreach ($validated['items'] as $item) {
+            $produk  = $produks->get($item['produk_id']);
+            $harga   = (float) ($produk->harga_promo ?? $produk->harga);
+            $admin   = (float) ($produk->biaya_admin ?? 0);
+            $budget += ($harga + $admin) * (int) $item['qty'];
+        }
+
+        // ── 4. Estimasi ongkir via Haversine ────────────────────────────────
+        $hargaAjuan = $this->estimasiOngkir(
+            lat1: (float) $toko->lat,
+            lng1: (float) $toko->lng,
+            lat2: (float) $validated['lat'],
+            lng2: (float) $validated['lng'],
+            tarifPerKm: (float) ($toko->tarif_per_km ?? 0),
+        );
+
+        // ── 5. Atomic: buat order + items + kurangi stok ─────────────────────
+        $order = DB::transaction(function () use (
+            $toko, $pelanggan, $validated, $budget, $hargaAjuan, $produks
+        ) {
+            $deskripsi = 'Order jastip dari toko ' . $toko->nama_toko;
+            if (! empty($validated['catatan'])) {
+                $deskripsi .= '. Catatan: ' . $validated['catatan'];
+            }
+
+            $order = Order::create([
+                'uuid'             => (string) Str::uuid(),
+                'pelanggan_id'     => $pelanggan->id,
+                'jastip_toko_id'   => $toko->id,
+                'kategori_id'      => null,
+                'kategori'         => 'Jastip Katalog',
+                'title'            => 'Order Jastip - ' . $toko->nama_toko,
+                'deskripsi'        => $deskripsi,
+                'budget'           => $budget,
+                'harga_ajuan'      => $hargaAjuan,
+                'status'           => Order::STATUS_MENCARI,
+                'moderation_status'=> 'clean',
+                'lokasi_lat'       => $validated['lat'],
+                'lokasi_lng'       => $validated['lng'],
+                'alamat'           => $validated['alamat'],
+                'alamat_pickup'    => $toko->alamat,
+                'alamat_pickup_lat'=> $toko->lat,
+                'alamat_pickup_lng'=> $toko->lng,
+                'metode_bayar'     => 'cash',
+                'timeout_type'     => 'panjang',
+                'timeout_at'       => now()->addHours(24),
+                'tier_required'    => '1',
+            ]);
+
+            // Simpan items + kurangi stok
+            foreach ($validated['items'] as $item) {
+                $produk = $produks->get($item['produk_id']);
+                $qty    = (int) $item['qty'];
+
+                OrderJastipItem::create([
+                    'order_id'         => $order->id,
+                    'jastip_produk_id' => $produk->id,
+                    'qty'              => $qty,
+                    'harga'            => $produk->harga_promo ?? $produk->harga,
+                    'biaya_admin'      => $produk->biaya_admin,
+                ]);
+
+                // Kurangi stok hanya kalau ada batas (stok > 0)
+                if ($produk->stok > 0) {
+                    $produk->decrement('stok', $qty);
+                }
+
+                // Increment terjual selalu
+                $produk->increment('terjual', $qty);
+            }
+
+            return $order;
+        });
+
+        // ── 6. Notif ke mitra pemilik toko (bukan broadcast semua mitra) ────
+        $this->notifMitraToko($toko, $order);
+
+        // ── 7. Response ─────────────────────────────────────────────────────
+        $order->load('jastipItems.produk:id,nama,foto');
+
+        return response()->json([
+            'message' => 'Order jastip berhasil dibuat. Menunggu konfirmasi mitra.',
+            'data'    => [
+                'uuid'          => $order->uuid,
+                'status'        => $order->status,
+                'kategori'      => $order->kategori,
+                'title'         => $order->title,
+                'budget'        => (float) $order->budget,
+                'harga_ajuan'   => (int) $order->harga_ajuan,
+                'alamat'        => $order->alamat,
+                'alamat_pickup' => $order->alamat_pickup,
+                'toko'          => [
+                    'id'        => $toko->id,
+                    'nama_toko' => $toko->nama_toko,
+                ],
+                'items'         => $order->jastipItems->map(fn ($i) => [
+                    'produk_id'   => $i->jastip_produk_id,
+                    'nama'        => $i->produk?->nama,
+                    'qty'         => $i->qty,
+                    'harga'       => (float) $i->harga,
+                    'biaya_admin' => $i->biaya_admin !== null ? (float) $i->biaya_admin : null,
+                    'subtotal'    => $i->subtotal(),
+                ])->all(),
+                'created_at'    => $order->created_at?->toIso8601String(),
+            ],
+        ], 201);
+    }
+
+    /* =========================================================================
+     | Helpers
+     | =======================================================================*/
+
+    /**
+     * Estimasi ongkir berdasarkan Haversine (jarak toko → pelanggan).
+     * Min Rp 10.000. Kalau tarif_per_km = 0 atau toko tidak punya koordinat
+     * → fallback Rp 10.000.
+     */
+    private function estimasiOngkir(
+        float $lat1, float $lng1,
+        float $lat2, float $lng2,
+        float $tarifPerKm,
+    ): int {
+        $minOngkir = 10_000;
+
+        if ($tarifPerKm <= 0 || ($lat1 === 0.0 && $lng1 === 0.0)) {
+            return $minOngkir;
+        }
+
+        $jarakKm = $this->haversineKm($lat1, $lng1, $lat2, $lng2);
+        $estimasi = (int) round($jarakKm * $tarifPerKm);
+
+        return max($minOngkir, $estimasi);
+    }
+
+    /** Haversine formula — jarak dua titik GPS dalam km. */
+    private function haversineKm(float $lat1, float $lng1, float $lat2, float $lng2): float
+    {
+        $r = 6371.0; // radius bumi km
+
+        $dLat = deg2rad($lat2 - $lat1);
+        $dLng = deg2rad($lng2 - $lng1);
+
+        $a = sin($dLat / 2) ** 2
+           + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin($dLng / 2) ** 2;
+
+        return $r * 2 * asin(sqrt($a));
+    }
+
+    /**
+     * Notif FCM + in-app ke mitra pemilik toko.
+     * Wrap try/catch — tidak boleh gagalkan response utama.
+     */
+    private function notifMitraToko(JastipToko $toko, Order $order): void
+    {
+        try {
+            $mitra = $toko->zasha;
+            if ($mitra === null || $mitra->status !== 'active') {
+                return;
+            }
+
+            // FCM (background/killed-app)
+            if (! empty($mitra->fcm_token)) {
+                FcmService::send(
+                    token: $mitra->fcm_token,
+                    title: 'Order Jastip Masuk!',
+                    body:  "Ada order baru dari toko {$toko->nama_toko}. Cek sekarang.",
+                    data:  ['type' => 'jastip_order_baru', 'order_uuid' => $order->uuid],
+                );
+            }
+
+            // In-app notification (tabel notifications Laravel)
+            Notification::send($mitra, new \App\Notifications\OrderStatusNotification(
+                order: $order,
+                type:  'jastip_order_baru',
+                title: 'Order Jastip Masuk!',
+                body:  "Ada pesanan baru di toko {$toko->nama_toko}.",
+            ));
+        } catch (\Throwable $e) {
+            Log::warning('JastipOrder: notif mitra gagal', [
+                'order_id' => $order->id,
+                'error'    => $e->getMessage(),
+            ]);
+        }
+    }
+}

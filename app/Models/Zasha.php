@@ -135,6 +135,19 @@ class Zasha extends Authenticatable implements HasMedia, Wallet
     }
 
     /**
+     * Resolve referral code ke upline_id. Case-insensitive.
+     * Return null kalau kosong/invalid — KomisiPayoutService fallback ke systemUplineId.
+     */
+    public static function resolveUplineIdFromCode(?string $code): ?int
+    {
+        if (empty($code)) {
+            return null;
+        }
+        $upline = self::where('referral_code', strtoupper(trim($code)))->first();
+        return $upline?->id;
+    }
+
+    /**
      * Boot model — auto-generate UUID + referral_code saat record dibuat.
      */
     protected static function booted(): void
@@ -272,6 +285,14 @@ class Zasha extends Authenticatable implements HasMedia, Wallet
     {
         return $this->hasMany(Rating::class, 'to_id')
             ->where('to_type', Rating::TO_ZASHA);
+    }
+
+    /**
+     * Toko jastip milik mitra ini (Fase 1: 1 mitra = 1 toko).
+     */
+    public function jastipToko(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(JastipToko::class, 'zasha_id');
     }
 
     /**
