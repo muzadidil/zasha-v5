@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\Pelanggan\EstimasiHargaController;
 use App\Http\Controllers\Api\Pelanggan\LaporanApiController;
 use App\Http\Controllers\Api\Pelanggan\NotificationApiController;
 use App\Http\Controllers\Api\ZashaDashboardController;
+use App\Http\Controllers\Api\ZashaReferralController;
 use App\Http\Controllers\Api\ZashaTopupController;
 use App\Http\Controllers\Api\ZashaWalletController;
 use App\Http\Controllers\Pelanggan\PlacesController;
@@ -182,6 +183,7 @@ Route::prefix('v1')->group(function () {
         Route::middleware('throttle:120,1')->group(function () {
             Route::get('/zasha/profile',              [ZashaAuthController::class, 'profile']);
             Route::get('/zasha/dashboard',            [ZashaDashboardController::class, 'index']);
+            Route::get('/zasha/referral',             [ZashaReferralController::class, 'show']);
             Route::get('/zasha/ratings',              [RatingApiController::class, 'zashaRatings']);
             Route::get('/zasha/wallet',               [ZashaWalletController::class, 'index']);
             Route::get('/zasha/wallet/transactions',  [ZashaWalletController::class, 'transactions']);
