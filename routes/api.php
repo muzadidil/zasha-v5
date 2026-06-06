@@ -195,8 +195,8 @@ Route::prefix('v1')->group(function () {
             Route::post('/zasha/avatar',       [ZashaAuthController::class, 'uploadAvatar']);
         });
 
-        // Laporan bug dari mitra. Throttle ketat 5/jam — mirror pelanggan.
-        Route::middleware('throttle:5,60')->post('/zasha/laporan-bug', [LaporanBugApiController::class, 'store']);
+        // Laporan bug dari mitra. Auth-only (sanctum_zasha) → risiko spam rendah.
+        Route::middleware('throttle:20,1')->post('/zasha/laporan-bug', [LaporanBugApiController::class, 'store']);
 
         // CRUD alamat tersimpan mitra + proxy Google Places. Mirror pola
         // pelanggan (AlamatApiController + PlacesController — cache & response
