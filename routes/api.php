@@ -191,10 +191,11 @@ Route::prefix('v1')->group(function () {
         });
 
         Route::middleware('throttle:30,1')->group(function () {
-            Route::post('/zasha/topup',        [ZashaTopupController::class, 'store']);
-            Route::put('/zasha/fcm-token',     [FcmTokenController::class, 'store']);
-            Route::delete('/zasha/fcm-token',  [FcmTokenController::class, 'destroy']);
-            Route::post('/zasha/avatar',       [ZashaAuthController::class, 'uploadAvatar']);
+            Route::post('/zasha/topup',              [ZashaTopupController::class, 'store']);
+            Route::put('/zasha/fcm-token',           [FcmTokenController::class, 'store']);
+            Route::delete('/zasha/fcm-token',        [FcmTokenController::class, 'destroy']);
+            Route::post('/zasha/avatar',             [ZashaAuthController::class, 'uploadAvatar']);
+            Route::put('/zasha/referral/code',       [ZashaReferralController::class, 'updateCode']);
         });
 
         // Laporan bug dari mitra. Auth-only (sanctum_zasha) → risiko spam rendah.
