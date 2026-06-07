@@ -137,10 +137,10 @@ $mitraGroup = function (): void {
     // Root mitra — landing info tetap aktif
     Route::get('/', fn () => view('public.mitra'))->name('home');
 
-    // Auth mitra — web ditutup, redirect ke halaman download
-    // Controller/view tetap ada untuk rollback. Flutter pakai /api/v1/auth/*.
-    Route::get('/login',                       fn () => redirect('/#download'))->name('login');
-    Route::post('/login',                      fn () => redirect('/'));
+    // Auth mitra — login aktif kembali (kelola produk jastip via web)
+    // Register tetap redirect (pendaftaran mitra hanya lewat app Flutter).
+    Route::get('/login',                       [MitraLoginController::class, 'showForm'])->name('login');
+    Route::post('/login',                      [MitraLoginController::class, 'login']);
     Route::get('/register',                    fn () => redirect('/#download'))->name('register');
     Route::post('/register',                   fn () => redirect('/'));
     Route::get('/register/otp',                fn () => redirect('/#download'))->name('register.otp');
@@ -152,11 +152,11 @@ $mitraGroup = function (): void {
     Route::post('/forgot-password',            fn () => redirect('/'))->name('password.forgot.send');
     Route::get('/reset-password',              fn () => redirect('/#download'))->name('password.reset.form');
     Route::post('/reset-password',             fn () => redirect('/'))->name('password.reset');
-    Route::post('/logout',                     fn () => redirect('/'))->name('logout');
+    Route::post('/logout',                     [MitraLoginController::class, 'logout'])->name('logout');
 
     // Halaman transaksional mitra — redirect ke landing#download
     // Semua GET → /#download, semua POST/PUT/DELETE → /
-    Route::get('/beranda',               fn () => redirect('/#download'))->name('beranda');
+    Route::get('/beranda',               [MitraDashboardController::class, 'index'])->name('beranda')->middleware('auth:zasha');
     Route::get('/dashboard',             fn () => redirect('/#download'))->name('dashboard');
     Route::get('/profile',               fn () => redirect('/#download'))->name('profile');
     Route::post('/profile',              fn () => redirect('/'))->name('profile.update');
