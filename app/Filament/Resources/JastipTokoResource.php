@@ -60,6 +60,11 @@ class JastipTokoResource extends Resource
                         ->label('Toko Aktif')
                         ->default(true)
                         ->helperText('Toko nonaktif tidak tampil di app pelanggan.'),
+
+                    Forms\Components\Toggle::make('boleh_kelola_produk')
+                        ->label('Boleh kelola produk sendiri')
+                        ->default(false)
+                        ->helperText('Kalau aktif, pemilik toko bisa login web & upload produk sendiri.'),
                 ]),
 
             Forms\Components\Section::make('Profil Toko')
