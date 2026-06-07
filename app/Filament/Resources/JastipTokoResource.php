@@ -192,7 +192,10 @@ class JastipTokoResource extends Resource
                         $record->lat === null || $record->lng === null
                     )
                     ->action(function (JastipToko $toko): void {
-                        $zasha = $toko->zasha()->select(['id', 'lokasi_lat', 'lokasi_lng'])->first();
+                        // Sumber lokasi: zasha_alamats via alamatDefault (bukan zashas.lokasi_lat/lng)
+                        $zasha = $toko->zasha()->select('id')->with(
+                            'alamatDefault:id,zasha_id,lokasi_lat,lokasi_lng,alamat'
+                        )->first();
 
                         if (! $zasha) {
                             Notification::make()
@@ -202,19 +205,25 @@ class JastipTokoResource extends Resource
                             return;
                         }
 
+                        $alamatDefault = $zasha->alamatDefault;
+
+                        if (! $alamatDefault) {
+                            Notification::make()
+                                ->title('Mitra belum punya alamat default — tidak ada lokasi yang bisa disalin.')
+                                ->warning()
+                                ->send();
+                            return;
+                        }
+
                         $update = [];
-                        if ($toko->lat === null && $zasha->lokasi_lat !== null) {
-                            $update['lat'] = (float) $zasha->lokasi_lat;
+                        if ($toko->lat === null && $alamatDefault->lokasi_lat !== null) {
+                            $update['lat'] = (float) $alamatDefault->lokasi_lat;
                         }
-                        if ($toko->lng === null && $zasha->lokasi_lng !== null) {
-                            $update['lng'] = (float) $zasha->lokasi_lng;
+                        if ($toko->lng === null && $alamatDefault->lokasi_lng !== null) {
+                            $update['lng'] = (float) $alamatDefault->lokasi_lng;
                         }
-                        if (empty($toko->alamat)) {
-                            $alamat = $zasha->load('alamatDefault:id,zasha_id,alamat')
-                                            ->alamatDefault?->alamat;
-                            if ($alamat) {
-                                $update['alamat'] = $alamat;
-                            }
+                        if (empty($toko->alamat) && ! empty($alamatDefault->alamat)) {
+                            $update['alamat'] = $alamatDefault->alamat;
                         }
 
                         if (empty($update)) {
