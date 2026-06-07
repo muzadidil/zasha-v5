@@ -32,7 +32,7 @@
             @elseif ($zasha->isActive())
               <span class="inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-800 px-2.5 py-1 rounded-full text-xs font-semibold border border-emerald-200">
                 <span class="w-1.5 h-1.5 bg-emerald-500 rounded-full"></span>
-                Aktif · Bisa ambil order
+                Aktif · Kelola produk &amp; saldo di sini. Order lewat aplikasi.
               </span>
             @endif
           </p>
@@ -52,27 +52,6 @@
       </div>
     </div>
 
-    {{-- Pending rating banner (kedip merah) --}}
-    @if ($pendingRatings->isNotEmpty())
-      <div class="bg-gradient-to-r from-red-500 to-amber-500 rounded-2xl p-5 mb-6 text-white shadow-lg shadow-red-500/30 animate-pulse">
-        <div class="flex items-start gap-3 flex-wrap">
-          <div class="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center flex-shrink-0">
-            <x-zicon name="exclamation-triangle" class="w-7 h-7 text-white"/>
-          </div>
-          <div class="flex-1 min-w-[200px]">
-            <p class="font-bold text-lg leading-tight">{{ $pendingRatings->count() }} order belum kamu rating</p>
-            <p class="text-sm text-red-50 mt-1">
-              Wajib rating sebelum bisa ambil order baru. Klik untuk lihat order yang perlu di-rating.
-            </p>
-          </div>
-          <a href="{{ route('mitra.orders', ['status' => 'selesai']) }}"
-             class="inline-flex items-center justify-center gap-2 bg-white text-red-700 font-bold px-5 py-2.5 rounded-full hover:bg-red-50 transition shadow-md text-sm whitespace-nowrap">
-            Rating Sekarang
-            <x-zicon name="arrow-right" class="w-4 h-4" stroke="2"/>
-          </a>
-        </div>
-      </div>
-    @endif
 
     {{-- Pending state: belum diverifikasi admin --}}
     @if ($zasha->isPending())
@@ -145,37 +124,6 @@
 
       {{-- Action grid --}}
       <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {{-- Board Order CTA --}}
-        <a href="{{ route('mitra.board') }}"
-           class="group bg-gradient-to-br from-emerald-600 to-emerald-700 text-white rounded-2xl p-6 shadow-lg shadow-emerald-600/20 hover:shadow-xl hover:shadow-emerald-600/30 transition relative overflow-hidden">
-          <div class="absolute -top-4 -right-4 w-24 h-24 bg-white/10 rounded-full"></div>
-          <div class="relative">
-            <div class="w-12 h-12 bg-white/20 rounded-2xl flex items-center justify-center mb-3">
-              <x-zicon name="clipboard-list" class="w-6 h-6 text-white"/>
-            </div>
-            <h3 class="text-lg font-extrabold mb-1">Lihat Board Order</h3>
-            <p class="text-sm text-emerald-50 leading-relaxed mb-3">Order tersedia siap diambil. FCFS — siapa cepat dia dapat.</p>
-            <span class="inline-flex items-center gap-1 text-sm font-semibold group-hover:gap-2 transition-all">
-              Buka Board
-              <x-zicon name="arrow-right" class="w-4 h-4" stroke="2"/>
-            </span>
-          </div>
-        </a>
-
-        {{-- Riwayat Order --}}
-        <a href="{{ route('mitra.orders') }}"
-           class="group bg-white border-2 border-slate-100 hover:border-navy-300 rounded-2xl p-6 transition relative overflow-hidden">
-          <div class="w-12 h-12 bg-navy-50 rounded-2xl flex items-center justify-center mb-3">
-            <x-zicon name="clipboard-check" class="w-6 h-6 text-navy-700"/>
-          </div>
-          <h3 class="text-lg font-extrabold text-navy-800 mb-1">Riwayat Order</h3>
-          <p class="text-sm text-slate-600 leading-relaxed mb-3">Order yang sudah kamu ambil — aktif, selesai, dibatalkan.</p>
-          <span class="inline-flex items-center gap-1 text-sm font-semibold text-navy-700 group-hover:gap-2 transition-all">
-            Lihat Riwayat
-            <x-zicon name="arrow-right" class="w-4 h-4" stroke="2"/>
-          </span>
-        </a>
-
         {{-- Topup Saldo --}}
         <a href="{{ route('mitra.topup') }}"
            class="group bg-white border-2 border-slate-100 hover:border-amber-300 rounded-2xl p-6 transition relative overflow-hidden">
