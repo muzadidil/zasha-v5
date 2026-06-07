@@ -38,10 +38,6 @@
           </p>
         </div>
         <div class="flex items-center gap-1">
-          <a href="{{ route('mitra.profile') }}" class="text-sm font-semibold text-slate-600 hover:text-emerald-700 transition px-3 py-2 rounded-lg hover:bg-emerald-50 inline-flex items-center gap-1">
-            <x-zicon name="user" class="w-4 h-4" stroke="2"/>
-            Profil
-          </a>
           <form action="{{ route('mitra.logout') }}" method="POST">
             @csrf
             <button type="submit" class="text-sm font-semibold text-slate-600 hover:text-red-600 transition px-3 py-2 rounded-lg hover:bg-red-50">
@@ -124,20 +120,6 @@
 
       {{-- Action grid --}}
       <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {{-- Topup Saldo --}}
-        <a href="{{ route('mitra.topup') }}"
-           class="group bg-white border-2 border-slate-100 hover:border-amber-300 rounded-2xl p-6 transition relative overflow-hidden">
-          <div class="w-12 h-12 bg-amber-50 rounded-2xl flex items-center justify-center mb-3">
-            <x-zicon name="currency-dollar" class="w-6 h-6 text-amber-700"/>
-          </div>
-          <h3 class="text-lg font-extrabold text-navy-800 mb-1">Topup Saldo</h3>
-          <p class="text-sm text-slate-600 leading-relaxed mb-3">Topup via QRIS Tokopay. Minimal Rp 10.000.</p>
-          <span class="inline-flex items-center gap-1 text-sm font-semibold text-amber-700 group-hover:gap-2 transition-all">
-            Topup Sekarang
-            <x-zicon name="arrow-right" class="w-4 h-4" stroke="2"/>
-          </span>
-        </a>
-
         {{-- Produk Saya — hanya muncul kalau toko ada & boleh_kelola_produk = true --}}
         @if ($zasha->jastipToko?->boleh_kelola_produk)
         <a href="{{ route('mitra.produk.index') }}"
