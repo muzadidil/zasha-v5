@@ -6,8 +6,10 @@ use App\Events\HargaDinaikkan;
 use App\Events\OrderBaru;
 use App\Events\OrderDibatalkan;
 use App\Events\OrderDiambil;
+use App\Events\OrderKadaluarsa;
 use App\Events\OrderSepakat;
 use App\Events\OrderStatusChanged;
+use App\Events\TawaranDitolak;
 use App\Events\TawaranMasuk;
 use App\Exceptions\BiddingException;
 use App\Exceptions\OrderException;
@@ -368,6 +370,19 @@ class BiddingService
                 event(new OrderDiambil($fresh));        // hapus card dari board mitra lain
             });
 
+            // Kabari mitra yang KALAH — offer mereka baru di-reject.
+            // Query post-commit: bulk update sudah commit, ambil offer rejected
+            // (kecuali winner) dan kirim event per mitra via broadcastSafely.
+            $rejectedOffers = OrderOffer::query()
+                ->where('order_id', $order->id)
+                ->where('id', '!=', $lockedOffer->id)
+                ->where('status', OrderOffer::STATUS_REJECTED)
+                ->get(['id', 'order_id', 'zasha_id']);
+
+            foreach ($rejectedOffers as $rejected) {
+                $this->broadcastSafely(fn () => event(new TawaranDitolak($fresh, $rejected)));
+            }
+
             return $fresh;
         });
     }
@@ -707,6 +722,16 @@ class BiddingService
         ])->save();
 
         $this->broadcastSafely(fn () => event(new OrderStatusChanged($order)));
+
+        // Kabari mitra yang punya pending offer di order yang baru kadaluarsa.
+        $pendingOffers = OrderOffer::query()
+            ->where('order_id', $order->id)
+            ->where('status', OrderOffer::STATUS_PENDING)
+            ->get(['id', 'order_id', 'zasha_id']);
+
+        foreach ($pendingOffers as $offer) {
+            $this->broadcastSafely(fn () => event(new OrderKadaluarsa($order, $offer)));
+        }
 
         return true;
     }
