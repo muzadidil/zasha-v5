@@ -307,9 +307,10 @@ Route::prefix('v1')->group(function () {
             });
 
             Route::middleware('throttle:120,1')->group(function () {
-                Route::get('/board',         [BoardApiController::class, 'index']);
-                Route::get('/board/{uuid}',  [BoardApiController::class, 'show']);
-                Route::get('/my-orders',     [MitraOrderApiController::class, 'index']);
+                Route::get('/board',                                  [BoardApiController::class, 'index']);
+                Route::get('/board/{uuid}',                           [BoardApiController::class, 'show']);
+                Route::get('/orders/{uuid}/my-offer-status',          [BoardApiController::class, 'myOfferStatus']);
+                Route::get('/my-orders',                              [MitraOrderApiController::class, 'index']);
             });
         });
     });
