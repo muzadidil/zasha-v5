@@ -14,6 +14,7 @@ use App\Http\Controllers\Mitra\MutasiController as MitraMutasiController;
 use App\Http\Controllers\Mitra\NotifikasiController as MitraNotifikasiController;
 use App\Http\Controllers\Mitra\OrderController as MitraOrderController;
 use App\Http\Controllers\Mitra\ProfileController as MitraProfileController;
+use App\Http\Controllers\Mitra\ProdukController as MitraProdukController;
 use App\Http\Controllers\Mitra\TopupController as MitraTopupController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\OrderRatingController;
@@ -157,6 +158,15 @@ $mitraGroup = function (): void {
     // Halaman transaksional mitra — redirect ke landing#download
     // Semua GET → /#download, semua POST/PUT/DELETE → /
     Route::get('/beranda',               [MitraDashboardController::class, 'index'])->name('beranda')->middleware('auth:zasha');
+
+    // Kelola produk jastip — auth:zasha wajib, izin dicek di controller.
+    // /produk/tambah HARUS sebelum /produk/{id} kalau nanti ada show by id.
+    Route::middleware('auth:zasha')->group(function () {
+        Route::get('/produk',         [MitraProdukController::class, 'index'])->name('produk.index');
+        Route::get('/produk/tambah',  [MitraProdukController::class, 'create'])->name('produk.create');
+        Route::post('/produk',        [MitraProdukController::class, 'store'])->name('produk.store');
+    });
+
     Route::get('/dashboard',             fn () => redirect('/#download'))->name('dashboard');
     Route::get('/profile',               fn () => redirect('/#download'))->name('profile');
     Route::post('/profile',              fn () => redirect('/'))->name('profile.update');
