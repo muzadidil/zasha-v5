@@ -277,8 +277,9 @@ Route::prefix('v1')->group(function () {
         Route::middleware('auth:sanctum_pelanggan')->group(function () {
             Route::middleware('throttle:30,1')->group(function () {
                 Route::post('/orders',                     [OrderApiController::class, 'store']);
-                Route::post('/orders/{uuid}/accept-offer', [OrderApiController::class, 'acceptOffer']);
-                Route::post('/orders/{uuid}/cancel',       [OrderApiController::class, 'cancel']);
+                Route::post('/orders/{uuid}/accept-offer',            [OrderApiController::class, 'acceptOffer']);
+                Route::post('/orders/{uuid}/offers/{offer_id}/reject', [OrderApiController::class, 'rejectOffer']);
+                Route::post('/orders/{uuid}/cancel',                   [OrderApiController::class, 'cancel']);
                 Route::post('/orders/{uuid}/rate',         [RatingApiController::class, 'ratePelangganToZasha']);
                 Route::patch('/orders/{uuid}/harga',       [OrderApiController::class, 'raiseHarga']);
             });
