@@ -131,4 +131,91 @@ class ProdukController extends Controller
         return redirect()->route('mitra.produk.index')
             ->with('success', 'Produk berhasil ditambahkan.');
     }
+
+    /* =========================================================================
+     | GET /mitra/produk/{id}/edit — form edit produk
+     | =======================================================================*/
+    public function edit(int $id)
+    {
+        $toko = $this->resolveTokoOrRedirect();
+        if ($toko instanceof \Illuminate\Http\RedirectResponse) {
+            return $toko;
+        }
+
+        // findOrFail scoped ke toko mitra login — produk orang lain → 404
+        $produk = $toko->produks()->findOrFail($id);
+        $kategoriOptions = JastipProduk::KATEGORI_OPTIONS;
+
+        return view('mitra.produk.edit', compact('toko', 'produk', 'kategoriOptions'));
+    }
+
+    /* =========================================================================
+     | PUT /mitra/produk/{id} — simpan perubahan produk
+     | =======================================================================*/
+    public function update(Request $request, int $id)
+    {
+        $toko = $this->resolveTokoOrRedirect();
+        if ($toko instanceof \Illuminate\Http\RedirectResponse) {
+            return $toko;
+        }
+
+        $produk = $toko->produks()->findOrFail($id);
+
+        $validated = $request->validate([
+            'nama'      => ['required', 'string', 'max:200'],
+            'deskripsi' => ['nullable', 'string', 'max:1000'],
+            'kategori'  => ['nullable', 'string', 'in:' . implode(',', array_keys(JastipProduk::KATEGORI_OPTIONS))],
+            'harga'     => ['required', 'numeric', 'min:0'],
+            'stok'      => ['required', 'integer', 'min:0'],
+            'foto'      => ['nullable', 'image', 'max:2048', 'mimes:jpg,jpeg,png,webp'],
+        ], [
+            'nama.required'  => 'Nama produk wajib diisi.',
+            'harga.required' => 'Harga wajib diisi.',
+            'harga.min'      => 'Harga tidak boleh negatif.',
+            'stok.required'  => 'Stok wajib diisi.',
+            'stok.min'       => 'Stok tidak boleh negatif.',
+            'foto.image'     => 'File harus berupa gambar.',
+            'foto.max'       => 'Ukuran foto maksimal 2 MB.',
+            'foto.mimes'     => 'Format foto: jpg, jpeg, png, atau webp.',
+        ]);
+
+        $fotoPath = $produk->foto; // default: pakai foto lama
+        if ($request->hasFile('foto')) {
+            // Hapus foto lama sebelum simpan yang baru
+            if ($produk->foto && Storage::disk('public')->exists($produk->foto)) {
+                Storage::disk('public')->delete($produk->foto);
+            }
+            $fotoPath = $request->file('foto')->store('jastip/produk', 'public');
+        }
+
+        $produk->update([
+            'nama'      => $validated['nama'],
+            'deskripsi' => $validated['deskripsi'] ?? null,
+            'kategori'  => $validated['kategori'] ?? null,
+            'harga'     => $validated['harga'],
+            'stok'      => (int) $validated['stok'],
+            'foto'      => $fotoPath,
+        ]);
+
+        return redirect()->route('mitra.produk.index')
+            ->with('success', 'Produk berhasil diperbarui.');
+    }
+
+    /* =========================================================================
+     | DELETE /mitra/produk/{id} — soft delete produk
+     | =======================================================================*/
+    public function destroy(int $id)
+    {
+        $toko = $this->resolveTokoOrRedirect();
+        if ($toko instanceof \Illuminate\Http\RedirectResponse) {
+            return $toko;
+        }
+
+        // Scoped ke toko mitra login — produk orang lain → 404
+        $produk = $toko->produks()->findOrFail($id);
+        $produk->delete(); // soft delete (JastipProduk pakai SoftDeletes)
+
+        return redirect()->route('mitra.produk.index')
+            ->with('success', 'Produk berhasil dihapus.');
+    }
 }

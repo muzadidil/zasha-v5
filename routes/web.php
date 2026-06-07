@@ -162,9 +162,13 @@ $mitraGroup = function (): void {
     // Kelola produk jastip — auth:zasha wajib, izin dicek di controller.
     // /produk/tambah HARUS sebelum /produk/{id} kalau nanti ada show by id.
     Route::middleware('auth:zasha')->group(function () {
-        Route::get('/produk',         [MitraProdukController::class, 'index'])->name('produk.index');
-        Route::get('/produk/tambah',  [MitraProdukController::class, 'create'])->name('produk.create');
-        Route::post('/produk',        [MitraProdukController::class, 'store'])->name('produk.store');
+        Route::get('/produk',              [MitraProdukController::class, 'index'])->name('produk.index');
+        // /tambah HARUS sebelum /{id} agar literal 'tambah' tidak tertangkap sebagai {id}
+        Route::get('/produk/tambah',       [MitraProdukController::class, 'create'])->name('produk.create');
+        Route::post('/produk',             [MitraProdukController::class, 'store'])->name('produk.store');
+        Route::get('/produk/{id}/edit',    [MitraProdukController::class, 'edit'])->name('produk.edit')->whereNumber('id');
+        Route::put('/produk/{id}',         [MitraProdukController::class, 'update'])->name('produk.update')->whereNumber('id');
+        Route::delete('/produk/{id}',      [MitraProdukController::class, 'destroy'])->name('produk.destroy')->whereNumber('id');
     });
 
     Route::get('/dashboard',             fn () => redirect('/#download'))->name('dashboard');
