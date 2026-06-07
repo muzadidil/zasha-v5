@@ -189,6 +189,22 @@
             <x-zicon name="arrow-right" class="w-4 h-4" stroke="2"/>
           </span>
         </a>
+
+        {{-- Produk Saya — hanya muncul kalau toko ada & boleh_kelola_produk = true --}}
+        @if ($zasha->jastipToko?->boleh_kelola_produk)
+        <a href="{{ route('mitra.produk.index') }}"
+           class="group bg-white border-2 border-slate-100 hover:border-emerald-300 rounded-2xl p-6 transition relative overflow-hidden">
+          <div class="w-12 h-12 bg-emerald-50 rounded-2xl flex items-center justify-center mb-3">
+            <x-zicon name="shopping-bag" class="w-6 h-6 text-emerald-700"/>
+          </div>
+          <h3 class="text-lg font-extrabold text-navy-800 mb-1">Produk Saya</h3>
+          <p class="text-sm text-slate-600 leading-relaxed mb-3">Kelola produk toko jastip kamu — tambah, edit, hapus.</p>
+          <span class="inline-flex items-center gap-1 text-sm font-semibold text-emerald-700 group-hover:gap-2 transition-all">
+            Kelola Produk
+            <x-zicon name="arrow-right" class="w-4 h-4" stroke="2"/>
+          </span>
+        </a>
+        @endif
       </div>
 
     @endif
