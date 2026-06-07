@@ -259,6 +259,11 @@ class ZashaAuthController extends Controller
         // Operasional (additive, defensif di sisi client).
         $alamat = $zasha->alamatDefault;
 
+        // Pemilik toko jastip yang DIIZINKAN admin kelola produk. App mitra
+        // pakai flag ini untuk menampilkan menu "Pesanan Toko" hanya ke
+        // pemilik toko berizin (additive, defensif di sisi client).
+        $punyaToko = (bool) ($zasha->jastipToko && $zasha->jastipToko->boleh_kelola_produk);
+
         return [
             'id'           => $zasha->id,
             'uuid'         => $zasha->uuid,
@@ -272,6 +277,7 @@ class ZashaAuthController extends Controller
             'rating_avg'   => (float) ($zasha->rating_avg ?? 0),
             'total_order'  => (int) ($zasha->total_order ?? 0),
             'role'         => 'zasha',
+            'punya_toko'   => $punyaToko,
             'alamat'       => $alamat?->alamat,
             'lokasi_lat'   => $alamat?->lokasi_lat !== null ? (float) $alamat->lokasi_lat : null,
             'lokasi_lng'   => $alamat?->lokasi_lng !== null ? (float) $alamat->lokasi_lng : null,
