@@ -78,6 +78,39 @@ class NotificationApiController extends Controller
     }
 
     /* =========================================================================
+     | DELETE /read — hapus semua notif yang sudah dibaca (read_at NOT NULL)
+     | =======================================================================*/
+    public function destroyRead(Request $request): JsonResponse
+    {
+        $pelanggan = $request->user();
+
+        $count = $pelanggan->readNotifications()->delete();
+
+        return response()->json([
+            'message' => 'Notifikasi yang sudah dibaca berhasil dihapus.',
+            'count'   => (int) $count,
+        ]);
+    }
+
+    /* =========================================================================
+     | DELETE /{id} — hapus 1 notif by UUID
+     | =======================================================================*/
+    public function destroy(Request $request, string $id): JsonResponse
+    {
+        $pelanggan = $request->user();
+
+        $notification = $pelanggan->notifications()->whereKey($id)->first();
+
+        if ($notification === null) {
+            return response()->json(['message' => 'Notifikasi tidak ditemukan.'], 404);
+        }
+
+        $notification->delete();
+
+        return response()->json(['message' => 'Notifikasi berhasil dihapus.']);
+    }
+
+    /* =========================================================================
      | GET /unread-count — { count: N }
      | =======================================================================*/
     public function unreadCount(Request $request): JsonResponse
