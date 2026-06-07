@@ -723,14 +723,25 @@ class BiddingService
 
         $this->broadcastSafely(fn () => event(new OrderStatusChanged($order)));
 
-        // Kabari mitra yang punya pending offer di order yang baru kadaluarsa.
+        // Flip semua offer PENDING ke rejected — hanya yang pending, tidak
+        // sentuh yang sudah accepted/rejected. Lalu kabari tiap mitra via Pusher.
         $pendingOffers = OrderOffer::query()
             ->where('order_id', $order->id)
             ->where('status', OrderOffer::STATUS_PENDING)
             ->get(['id', 'order_id', 'zasha_id']);
 
-        foreach ($pendingOffers as $offer) {
-            $this->broadcastSafely(fn () => event(new OrderKadaluarsa($order, $offer)));
+        if ($pendingOffers->isNotEmpty()) {
+            OrderOffer::query()
+                ->whereIn('id', $pendingOffers->pluck('id'))
+                ->update([
+                    'status'      => OrderOffer::STATUS_REJECTED,
+                    'rejected_at' => now(),
+                    'updated_at'  => now(),
+                ]);
+
+            foreach ($pendingOffers as $offer) {
+                $this->broadcastSafely(fn () => event(new OrderKadaluarsa($order, $offer)));
+            }
         }
 
         return true;
