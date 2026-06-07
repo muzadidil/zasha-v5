@@ -225,9 +225,15 @@ class BiddingService
                 }
             }
 
-            // Cek harga tawar
+            // Cek harga tawar.
+            // Order jastip (pemilik toko boleh kasih diskon ongkir): minimal Rp 1.000.
+            // Order biasa: harga_tawar wajib >= harga_ajuan pelanggan.
             $hargaAjuan = (int) ($locked->harga_ajuan ?? 0);
-            if ($hargaTawar < $hargaAjuan) {
+            if ($locked->jastip_toko_id !== null) {
+                if ($hargaTawar < 1_000) {
+                    throw new BiddingException('Ongkir minimal Rp 1.000.');
+                }
+            } elseif ($hargaTawar < $hargaAjuan) {
                 throw BiddingException::hargaTawarDibawahAjuan($hargaTawar, $hargaAjuan);
             }
 
