@@ -4,6 +4,7 @@ namespace App\Filament\Resources;
 
 use App\Filament\Concerns\GatesAccessByPermission;
 use App\Filament\Resources\ZashaResource\Pages;
+use App\Filament\Resources\ZashaResource\RelationManagers\DownlinesRelationManager;
 use App\Models\Zasha;
 use App\Services\AdminWalletService;
 use Filament\Forms;
@@ -222,6 +223,28 @@ class ZashaResource extends Resource
                     ->sortable()
                     ->toggleable(),
 
+                Tables\Columns\TextColumn::make('referral_code')
+                    ->label('Kode Referral')
+                    ->searchable()
+                    ->copyable()
+                    ->badge()
+                    ->color('gray')
+                    ->toggleable(),
+
+                Tables\Columns\TextColumn::make('upline.nama')
+                    ->label('Upline')
+                    ->searchable()
+                    ->placeholder('-')
+                    ->toggleable(),
+
+                Tables\Columns\TextColumn::make('downlines_count')
+                    ->label('Downline')
+                    ->counts('downlines')
+                    ->numeric()
+                    ->sortable()
+                    ->alignRight()
+                    ->toggleable(),
+
                 Tables\Columns\TextColumn::make('status')
                     ->badge()
                     ->colors([
@@ -255,6 +278,13 @@ class ZashaResource extends Resource
 
                 Tables\Filters\TernaryFilter::make('bonus_aktif')
                     ->label('Bonus Aktif'),
+
+                Tables\Filters\TernaryFilter::make('punya_upline')
+                    ->label('Punya Upline')
+                    ->queries(
+                        true:  fn (Builder $query) => $query->whereNotNull('upline_id'),
+                        false: fn (Builder $query) => $query->whereNull('upline_id'),
+                    ),
 
                 Tables\Filters\TrashedFilter::make(),
             ])
@@ -496,6 +526,13 @@ class ZashaResource extends Resource
     {
         return parent::getEloquentQuery()
             ->withoutGlobalScopes([SoftDeletingScope::class]);
+    }
+
+    public static function getRelations(): array
+    {
+        return [
+            DownlinesRelationManager::class,
+        ];
     }
 
     public static function getPages(): array
