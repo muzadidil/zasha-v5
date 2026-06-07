@@ -191,6 +191,9 @@ Route::prefix('v1')->group(function () {
             Route::get('/zasha/wallet',               [ZashaWalletController::class, 'index']);
             Route::get('/zasha/wallet/transactions',  [ZashaWalletController::class, 'transactions']);
             Route::get('/zasha/topup/{id}/status',    [ZashaTopupController::class, 'status'])->whereNumber('id');
+            // Daftar order produk masuk ke toko jastip milik mitra login.
+            // Scoped ke jastip_toko_id = toko milik mitra — mitra tanpa toko → list kosong.
+            Route::get('/zasha/jastip/orders',        [\App\Http\Controllers\Api\Jastip\MitraJastipOrderController::class, 'index']);
         });
 
         Route::middleware('throttle:30,1')->group(function () {
