@@ -136,7 +136,11 @@ class BoardApiController extends Controller
                 $request->filled('lat') ? (float) $request->input('lat') : null,
                 $request->filled('lng') ? (float) $request->input('lng') : null,
             );
-        } catch (BiddingException | OrderException $e) {
+        } catch (BiddingException $e) {
+            // Guard jastip: pemilik toko saja → 403 (bukan 422).
+            $status = $e->getMessage() === 'Order ini hanya untuk pemilik toko.' ? 403 : 422;
+            return response()->json(['message' => $e->getMessage()], $status);
+        } catch (OrderException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }
 

@@ -354,6 +354,11 @@ class Order extends Model
         return $q->whereIn('status', self::STATUSES_BIDDABLE)
             ->where('moderation_status', 'clean')
             ->where('timeout_at', '>', now())
+            // Order produk jastip (jastip_toko_id NOT NULL) tidak boleh muncul
+            // di board umum — hanya boleh diproses oleh pemilik toko via endpoint
+            // khusus. scopeJastipBoard() di BoardApiController menyajikan order
+            // ini secara terpisah ke pemilik toko.
+            ->whereNull('jastip_toko_id')
             // Lazy expiry per kategori: kalau kategori.timeout_menit diisi,
             // saring order yang created_at + timeout_menit menit sudah lewat.
             // NULL timeout_menit = pakai default 1 menit (existing timeout_at behavior).

@@ -215,6 +215,16 @@ class BiddingService
                 throw BiddingException::orderTidakBiddable($locked->status);
             }
 
+            // Guard jastip: order produk hanya boleh diproses pemilik toko.
+            // jastip_toko_id NOT NULL = order produk → cek zasha_id pemilik toko.
+            if ($locked->jastip_toko_id !== null) {
+                $tokoZashaId = \App\Models\JastipToko::whereKey($locked->jastip_toko_id)
+                    ->value('zasha_id');
+                if ($tokoZashaId !== $zasha->id) {
+                    throw new BiddingException('Order ini hanya untuk pemilik toko.');
+                }
+            }
+
             // Cek harga tawar
             $hargaAjuan = (int) ($locked->harga_ajuan ?? 0);
             if ($hargaTawar < $hargaAjuan) {
