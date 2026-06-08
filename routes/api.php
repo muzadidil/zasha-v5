@@ -191,6 +191,9 @@ Route::prefix('v1')->group(function () {
             Route::get('/zasha/wallet',               [ZashaWalletController::class, 'index']);
             Route::get('/zasha/wallet/transactions',  [ZashaWalletController::class, 'transactions']);
             Route::get('/zasha/topup/{id}/status',    [ZashaTopupController::class, 'status'])->whereNumber('id');
+            // Daftar order produk masuk ke toko jastip milik mitra login.
+            // Scoped ke jastip_toko_id = toko milik mitra — mitra tanpa toko → list kosong.
+            Route::get('/zasha/jastip/orders',        [\App\Http\Controllers\Api\Jastip\MitraJastipOrderController::class, 'index']);
         });
 
         Route::middleware('throttle:30,1')->group(function () {
@@ -274,8 +277,9 @@ Route::prefix('v1')->group(function () {
         Route::middleware('auth:sanctum_pelanggan')->group(function () {
             Route::middleware('throttle:30,1')->group(function () {
                 Route::post('/orders',                     [OrderApiController::class, 'store']);
-                Route::post('/orders/{uuid}/accept-offer', [OrderApiController::class, 'acceptOffer']);
-                Route::post('/orders/{uuid}/cancel',       [OrderApiController::class, 'cancel']);
+                Route::post('/orders/{uuid}/accept-offer',            [OrderApiController::class, 'acceptOffer']);
+                Route::post('/orders/{uuid}/offers/{offer_id}/reject', [OrderApiController::class, 'rejectOffer']);
+                Route::post('/orders/{uuid}/cancel',                   [OrderApiController::class, 'cancel']);
                 Route::post('/orders/{uuid}/rate',         [RatingApiController::class, 'ratePelangganToZasha']);
                 Route::patch('/orders/{uuid}/harga',       [OrderApiController::class, 'raiseHarga']);
             });
@@ -303,9 +307,10 @@ Route::prefix('v1')->group(function () {
             });
 
             Route::middleware('throttle:120,1')->group(function () {
-                Route::get('/board',         [BoardApiController::class, 'index']);
-                Route::get('/board/{uuid}',  [BoardApiController::class, 'show']);
-                Route::get('/my-orders',     [MitraOrderApiController::class, 'index']);
+                Route::get('/board',                                  [BoardApiController::class, 'index']);
+                Route::get('/board/{uuid}',                           [BoardApiController::class, 'show']);
+                Route::get('/orders/{uuid}/my-offer-status',          [BoardApiController::class, 'myOfferStatus']);
+                Route::get('/my-orders',                              [MitraOrderApiController::class, 'index']);
             });
         });
     });

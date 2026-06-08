@@ -1,0 +1,166 @@
+@extends('layouts.mitra')
+
+@section('title', 'Edit Produk — Zasha Mitra')
+
+@section('content')
+<section class="min-h-screen pt-24 pb-12 bg-gradient-to-br from-slate-50 to-emerald-50/30">
+    <div class="max-w-2xl mx-auto px-4 sm:px-6">
+
+        {{-- Breadcrumb --}}
+        <nav class="flex items-center gap-1.5 text-xs text-slate-500 mb-5">
+            <a href="{{ route('mitra.beranda') }}" class="hover:text-navy-700 transition">Beranda</a>
+            <span>/</span>
+            <a href="{{ route('mitra.produk.index') }}" class="hover:text-navy-700 transition">Produk Saya</a>
+            <span>/</span>
+            <span class="text-navy-700 font-semibold">Edit Produk</span>
+        </nav>
+
+        {{-- Header --}}
+        <div class="mb-6">
+            <p class="text-xs font-semibold uppercase tracking-widest text-emerald-700 mb-1">{{ $toko->nama_toko }}</p>
+            <h1 class="text-2xl sm:text-3xl font-extrabold text-navy-800">Edit Produk</h1>
+        </div>
+
+        {{-- Validation errors --}}
+        @if ($errors->any())
+            <div class="bg-red-50 border-l-4 border-red-500 rounded-xl p-4 mb-5 text-red-800 text-sm">
+                <p class="font-semibold mb-1">Perbaiki kesalahan berikut:</p>
+                <ul class="list-disc list-inside space-y-0.5">
+                    @foreach ($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
+        {{-- Form --}}
+        <form method="POST" action="{{ route('mitra.produk.update', $produk->id) }}" enctype="multipart/form-data">
+            @csrf
+            @method('PUT')
+
+            <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-6 space-y-5">
+
+                {{-- Nama --}}
+                <div>
+                    <label for="nama" class="block text-sm font-semibold text-navy-800 mb-1.5">
+                        Nama Produk <span class="text-red-500">*</span>
+                    </label>
+                    <input type="text" id="nama" name="nama"
+                           value="{{ old('nama', $produk->nama) }}"
+                           placeholder="cth. Nasi Padang Ayam"
+                           maxlength="200"
+                           class="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition @error('nama') border-red-400 @enderror">
+                    @error('nama')
+                        <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                {{-- Kategori --}}
+                <div>
+                    <label for="kategori" class="block text-sm font-semibold text-navy-800 mb-1.5">Kategori</label>
+                    <select id="kategori" name="kategori"
+                            class="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition @error('kategori') border-red-400 @enderror">
+                        <option value="">— Pilih kategori —</option>
+                        @foreach ($kategoriOptions as $value => $label)
+                            <option value="{{ $value }}" @selected(old('kategori', $produk->kategori) === $value)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                    @error('kategori')
+                        <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                {{-- Harga + Stok (2 kolom) --}}
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label for="harga" class="block text-sm font-semibold text-navy-800 mb-1.5">
+                            Harga <span class="text-red-500">*</span>
+                        </label>
+                        <div class="relative">
+                            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-400 font-medium pointer-events-none">Rp</span>
+                            <input type="number" id="harga" name="harga"
+                                   value="{{ old('harga', $produk->harga) }}"
+                                   placeholder="0"
+                                   min="0"
+                                   step="500"
+                                   class="w-full pl-9 pr-4 py-3 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition @error('harga') border-red-400 @enderror">
+                        </div>
+                        @error('harga')
+                            <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <div>
+                        <label for="stok" class="block text-sm font-semibold text-navy-800 mb-1.5">
+                            Stok <span class="text-red-500">*</span>
+                        </label>
+                        <input type="number" id="stok" name="stok"
+                               value="{{ old('stok', $produk->stok) }}"
+                               placeholder="0"
+                               min="0"
+                               class="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition @error('stok') border-red-400 @enderror">
+                        @error('stok')
+                            <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+                </div>
+
+                {{-- Deskripsi --}}
+                <div>
+                    <label for="deskripsi" class="block text-sm font-semibold text-navy-800 mb-1.5">Deskripsi</label>
+                    <textarea id="deskripsi" name="deskripsi"
+                              rows="3"
+                              maxlength="1000"
+                              placeholder="Opsional — ceritakan produk ini singkat"
+                              class="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition resize-none @error('deskripsi') border-red-400 @enderror">{{ old('deskripsi', $produk->deskripsi) }}</textarea>
+                    @error('deskripsi')
+                        <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                {{-- Foto --}}
+                <div>
+                    <label for="foto" class="block text-sm font-semibold text-navy-800 mb-1.5">Foto Produk</label>
+
+                    {{-- Preview foto lama --}}
+                    @if ($produk->foto)
+                        <div class="mb-2 flex items-center gap-3">
+                            <img src="{{ Storage::url($produk->foto) }}" alt="Foto saat ini"
+                                 class="w-16 h-16 rounded-xl object-cover border border-slate-200">
+                            <p class="text-xs text-slate-500">Foto saat ini. Upload baru untuk mengganti.</p>
+                        </div>
+                    @endif
+
+                    <input type="file" id="foto" name="foto"
+                           accept="image/jpg,image/jpeg,image/png,image/webp"
+                           class="w-full text-sm text-slate-600
+                                  file:mr-4 file:py-2 file:px-4
+                                  file:rounded-xl file:border-0
+                                  file:text-sm file:font-semibold
+                                  file:bg-emerald-50 file:text-emerald-700
+                                  hover:file:bg-emerald-100 transition
+                                  @error('foto') ring-1 ring-red-400 rounded-xl @enderror">
+                    <p class="mt-1 text-xs text-slate-400">JPG / PNG / WebP, maks 2 MB. Rasio 1:1 (kotak) disarankan. Kosongkan untuk mempertahankan foto lama.</p>
+                    @error('foto')
+                        <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
+                    @enderror
+                </div>
+
+            </div>
+
+            {{-- Tombol aksi --}}
+            <div class="flex items-center gap-3 mt-5">
+                <button type="submit"
+                        class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold py-3 px-6 rounded-xl shadow-sm shadow-emerald-600/20 transition">
+                    Simpan Perubahan
+                </button>
+                <a href="{{ route('mitra.produk.index') }}"
+                   class="flex-1 text-center bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold py-3 px-6 rounded-xl transition">
+                    Batal
+                </a>
+            </div>
+
+        </form>
+    </div>
+</section>
+@endsection

@@ -6,8 +6,10 @@ use App\Events\HargaDinaikkan;
 use App\Events\OrderBaru;
 use App\Events\OrderDibatalkan;
 use App\Events\OrderDiambil;
+use App\Events\OrderKadaluarsa;
 use App\Events\OrderSepakat;
 use App\Events\OrderStatusChanged;
+use App\Events\TawaranDitolak;
 use App\Events\TawaranMasuk;
 use App\Exceptions\BiddingException;
 use App\Exceptions\OrderException;
@@ -215,9 +217,25 @@ class BiddingService
                 throw BiddingException::orderTidakBiddable($locked->status);
             }
 
-            // Cek harga tawar
+            // Guard jastip: order produk hanya boleh diproses pemilik toko.
+            // jastip_toko_id NOT NULL = order produk → cek zasha_id pemilik toko.
+            if ($locked->jastip_toko_id !== null) {
+                $tokoZashaId = \App\Models\JastipToko::whereKey($locked->jastip_toko_id)
+                    ->value('zasha_id');
+                if ($tokoZashaId !== $zasha->id) {
+                    throw new BiddingException('Order ini hanya untuk pemilik toko.');
+                }
+            }
+
+            // Cek harga tawar.
+            // Order jastip (pemilik toko boleh kasih diskon ongkir): minimal Rp 1.000.
+            // Order biasa: harga_tawar wajib >= harga_ajuan pelanggan.
             $hargaAjuan = (int) ($locked->harga_ajuan ?? 0);
-            if ($hargaTawar < $hargaAjuan) {
+            if ($locked->jastip_toko_id !== null) {
+                if ($hargaTawar < 1_000) {
+                    throw new BiddingException('Ongkir minimal Rp 1.000.');
+                }
+            } elseif ($hargaTawar < $hargaAjuan) {
                 throw BiddingException::hargaTawarDibawahAjuan($hargaTawar, $hargaAjuan);
             }
 
@@ -351,6 +369,19 @@ class BiddingService
                 event(new OrderStatusChanged($fresh));  // backward compat untuk listener lama
                 event(new OrderDiambil($fresh));        // hapus card dari board mitra lain
             });
+
+            // Kabari mitra yang KALAH — offer mereka baru di-reject.
+            // Query post-commit: bulk update sudah commit, ambil offer rejected
+            // (kecuali winner) dan kirim event per mitra via broadcastSafely.
+            $rejectedOffers = OrderOffer::query()
+                ->where('order_id', $order->id)
+                ->where('id', '!=', $lockedOffer->id)
+                ->where('status', OrderOffer::STATUS_REJECTED)
+                ->get(['id', 'order_id', 'zasha_id']);
+
+            foreach ($rejectedOffers as $rejected) {
+                $this->broadcastSafely(fn () => event(new TawaranDitolak($fresh, $rejected)));
+            }
 
             return $fresh;
         });
@@ -691,6 +722,27 @@ class BiddingService
         ])->save();
 
         $this->broadcastSafely(fn () => event(new OrderStatusChanged($order)));
+
+        // Flip semua offer PENDING ke rejected — hanya yang pending, tidak
+        // sentuh yang sudah accepted/rejected. Lalu kabari tiap mitra via Pusher.
+        $pendingOffers = OrderOffer::query()
+            ->where('order_id', $order->id)
+            ->where('status', OrderOffer::STATUS_PENDING)
+            ->get(['id', 'order_id', 'zasha_id']);
+
+        if ($pendingOffers->isNotEmpty()) {
+            OrderOffer::query()
+                ->whereIn('id', $pendingOffers->pluck('id'))
+                ->update([
+                    'status'      => OrderOffer::STATUS_REJECTED,
+                    'rejected_at' => now(),
+                    'updated_at'  => now(),
+                ]);
+
+            foreach ($pendingOffers as $offer) {
+                $this->broadcastSafely(fn () => event(new OrderKadaluarsa($order, $offer)));
+            }
+        }
 
         return true;
     }
