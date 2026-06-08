@@ -193,7 +193,14 @@ Route::prefix('v1')->group(function () {
             Route::get('/zasha/topup/{id}/status',    [ZashaTopupController::class, 'status'])->whereNumber('id');
             // Daftar order produk masuk ke toko jastip milik mitra login.
             // Scoped ke jastip_toko_id = toko milik mitra — mitra tanpa toko → list kosong.
-            Route::get('/zasha/jastip/orders',        [\App\Http\Controllers\Api\Jastip\MitraJastipOrderController::class, 'index']);
+            Route::get('/zasha/jastip/orders',                                  [\App\Http\Controllers\Api\Jastip\MitraJastipOrderController::class, 'index']);
+            // GET estimasi ongkir berdasarkan posisi GPS mitra (?lat=&lng=).
+            Route::get('/zasha/jastip/orders/{uuid}/estimasi-ongkir',           [\App\Http\Controllers\Api\Jastip\MitraJastipOrderController::class, 'estimasiOngkir']);
+        });
+
+        Route::middleware('throttle:30,1')->group(function () {
+            // Tawar ongkir ke pelanggan — mutasi, throttle 30/min.
+            Route::post('/zasha/jastip/orders/{uuid}/tawar-ongkir',             [\App\Http\Controllers\Api\Jastip\MitraJastipOrderController::class, 'tawarOngkir']);
         });
 
         Route::middleware('throttle:30,1')->group(function () {
