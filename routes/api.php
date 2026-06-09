@@ -109,6 +109,13 @@ Route::prefix('v1')->group(function () {
         Route::middleware('throttle:30,1')
              ->post('/pelanggan/orders/jastip', [\App\Http\Controllers\Api\Jastip\JastipOrderApiController::class, 'store']);
 
+        // Terima / tolak ongkir jastip — pelanggan merespons tawaran mitra toko.
+        // Throttle 30/min sama dengan accept-offer (mutasi + potong komisi + FCM).
+        Route::middleware('throttle:30,1')->group(function () {
+            Route::post('/pelanggan/jastip/orders/{uuid}/terima-ongkir', [\App\Http\Controllers\Api\Jastip\MitraJastipOrderController::class, 'terimaOngkir']);
+            Route::post('/pelanggan/jastip/orders/{uuid}/tolak-ongkir',  [\App\Http\Controllers\Api\Jastip\MitraJastipOrderController::class, 'tolakOngkir']);
+        });
+
         // CRUD alamat tersimpan pelanggan. Service Pattern: delegasi ke
         // PelangganAlamatService (sama dengan web Blade controller).
         // Throttle 60/min — cukup untuk UI CRUD biasa.

@@ -2,11 +2,19 @@
 
 namespace App\Http\Controllers\Api\Jastip;
 
+use App\Events\OngkirDitolak;
+use App\Events\OngkirSepakat;
+use App\Events\OrderDiambil;
+use App\Events\OrderStatusChanged;
+use App\Exceptions\BiddingException;
+use App\Http\Controllers\Api\Bidding\BiddingPresenter;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
+use App\Models\Zasha;
 use App\Services\FcmService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -194,6 +202,153 @@ class MitraJastipOrderController extends Controller
     }
 
     /**
+     * POST /api/v1/pelanggan/jastip/orders/{uuid}/terima-ongkir
+     *
+     * Pelanggan setuju ongkir yang ditawar mitra toko. Atomic:
+     *  1. Lock order — pastikan tidak ada race condition accept ganda.
+     *  2. Validasi: order milik pelanggan ini, status nego, harga_ajuan > 0.
+     *  3. Resolve zasha_id dari relasi order → toko.
+     *  4. Set: harga_sepakat = harga_ajuan, komisi = 5% × harga_ajuan (field saja,
+     *     TIDAK potong saldo), zasha_id, matched_at, PIN, status = sepakat.
+     *
+     * Komisi dipotong SAAT confirmPin (sama persis order biasa) — bukan di sini.
+     * acceptOffer (order biasa) juga tidak cek/potong saldo saat accept.
+     * Field orders.komisi diset sebagai preview saja; confirmPin menghitung ulang
+     * dari harga_sepakat dan melakukan pemotongan saldo aktual.
+     */
+    public function terimaOngkir(Request $request, string $uuid): JsonResponse
+    {
+        $pelanggan = $request->user();
+
+        try {
+            $order = DB::transaction(function () use ($pelanggan, $uuid) {
+                // --- Resolve & lock order ---
+                $locked = Order::query()
+                    ->where('uuid', $uuid)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($locked === null) {
+                    throw new BiddingException('Order tidak ditemukan.');
+                }
+                if ($locked->pelanggan_id !== $pelanggan->id) {
+                    throw new BiddingException('Bukan order kamu.');
+                }
+                if ($locked->status !== Order::STATUS_NEGO) {
+                    throw new BiddingException(
+                        'Order harus dalam status nego untuk menerima ongkir (status saat ini: ' . $locked->status . ').'
+                    );
+                }
+                $hargaAjuan = (int) ($locked->harga_ajuan ?? 0);
+                if ($hargaAjuan <= 0) {
+                    throw new BiddingException('Belum ada tawaran ongkir dari mitra.');
+                }
+
+                // --- Resolve zasha_id pemilik toko ---
+                $locked->loadMissing('jastipToko:id,zasha_id');
+                $tokoZashaId = $locked->jastipToko?->zasha_id;
+                if ($tokoZashaId === null) {
+                    throw new BiddingException('Toko jastip tidak ditemukan, hubungi admin.');
+                }
+
+                // --- Generate PIN (pola sama BiddingService::generatePin) ---
+                $pin = str_pad(
+                    (string) random_int(0, 10 ** 6 - 1),
+                    6,
+                    '0',
+                    STR_PAD_LEFT
+                );
+
+                // komisi = preview 5% — pemotongan saldo aktual di confirmPin.
+                $komisiPreview = round($hargaAjuan * Order::KOMISI_PERCENT / 100, 2);
+
+                // --- Update order (pola acceptOffer: set sepakat tanpa potong saldo) ---
+                $locked->forceFill([
+                    'status'        => Order::STATUS_SEPAKAT,
+                    'zasha_id'      => $tokoZashaId,
+                    'harga_sepakat' => $hargaAjuan,
+                    'komisi'        => $komisiPreview,
+                    'pin'           => $pin,
+                    'matched_at'    => now(),
+                ])->save();
+
+                return $locked->refresh();
+            });
+        } catch (BiddingException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        // --- Broadcast + FCM (post-transaction, pola acceptOffer) ---
+        $this->broadcastSafely(fn () => event(new OngkirSepakat($order)));
+        $this->broadcastSafely(fn () => event(new OrderDiambil($order)));   // hapus card dari board mitra lain
+        $this->broadcastSafely(fn () => event(new OrderStatusChanged($order)));  // backward compat
+
+        $this->notifMitraSepakat($order);
+
+        return response()->json([
+            'message' => 'Ongkir diterima. Tunjukkan PIN ke mitra saat paket diantar.',
+            'order'   => BiddingPresenter::orderWithPin($order),
+        ]);
+    }
+
+    /**
+     * POST /api/v1/pelanggan/jastip/orders/{uuid}/tolak-ongkir
+     *
+     * Pelanggan tolak tawaran ongkir. Order kembali ke status mencari
+     * sehingga mitra dapat mengajukan ongkir baru.
+     *
+     * Tidak memotong komisi — batal sebelum sepakat adalah free (pola batal()).
+     */
+    public function tolakOngkir(Request $request, string $uuid): JsonResponse
+    {
+        $pelanggan = $request->user();
+
+        $order = DB::transaction(function () use ($pelanggan, $uuid) {
+            $locked = Order::query()
+                ->where('uuid', $uuid)
+                ->lockForUpdate()
+                ->first();
+
+            if ($locked === null) {
+                return null;
+            }
+            if ($locked->pelanggan_id !== $pelanggan->id) {
+                abort(403, 'Bukan order kamu.');
+            }
+            if ($locked->status !== Order::STATUS_NEGO) {
+                abort(422, 'Order harus dalam status nego untuk menolak ongkir (status saat ini: ' . $locked->status . ').');
+            }
+
+            // Reset harga_ajuan + kembali ke mencari
+            $locked->forceFill([
+                'harga_ajuan' => null,
+                'status'      => Order::STATUS_MENCARI,
+            ])->save();
+
+            return $locked->refresh();
+        });
+
+        if ($order === null) {
+            return response()->json(['message' => 'Order tidak ditemukan.'], 404);
+        }
+
+        // Resolve zasha_id pemilik toko untuk broadcast + FCM
+        $order->loadMissing('jastipToko:id,zasha_id');
+        $tokoZashaId = $order->jastipToko?->zasha_id;
+
+        if ($tokoZashaId !== null) {
+            $this->broadcastSafely(fn () => event(new OngkirDitolak($order, $tokoZashaId)));
+            $this->broadcastSafely(fn () => event(new OrderStatusChanged($order)));
+            $this->notifMitraTolak($order, $tokoZashaId);
+        }
+
+        return response()->json([
+            'message' => 'Tawaran ongkir ditolak. Mitra dapat mengajukan tawaran baru.',
+            'order'   => BiddingPresenter::order($order, 'pelanggan'),
+        ]);
+    }
+
+    /**
      * Present order produk jastip untuk pemilik toko.
      * Full data — pemilik toko berhak lihat HP + alamat pelanggan.
      */
@@ -256,6 +411,62 @@ class MitraJastipOrderController extends Controller
               + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin($dLng / 2) ** 2;
         $km   = $r * 2 * asin(sqrt($a));
         return max($min, (int) round($km * $tarifPerKm));
+    }
+
+    /**
+     * Broadcast wrapper — tidak boleh gagalkan flow utama.
+     */
+    private function broadcastSafely(callable $fn): void
+    {
+        try {
+            $fn();
+        } catch (\Throwable $e) {
+            Log::warning('JastipOrder: broadcast gagal', ['error' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * FCM ke mitra toko saat pelanggan terima ongkir.
+     */
+    private function notifMitraSepakat(Order $order): void
+    {
+        try {
+            $order->loadMissing('jastipToko.zasha:id,fcm_token');
+            $token = $order->jastipToko?->zasha?->fcm_token ?? null;
+            if (empty($token)) {
+                return;
+            }
+            FcmService::send(
+                token: $token,
+                title: 'Ongkir Disetujui!',
+                body:  'Pelanggan setuju ongkir Rp ' . number_format((int) $order->harga_sepakat, 0, ',', '.') . '. Segera proses pesanan.',
+                data:  ['type' => 'jastip_ongkir_sepakat', 'order_uuid' => $order->uuid],
+            );
+        } catch (\Throwable $e) {
+            Log::warning('JastipOrder: notif mitra sepakat gagal', ['order_id' => $order->id, 'error' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * FCM ke mitra toko saat pelanggan tolak ongkir.
+     */
+    private function notifMitraTolak(Order $order, int $tokoZashaId): void
+    {
+        try {
+            $mitra = Zasha::select('id', 'fcm_token')->find($tokoZashaId);
+            $token = $mitra?->fcm_token ?? null;
+            if (empty($token)) {
+                return;
+            }
+            FcmService::send(
+                token: $token,
+                title: 'Ongkir Ditolak',
+                body:  'Pelanggan menolak tawaran ongkir. Silakan ajukan tawaran baru.',
+                data:  ['type' => 'jastip_ongkir_ditolak', 'order_uuid' => $order->uuid],
+            );
+        } catch (\Throwable $e) {
+            Log::warning('JastipOrder: notif mitra tolak gagal', ['order_id' => $order->id, 'error' => $e->getMessage()]);
+        }
     }
 
     /**
