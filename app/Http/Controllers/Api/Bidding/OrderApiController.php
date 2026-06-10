@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\Bidding;
 
+use App\Events\TawaranDitolak;
 use App\Exceptions\BiddingException;
 use App\Exceptions\OrderException;
 use App\Http\Controllers\Controller;
@@ -11,6 +12,7 @@ use App\Models\OrderOffer;
 use App\Services\BiddingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 
 /**
@@ -23,6 +25,7 @@ use Illuminate\Support\Facades\Validator;
  *  - GET    /api/v1/bidding/orders/{uuid}/status           → status (polling)
  *  - PATCH  /api/v1/bidding/orders/{uuid}/harga            → raiseHarga
  *  - POST   /api/v1/bidding/orders/{uuid}/accept-offer     → acceptOffer
+ *  - POST   /api/v1/bidding/orders/{uuid}/offers/{id}/reject → rejectOffer
  *  - POST   /api/v1/bidding/orders/{uuid}/cancel           → cancel
  *
  * Service Pattern STRICT: controller cuma delegate ke BiddingService.
@@ -171,6 +174,71 @@ class OrderApiController extends Controller
         return response()->json([
             'message' => 'Tawaran diterima. Tunjukkan PIN ke mitra saat ketemu.',
             'order'   => BiddingPresenter::orderWithPin($accepted),
+        ]);
+    }
+
+    /* =========================================================================
+     | POST /bidding/orders/{uuid}/offers/{offer_id}/reject (pelanggan tolak 1 offer)
+     | =======================================================================*/
+
+    /**
+     * Pelanggan tolak 1 tawaran spesifik. Order TETAP mencari/nego —
+     * mitra lain masih bisa nawar. Mitra pemilik offer dikabari via
+     * event TawaranDitolak (ShouldBroadcastNow, channel zasha.{id}.notifications).
+     */
+    public function rejectOffer(Request $request, string $uuid, int $offerId): JsonResponse
+    {
+        $pelanggan = $request->user();
+
+        // Guard: order harus milik pelanggan login
+        $order = Order::query()->where('uuid', $uuid)->first();
+        if ($order === null || $order->pelanggan_id !== $pelanggan->id) {
+            return response()->json(['message' => 'Order tidak ditemukan.'], 404);
+        }
+
+        // Guard: order harus masih biddable (mencari/nego)
+        if (! $order->isBiddable()) {
+            return response()->json([
+                'message' => 'Order sudah tidak dalam status penawaran (status: ' . $order->status . ').',
+            ], 422);
+        }
+
+        // Guard: offer harus milik order ini & masih pending
+        $offer = OrderOffer::query()
+            ->where('id', $offerId)
+            ->where('order_id', $order->id)
+            ->first();
+
+        if ($offer === null) {
+            return response()->json(['message' => 'Tawaran tidak ditemukan untuk order ini.'], 404);
+        }
+        if (! $offer->isPending()) {
+            return response()->json([
+                'message' => 'Tawaran sudah tidak bisa ditolak (status: ' . $offer->status . ').',
+            ], 422);
+        }
+
+        // Tolak offer — order TIDAK berubah status
+        $offer->forceFill([
+            'status'      => OrderOffer::STATUS_REJECTED,
+            'rejected_at' => now(),
+        ])->save();
+
+        // Kabari mitra via Pusher (broadcastSafely — broadcast error tidak boleh gagalkan response)
+        try {
+            event(new TawaranDitolak($order, $offer));
+        } catch (\Throwable $e) {
+            Log::warning('rejectOffer: broadcast TawaranDitolak gagal', [
+                'order_id' => $order->id,
+                'offer_id' => $offer->id,
+                'error'    => $e->getMessage(),
+            ]);
+        }
+
+        return response()->json([
+            'message'  => 'Tawaran berhasil ditolak. Mitra lain masih bisa menawar.',
+            'offer_id' => $offer->id,
+            'status'   => OrderOffer::STATUS_REJECTED,
         ]);
     }
 

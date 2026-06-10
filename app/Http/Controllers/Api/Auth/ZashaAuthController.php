@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Zasha;
 use App\Models\ZashaAlamat;
 use App\Services\AvatarService;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -134,6 +135,7 @@ class ZashaAuthController extends Controller
             ], 422);
         }
 
+        try {
         $zasha = DB::transaction(function () use ($request) {
             $zasha = Zasha::create([
                 'nama'           => (string) $request->input('nama'),
@@ -165,6 +167,25 @@ class ZashaAuthController extends Controller
 
             return $zasha;
         });
+        } catch (QueryException $e) {
+            // Race condition: validasi lolos tapi DB constraint duplicate entry terpicu
+            // (SQLSTATE 23000 = integrity constraint violation — mencakup 1062 duplicate entry)
+            if ($e->getCode() === '23000') {
+                $msg = str_contains((string) $e->getMessage(), 'zashas_hp_unique') || str_contains((string) $e->getMessage(), "'hp'")
+                    ? 'Nomor HP sudah terdaftar. Silakan login atau gunakan nomor lain.'
+                    : 'NIK sudah terdaftar. Silakan login atau hubungi admin.';
+
+                $field = str_contains((string) $e->getMessage(), 'zashas_hp_unique') || str_contains((string) $e->getMessage(), "'hp'")
+                    ? 'hp'
+                    : 'ktp_nik';
+
+                return response()->json([
+                    'message' => 'Validasi gagal',
+                    'errors'  => [$field => [$msg]],
+                ], 422);
+            }
+            throw $e;
+        }
 
         $token = $zasha->createToken(
             (string) $request->input('device_name', 'mobile'),
@@ -238,6 +259,11 @@ class ZashaAuthController extends Controller
         // Operasional (additive, defensif di sisi client).
         $alamat = $zasha->alamatDefault;
 
+        // Pemilik toko jastip yang DIIZINKAN admin kelola produk. App mitra
+        // pakai flag ini untuk menampilkan menu "Pesanan Toko" hanya ke
+        // pemilik toko berizin (additive, defensif di sisi client).
+        $punyaToko = (bool) ($zasha->jastipToko && $zasha->jastipToko->boleh_kelola_produk);
+
         return [
             'id'           => $zasha->id,
             'uuid'         => $zasha->uuid,
@@ -251,6 +277,7 @@ class ZashaAuthController extends Controller
             'rating_avg'   => (float) ($zasha->rating_avg ?? 0),
             'total_order'  => (int) ($zasha->total_order ?? 0),
             'role'         => 'zasha',
+            'punya_toko'   => $punyaToko,
             'alamat'       => $alamat?->alamat,
             'lokasi_lat'   => $alamat?->lokasi_lat !== null ? (float) $alamat->lokasi_lat : null,
             'lokasi_lng'   => $alamat?->lokasi_lng !== null ? (float) $alamat->lokasi_lng : null,

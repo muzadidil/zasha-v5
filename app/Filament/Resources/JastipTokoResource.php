@@ -8,8 +8,10 @@ use App\Models\JastipToko;
 use App\Models\Zasha;
 use Filament\Forms;
 use Filament\Forms\Form;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
+use Filament\Tables\Actions\Action;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
@@ -60,6 +62,11 @@ class JastipTokoResource extends Resource
                         ->label('Toko Aktif')
                         ->default(true)
                         ->helperText('Toko nonaktif tidak tampil di app pelanggan.'),
+
+                    Forms\Components\Toggle::make('boleh_kelola_produk')
+                        ->label('Boleh kelola produk sendiri')
+                        ->default(false)
+                        ->helperText('Kalau aktif, pemilik toko bisa login web & upload produk sendiri.'),
                 ]),
 
             Forms\Components\Section::make('Profil Toko')
@@ -173,6 +180,68 @@ class JastipTokoResource extends Resource
             ])
             ->actions([
                 Tables\Actions\EditAction::make(),
+
+                Action::make('salin_lokasi_mitra')
+                    ->label('Ambil lokasi dari mitra')
+                    ->icon('heroicon-o-map-pin')
+                    ->color('warning')
+                    ->requiresConfirmation()
+                    ->modalHeading('Ambil lokasi dari mitra?')
+                    ->modalDescription('Hanya mengisi lat/lng/alamat yang masih KOSONG. Field yang sudah terisi tidak akan ditimpa.')
+                    ->visible(fn (JastipToko $record): bool =>
+                        $record->lat === null || $record->lng === null
+                    )
+                    ->action(function (JastipToko $toko): void {
+                        // Sumber lokasi: zasha_alamats via alamatDefault (bukan zashas.lokasi_lat/lng)
+                        $zasha = $toko->zasha()->select('id')->with(
+                            'alamatDefault:id,zasha_id,lokasi_lat,lokasi_lng,alamat'
+                        )->first();
+
+                        if (! $zasha) {
+                            Notification::make()
+                                ->title('Mitra tidak ditemukan.')
+                                ->danger()
+                                ->send();
+                            return;
+                        }
+
+                        $alamatDefault = $zasha->alamatDefault;
+
+                        if (! $alamatDefault) {
+                            Notification::make()
+                                ->title('Mitra belum punya alamat default — tidak ada lokasi yang bisa disalin.')
+                                ->warning()
+                                ->send();
+                            return;
+                        }
+
+                        $update = [];
+                        if ($toko->lat === null && $alamatDefault->lokasi_lat !== null) {
+                            $update['lat'] = (float) $alamatDefault->lokasi_lat;
+                        }
+                        if ($toko->lng === null && $alamatDefault->lokasi_lng !== null) {
+                            $update['lng'] = (float) $alamatDefault->lokasi_lng;
+                        }
+                        if (empty($toko->alamat) && ! empty($alamatDefault->alamat)) {
+                            $update['alamat'] = $alamatDefault->alamat;
+                        }
+
+                        if (empty($update)) {
+                            Notification::make()
+                                ->title('Tidak ada yang perlu diisi — toko sudah punya lokasi.')
+                                ->warning()
+                                ->send();
+                            return;
+                        }
+
+                        $toko->update($update);
+
+                        Notification::make()
+                            ->title('Lokasi mitra berhasil disalin ke toko.')
+                            ->success()
+                            ->send();
+                    }),
+
                 Tables\Actions\DeleteAction::make()->requiresConfirmation(),
             ])
             ->bulkActions([

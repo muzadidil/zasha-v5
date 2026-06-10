@@ -16,9 +16,10 @@ use Illuminate\Http\Request;
  * API Bidding — MITRA BOARD (auth:sanctum_zasha).
  *
  * Endpoint:
- *  - GET   /api/v1/bidding/board                      → list order biddable
- *  - GET   /api/v1/bidding/board/{uuid}               → detail order + my offer
- *  - POST  /api/v1/bidding/orders/{uuid}/offer        → submit offer
+ *  - GET   /api/v1/bidding/board                               → list order biddable
+ *  - GET   /api/v1/bidding/board/{uuid}                      → detail order + my offer
+ *  - GET   /api/v1/bidding/orders/{uuid}/my-offer-status     → status offer mitra sendiri (termasuk final)
+ *  - POST  /api/v1/bidding/orders/{uuid}/offer               → submit offer
  *
  * PRIVACY: board show HP pelanggan + lokasi koordinat DI-SENSOR (presenter
  * audience='mitra_board'). Cuma nama pelanggan + alamat area (kelurahan).
@@ -115,6 +116,49 @@ class BoardApiController extends Controller
     }
 
     /* =========================================================================
+     | GET /bidding/orders/{uuid}/my-offer-status
+     | =======================================================================*/
+
+    /**
+     * Mitra cek status offer MILIKNYA di sebuah order — apapun kondisi order
+     * (biddable, expired, ditolak, menang). Menutup gap: board/{uuid} balik 404
+     * untuk order non-biddable yang bukan winner, membuat app mitra gantung.
+     *
+     * Guard: hanya offer yang zasha_id == auth user (tidak bisa intip offer mitra lain).
+     * Read-only — tidak mengubah data apapun.
+     */
+    public function myOfferStatus(Request $request, string $uuid): JsonResponse
+    {
+        $zasha = $request->user();
+
+        $order = Order::query()
+            ->select(['id', 'uuid', 'status'])
+            ->where('uuid', $uuid)
+            ->first();
+
+        if ($order === null) {
+            return response()->json(['message' => 'Order tidak ditemukan.'], 404);
+        }
+
+        $offer = OrderOffer::query()
+            ->where('order_id', $order->id)
+            ->where('zasha_id', $zasha->id)
+            ->first();
+
+        if ($offer === null) {
+            return response()->json(['message' => 'Kamu tidak punya tawaran di order ini.'], 404);
+        }
+
+        return response()->json([
+            'order_uuid'   => $order->uuid,
+            'order_status' => $order->status,
+            'offer_id'     => $offer->id,
+            'offer_status' => $offer->status,
+            'rejected_at'  => $offer->rejected_at?->toIso8601String(),
+        ]);
+    }
+
+    /* =========================================================================
      | POST /bidding/orders/{uuid}/offer
      | =======================================================================*/
     public function submitOffer(SubmitOfferRequest $request, string $uuid): JsonResponse
@@ -136,7 +180,11 @@ class BoardApiController extends Controller
                 $request->filled('lat') ? (float) $request->input('lat') : null,
                 $request->filled('lng') ? (float) $request->input('lng') : null,
             );
-        } catch (BiddingException | OrderException $e) {
+        } catch (BiddingException $e) {
+            // Guard jastip: pemilik toko saja → 403 (bukan 422).
+            $status = $e->getMessage() === 'Order ini hanya untuk pemilik toko.' ? 403 : 422;
+            return response()->json(['message' => $e->getMessage()], $status);
+        } catch (OrderException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }
 
