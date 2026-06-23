@@ -8,6 +8,7 @@ use App\Models\ChatMessage;
 use App\Models\Order;
 use App\Models\Pelanggan;
 use App\Models\Zasha;
+use App\Services\FcmService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -64,6 +65,9 @@ class ChatController extends Controller
                 'order_id'        => $order->id,
             ]);
         }
+
+        // Kirim FCM push notifikasi ke penerima (lawan dari pengirim).
+        $this->sendChatNotification($senderType, $chatMessage->load('order'));
 
         return response()->json([
             'data'    => $this->formatMessage($chatMessage),
@@ -177,5 +181,63 @@ class ChatController extends Controller
             'read_at'     => $m->read_at?->toIso8601String(),
             'created_at'  => $m->created_at->toIso8601String(),
         ];
+    }
+
+    /**
+     * Kirim notifikasi FCM ke penerima pesan chat.
+     *
+     * @param  string  $senderType  Tipe pengirim: 'pelanggan' atau 'mitra'
+     * @param  ChatMessage  $message  Pesan yang baru dikirim
+     */
+    private function sendChatNotification(string $senderType, ChatMessage $message): void
+    {
+        try {
+            $order = $message->order;
+            if (! $order) {
+                return;
+            }
+
+            // Jika pengirim = pelanggan, notif ke mitra yang ambil order
+            if ($senderType === 'pelanggan') {
+                $mitra = $order->zasha;
+                if ($mitra && ! empty($mitra->fcm_token)) {
+                    $senderName = $order->pelanggan?->nama ?? 'Pelanggan';
+                    $messagePreview = mb_substr($message->message, 0, 60, 'utf-8');
+                    FcmService::send(
+                        $mitra->fcm_token,
+                        "Pesan baru dari {$senderName}",
+                        $messagePreview,
+                        [
+                            'type'     => 'chat',
+                            'order_id' => (string) $order->id,
+                        ]
+                    );
+                }
+                return;
+            }
+
+            // Jika pengirim = mitra, notif ke pelanggan pemilik order
+            if ($senderType === 'mitra') {
+                $pelanggan = $order->pelanggan;
+                if ($pelanggan && ! empty($pelanggan->fcm_token)) {
+                    $senderName = $order->zasha?->nama ?? 'Mitra';
+                    $messagePreview = mb_substr($message->message, 0, 60, 'utf-8');
+                    FcmService::send(
+                        $pelanggan->fcm_token,
+                        "Pesan baru dari {$senderName}",
+                        $messagePreview,
+                        [
+                            'type'     => 'chat',
+                            'order_id' => (string) $order->id,
+                        ]
+                    );
+                }
+            }
+        } catch (\Throwable $e) {
+            Log::warning('sendChatNotification gagal: ' . $e->getMessage(), [
+                'order_id'   => $message->order_id,
+                'message_id' => $message->id,
+            ]);
+        }
     }
 }
