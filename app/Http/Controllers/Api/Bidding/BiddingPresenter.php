@@ -56,6 +56,8 @@ class BiddingPresenter
             'kategoriRef' => fn ($q) => $q->withTrashed()->select('id', 'nama', 'icon', 'harga_minimum'),
             'zasha:id,nama,hp,rating_avg,total_order',
             'pelanggan:id,nama,hp',
+            'jastipItems.produk:id,nama,foto',
+            'jastipToko:id,nama,lat,lng',
         ]);
 
         $base = [
@@ -76,10 +78,29 @@ class BiddingPresenter
             'title'             => $order->title,
             'deskripsi'         => $order->deskripsi,
             'rincian'           => $order->rincian,
+            'jastip_items'      => $order->jastipItems->isNotEmpty()
+                ? $order->jastipItems->map(fn ($item) => [
+                    'produk_id'   => $item->jastip_produk_id,
+                    'nama'        => $item->produk?->nama ?? '(produk dihapus)',
+                    'foto_url'    => $item->produk?->foto
+                        ? asset('storage/' . $item->produk->foto)
+                        : null,
+                    'qty'         => $item->qty,
+                    'harga'       => (float) $item->harga,
+                    'biaya_admin' => (float) ($item->biaya_admin ?? 0),
+                    'subtotal'    => $item->subtotal(),
+                ])->all()
+                : null,
             'harga_ajuan'       => (int) ($order->harga_ajuan ?? 0),
             'harga_sepakat'     => $order->harga_sepakat !== null ? (int) $order->harga_sepakat : null,
             'komisi'            => (float) ($order->komisi ?? 0),
             'metode_bayar'      => $order->metode_bayar,
+            'jastip_toko'       => $order->jastipToko ? [
+                'id'   => $order->jastipToko->id,
+                'nama' => $order->jastipToko->nama,
+                'lat'  => (float) $order->jastipToko->lat,
+                'lng'  => (float) $order->jastipToko->lng,
+            ] : null,
             'timeout_at'        => $order->timeout_at?->toIso8601String(),
             'matched_at'        => $order->matched_at?->toIso8601String(),
             'pin_confirmed_at'  => $order->pin_confirmed_at?->toIso8601String(),
