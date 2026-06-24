@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Jastip;
 
 use App\Events\OngkirDitolak;
 use App\Events\OngkirSepakat;
+use App\Events\OrderBerjalan;
 use App\Events\OrderDiambil;
 use App\Events\OrderStatusChanged;
 use App\Exceptions\BiddingException;
@@ -349,6 +350,51 @@ class MitraJastipOrderController extends Controller
     }
 
     /**
+     * POST /api/v1/zasha/jastip/orders/{uuid}/proses-belanja
+     *
+     * Mitra toko mulai berbelanja produk pesanan. Status sepakat → berjalan.
+     * Komisi sudah dipotong saat confirmPin (status sebelumnya: sepakat),
+     * endpoint ini hanya transisi status dan notif pelanggan.
+     *
+     * Validasi: status = sepakat, zasha_id = mitra login.
+     */
+    public function prosesBelanja(Request $request, string $uuid): JsonResponse
+    {
+        $mitra = $request->user();
+
+        $order = DB::transaction(function () use ($mitra, $uuid) {
+            $locked = Order::query()
+                ->where('uuid', $uuid)
+                ->lockForUpdate()
+                ->first();
+
+            if ($locked === null) {
+                abort(404, 'Order tidak ditemukan.');
+            }
+            if ($locked->zasha_id !== $mitra->id) {
+                abort(403, 'Bukan order kamu.');
+            }
+            if ($locked->status !== Order::STATUS_SEPAKAT) {
+                abort(422, 'Order harus dalam status sepakat untuk memulai proses belanja (status saat ini: ' . $locked->status . ').');
+            }
+
+            $locked->forceFill(['status' => Order::STATUS_BERJALAN])->save();
+
+            return $locked->refresh();
+        });
+
+        $this->broadcastSafely(fn () => event(new OrderBerjalan($order)));
+        $this->broadcastSafely(fn () => event(new OrderStatusChanged($order)));
+
+        $this->notifPelangganProsesBelanja($order);
+
+        return response()->json([
+            'message' => 'Pesanan mulai diproses. Pelanggan sudah diinformasikan.',
+            'order'   => BiddingPresenter::order($order, 'mitra_active'),
+        ]);
+    }
+
+    /**
      * Present order produk jastip untuk pemilik toko.
      * Full data — pemilik toko berhak lihat HP + alamat pelanggan.
      */
@@ -422,6 +468,28 @@ class MitraJastipOrderController extends Controller
             $fn();
         } catch (\Throwable $e) {
             Log::warning('JastipOrder: broadcast gagal', ['error' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * FCM ke pelanggan saat mitra mulai proses belanja.
+     */
+    private function notifPelangganProsesBelanja(Order $order): void
+    {
+        try {
+            $order->loadMissing('pelanggan:id,fcm_token,nama');
+            $token = $order->pelanggan?->fcm_token ?? null;
+            if (empty($token)) {
+                return;
+            }
+            FcmService::send(
+                token: $token,
+                title: 'Mitra Sedang Belanja!',
+                body:  'Mitra sedang belanja pesananmu. Tunggu sebentar ya.',
+                data:  ['type' => 'jastip_proses_belanja', 'order_uuid' => $order->uuid],
+            );
+        } catch (\Throwable $e) {
+            Log::warning('JastipOrder: notif pelanggan proses belanja gagal', ['order_id' => $order->id, 'error' => $e->getMessage()]);
         }
     }
 

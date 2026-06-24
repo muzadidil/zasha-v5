@@ -207,7 +207,9 @@ Route::prefix('v1')->group(function () {
 
         Route::middleware('throttle:30,1')->group(function () {
             // Tawar ongkir ke pelanggan — mutasi, throttle 30/min.
-            Route::post('/zasha/jastip/orders/{uuid}/tawar-ongkir',             [\App\Http\Controllers\Api\Jastip\MitraJastipOrderController::class, 'tawarOngkir']);
+            Route::post('/zasha/jastip/orders/{uuid}/tawar-ongkir',    [\App\Http\Controllers\Api\Jastip\MitraJastipOrderController::class, 'tawarOngkir']);
+            // Mulai proses belanja — transisi sepakat → berjalan + notif pelanggan.
+            Route::post('/zasha/jastip/orders/{uuid}/proses-belanja',  [\App\Http\Controllers\Api\Jastip\MitraJastipOrderController::class, 'prosesBelanja']);
         });
 
         Route::middleware('throttle:30,1')->group(function () {
