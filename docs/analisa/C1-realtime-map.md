@@ -1,9 +1,13 @@
 # C1 — Peta Arsitektur Realtime/Broadcast Zasha v5
 
-> Audit scope: backend `zasha-app` (Laravel Events + broadcasting config) dan dua app
-> Flutter (`zasha_mobile` = Pelanggan, `zasha_mitra` = Zasha/mitra). Tidak membahas
-> polling loop secara spesifik (task terpisah C2) kecuali sebagai konteks yang relevan
-> untuk arsitektur broadcast.
+> Audit scope: backend `zasha-app` (Laravel Events + broadcasting config + FCM push)
+> dan dua app Flutter (`zasha_mobile` = Pelanggan, `zasha_mitra` = Zasha/mitra). Tidak
+> membahas polling loop secara spesifik (task terpisah C2) kecuali sebagai konteks
+> yang relevan untuk arsitektur broadcast.
+>
+> Update terbaru: tambah §0.4 (inventaris pengirim FCM) + verifikasi ulang §0.1
+> terhadap kode saat ini (event Jastip ongkir/proses-belanja yang ditambahkan di
+> sesi-sesi setelah audit awal). Tidak ada perubahan pada config broadcasting.
 >
 > Catatan penting soal `.env`: workspace ini punya `.env` lokal (`APP_ENV=local`,
 > `APP_URL=http://localhost:8000`, `BROADCAST_CONNECTION=log`). Itu **bukan** env
@@ -37,14 +41,14 @@ adalah `PUSHER_APP_SECRET` yang sama dengan yang didefinisikan di connection `pu
 | Event Class | `ShouldBroadcastNow`? | Channel(s) | Broadcaster | Dipicu dari |
 |---|---|---|---|---|
 | `NotifikasiBaru` | ✅ Now | private `pelanggan.{id}.notifications` | `pusher` (→Reverb) | `OrderService::broadcastStatus()` (app/Services/OrderService.php:458); `TestPusherCommand` |
-| `OrderStatusChanged` | ✅ Now | private `order.{uuid}` | `pusher` (→Reverb) | `OrderService::broadcastStatus()`; `BiddingService` (acceptOffer, confirmPin, batal, hargaDinaikkan path, lazyExpire); `MitraJastipOrderController` (prosesBelanja, ongkirDitolak, confirmPin jastip) |
+| `OrderStatusChanged` | ✅ Now | private `order.{uuid}` | `pusher` (→Reverb) | `OrderService::broadcastStatus()`; `BiddingService` (acceptOffer:369, confirmPin:473, batal:651, lazyExpire:724); `MitraJastipOrderController` (terimaOngkir:285, tolakOngkir:342, prosesBelanja:387) |
 | `ChatMessageSent` | ✅ Now | private `chat.order.{order_id}` | **`pusher_cloud`** (paksa via `broadcastConnections()`) | `ChatController::send()` (app/Http/Controllers/Api/ChatController.php:61) |
 | `ChatRead` | ✅ Now | private `chat.order.{order_id}` | **`pusher_cloud`** (paksa via `broadcastConnections()`) | `ChatController::markRead()` (app/Http/Controllers/Api/ChatController.php:137) |
 | `HargaDinaikkan` | ✅ Now | private `kategori.{kategori_id}` | `pusher` (→Reverb) | `BiddingService::naikkanHarga()` (line 586) |
 | `MitraLocationUpdated` | ✅ Now | private `order.{uuid}` | `pusher` (→Reverb) | `MitraOrderApiController::updateLocation()` (app/Http/Controllers/Api/Bidding/MitraOrderApiController.php:231) |
 | `NotifikasiBaruZasha` | ✅ Now | private `zasha.{id}.notifications` | `pusher` (→Reverb) | `RatingService` (2 lokasi, line ~113 & ~188); `TestPusherZashaCommand` |
 | `OrderBaru` | ✅ Now | private `kategori.{kategori_id}` | `pusher` (→Reverb) | `BiddingService::createOrder()` (line 176) |
-| `OrderBerjalan` | ✅ Now | private `order.{uuid}` | `pusher` (→Reverb) | **HANYA** `MitraJastipOrderController::confirmPin()` (line 386, flow jastip) — **TIDAK** dipanggil dari `BiddingService::confirmPin()` (flow bidding utama). Lihat temuan [3]. |
+| `OrderBerjalan` | ✅ Now | private `order.{uuid}` | `pusher` (→Reverb) | **HANYA** `MitraJastipOrderController::prosesBelanja()` (line 386, flow jastip — transisi sepakat→berjalan saat mitra mulai belanja) — **TIDAK** dipanggil dari `BiddingService::confirmPin()` (flow bidding utama, lompat sepakat→selesai langsung). Lihat temuan [3]. (Diverifikasi ulang: caller tetap satu-satunya, nama method `prosesBelanja` bukan `confirmPin` jastip — dikoreksi dari audit awal.) |
 | `OrderDiambil` | ✅ Now | private `kategori.{kategori_id}` | `pusher` (→Reverb) | `BiddingService::acceptOffer()` (line 370); `MitraJastipOrderController::acceptOngkir()` (line 284) |
 | `OrderDibatalkan` | ✅ Now | private `kategori.{kategori_id}` | `pusher` (→Reverb) | `BiddingService::batal()` (line 652) |
 | `OrderSepakat` | ✅ Now | dual: private `order.{uuid}` + private `zasha.{winner_id}.notifications` | `pusher` (→Reverb) | `BiddingService::acceptOffer()` (line 368) |
@@ -88,6 +92,50 @@ temuan kritis di area ini** — kebalikan dari risiko yang dikhawatirkan di brie
   tidak ada akses ke server. Asumsi yang dipakai laporan ini: production
   `BROADCAST_CONNECTION=pusher` dan `PUSHER_HOST=ws.zasha.online` terisi (sesuai
   desain dokumentasi kode), tapi ini **tidak terverifikasi langsung**.
+
+### 0.4 Inventaris Pengirim FCM (Firebase Cloud Messaging)
+
+`app/Services/FcmService.php:26-164` — dipanggil **selalu statis** (`FcmService::send(...)` /
+`FcmService::sendMulticast(...)`), tidak pernah via DI instance.
+
+| Method | Signature | Payload |
+|---|---|---|
+| `send()` | `(string $token, string $title, string $body, array $data = []): void` | 1 token, `CloudMessage` + `Notification` + `AndroidConfig` (priority=high, channel_id=`zasha_notif`). Tangkap exception `NotFound` (token expired) secara silent. |
+| `sendMulticast()` | `(array $tokens, string $title, string $body, array $data = []): void` | N token, chunk 500/request, log token gagal per-item tanpa throw. |
+
+**Tabel lengkap: pengirim FCM → trigger → penerima → dipasangkan dengan broadcast event?**
+
+| Caller (file:line) | Trigger bisnis | Penerima | Title / Body | Dipasangkan broadcast event? |
+|---|---|---|---|---|
+| `BiddingService.php:857` (`sendFcmOrderBaru`) | Order baru dibuat (status=mencari) | Mitra aktif kategori, filter Haversine, punya `fcm_token` | "{kategori} — Order Baru" / "Rp {harga_ajuan}" | ✅ `OrderBaru` |
+| `BiddingService.php:881` (`sendFcmTawaranMasuk`) | Mitra submit offer | Pelanggan (order owner) | "Ada tawaran masuk!" / "Mitra menawar Rp {harga_tawar}" | ✅ `TawaranMasuk` |
+| `ChatController.php:206` | Chat pelanggan→mitra terkirim | Mitra (order.zasha) | "Pesan baru dari {senderName}" / preview 60 char | ✅ `ChatMessageSent` (pusher_cloud) |
+| `ChatController.php:225` | Chat mitra→pelanggan terkirim | Pelanggan (order.pelanggan) | "Pesan baru dari {senderName}" / preview 60 char | ✅ `ChatMessageSent` (pusher_cloud) |
+| `MitraJastipOrderController.php:485` (`notifPelangganProsesBelanja`) | Mitra mulai belanja (sepakat→berjalan) | Pelanggan | "Mitra Sedang Belanja!" / "Mitra sedang belanja pesananmu. Tunggu sebentar ya." | ✅ `OrderBerjalan` |
+| `MitraJastipOrderController.php:507` (`notifMitraSepakat`) | Pelanggan terima ongkir (nego→sepakat) | Mitra toko | "Ongkir Disetujui!" / "Pelanggan setuju ongkir Rp {harga_sepakat}. Segera proses pesanan." | ✅ `OngkirSepakat` |
+| `MitraJastipOrderController.php:529` (`notifMitraTolak`) | Pelanggan tolak ongkir (nego→mencari) | Mitra toko | "Ongkir Ditolak" / "Pelanggan menolak tawaran ongkir. Silakan ajukan tawaran baru." | ✅ `OngkirDitolak` |
+| `MitraJastipOrderController.php:554` (`notifPelangganTawar`) | Mitra ajukan ongkir (mencari→nego) | Pelanggan | "Ada Tawaran Ongkir!" / "Mitra mengajukan ongkir Rp {hargaTawar}. Cek pesananmu." | ❌ **Tidak ada** — tidak ada broadcast event untuk transisi tawar-ongkir |
+| `JastipOrderApiController.php:264` (`notifMitraToko`) | Order katalog jastip dibuat | Mitra toko (order.jastipToko.zasha) | "Order Jastip Masuk!" / "Ada order baru dari toko {nama_toko}. Cek sekarang." | ❌ **Tidak ada** — order jastip katalog dibuat tanpa broadcast `OrderBaru` |
+
+**Temuan tambahan dari verifikasi ini** (lihat juga §2 untuk format temuan standar):
+
+- **2 dari 8 titik kirim FCM TIDAK punya pasangan broadcast Pusher/Reverb** —
+  `notifPelangganTawar` (tawar-ongkir masuk) dan `notifMitraToko` (order katalog
+  jastip baru). Untuk kedua kasus ini, **satu-satunya** jalur realtime adalah push
+  notification; kalau token FCM tidak ada/invalid/app belum granted permission,
+  user TIDAK akan tahu ada perubahan kecuali lewat polling manual (refresh
+  halaman/pull-to-refresh). Beda dengan event lain yang braodcast-FIRST lalu FCM
+  sebagai fallback kalau app backgrounded — di sini push notification jadi
+  satu-satunya sinyal, bukan fallback.
+- Semua pemanggilan FCM **statis**, tidak ada satu pun yang pakai instance/DI —
+  konsisten di seluruh 4 file caller, tidak ada inkonsistensi pola di area ini.
+- Sebaliknya: tidak ditemukan broadcast event yang TIDAK punya pasangan FCM untuk
+  notifikasi penting ke user (semua event yang relevan ke pelanggan/mitra individual
+  — bukan board kategori — sudah punya FCM pairing). Event channel `kategori.{id}`
+  (`OrderBaru`, `OrderDiambil`, `OrderDibatalkan`, `HargaDinaikkan`) sengaja TIDAK
+  perlu FCM 1:1 karena itu broadcast ke banyak mitra sekaligus (board), bukan
+  notifikasi personal — `OrderBaru` saja yang dapat FCM multicast terpisah
+  (`sendFcmOrderBaru`, lihat baris pertama tabel) untuk kasus app backgrounded.
 
 ---
 
@@ -308,6 +356,39 @@ konfigurasinya (compile-time override vs hardcoded), lihat temuan [2].
            callback terpisah (onOrderDiambil vs onOrderDibatalkan) di
            subscribeKategoriBoard.
   Level  : 🟢 ringan
+```
+
+```
+[7] Dua transisi status order jastip HANYA mengandalkan FCM — tidak ada broadcast Pusher/Reverb sama sekali
+  Lokasi : app/Http/Controllers/Api/Jastip/MitraJastipOrderController.php:554
+           (notifPelangganTawar — dipanggil saat mitra ajukan ongkir, transisi
+           mencari→nego)
+           app/Http/Controllers/Api/Jastip/JastipOrderApiController.php:264
+           (notifMitraToko — dipanggil saat order katalog jastip baru dibuat)
+  Kenapa : Untuk SEMUA transisi status order lain di codebase ini (createOrder,
+           submitOffer, acceptOffer, confirmPin, batal, terimaOngkir, tolakOngkir,
+           prosesBelanja), pola yang konsisten dipakai adalah broadcast event
+           dulu (Pusher/Reverb, realtime kalau app foreground & koneksi
+           websocket hidup) DAN kirim FCM sebagai fallback (kalau app
+           backgrounded/killed). Dua titik ini menyimpang dari pola itu — mereka
+           HANYA kirim FCM, tidak ada Event class yang di-broadcast. Akibatnya:
+           kalau token FCM user tidak ada/invalid/permission belum diberikan/app
+           di foreground tapi listener push belum siap, TIDAK ADA jalur realtime
+           cadangan sama sekali. User baru tahu ada tawaran ongkir baru atau
+           order jastip masuk lewat polling manual (refresh/pull-to-refresh),
+           padahal transisi status SUDAH terjadi di backend (harga_ajuan
+           ter-update, order baru ter-insert). Ini gap, bukan bug — keduanya
+           tetap "berfungsi" via push notification standar, tapi tidak punya
+           redundansi yang sama dengan transisi status lain.
+  Saran  : Kalau konsistensi penting, tambah Event class baru (mis.
+           `OngkirDiajukan` untuk notifPelangganTawar, channel `order.{uuid}` ke
+           pelanggan; `OrderJastipBaru` untuk notifMitraToko, channel
+           `zasha.{tokoZashaId}.notifications` ke mitra toko) — pola identik
+           OngkirSepakat/OngkirDitolak yang sudah ada. Kalau memang sengaja
+           push-only (mis. dianggap tidak critical-path), dokumentasikan
+           eksplisit di komentar method supaya tidak dikira oversight saat audit
+           berikutnya.
+  Level  : 🟡 sedang
 ```
 
 ---
