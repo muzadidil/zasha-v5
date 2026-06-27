@@ -77,6 +77,11 @@ class JastipProduk extends Model
         return $this->belongsTo(JastipToko::class, 'toko_id');
     }
 
+    public function produkKategori(): BelongsTo
+    {
+        return $this->belongsTo(ProdukKategori::class, 'produk_kategori_id');
+    }
+
     /* =========================================================================
      | Scopes
      | =======================================================================*/
