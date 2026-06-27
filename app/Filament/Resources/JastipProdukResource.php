@@ -53,11 +53,22 @@ class JastipProdukResource extends Resource
                         ->preload()
                         ->required(),
 
-                    Forms\Components\Select::make('kategori')
+                    Forms\Components\Select::make('produk_kategori_id')
                         ->label('Kategori Produk')
-                        ->options(\App\Models\JastipProduk::KATEGORI_OPTIONS)
+                        ->relationship('produkKategori', 'nama')
+                        ->preload()
+                        ->searchable()
                         ->placeholder('Pilih kategori...')
-                        ->nullable(),
+                        ->nullable()
+                        // Snapshot string lama tetap diisi agar app pelanggan versi
+                        // lama (baca kolom `kategori`) tidak menerima data kosong.
+                        ->afterStateUpdated(function (Forms\Set $set, ?string $state) {
+                            $nama = $state !== null
+                                ? \App\Models\ProdukKategori::find($state)?->nama
+                                : null;
+                            $set('kategori', $nama);
+                        })
+                        ->live(),
 
                     Forms\Components\Toggle::make('is_tersedia')
                         ->label('Tersedia')
@@ -224,9 +235,9 @@ class JastipProdukResource extends Resource
                     ->label('Tersedia'),
                 Tables\Filters\TernaryFilter::make('is_promo')
                     ->label('Promo'),
-                Tables\Filters\SelectFilter::make('kategori')
+                Tables\Filters\SelectFilter::make('produk_kategori_id')
                     ->label('Kategori')
-                    ->options(\App\Models\JastipProduk::KATEGORI_OPTIONS),
+                    ->relationship('produkKategori', 'nama'),
                 Tables\Filters\TrashedFilter::make(),
             ])
             ->actions([

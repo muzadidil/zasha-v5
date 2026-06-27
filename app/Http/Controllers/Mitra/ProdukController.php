@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Mitra;
 use App\Http\Controllers\Controller;
 use App\Models\JastipProduk;
 use App\Models\JastipToko;
+use App\Models\ProdukKategori;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
@@ -77,9 +78,9 @@ class ProdukController extends Controller
             return $toko;
         }
 
-        $kategoriOptions = JastipProduk::KATEGORI_OPTIONS;
+        $kategoris = ProdukKategori::active()->ordered()->get();
 
-        return view('mitra.produk.create', compact('toko', 'kategoriOptions'));
+        return view('mitra.produk.create', compact('toko', 'kategoris'));
     }
 
     /* =========================================================================
@@ -93,12 +94,12 @@ class ProdukController extends Controller
         }
 
         $validated = $request->validate([
-            'nama'      => ['required', 'string', 'max:200'],
-            'deskripsi' => ['nullable', 'string', 'max:1000'],
-            'kategori'  => ['nullable', 'string', 'in:' . implode(',', array_keys(JastipProduk::KATEGORI_OPTIONS))],
-            'harga'     => ['required', 'numeric', 'min:0'],
-            'stok'      => ['required', 'integer', 'min:0'],
-            'foto'      => ['nullable', 'image', 'max:2048', 'mimes:jpg,jpeg,png,webp'],
+            'nama'                => ['required', 'string', 'max:200'],
+            'deskripsi'           => ['nullable', 'string', 'max:1000'],
+            'produk_kategori_id'  => ['nullable', 'integer', 'exists:produk_kategoris,id'],
+            'harga'               => ['required', 'numeric', 'min:0'],
+            'stok'                => ['required', 'integer', 'min:0'],
+            'foto'                => ['nullable', 'image', 'max:2048', 'mimes:jpg,jpeg,png,webp'],
         ], [
             'nama.required'    => 'Nama produk wajib diisi.',
             'harga.required'   => 'Harga wajib diisi.',
@@ -116,16 +117,24 @@ class ProdukController extends Controller
             $fotoPath = $request->file('foto')->store('jastip/produk', 'public');
         }
 
+        // Snapshot string lama tetap diisi dari nama kategori — supaya app
+        // pelanggan versi lama (baca kolom `kategori`) tidak menerima data kosong.
+        $kategoriId = $validated['produk_kategori_id'] ?? null;
+        $kategoriNama = $kategoriId !== null
+            ? ProdukKategori::find($kategoriId)?->nama
+            : null;
+
         $toko->produks()->create([
-            'nama'        => $validated['nama'],
-            'deskripsi'   => $validated['deskripsi'] ?? null,
-            'kategori'    => $validated['kategori'] ?? null,
-            'harga'       => $validated['harga'],
-            'stok'        => (int) $validated['stok'],
-            'foto'        => $fotoPath,
-            'is_tersedia' => true,
-            'is_promo'    => false,
-            'urutan'      => 0,
+            'nama'                => $validated['nama'],
+            'deskripsi'           => $validated['deskripsi'] ?? null,
+            'kategori'            => $kategoriNama,
+            'produk_kategori_id'  => $kategoriId,
+            'harga'               => $validated['harga'],
+            'stok'                => (int) $validated['stok'],
+            'foto'                => $fotoPath,
+            'is_tersedia'         => true,
+            'is_promo'            => false,
+            'urutan'              => 0,
         ]);
 
         return redirect()->route('mitra.produk.index')
@@ -144,9 +153,9 @@ class ProdukController extends Controller
 
         // findOrFail scoped ke toko mitra login — produk orang lain → 404
         $produk = $toko->produks()->findOrFail($id);
-        $kategoriOptions = JastipProduk::KATEGORI_OPTIONS;
+        $kategoris = ProdukKategori::active()->ordered()->get();
 
-        return view('mitra.produk.edit', compact('toko', 'produk', 'kategoriOptions'));
+        return view('mitra.produk.edit', compact('toko', 'produk', 'kategoris'));
     }
 
     /* =========================================================================
@@ -162,12 +171,12 @@ class ProdukController extends Controller
         $produk = $toko->produks()->findOrFail($id);
 
         $validated = $request->validate([
-            'nama'      => ['required', 'string', 'max:200'],
-            'deskripsi' => ['nullable', 'string', 'max:1000'],
-            'kategori'  => ['nullable', 'string', 'in:' . implode(',', array_keys(JastipProduk::KATEGORI_OPTIONS))],
-            'harga'     => ['required', 'numeric', 'min:0'],
-            'stok'      => ['required', 'integer', 'min:0'],
-            'foto'      => ['nullable', 'image', 'max:2048', 'mimes:jpg,jpeg,png,webp'],
+            'nama'               => ['required', 'string', 'max:200'],
+            'deskripsi'          => ['nullable', 'string', 'max:1000'],
+            'produk_kategori_id' => ['nullable', 'integer', 'exists:produk_kategoris,id'],
+            'harga'              => ['required', 'numeric', 'min:0'],
+            'stok'               => ['required', 'integer', 'min:0'],
+            'foto'               => ['nullable', 'image', 'max:2048', 'mimes:jpg,jpeg,png,webp'],
         ], [
             'nama.required'  => 'Nama produk wajib diisi.',
             'harga.required' => 'Harga wajib diisi.',
@@ -188,13 +197,21 @@ class ProdukController extends Controller
             $fotoPath = $request->file('foto')->store('jastip/produk', 'public');
         }
 
+        // Snapshot string lama tetap diisi dari nama kategori — supaya app
+        // pelanggan versi lama (baca kolom `kategori`) tidak menerima data kosong.
+        $kategoriId = $validated['produk_kategori_id'] ?? null;
+        $kategoriNama = $kategoriId !== null
+            ? ProdukKategori::find($kategoriId)?->nama
+            : null;
+
         $produk->update([
-            'nama'      => $validated['nama'],
-            'deskripsi' => $validated['deskripsi'] ?? null,
-            'kategori'  => $validated['kategori'] ?? null,
-            'harga'     => $validated['harga'],
-            'stok'      => (int) $validated['stok'],
-            'foto'      => $fotoPath,
+            'nama'               => $validated['nama'],
+            'deskripsi'          => $validated['deskripsi'] ?? null,
+            'kategori'           => $kategoriNama,
+            'produk_kategori_id' => $kategoriId,
+            'harga'              => $validated['harga'],
+            'stok'               => (int) $validated['stok'],
+            'foto'               => $fotoPath,
         ]);
 
         return redirect()->route('mitra.produk.index')

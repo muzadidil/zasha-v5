@@ -34,6 +34,7 @@ class JastipProduk extends Model
         'nama',
         'deskripsi',
         'kategori',
+        'produk_kategori_id',
         'harga',
         'harga_promo',
         'stok',

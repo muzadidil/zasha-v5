@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Jastip;
 use App\Http\Controllers\Controller;
 use App\Models\JastipProduk;
 use App\Models\JastipToko;
+use App\Models\ProdukKategori;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -20,6 +21,11 @@ use Illuminate\Support\Facades\Storage;
  *  GET /api/v1/jastip/produk/promo     → produk is_promo, limit 10
  *  GET /api/v1/jastip/toko/{id}        → detail toko + daftar produk
  *  GET /api/v1/jastip/produk/{id}      → detail 1 produk + info toko
+ *  GET /api/v1/jastip/kategoris        → list kategori produk aktif (master baru)
+ *
+ * Backward-compat: kolom string `kategori` (snapshot) TETAP ada di response
+ * produk, di samping `produk_kategori_id` (FK baru) — app pelanggan versi
+ * lama yang masih filter by string kategori tetap berfungsi.
  */
 class JastipApiController extends Controller
 {
@@ -35,8 +41,12 @@ class JastipApiController extends Controller
             ->whereNull('deleted_at')
             ->with('toko:id,nama_toko,foto,alamat,lat,lng,tarif_per_km');
 
-        // Filter kategori opsional
-        if ($request->filled('kategori')) {
+        // Filter kategori opsional — dual-mode untuk backward-compat:
+        //  - produk_kategori_id (FK baru, prioritas kalau dikirim)
+        //  - kategori (string lama, dipertahankan untuk app pelanggan versi lama)
+        if ($request->filled('produk_kategori_id')) {
+            $query->where('produk_kategori_id', $request->input('produk_kategori_id'));
+        } elseif ($request->filled('kategori')) {
             $query->where('kategori', $request->input('kategori'));
         }
 
@@ -145,6 +155,25 @@ class JastipApiController extends Controller
     }
 
     /* =========================================================================
+     | GET /api/v1/jastip/kategoris
+     | List kategori produk aktif (master baru) — dipakai client yang sudah
+     | update ke dynamic dropdown. App lama (hardcode) tidak terdampak.
+     | =======================================================================*/
+    public function kategoriList(): JsonResponse
+    {
+        $kategoris = ProdukKategori::active()->ordered()->get();
+
+        return response()->json([
+            'items' => $kategoris->map(fn (ProdukKategori $k) => [
+                'id'   => $k->id,
+                'slug' => $k->slug,
+                'nama' => $k->nama,
+                'icon' => $k->icon,
+            ])->all(),
+        ]);
+    }
+
+    /* =========================================================================
      | Helpers
      | =======================================================================*/
 
@@ -160,7 +189,10 @@ class JastipApiController extends Controller
             'stok'        => (int) ($p->stok ?? 0),
             'terjual'     => (int) ($p->terjual ?? 0),
             'foto'        => $this->fotoUrl($p->foto),
-            'kategori'    => $p->kategori,
+            // 'kategori' = snapshot string lama, TETAP ada untuk backward-compat
+            // app pelanggan versi lama. 'produk_kategori_id' = FK baru (master).
+            'kategori'           => $p->kategori,
+            'produk_kategori_id' => $p->produk_kategori_id,
             'is_promo'    => (bool) $p->is_promo,
             'is_tersedia' => (bool) $p->is_tersedia,
             'urutan'      => (int) $p->urutan,

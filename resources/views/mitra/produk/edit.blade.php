@@ -57,15 +57,15 @@
 
                 {{-- Kategori --}}
                 <div>
-                    <label for="kategori" class="block text-sm font-semibold text-navy-800 mb-1.5">Kategori</label>
-                    <select id="kategori" name="kategori"
-                            class="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition @error('kategori') border-red-400 @enderror">
+                    <label for="produk_kategori_id" class="block text-sm font-semibold text-navy-800 mb-1.5">Kategori</label>
+                    <select id="produk_kategori_id" name="produk_kategori_id"
+                            class="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition @error('produk_kategori_id') border-red-400 @enderror">
                         <option value="">— Pilih kategori —</option>
-                        @foreach ($kategoriOptions as $value => $label)
-                            <option value="{{ $value }}" @selected(old('kategori', $produk->kategori) === $value)>{{ $label }}</option>
+                        @foreach ($kategoris as $kategori)
+                            <option value="{{ $kategori->id }}" @selected((string) old('produk_kategori_id', $produk->produk_kategori_id) === (string) $kategori->id)>{{ $kategori->nama }}</option>
                         @endforeach
                     </select>
-                    @error('kategori')
+                    @error('produk_kategori_id')
                         <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
                     @enderror
                 </div>

@@ -150,6 +150,7 @@ Route::prefix('v1')->group(function () {
         Route::middleware('throttle:120,1')->prefix('jastip')->group(function () {
             Route::get('/produk',           [\App\Http\Controllers\Api\Jastip\JastipApiController::class, 'produkList']);
             Route::get('/produk/promo',     [\App\Http\Controllers\Api\Jastip\JastipApiController::class, 'produkPromo']);
+            Route::get('/kategoris',        [\App\Http\Controllers\Api\Jastip\JastipApiController::class, 'kategoriList']);
             Route::get('/produk/{id}',      [\App\Http\Controllers\Api\Jastip\JastipApiController::class, 'produkDetail'])->whereNumber('id');
             Route::get('/toko/{id}',        [\App\Http\Controllers\Api\Jastip\JastipApiController::class, 'tokoDetail'])->whereNumber('id');
         });
