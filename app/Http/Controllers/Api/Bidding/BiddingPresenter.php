@@ -57,7 +57,7 @@ class BiddingPresenter
             'zasha:id,nama,hp,rating_avg,total_order',
             'pelanggan:id,nama,hp',
             'jastipItems.produk:id,nama,foto',
-            'jastipToko:id,nama,lat,lng',
+            'jastipToko:id,nama_toko,lat,lng',
         ]);
 
         $base = [
@@ -97,7 +97,7 @@ class BiddingPresenter
             'metode_bayar'      => $order->metode_bayar,
             'jastip_toko'       => $order->jastipToko ? [
                 'id'   => $order->jastipToko->id,
-                'nama' => $order->jastipToko->nama,
+                'nama' => $order->jastipToko->nama_toko,
                 'lat'  => (float) $order->jastipToko->lat,
                 'lng'  => (float) $order->jastipToko->lng,
             ] : null,
