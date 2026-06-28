@@ -503,6 +503,7 @@ class MitraJastipOrderController extends Controller
         $totalProduk = collect($items)->sum('subtotal');
 
         return [
+            'id'             => $order->id, // int PK — dipakai route chat mitra /chat/{id}
             'uuid'           => $order->uuid,
             'status'         => $order->status,
             'pelanggan'      => [
