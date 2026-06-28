@@ -13,9 +13,13 @@ use Illuminate\Queue\SerializesModels;
  * OrderDibatalkan — dipancarkan saat pelanggan atau mitra batalkan order
  * (sebelum status berjalan).
  *
- * Channel: private "kategori.{id}" — sama dengan OrderBaru. Semua mitra
- * aktif yang subscribe channel kategori ini langsung hapus card order
- * dari board tanpa polling.
+ * Dual-channel:
+ *  1. kategori.{id} — semua mitra aktif kategori ini, hapus card dari board.
+ *  2. zasha.{zasha_id}.notifications — HANYA kalau order sudah matched
+ *     (zasha_id terisi, status sepakat). Ini nutup gap: kalau PELANGGAN
+ *     yang cancel order sepakat, mitra yang sudah lihat detail/tracking
+ *     order itu perlu tahu tanpa polling — channel ini sudah mereka
+ *     subscribe (lihat PusherController::_connectAndSubscribe).
  *
  * Auth: routes/channels.php (zasha guard + isActive()) — sudah ada.
  *
@@ -31,7 +35,13 @@ class OrderDibatalkan implements ShouldBroadcastNow
 
     public function broadcastOn(): array
     {
-        return [new PrivateChannel("kategori.{$this->order->kategori_id}")];
+        $channels = [new PrivateChannel("kategori.{$this->order->kategori_id}")];
+
+        if ($this->order->zasha_id !== null) {
+            $channels[] = new PrivateChannel("zasha.{$this->order->zasha_id}.notifications");
+        }
+
+        return $channels;
     }
 
     public function broadcastAs(): string
