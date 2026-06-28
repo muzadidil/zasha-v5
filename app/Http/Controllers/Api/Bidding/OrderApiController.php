@@ -347,9 +347,18 @@ class OrderApiController extends Controller
      */
     private function buildOrderPayload(Order $order): array
     {
-        // PIN hanya untuk status sepakat (pelanggan owner). Setelah berjalan,
-        // PIN sudah confirmed, tidak perlu di-share lagi (Flutter UI bersihin).
-        if ($order->isSepakat()) {
+        // PIN untuk status sepakat DAN berjalan (pelanggan owner).
+        //
+        // Bidding biasa: confirmPin lompat langsung sepakat → selesai (PIN
+        // = handshake final), jadi status berjalan TIDAK PERNAH tercapai di
+        // flow aktif — kondisi isBerjalan() di sini no-op untuk order itu.
+        //
+        // Jastip: punya tahap "Proses Belanja" (sepakat → berjalan) SEBELUM
+        // PIN — mitra baru minta PIN ke pelanggan saat serah barang DI
+        // status berjalan. Pelanggan WAJIB tetap lihat PIN selama berjalan,
+        // bukan cuma di sepakat. Tanpa ini, PIN ngilang begitu mitra mulai
+        // proses belanja, padahal mitra belum sempat minta PIN.
+        if ($order->isSepakat() || $order->isBerjalan()) {
             return BiddingPresenter::orderWithPin($order);
         }
 

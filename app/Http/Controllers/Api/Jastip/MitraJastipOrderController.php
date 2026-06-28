@@ -13,6 +13,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\Zasha;
 use App\Services\FcmService;
+use App\Services\KomisiPayoutService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -395,6 +396,91 @@ class MitraJastipOrderController extends Controller
     }
 
     /**
+     * POST /api/v1/zasha/jastip/orders/{uuid}/confirm-pin
+     *
+     * Mitra masukkan PIN dari pelanggan saat serah barang. Status
+     * berjalan → selesai. Komisi 5% dipotong dari harga_sepakat (= ongkir
+     * untuk jastip) lewat KomisiPayoutService — pola SAMA dengan
+     * BiddingService::confirmPin (bidding biasa), supaya konsisten.
+     *
+     * BEDA dengan confirmPin bidding biasa: guard status di sini wajib
+     * 'berjalan' (BUKAN 'sepakat') — jastip punya tahap "Proses Belanja"
+     * (sepakat → berjalan) sebelum PIN, bidding biasa tidak.
+     *
+     * Validasi: order milik mitra ini, status = berjalan, PIN cocok.
+     * Guard anti-dobel-potong: kalau order sudah 'selesai', tolak (idempotent,
+     * TIDAK potong komisi lagi).
+     */
+    public function confirmPin(Request $request, string $uuid): JsonResponse
+    {
+        $mitra = $request->user();
+        $inputPin = (string) $request->input('pin');
+
+        try {
+            $order = DB::transaction(function () use ($mitra, $uuid, $inputPin) {
+                $locked = Order::query()
+                    ->where('uuid', $uuid)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($locked === null) {
+                    throw new BiddingException('Order tidak ditemukan.');
+                }
+                if ($locked->zasha_id !== $mitra->id) {
+                    throw BiddingException::bukanMitraTerpilih();
+                }
+                if ($locked->status !== Order::STATUS_BERJALAN) {
+                    // Guard anti-dobel-potong termasuk di sini: status sudah
+                    // 'selesai' (sukses sebelumnya) atau status lain → tolak,
+                    // TIDAK potong komisi lagi.
+                    throw BiddingException::statusBukanBerjalanUntukPin($locked->status);
+                }
+                if (! hash_equals((string) $locked->pin, trim($inputPin))) {
+                    throw BiddingException::pinSalah();
+                }
+
+                $hargaSepakat = (int) $locked->harga_sepakat;
+
+                $lockedDownline = Zasha::lockForUpdate()->find($mitra->id);
+                if ($lockedDownline === null) {
+                    throw new BiddingException('Data mitra tidak ditemukan, coba lagi.');
+                }
+
+                // Pola SAMA dengan BiddingService::confirmPin — single source
+                // of truth komisi, no-split policy, referral 1% ke upline.
+                $payout = app(KomisiPayoutService::class)
+                    ->payout($locked, $lockedDownline, $hargaSepakat);
+
+                $lockedDownline->increment('total_komisi_dibayar', $payout['komisi']);
+                $lockedDownline->increment('total_order');
+
+                $locked->forceFill([
+                    'status'           => Order::STATUS_SELESAI,
+                    'komisi'           => $payout['komisi'],
+                    'pin_confirmed_at' => now(),
+                ])->save();
+
+                return $locked->refresh();
+            });
+        } catch (BiddingException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        // Event generik (sama dipakai bidding biasa) — pelanggan order.show
+        // subscribe channel order.{uuid}, tidak perlu event jastip khusus.
+        $this->broadcastSafely(fn () => event(new OrderStatusChanged($order)));
+
+        $this->notifPelangganJastipSelesai($order);
+
+        return response()->json([
+            'message'         => 'PIN berhasil! Komisi sudah dipotong. Pesanan selesai.',
+            'order'           => BiddingPresenter::order($order, 'mitra_active'),
+            'komisi_dipotong' => (float) $order->komisi,
+            'saldo'           => $mitra->fresh()->saldoTotal(),
+        ]);
+    }
+
+    /**
      * Present order produk jastip untuk pemilik toko.
      * Full data — pemilik toko berhak lihat HP + alamat pelanggan.
      */
@@ -490,6 +576,28 @@ class MitraJastipOrderController extends Controller
             );
         } catch (\Throwable $e) {
             Log::warning('JastipOrder: notif pelanggan proses belanja gagal', ['order_id' => $order->id, 'error' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * FCM ke pelanggan saat mitra konfirmasi PIN — pesanan jastip selesai.
+     */
+    private function notifPelangganJastipSelesai(Order $order): void
+    {
+        try {
+            $order->loadMissing('pelanggan:id,fcm_token,nama');
+            $token = $order->pelanggan?->fcm_token ?? null;
+            if (empty($token)) {
+                return;
+            }
+            FcmService::send(
+                token: $token,
+                title: 'Pesanan Selesai!',
+                body:  'Pesanan jastip kamu sudah selesai. Yuk beri rating untuk mitra.',
+                data:  ['type' => 'jastip_selesai', 'order_uuid' => $order->uuid],
+            );
+        } catch (\Throwable $e) {
+            Log::warning('JastipOrder: notif pelanggan selesai gagal', ['order_id' => $order->id, 'error' => $e->getMessage()]);
         }
     }
 

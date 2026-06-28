@@ -211,6 +211,9 @@ Route::prefix('v1')->group(function () {
             Route::post('/zasha/jastip/orders/{uuid}/tawar-ongkir',    [\App\Http\Controllers\Api\Jastip\MitraJastipOrderController::class, 'tawarOngkir']);
             // Mulai proses belanja — transisi sepakat → berjalan + notif pelanggan.
             Route::post('/zasha/jastip/orders/{uuid}/proses-belanja',  [\App\Http\Controllers\Api\Jastip\MitraJastipOrderController::class, 'prosesBelanja']);
+            // Konfirmasi PIN jastip (uang) — transisi berjalan → selesai + potong komisi 5%.
+            // BEDA dari /bidding/orders/{uuid}/confirm-pin: guard status 'berjalan' (bukan 'sepakat').
+            Route::post('/zasha/jastip/orders/{uuid}/confirm-pin',     [\App\Http\Controllers\Api\Jastip\MitraJastipOrderController::class, 'confirmPin']);
         });
 
         Route::middleware('throttle:30,1')->group(function () {

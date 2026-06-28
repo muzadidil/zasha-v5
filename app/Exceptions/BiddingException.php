@@ -103,6 +103,15 @@ class BiddingException extends RuntimeException
     }
 
     /* =========================================================================
+     | confirmPin — JASTIP (status 'berjalan', BUKAN 'sepakat' seperti bidding biasa)
+     | =======================================================================*/
+
+    public static function statusBukanBerjalanUntukPin(string $status): self
+    {
+        return new self("PIN hanya bisa diinput saat order jastip status 'berjalan' (mitra sudah tap Proses Belanja). Status saat ini: '{$status}'.");
+    }
+
+    /* =========================================================================
      | selesai / batal
      | =======================================================================*/
 
