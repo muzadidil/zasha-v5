@@ -27,3 +27,12 @@ Schedule::call(fn () => app(\App\Services\TopupService::class)->sweepExpired())
     ->everyTenMinutes()
     ->name('topup.sweep-expired')
     ->withoutOverlapping();
+
+/**
+ * Reminder FCM ke pelanggan & mitra untuk order jastip yang nyangkut di
+ * status 'berjalan' lebih dari 1 jam (belum confirm PIN). Murni notif —
+ * TIDAK ada auto-batal/auto-sukses.
+ */
+Schedule::command('jastip:reminder-pin')
+    ->hourly()
+    ->withoutOverlapping();
