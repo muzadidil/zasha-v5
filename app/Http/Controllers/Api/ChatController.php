@@ -205,7 +205,7 @@ class ChatController extends Controller
                     $messagePreview = mb_substr($message->message, 0, 60, 'utf-8');
                     FcmService::send(
                         $mitra->fcm_token,
-                        "Pesan baru dari {$senderName}",
+                        $senderName,
                         $messagePreview,
                         [
                             'type'     => 'chat',
@@ -224,7 +224,7 @@ class ChatController extends Controller
                     $messagePreview = mb_substr($message->message, 0, 60, 'utf-8');
                     FcmService::send(
                         $pelanggan->fcm_token,
-                        "Pesan baru dari {$senderName}",
+                        $senderName,
                         $messagePreview,
                         [
                             'type'     => 'chat',
