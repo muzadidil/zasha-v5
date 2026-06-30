@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Bidding;
 
 use App\Models\Order;
 use App\Models\OrderOffer;
+use App\Models\Rating;
 use App\Models\Zasha;
 use App\Models\Pelanggan;
 
@@ -144,10 +145,29 @@ class BiddingPresenter
                 'hp'   => $order->pelanggan->hp,
             ] : null;
         } else {
-            // mitra_board: cuma nama pelanggan, NO hp
-            $base['pelanggan'] = $order->pelanggan ? [
-                'nama' => $order->pelanggan->nama,
-            ] : null;
+            // mitra_board: nama pelanggan + rating on-the-fly (tanpa kolom tambahan di pelanggans).
+            // avg_rating  = AVG(bintang) WHERE to_type='pelanggan' AND to_id=pelanggan.id
+            // total_order = COUNT orders WHERE pelanggan_id=? AND status=selesai
+            // 1 order = 1 pelanggan di sini, jadi 2 query ini tidak N+1.
+            if ($order->pelanggan) {
+                $pelangganId = $order->pelanggan->id;
+
+                $avgRating = Rating::where('to_type', Rating::TO_PELANGGAN)
+                    ->where('to_id', $pelangganId)
+                    ->average('bintang');
+
+                $totalOrder = Order::where('pelanggan_id', $pelangganId)
+                    ->where('status', Order::STATUS_SELESAI)
+                    ->count();
+
+                $base['pelanggan'] = [
+                    'nama'        => $order->pelanggan->nama,
+                    'avg_rating'  => $avgRating !== null ? round((float) $avgRating, 1) : null,
+                    'total_order' => $totalOrder,
+                ];
+            } else {
+                $base['pelanggan'] = null;
+            }
         }
 
         // Mitra info (visible ke pelanggan owner kalau sudah sepakat)
