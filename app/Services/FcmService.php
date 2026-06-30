@@ -30,12 +30,13 @@ class FcmService
     /**
      * Kirim notifikasi ke SATU device token.
      *
-     * @param  string  $token   FCM device token
-     * @param  string  $title   Judul notif
-     * @param  string  $body    Isi notif
-     * @param  array   $data    Data payload tambahan (opsional)
+     * @param  string  $token      FCM device token
+     * @param  string  $title      Judul notif
+     * @param  string  $body       Isi notif
+     * @param  array   $data       Data payload tambahan (opsional)
+     * @param  string  $channelId  Android notification channel (default: zasha_notif)
      */
-    public static function send(string $token, string $title, string $body, array $data = []): void
+    public static function send(string $token, string $title, string $body, array $data = [], string $channelId = 'zasha_notif'): void
     {
         if (empty($token)) {
             return;
@@ -53,7 +54,7 @@ class FcmService
                     AndroidConfig::fromArray([
                         'priority'     => 'high',
                         'notification' => [
-                            'channel_id' => 'zasha_notif',
+                            'channel_id' => $channelId,
                         ],
                     ])
                 );

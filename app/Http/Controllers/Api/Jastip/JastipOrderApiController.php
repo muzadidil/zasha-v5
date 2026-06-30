@@ -259,20 +259,22 @@ class JastipOrderApiController extends Controller
                 return;
             }
 
-            // FCM (background/killed-app)
+            // FCM (background/killed-app) — channel panggilan_jastip supaya
+            // Android pakai suara dering custom dering_jastip.wav.
             if (! empty($mitra->fcm_token)) {
                 FcmService::send(
-                    token: $mitra->fcm_token,
-                    title: 'Order Jastip Masuk!',
-                    body:  "Ada order baru dari toko {$toko->nama_toko}. Cek sekarang.",
-                    data:  ['type' => 'jastip_order_baru', 'order_uuid' => $order->uuid],
+                    token:     $mitra->fcm_token,
+                    title:     'Order Jastip Masuk!',
+                    body:      "Ada order baru dari toko {$toko->nama_toko}. Cek sekarang.",
+                    data:      ['type' => 'jastip_produk_baru', 'order_uuid' => $order->uuid],
+                    channelId: 'panggilan_jastip',
                 );
             }
 
             // In-app notification (tabel notifications Laravel)
             Notification::send($mitra, new \App\Notifications\OrderStatusNotification(
                 order: $order,
-                type:  'jastip_order_baru',
+                type:  'jastip_produk_baru',
                 title: 'Order Jastip Masuk!',
                 body:  "Ada pesanan baru di toko {$toko->nama_toko}.",
             ));
