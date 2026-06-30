@@ -90,6 +90,28 @@ class JastipApiController extends Controller
     }
 
     /* =========================================================================
+     | GET /api/v1/jastip/toko
+     | Daftar semua toko jastip aktif — ringan (id, nama_toko, foto saja).
+     | Dipakai baris ikon toko di beranda pelanggan.
+     | =======================================================================*/
+    public function tokoList(): JsonResponse
+    {
+        $tokos = JastipToko::query()
+            ->where('is_aktif', true)
+            ->whereNull('deleted_at')
+            ->orderBy('nama_toko')
+            ->get(['id', 'nama_toko', 'foto']);
+
+        return response()->json([
+            'items' => $tokos->map(fn (JastipToko $t) => [
+                'id'        => $t->id,
+                'nama_toko' => $t->nama_toko,
+                'foto'      => $this->fotoUrl($t->foto),
+            ])->all(),
+        ]);
+    }
+
+    /* =========================================================================
      | GET /api/v1/jastip/toko/{id}
      | Detail toko + daftar produk (is_tersedia, ordered)
      | =======================================================================*/

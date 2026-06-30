@@ -152,6 +152,8 @@ Route::prefix('v1')->group(function () {
             Route::get('/produk/promo',     [\App\Http\Controllers\Api\Jastip\JastipApiController::class, 'produkPromo']);
             Route::get('/kategoris',        [\App\Http\Controllers\Api\Jastip\JastipApiController::class, 'kategoriList']);
             Route::get('/produk/{id}',      [\App\Http\Controllers\Api\Jastip\JastipApiController::class, 'produkDetail'])->whereNumber('id');
+            // /toko HARUS didaftarkan SEBELUM /toko/{id} agar tidak salah resolve.
+            Route::get('/toko',             [\App\Http\Controllers\Api\Jastip\JastipApiController::class, 'tokoList']);
             Route::get('/toko/{id}',        [\App\Http\Controllers\Api\Jastip\JastipApiController::class, 'tokoDetail'])->whereNumber('id');
         });
 
