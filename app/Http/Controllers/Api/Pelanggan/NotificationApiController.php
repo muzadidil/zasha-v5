@@ -16,10 +16,12 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
  * `Notification::send($pelanggan, ...)` — itu LAYER 2 di sesi terpisah.
  *
  * Endpoint:
- *  - GET  /api/v1/pelanggan/notifications              → paginated list
- *  - GET  /api/v1/pelanggan/notifications/unread-count → { count: N }
- *  - POST /api/v1/pelanggan/notifications/read-all     → mark semua unread
- *  - POST /api/v1/pelanggan/notifications/{id}/read    → mark satu
+ *  - GET    /api/v1/pelanggan/notifications              → paginated list
+ *  - GET    /api/v1/pelanggan/notifications/unread-count → { count: N }
+ *  - POST   /api/v1/pelanggan/notifications/read-all     → mark semua unread
+ *  - POST   /api/v1/pelanggan/notifications/{id}/read    → mark satu
+ *  - DELETE /api/v1/pelanggan/notifications/{id}         → hapus satu notif
+ *  - DELETE /api/v1/pelanggan/notifications/read         → hapus semua yang sudah dibaca
  *
  * Privacy guard: setiap query lewat $pelanggan->notifications() (morphMany
  * scope ke notifiable_type=Pelanggan + notifiable_id=auth user) — tidak
