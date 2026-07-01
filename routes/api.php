@@ -60,14 +60,16 @@ use Illuminate\Support\Facades\Route;
 |
 | Tidak di-versioning (v1) — endpoint infrastruktur, URL stabil lintas versi.
 */
-Route::middleware('auth:sanctum_zasha,sanctum_pelanggan')->post('/broadcasting/auth', function (Request $request) {
+// throttle:60,1 — cukup longgar untuk subscribe channel normal, tapi
+// menahan reconnect-loop yang spam tanpa batas (penyebab 429 downstream).
+Route::middleware(['auth:sanctum_zasha,sanctum_pelanggan', 'throttle:60,1'])->post('/broadcasting/auth', function (Request $request) {
     return Broadcast::auth($request);
 });
 
 // Chat broadcasting auth — sign via Pusher cloud (bukan Reverb default).
 // Flutter pakai endpoint ini khusus untuk subscribe private-chat.order.* channel.
-// Multi-guard sama dengan endpoint Reverb di atas.
-Route::middleware('auth:sanctum_zasha,sanctum_pelanggan')->post('/chat/broadcasting/auth', function (Request $request) {
+// Multi-guard + throttle sama dengan endpoint auth di atas.
+Route::middleware(['auth:sanctum_zasha,sanctum_pelanggan', 'throttle:60,1'])->post('/chat/broadcasting/auth', function (Request $request) {
     return Broadcast::driver('pusher_cloud')->auth($request);
 });
 
