@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\Jastip;
 
+use App\Events\JastipOrderBaru;
 use App\Http\Controllers\Controller;
 use App\Models\JastipProduk;
 use App\Models\JastipToko;
@@ -175,6 +176,21 @@ class JastipOrderApiController extends Controller
 
         // ── 6. Notif ke mitra pemilik toko (bukan broadcast semua mitra) ────
         $this->notifMitraToko($toko, $order);
+
+        // ── 6b. Broadcast Pusher ke channel notif mitra — memicu auto-refresh
+        //       daftar pesanan toko di app mitra tanpa perlu pull-to-refresh.
+        //       FCM di atas sudah handle background/dering; Pusher handle foreground.
+        $mitraId = $toko->zasha_id;
+        if ($mitraId !== null) {
+            try {
+                event(new JastipOrderBaru($order, $mitraId));
+            } catch (\Throwable $e) {
+                Log::warning('JastipOrder: broadcast JastipOrderBaru gagal', [
+                    'order_id' => $order->id,
+                    'error'    => $e->getMessage(),
+                ]);
+            }
+        }
 
         // ── 7. Response ─────────────────────────────────────────────────────
         $order->load('jastipItems.produk:id,nama,foto');
