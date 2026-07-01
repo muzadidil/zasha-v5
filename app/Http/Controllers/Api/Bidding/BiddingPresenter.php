@@ -146,20 +146,29 @@ class BiddingPresenter
             ] : null;
         } else {
             // mitra_board: nama pelanggan + rating on-the-fly (tanpa kolom tambahan di pelanggans).
-            // avg_rating  = AVG(bintang) WHERE to_type='pelanggan' AND to_id=pelanggan.id
+            // avg_rating  = AVG(bintang) WHERE to_type='pelanggan' AND to_id=pelanggan_id
             // total_order = COUNT orders WHERE pelanggan_id=? AND status=selesai
             // 1 order = 1 pelanggan di sini, jadi 2 query ini tidak N+1.
-            if ($order->pelanggan) {
-                $pelangganId = $order->pelanggan->id;
+            //
+            // PENTING: gunakan $order->pelanggan_id (FK kolom di tabel orders) — BUKAN
+            // $order->pelanggan->id (relasi). Relasi bisa null/tidak ter-hydrate kalau
+            // caller load 'pelanggan' tanpa kolom id, sehingga avg_rating selalu null.
+            // FK kolom selalu tersedia tanpa perlu relasi ter-load.
+            $pelangganId = $order->pelanggan_id;
 
-                $avgRating = Rating::where('to_type', Rating::TO_PELANGGAN)
+            $avgRating = $pelangganId !== null
+                ? Rating::where('to_type', Rating::TO_PELANGGAN)
                     ->where('to_id', $pelangganId)
-                    ->average('bintang');
+                    ->average('bintang')
+                : null;
 
-                $totalOrder = Order::where('pelanggan_id', $pelangganId)
+            $totalOrder = $pelangganId !== null
+                ? Order::where('pelanggan_id', $pelangganId)
                     ->where('status', Order::STATUS_SELESAI)
-                    ->count();
+                    ->count()
+                : 0;
 
+            if ($order->pelanggan) {
                 $base['pelanggan'] = [
                     'nama'        => $order->pelanggan->nama,
                     'avg_rating'  => $avgRating !== null ? round((float) $avgRating, 1) : null,
