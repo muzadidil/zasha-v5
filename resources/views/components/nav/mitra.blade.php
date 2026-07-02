@@ -107,6 +107,7 @@
       </div>
 
       <div class="flex items-center gap-3">
+        <a href="{{ route('mitra.login') }}" class="text-sm font-semibold text-emerald-700 hover:text-emerald-800 transition">Masuk</a>
         <a href="{{ route('mitra.home') . '#download' }}" class="text-sm font-semibold bg-emerald-700 text-white px-4 py-2 rounded-full hover:bg-emerald-800 transition shadow-md shadow-emerald-700/20">Download App</a>
       </div>
     </div>
