@@ -7,10 +7,10 @@
 
 {{-- INTENTIONALLY narrower than standard (max-w-2xl di /akun): focused
      single-form auth layout. --}}
-<section class="min-h-screen pt-24 pb-12 bg-gradient-to-br from-navy-50 via-white to-emerald-50/40 flex items-center">
+<section class="min-h-screen pt-24 pb-12 bg-slate-50 flex items-center">
   <div class="max-w-md mx-auto w-full px-4 sm:px-6">
 
-    <div class="bg-white rounded-3xl shadow-xl border border-slate-100 p-6 sm:p-10">
+    <div class="bg-white rounded-3xl shadow-sm border border-slate-100 p-6 sm:p-10">
 
       <div class="text-center mb-7">
         <img src="{{ asset('images/logo.png') }}" alt="Zasha.Online" class="h-16 w-auto mx-auto mb-4" />
@@ -61,7 +61,7 @@
           <label for="remember" class="text-sm text-slate-600">Ingat saya di perangkat ini</label>
         </div>
 
-        <button type="submit" class="w-full bg-gradient-to-r from-emerald-600 to-emerald-700 text-white font-bold py-3.5 rounded-xl hover:from-emerald-700 hover:to-emerald-800 transition shadow-lg shadow-emerald-600/30">
+        <button type="submit" class="w-full bg-emerald-600 text-white font-bold py-3.5 rounded-xl hover:bg-emerald-700 transition">
           Masuk
         </button>
       </form>
