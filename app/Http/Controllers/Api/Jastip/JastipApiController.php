@@ -165,14 +165,29 @@ class JastipApiController extends Controller
             // "Belum bisa dihitung" walau data sebenarnya ada di DB.
             // Konsisten dgn produkList (line ~36).
             ->with('toko:id,nama_toko,foto,alamat,lat,lng,tarif_per_km')
+            ->with(['varianGroups' => fn ($q) => $q->ordered()->with([
+                'varians' => fn ($vq) => $vq->ordered(),
+            ])])
             ->first();
 
         if ($produk === null) {
             return response()->json(['message' => 'Produk tidak ditemukan.'], 404);
         }
 
+        $data = $this->presentProduk($produk);
+        $data['varianGroups'] = $produk->varianGroups->map(fn ($g) => [
+            'nama'       => $g->nama,
+            'wajib'      => (bool) $g->wajib,
+            'maks_pilih' => (int) $g->maks_pilih,
+            'varians'    => $g->varians->map(fn ($v) => [
+                'id'           => $v->id,
+                'nama'         => $v->nama,
+                'tambah_harga' => (float) $v->tambah_harga,
+            ])->all(),
+        ])->all();
+
         return response()->json([
-            'produk' => $this->presentProduk($produk),
+            'produk' => $data,
         ]);
     }
 

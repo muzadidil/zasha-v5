@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Api\Jastip;
 use App\Events\JastipOrderBaru;
 use App\Http\Controllers\Controller;
 use App\Models\JastipProduk;
+use App\Models\JastipProdukVarian;
 use App\Models\JastipToko;
 use App\Models\Order;
 use App\Models\OrderJastipItem;
+use App\Models\OrderJastipItemVarian;
 use App\Notifications\OrderStatusNotification;
 use App\Services\FcmService;
 use Illuminate\Http\JsonResponse;
@@ -37,7 +39,8 @@ class JastipOrderApiController extends Controller
      *
      * Body JSON:
      *  toko_id   int             wajib
-     *  items     [{produk_id, qty}]  wajib, min 1 item
+     *  items     [{produk_id, qty, varians?}]  wajib, min 1 item
+     *            varians: array of jastip_produk_varians.id (opsional)
      *  alamat    string          wajib — alamat pengiriman pelanggan
      *  lat       float           wajib
      *  lng       float           wajib
@@ -46,14 +49,16 @@ class JastipOrderApiController extends Controller
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'toko_id'            => ['required', 'integer'],
-            'items'              => ['required', 'array', 'min:1'],
-            'items.*.produk_id'  => ['required', 'integer'],
-            'items.*.qty'        => ['required', 'integer', 'min:1', 'max:99'],
-            'alamat'             => ['required', 'string', 'max:500'],
-            'lat'                => ['required', 'numeric', 'between:-90,90'],
-            'lng'                => ['required', 'numeric', 'between:-180,180'],
-            'catatan'            => ['nullable', 'string', 'max:500'],
+            'toko_id'              => ['required', 'integer'],
+            'items'                => ['required', 'array', 'min:1'],
+            'items.*.produk_id'    => ['required', 'integer'],
+            'items.*.qty'          => ['required', 'integer', 'min:1', 'max:99'],
+            'items.*.varians'      => ['nullable', 'array'],
+            'items.*.varians.*'    => ['integer'],
+            'alamat'               => ['required', 'string', 'max:500'],
+            'lat'                  => ['required', 'numeric', 'between:-90,90'],
+            'lng'                  => ['required', 'numeric', 'between:-180,180'],
+            'catatan'              => ['nullable', 'string', 'max:500'],
         ]);
 
         $pelanggan = $request->user();
@@ -98,13 +103,29 @@ class JastipOrderApiController extends Controller
             }
         }
 
-        // ── 3. Hitung budget (total harga + biaya_admin × qty) ───────────────
+        // ── 2b. Resolve varian terpilih (semua produk_varian_id lintas item) ────
+        $varianIds = collect($validated['items'])
+            ->flatMap(fn ($item) => $item['varians'] ?? [])
+            ->unique()
+            ->all();
+
+        $varians = empty($varianIds)
+            ? collect()
+            : JastipProdukVarian::query()
+                ->whereIn('id', $varianIds)
+                ->with('group:id,nama')
+                ->get()
+                ->keyBy('id');
+
+        // ── 3. Hitung budget (total harga + biaya_admin + tambah_harga varian) × qty ─
         $budget = 0;
         foreach ($validated['items'] as $item) {
-            $produk  = $produks->get($item['produk_id']);
-            $harga   = (float) ($produk->harga_promo ?? $produk->harga);
-            $admin   = (float) ($produk->biaya_admin ?? 0);
-            $budget += ($harga + $admin) * (int) $item['qty'];
+            $produk       = $produks->get($item['produk_id']);
+            $harga        = (float) ($produk->harga_promo ?? $produk->harga);
+            $admin        = (float) ($produk->biaya_admin ?? 0);
+            $tambahHarga  = collect($item['varians'] ?? [])
+                ->sum(fn ($vId) => (float) ($varians->get($vId)?->tambah_harga ?? 0));
+            $budget      += ($harga + $admin + $tambahHarga) * (int) $item['qty'];
         }
 
         // ── 4. Estimasi ongkir via Haversine ────────────────────────────────
@@ -116,9 +137,9 @@ class JastipOrderApiController extends Controller
             tarifPerKm: (float) ($toko->tarif_per_km ?? 0),
         );
 
-        // ── 5. Atomic: buat order + items + kurangi stok ─────────────────────
+        // ── 5. Atomic: buat order + items + varian + kurangi stok ────────────
         $order = DB::transaction(function () use (
-            $toko, $pelanggan, $validated, $budget, $hargaAjuan, $produks
+            $toko, $pelanggan, $validated, $budget, $hargaAjuan, $produks, $varians
         ) {
             $deskripsi = 'Order jastip dari toko ' . $toko->nama_toko;
             if (! empty($validated['catatan'])) {
@@ -154,13 +175,29 @@ class JastipOrderApiController extends Controller
                 $produk = $produks->get($item['produk_id']);
                 $qty    = (int) $item['qty'];
 
-                OrderJastipItem::create([
+                $orderItem = OrderJastipItem::create([
                     'order_id'         => $order->id,
                     'jastip_produk_id' => $produk->id,
                     'qty'              => $qty,
                     'harga'            => $produk->harga_promo ?? $produk->harga,
                     'biaya_admin'      => $produk->biaya_admin,
                 ]);
+
+                // Snapshot varian terpilih — nama_group/nama_varian/tambah_harga
+                // dikunci saat ini, tidak berubah walau grup/varian diedit nanti.
+                foreach ($item['varians'] ?? [] as $varianId) {
+                    $varian = $varians->get($varianId);
+                    if ($varian === null || $varian->group === null) {
+                        continue;
+                    }
+
+                    OrderJastipItemVarian::create([
+                        'order_jastip_item_id' => $orderItem->id,
+                        'nama_group'           => $varian->group->nama,
+                        'nama_varian'          => $varian->nama,
+                        'tambah_harga'         => $varian->tambah_harga,
+                    ]);
+                }
 
                 // Kurangi stok hanya kalau ada batas (stok > 0)
                 if ($produk->stok > 0) {
