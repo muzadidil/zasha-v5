@@ -4,10 +4,13 @@ namespace App\Http\Controllers\Mitra;
 
 use App\Http\Controllers\Controller;
 use App\Models\JastipProduk;
+use App\Models\JastipProdukVarian;
+use App\Models\JastipProdukVarianGroup;
 use App\Models\JastipToko;
 use App\Models\ProdukKategori;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -124,7 +127,7 @@ class ProdukController extends Controller
             ? ProdukKategori::find($kategoriId)?->nama
             : null;
 
-        $toko->produks()->create([
+        $produk = $toko->produks()->create([
             'nama'                => $validated['nama'],
             'deskripsi'           => $validated['deskripsi'] ?? null,
             'kategori'            => $kategoriNama,
@@ -136,6 +139,8 @@ class ProdukController extends Controller
             'is_promo'            => false,
             'urutan'              => 0,
         ]);
+
+        $this->syncVarianGroups($produk, $request->input('varian_groups', []));
 
         return redirect()->route('mitra.produk.index')
             ->with('success', 'Produk berhasil ditambahkan.');
@@ -152,7 +157,9 @@ class ProdukController extends Controller
         }
 
         // findOrFail scoped ke toko mitra login — produk orang lain → 404
-        $produk = $toko->produks()->findOrFail($id);
+        $produk = $toko->produks()
+            ->with('varianGroups.varians')
+            ->findOrFail($id);
         $kategoris = ProdukKategori::active()->ordered()->get();
 
         return view('mitra.produk.edit', compact('toko', 'produk', 'kategoris'));
@@ -214,6 +221,8 @@ class ProdukController extends Controller
             'foto'               => $fotoPath,
         ]);
 
+        $this->syncVarianGroups($produk, $request->input('varian_groups', []));
+
         return redirect()->route('mitra.produk.index')
             ->with('success', 'Produk berhasil diperbarui.');
     }
@@ -234,5 +243,52 @@ class ProdukController extends Controller
 
         return redirect()->route('mitra.produk.index')
             ->with('success', 'Produk berhasil dihapus.');
+    }
+
+    /* =========================================================================
+     | Helper — simpan grup varian + varian dari form
+     | =======================================================================*/
+
+    /**
+     * Replace strategy: hapus semua grup+varian lama produk ini (cascade
+     * delete varian ikut terhapus), lalu insert ulang dari input form.
+     * Grup tanpa nama atau tanpa varian di-skip.
+     */
+    private function syncVarianGroups(JastipProduk $produk, array $varianGroups): void
+    {
+        DB::transaction(function () use ($produk, $varianGroups) {
+            $produk->varianGroups()->delete();
+
+            foreach ($varianGroups as $urutan => $groupData) {
+                $namaGroup = trim($groupData['nama'] ?? '');
+                $variansInput = $groupData['varians'] ?? [];
+
+                if ($namaGroup === '' || empty($variansInput)) {
+                    continue;
+                }
+
+                $group = JastipProdukVarianGroup::create([
+                    'jastip_produk_id' => $produk->id,
+                    'nama'             => $namaGroup,
+                    'wajib'            => ! empty($groupData['wajib']),
+                    'maks_pilih'       => max(1, (int) ($groupData['maks_pilih'] ?? 1)),
+                    'urutan'           => $urutan,
+                ]);
+
+                foreach ($variansInput as $vUrutan => $varianData) {
+                    $namaVarian = trim($varianData['nama'] ?? '');
+                    if ($namaVarian === '') {
+                        continue;
+                    }
+
+                    JastipProdukVarian::create([
+                        'group_id'     => $group->id,
+                        'nama'         => $namaVarian,
+                        'tambah_harga' => (float) ($varianData['tambah_harga'] ?? 0),
+                        'urutan'       => $vUrutan,
+                    ]);
+                }
+            }
+        });
     }
 }

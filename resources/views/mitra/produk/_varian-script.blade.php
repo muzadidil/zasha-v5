@@ -1,0 +1,98 @@
+<script>
+(function () {
+    let groupIndex = 0;
+
+    function varianRow(groupIdx, varIdx, nama, tambahHarga) {
+        const wrap = document.createElement('div');
+        wrap.className = 'flex items-center gap-2 mt-2';
+        wrap.innerHTML = `
+            <input type="text" name="varian_groups[${groupIdx}][varians][${varIdx}][nama]"
+                   value="${nama ?? ''}"
+                   placeholder="Keju"
+                   class="flex-1 px-3 py-2 rounded-lg border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition">
+            <div class="relative w-32">
+                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 font-medium pointer-events-none">+Rp</span>
+                <input type="number" name="varian_groups[${groupIdx}][varians][${varIdx}][tambah_harga]"
+                       value="${tambahHarga ?? 0}"
+                       placeholder="0"
+                       min="0"
+                       step="500"
+                       class="w-full pl-9 pr-2 py-2 rounded-lg border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition">
+            </div>
+            <button type="button" class="text-red-500 hover:text-red-700 text-xs font-semibold px-2" onclick="this.closest('div.flex').remove()">
+                Hapus
+            </button>
+        `;
+        return wrap;
+    }
+
+    function groupBlock(groupIdx, data) {
+        data = data || {};
+        const box = document.createElement('div');
+        box.className = 'border border-slate-200 rounded-xl p-4 mb-4';
+        box.dataset.groupIdx = groupIdx;
+
+        box.innerHTML = `
+            <div class="flex items-start gap-3 mb-3">
+                <div class="flex-1">
+                    <input type="text" name="varian_groups[${groupIdx}][nama]"
+                           value="${data.nama ?? ''}"
+                           placeholder="Topping"
+                           class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm font-semibold focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition">
+                </div>
+                <button type="button" class="text-red-500 hover:text-red-700 text-xs font-semibold px-2 py-2" onclick="this.closest('[data-group-idx]').remove()">
+                    Hapus Grup
+                </button>
+            </div>
+
+            <div class="flex items-center gap-4 mb-3">
+                <label class="flex items-center gap-1.5 text-xs text-slate-600">
+                    <input type="checkbox" name="varian_groups[${groupIdx}][wajib]" value="1" ${data.wajib ? 'checked' : ''}
+                           class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                    Wajib pilih
+                </label>
+                <label class="flex items-center gap-1.5 text-xs text-slate-600">
+                    Maks pilih
+                    <input type="number" name="varian_groups[${groupIdx}][maks_pilih]" value="${data.maks_pilih ?? 1}" min="1"
+                           class="w-16 px-2 py-1 rounded-lg border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition">
+                </label>
+            </div>
+
+            <div class="varian-rows"></div>
+
+            <button type="button" class="text-xs font-semibold text-emerald-700 mt-1" onclick="window.tambahVarian(this)">
+                + Tambah Varian
+            </button>
+        `;
+
+        const rowsContainer = box.querySelector('.varian-rows');
+        let varIdx = 0;
+        (data.varians || []).forEach((v) => {
+            rowsContainer.appendChild(varianRow(groupIdx, varIdx, v.nama, v.tambah_harga));
+            varIdx++;
+        });
+        box.dataset.varIdx = varIdx;
+
+        return box;
+    }
+
+    window.tambahGrupVarian = function (data) {
+        const container = document.getElementById('varian-groups');
+        container.appendChild(groupBlock(groupIndex, data));
+        groupIndex++;
+    };
+
+    window.tambahVarian = function (btn) {
+        const box = btn.closest('[data-group-idx]');
+        const groupIdx = box.dataset.groupIdx;
+        let varIdx = parseInt(box.dataset.varIdx, 10) || 0;
+        box.querySelector('.varian-rows').appendChild(varianRow(groupIdx, varIdx));
+        box.dataset.varIdx = varIdx + 1;
+    };
+
+    // Prefill (edit.blade.php mengisi window.__varianGroupsExisting sebelum partial ini di-include)
+    if (Array.isArray(window.__varianGroupsExisting)) {
+        window.__varianGroupsExisting.forEach((g) => window.tambahGrupVarian(g));
+    }
+})();
+</script>

@@ -148,6 +148,20 @@
 
             </div>
 
+            {{-- Varian Produk --}}
+            <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-6 mt-5">
+                <div class="flex items-center justify-between mb-1.5">
+                    <label class="block text-sm font-semibold text-navy-800">Varian Produk</label>
+                    <button type="button" onclick="tambahGrupVarian()"
+                            class="text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-lg transition">
+                        + Tambah Grup Varian
+                    </button>
+                </div>
+                <p class="text-xs text-slate-400 mb-4">Opsional — cth. grup "Topping" dengan pilihan Cokelat/Keju.</p>
+
+                <div id="varian-groups"></div>
+            </div>
+
             {{-- Tombol aksi --}}
             <div class="flex items-center gap-3 mt-5">
                 <button type="submit"
@@ -163,4 +177,19 @@
         </form>
     </div>
 </section>
+
+<script>
+    window.__varianGroupsExisting = @json(
+        $produk->varianGroups->map(fn ($g) => [
+            'nama'       => $g->nama,
+            'wajib'      => (bool) $g->wajib,
+            'maks_pilih' => $g->maks_pilih,
+            'varians'    => $g->varians->map(fn ($v) => [
+                'nama'         => $v->nama,
+                'tambah_harga' => (float) $v->tambah_harga,
+            ])->values(),
+        ])->values()
+    );
+</script>
+@include('mitra.produk._varian-script')
 @endsection
