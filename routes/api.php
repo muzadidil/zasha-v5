@@ -215,10 +215,16 @@ Route::prefix('v1')->group(function () {
             Route::post('/zasha/jastip/orders/{uuid}/tawar-ongkir',    [\App\Http\Controllers\Api\Jastip\MitraJastipOrderController::class, 'tawarOngkir']);
             // Mulai proses belanja — transisi sepakat → berjalan + notif pelanggan.
             Route::post('/zasha/jastip/orders/{uuid}/proses-belanja',  [\App\Http\Controllers\Api\Jastip\MitraJastipOrderController::class, 'prosesBelanja']);
-            // Konfirmasi PIN jastip (uang) — transisi berjalan → selesai + potong komisi 5%.
-            // BEDA dari /bidding/orders/{uuid}/confirm-pin: guard status 'berjalan' (bukan 'sepakat').
-            Route::post('/zasha/jastip/orders/{uuid}/confirm-pin',     [\App\Http\Controllers\Api\Jastip\MitraJastipOrderController::class, 'confirmPin']);
         });
+
+        // Konfirmasi PIN jastip (uang) — transisi berjalan → selesai + potong komisi 5%.
+        // BEDA dari /bidding/orders/{uuid}/confirm-pin: guard status 'berjalan' (bukan 'sepakat').
+        // Prefix 'pin_jastip' — bucket rate-limit terpisah dari route lain (throttle:30,1
+        // tanpa prefix share bucket per user lintas route, GPS tracking bisa makan kuota ini).
+        Route::middleware('throttle:30,1,pin_jastip')->post(
+            '/zasha/jastip/orders/{uuid}/confirm-pin',
+            [\App\Http\Controllers\Api\Jastip\MitraJastipOrderController::class, 'confirmPin']
+        );
 
         Route::middleware('throttle:30,1')->group(function () {
             Route::post('/zasha/topup',              [ZashaTopupController::class, 'store']);
@@ -318,15 +324,23 @@ Route::prefix('v1')->group(function () {
         Route::middleware('auth:sanctum_zasha')->group(function () {
             Route::middleware('throttle:30,1')->group(function () {
                 Route::post('/orders/{uuid}/offer',          [BoardApiController::class, 'submitOffer']);
-                Route::post('/orders/{uuid}/confirm-pin',    [MitraOrderApiController::class, 'confirmPin']);
                 Route::post('/orders/{uuid}/selesai',        [MitraOrderApiController::class, 'selesai']);
                 Route::post('/orders/{uuid}/batal',          [MitraOrderApiController::class, 'batal']);
                 Route::post('/orders/{uuid}/rate-pelanggan', [RatingApiController::class, 'rateZashaToPelanggan']);
             });
 
+            // Prefix 'pin_bidding' — bucket rate-limit terpisah dari route lain
+            // (throttle:30,1 tanpa prefix share bucket per user lintas route,
+            // GPS tracking bisa makan kuota ini → confirm-pin ke-throttle).
+            Route::middleware('throttle:30,1,pin_bidding')->post(
+                '/orders/{uuid}/confirm-pin',
+                [MitraOrderApiController::class, 'confirmPin']
+            );
+
             // Live tracking — throttle terpisah (12/min ≈ update tiap 5 detik
             // max, cegah abuse battery/bandwidth tapi tetap cukup smooth).
-            Route::middleware('throttle:12,1')->group(function () {
+            // Prefix 'gps' — bucket rate-limit sendiri, tidak share dengan route lain.
+            Route::middleware('throttle:12,1,gps')->group(function () {
                 Route::post('/orders/{uuid}/location', [MitraOrderApiController::class, 'updateLocation']);
             });
 
