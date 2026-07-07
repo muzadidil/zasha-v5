@@ -178,18 +178,19 @@
     </div>
 </section>
 
+@php
+    $varianGroupsExisting = $produk->varianGroups->map(fn ($g) => [
+        'nama'       => $g->nama,
+        'wajib'      => (bool) $g->wajib,
+        'maks_pilih' => $g->maks_pilih,
+        'varians'    => $g->varians->map(fn ($v) => [
+            'nama'         => $v->nama,
+            'tambah_harga' => (float) $v->tambah_harga,
+        ])->values(),
+    ])->values();
+@endphp
 <script>
-    window.__varianGroupsExisting = @json(
-        $produk->varianGroups->map(fn ($g) => [
-            'nama'       => $g->nama,
-            'wajib'      => (bool) $g->wajib,
-            'maks_pilih' => $g->maks_pilih,
-            'varians'    => $g->varians->map(fn ($v) => [
-                'nama'         => $v->nama,
-                'tambah_harga' => (float) $v->tambah_harga,
-            ])->values(),
-        ])->values()
-    );
+    window.__varianGroupsExisting = @json($varianGroupsExisting);
 </script>
 @include('mitra.produk._varian-script')
 @endsection
