@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
@@ -81,6 +82,11 @@ class JastipProduk extends Model
     public function produkKategori(): BelongsTo
     {
         return $this->belongsTo(ProdukKategori::class, 'produk_kategori_id');
+    }
+
+    public function varianGroups(): HasMany
+    {
+        return $this->hasMany(JastipProdukVarianGroup::class, 'jastip_produk_id');
     }
 
     /* =========================================================================

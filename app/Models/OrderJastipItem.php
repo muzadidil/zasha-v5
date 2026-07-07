@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Model OrderJastipItem — line item produk jastip dalam satu order.
@@ -56,13 +57,20 @@ class OrderJastipItem extends Model
         return $this->belongsTo(JastipProduk::class, 'jastip_produk_id');
     }
 
+    public function varians(): HasMany
+    {
+        return $this->hasMany(OrderJastipItemVarian::class, 'order_jastip_item_id');
+    }
+
     /* =========================================================================
      | Helper
      | =======================================================================*/
 
-    /** Subtotal item = harga × qty + biaya_admin × qty. */
+    /** Subtotal item = (harga + biaya_admin + sum tambah_harga varian) × qty. */
     public function subtotal(): float
     {
-        return ((float) $this->harga + (float) ($this->biaya_admin ?? 0)) * $this->qty;
+        $tambahHargaVarian = $this->varians->sum(fn ($v) => (float) $v->tambah_harga);
+
+        return ((float) $this->harga + (float) ($this->biaya_admin ?? 0) + $tambahHargaVarian) * $this->qty;
     }
 }
