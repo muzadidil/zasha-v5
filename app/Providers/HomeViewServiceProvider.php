@@ -19,26 +19,47 @@ use Illuminate\Support\ServiceProvider;
  * web): semua tombol produk/toko mengarah ke ajakan download aplikasi.
  * Query di-cache 5 menit — homepage adalah halaman paling sering diakses,
  * jangan sampai tiap hit query ulang di shared hosting.
+ *
+ * Filter kategori: chip kategori di atas grid produk berupa link
+ * `/?kategori={slug}#produk`. Slug divalidasi terhadap daftar kategori
+ * aktif (bukan langsung dipakai di query) supaya cache key tidak bisa
+ * dibanjiri nilai sembarang dari luar.
  */
 class HomeViewServiceProvider extends ServiceProvider
 {
     public function boot(): void
     {
         View::composer('public.landing', function ($view) {
+            $kategoris = $this->kategoris();
+
+            // Validasi slug dari query string terhadap kategori aktif.
+            // Slug tak dikenal dianggap tanpa filter ("Semua").
+            $requestSlug   = (string) request()->query('kategori', '');
+            $kategoriAktif = $kategoris->firstWhere('slug', $requestSlug);
+
             $view->with([
-                'produkTerbaru'  => $this->produkTerbaru(),
-                'produkTerlaris' => $this->produkTerlaris(),
-                'kategorisJastip' => $this->kategoris(),
-                'tokoAktif'      => $this->tokoAktif(),
+                'produkTerbaru'   => $this->produkTerbaru($kategoriAktif?->id),
+                'produkTerlaris'  => $this->produkTerlaris(),
+                'kategorisJastip' => $kategoris,
+                'tokoAktif'       => $this->tokoAktif(),
+                'kategoriAktif'   => $kategoriAktif,
             ]);
         });
     }
 
-    private function produkTerbaru()
+    /**
+     * Produk untuk grid "Rekomendasi". Kalau $kategoriId diisi (filter chip
+     * kategori), scope ke kategori itu. Cache key per kategori — aman dari
+     * cache-flooding karena id sudah tervalidasi dari daftar kategori aktif.
+     */
+    private function produkTerbaru(?int $kategoriId = null)
     {
-        return Cache::remember('home.produk_terbaru', 300, function () {
+        $cacheKey = 'home.produk_terbaru.' . ($kategoriId ?? 'semua');
+
+        return Cache::remember($cacheKey, 300, function () use ($kategoriId) {
             return JastipProduk::query()
                 ->tersedia()
+                ->when($kategoriId, fn ($q) => $q->where('produk_kategori_id', $kategoriId))
                 ->with(['toko:id,nama_toko,foto'])
                 ->latest('created_at')
                 ->limit(10)

@@ -62,58 +62,6 @@
   </div>
 
   {{-- ===================================================================
-       KATEGORI — panel putih, grid ikon bulat
-       =================================================================== --}}
-  <section class="home-panel">
-    <div class="home-panel__header">
-      <h2 class="home-panel__title">Kategori</h2>
-    </div>
-
-    @if (($kategorisJastip ?? collect())->isNotEmpty())
-      <div class="home-kategori-grid">
-        @foreach ($kategorisJastip as $kategori)
-          <div class="home-kategori-item">
-            <div class="home-kategori-icon">
-              @php
-                // Sebagian nama icon di produk_kategoris bukan heroicon
-                // valid (mis. "heroicon-o-cake" tidak ada di set resmi)
-                // -> <x-dynamic-component> throw exception kalau dipaksa
-                // render (bikin 500). Render lewat Blade::render() dalam
-                // try/catch: nama tidak valid jatuh aman ke emoji.
-                // PENTING: halaman ini vanilla CSS tanpa Tailwind — ukuran
-                // svg dikontrol dari home.css (.home-kategori-icon svg),
-                // bukan class w-6 h-6.
-                $iconName = $kategori->icon;
-                $iconHtml = null;
-                if ($iconName && str_starts_with($iconName, 'heroicon')) {
-                    try {
-                        $iconHtml = \Illuminate\Support\Facades\Blade::render(
-                            '<x-dynamic-component :component="$name" />',
-                            ['name' => $iconName]
-                        );
-                    } catch (\Throwable $e) {
-                        $iconHtml = null;
-                    }
-                }
-              @endphp
-              @if ($iconHtml)
-                {!! $iconHtml !!}
-              @elseif ($iconName && ! str_starts_with($iconName, 'heroicon'))
-                <span class="home-kategori-emoji">{{ $iconName }}</span>
-              @else
-                <span class="home-kategori-emoji">🛍️</span>
-              @endif
-            </div>
-            <span class="home-kategori-label">{{ $kategori->nama }}</span>
-          </div>
-        @endforeach
-      </div>
-    @else
-      <p class="home-empty">Belum ada kategori jastip.</p>
-    @endif
-  </section>
-
-  {{-- ===================================================================
        TERLARIS — panel putih, scroll horizontal
        =================================================================== --}}
   <section class="home-panel">
@@ -183,12 +131,28 @@
   </section>
 
   {{-- ===================================================================
-       REKOMENDASI — grid 2 kolom mobile / 5 kolom desktop
+       REKOMENDASI — filter chip kategori + grid produk
+       Chip = link ?kategori={slug}#produk (server-side filter, no JS).
+       Bentuk pill kecil horizontal-scroll supaya tetap muat walau
+       kategorinya nanti puluhan.
        =================================================================== --}}
-  <section class="home-panel home-panel--flat">
+  <section id="produk" class="home-panel home-panel--flat">
     <div class="home-panel__header">
       <h2 class="home-panel__title">Rekomendasi Untukmu</h2>
     </div>
+
+    @if (($kategorisJastip ?? collect())->isNotEmpty())
+      <div class="home-chip-row">
+        <a href="{{ url('/') }}#produk"
+           class="home-chip {{ empty($kategoriAktif) ? 'home-chip--active' : '' }}">Semua</a>
+        @foreach ($kategorisJastip as $kategori)
+          <a href="{{ url('/') }}?kategori={{ $kategori->slug }}#produk"
+             class="home-chip {{ ($kategoriAktif?->id === $kategori->id) ? 'home-chip--active' : '' }}">
+            {{ $kategori->nama }}
+          </a>
+        @endforeach
+      </div>
+    @endif
 
     @if (($produkTerbaru ?? collect())->isNotEmpty())
       <div class="home-rekomendasi-grid">
@@ -217,7 +181,14 @@
         @endforeach
       </div>
     @else
-      <p class="home-empty">Belum ada produk untuk ditampilkan.</p>
+      <p class="home-empty">
+        @if ($kategoriAktif ?? null)
+          Belum ada produk di kategori <strong>{{ $kategoriAktif->nama }}</strong>.
+          <a href="{{ url('/') }}#produk" class="home-empty__link">Lihat semua produk</a>
+        @else
+          Belum ada produk untuk ditampilkan.
+        @endif
+      </p>
     @endif
   </section>
 

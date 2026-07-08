@@ -350,78 +350,57 @@
 }
 
 /* =====================================================================
-   KATEGORI
+   FILTER KATEGORI — chip pill kecil, horizontal scroll (scalable
+   untuk puluhan kategori), posisinya tepat di atas grid produk
    ===================================================================== */
-.home-kategori-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 1rem 0.5rem;
-}
-
-@media (min-width: 640px) {
-  .home-kategori-grid {
-    grid-template-columns: repeat(5, 1fr);
-  }
-}
-
-@media (min-width: 900px) {
-  .home-kategori-grid {
-    grid-template-columns: repeat(8, 1fr);
-  }
-}
-
-.home-kategori-item {
+.home-chip-row {
   display: flex;
-  flex-direction: column;
-  align-items: center;
   gap: 0.5rem;
-  text-align: center;
-  cursor: default;
+  overflow-x: auto;
+  padding-bottom: 0.35rem;
+  margin-bottom: 0.9rem;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
 }
 
-.home-kategori-icon {
-  width: 3.4rem;
-  height: 3.4rem;
+.home-chip-row::-webkit-scrollbar {
+  height: 5px;
+}
+
+.home-chip-row::-webkit-scrollbar-thumb {
+  background: var(--border);
   border-radius: 999px;
-  background: var(--navy-50);
-  border: 1px solid var(--navy-100);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--navy);
-  transition: transform 0.2s, box-shadow 0.2s;
-  overflow: hidden;
 }
 
-.home-kategori-item:hover .home-kategori-icon {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-md);
-}
-
-/* KUNCI: paksa ukuran svg heroicon — halaman ini tanpa Tailwind,
-   class w-6/h-6 dari komponen tidak berlaku. */
-.home-kategori-icon svg {
-  width: 1.5rem !important;
-  height: 1.5rem !important;
+.home-chip {
   flex-shrink: 0;
-}
-
-.home-kategori-emoji {
-  font-size: 1.5rem;
-  line-height: 1;
-  user-select: none;
-}
-
-.home-kategori-label {
-  font-size: 0.72rem;
-  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  background: var(--card);
+  border: 1px solid var(--border);
   color: var(--text);
-  line-height: 1.25;
-  max-width: 5.5rem;
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 0.42rem 1rem;
+  border-radius: 999px;
+  white-space: nowrap;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.home-chip:hover {
+  border-color: var(--gold);
+  color: var(--gold-dark);
+}
+
+.home-chip--active {
+  background: var(--navy);
+  border-color: var(--navy);
+  color: #fff;
+}
+
+.home-chip--active:hover {
+  color: #fff;
+  border-color: var(--navy);
 }
 
 /* =====================================================================
@@ -693,6 +672,12 @@
   color: var(--muted);
   text-align: center;
   padding: 1.75rem 0;
+}
+
+.home-empty__link {
+  color: var(--gold-dark);
+  font-weight: 700;
+  text-decoration: underline;
 }
 
 /* =====================================================================
