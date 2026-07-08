@@ -59,7 +59,9 @@
     <div class="home-kategori-grid">
       @foreach ($kategorisJastip as $kategori)
         <div class="home-kategori-item">
-          <div class="home-kategori-icon">{{ $kategori->icon ?: '🛍️' }}</div>
+          <div class="home-kategori-icon">
+            <x-cat-icon :icon="$kategori->icon" class="w-6 h-6" />
+          </div>
           <span>{{ $kategori->nama }}</span>
         </div>
       @endforeach
