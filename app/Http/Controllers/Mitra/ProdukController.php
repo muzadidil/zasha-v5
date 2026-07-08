@@ -8,10 +8,10 @@ use App\Models\JastipProdukVarian;
 use App\Models\JastipProdukVarianGroup;
 use App\Models\JastipToko;
 use App\Models\ProdukKategori;
+use App\Services\ProdukImageService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 
 /**
  * ProdukController — kelola produk jastip milik mitra via web.
@@ -116,8 +116,9 @@ class ProdukController extends Controller
 
         $fotoPath = null;
         if ($request->hasFile('foto')) {
-            // Simpan ke disk 'public', folder 'jastip/produk' — sama dengan Filament admin.
-            $fotoPath = $request->file('foto')->store('jastip/produk', 'public');
+            // Kompres (max 800px, WebP) sebelum simpan — foto mentah dari HP
+            // bisa 1-2 MB dan bikin etalase publik lambat.
+            $fotoPath = app(ProdukImageService::class)->store($request->file('foto'));
         }
 
         // Snapshot string lama tetap diisi dari nama kategori — supaya app
@@ -197,11 +198,9 @@ class ProdukController extends Controller
 
         $fotoPath = $produk->foto; // default: pakai foto lama
         if ($request->hasFile('foto')) {
-            // Hapus foto lama sebelum simpan yang baru
-            if ($produk->foto && Storage::disk('public')->exists($produk->foto)) {
-                Storage::disk('public')->delete($produk->foto);
-            }
-            $fotoPath = $request->file('foto')->store('jastip/produk', 'public');
+            // Kompres (max 800px, WebP) + service yang hapus foto lama
+            // setelah yang baru sukses tersimpan.
+            $fotoPath = app(ProdukImageService::class)->store($request->file('foto'), $produk->foto);
         }
 
         // Snapshot string lama tetap diisi dari nama kategori — supaya app

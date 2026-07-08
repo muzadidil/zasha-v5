@@ -144,9 +144,13 @@ class JastipProdukResource extends Resource
                         ->image()
                         ->imageResizeMode('cover')
                         ->imageCropAspectRatio('1:1')
+                        // Downscale di sisi browser (FilePond) sebelum upload —
+                        // foto kamera 1-2 MB bikin etalase publik lambat.
+                        ->imageResizeTargetWidth('800')
+                        ->imageResizeTargetHeight('800')
                         ->directory('jastip/produk')
                         ->maxSize(2048)
-                        ->helperText('Max 2 MB. Rasio 1:1 (square) disarankan.')
+                        ->helperText('Max 2 MB. Rasio 1:1 (square) disarankan. Otomatis diperkecil ke 800px.')
                         ->columnSpanFull(),
 
                     Forms\Components\TextInput::make('urutan')

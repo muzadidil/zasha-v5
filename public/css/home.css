@@ -757,3 +757,190 @@
   color: #8d9bbd;
   font-size: 0.74rem;
 }
+
+/* =====================================================================
+   MODAL RINCIAN PRODUK
+   ===================================================================== */
+.home-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+@media (min-width: 640px) {
+  .home-modal {
+    align-items: center;
+    padding: 1.5rem;
+  }
+}
+
+.home-modal[hidden] {
+  display: none;
+}
+
+.home-modal__backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 26, 51, 0.6);
+  backdrop-filter: blur(2px);
+}
+
+.home-modal__box {
+  position: relative;
+  z-index: 1;
+  background: #fff;
+  width: 100%;
+  max-width: 420px;
+  max-height: 88vh;
+  overflow-y: auto;
+  border-radius: 18px 18px 0 0;
+  box-shadow: 0 -8px 40px rgba(15, 26, 51, 0.25);
+}
+
+@media (min-width: 640px) {
+  .home-modal__box {
+    border-radius: 18px;
+  }
+}
+
+.home-modal__close {
+  position: absolute;
+  top: 0.7rem;
+  right: 0.7rem;
+  z-index: 2;
+  width: 2rem;
+  height: 2rem;
+  border: none;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+}
+
+.home-modal__imgwrap {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background: var(--navy-50);
+  overflow: hidden;
+}
+
+.home-modal__imgwrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.home-modal__body {
+  padding: 1rem 1.15rem 1.3rem;
+}
+
+.home-modal__harga {
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: var(--gold-dark);
+  margin-bottom: 0.3rem;
+}
+
+.home-modal__nama {
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.4;
+  margin-bottom: 0.5rem;
+}
+
+.home-modal__meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.8rem;
+  font-size: 0.76rem;
+  color: var(--muted);
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 0.75rem;
+}
+
+.home-modal__rating {
+  color: var(--gold-dark);
+  font-weight: 800;
+}
+
+.home-modal__rating:empty {
+  display: none;
+}
+
+.home-modal__toko {
+  font-weight: 600;
+  color: var(--navy);
+}
+
+.home-modal__deskripsi {
+  font-size: 0.83rem;
+  line-height: 1.65;
+  color: var(--text);
+  white-space: pre-line;
+  margin-bottom: 1.1rem;
+}
+
+.home-modal__beli {
+  display: block;
+  width: 100%;
+  border: none;
+  cursor: pointer;
+  background: var(--gold);
+  color: #fff;
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 800;
+  padding: 0.85rem 1rem;
+  border-radius: 12px;
+  transition: background 0.2s;
+}
+
+.home-modal__beli:hover {
+  background: var(--gold-dark);
+}
+
+/* State 2: ajakan download */
+.home-modal__download {
+  padding: 2.25rem 1.5rem 1.75rem;
+  text-align: center;
+}
+
+.home-modal__download-icon {
+  font-size: 2.6rem;
+  margin-bottom: 0.75rem;
+}
+
+.home-modal__download h3 {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--navy);
+  margin-bottom: 0.5rem;
+}
+
+.home-modal__download p {
+  font-size: 0.84rem;
+  line-height: 1.6;
+  color: var(--muted);
+  margin-bottom: 1.35rem;
+}
+
+.home-modal__back {
+  display: block;
+  margin: 0.9rem auto 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+  text-decoration: underline;
+}

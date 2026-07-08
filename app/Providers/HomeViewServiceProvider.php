@@ -60,7 +60,10 @@ class HomeViewServiceProvider extends ServiceProvider
             return JastipProduk::query()
                 ->tersedia()
                 ->when($kategoriId, fn ($q) => $q->where('produk_kategori_id', $kategoriId))
-                ->with(['toko:id,nama_toko,foto'])
+                // zasha_id wajib ikut di select toko supaya nested eager load
+                // toko.zasha resolve (dipakai rating di kartu produk — tanpa
+                // ini jadi lazy-load N+1 per kartu).
+                ->with(['toko:id,zasha_id,nama_toko,foto', 'toko.zasha:id,rating_avg'])
                 ->latest('created_at')
                 ->limit(10)
                 ->get();
@@ -78,7 +81,7 @@ class HomeViewServiceProvider extends ServiceProvider
         return Cache::remember('home.produk_terlaris', 300, function () {
             return JastipProduk::query()
                 ->tersedia()
-                ->with(['toko:id,nama_toko,foto'])
+                ->with(['toko:id,zasha_id,nama_toko,foto', 'toko.zasha:id,rating_avg'])
                 ->orderByDesc('terjual')
                 ->limit(6)
                 ->get();
