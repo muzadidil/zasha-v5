@@ -95,7 +95,7 @@
                     </button>
                   </form>
                 @endif
-                <button type="button" @click="openEdit({{ $al->id }}, '{{ addslashes($al->label) }}', '{{ addslashes($al->alamat) }}')"
+                <button type="button" @click="openEdit({{ $al->id }}, '{{ addslashes($al->label) }}', '{{ addslashes($al->alamat) }}', {{ $al->lokasi_lat ?? 'null' }}, {{ $al->lokasi_lng ?? 'null' }})"
                         class="w-8 h-8 rounded-lg hover:bg-navy-50 text-slate-400 hover:text-navy-600 inline-flex items-center justify-center transition">
                   <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                 </button>
@@ -160,7 +160,10 @@
           </div>
         </form>
 
-        {{-- Form Edit (submit ke route update dengan method PUT) --}}
+        {{-- Form Edit (submit ke route update dengan method PUT).
+             x-alamat-input di-init sekali oleh Alpine untuk seluruh lifetime
+             modal (bukan per row) — saat openEdit() dipanggil untuk row lain,
+             parent sync ulang lewat Alpine.$data($refs.editAlamatInput). --}}
         <div x-show="editId" class="px-5 py-5 space-y-4">
           <div>
             <label class="block text-sm font-bold text-navy-800 mb-1.5">Label <span class="text-red-500">*</span></label>
@@ -168,12 +171,17 @@
                    placeholder="Rumah, Kantor, Kos, dll."
                    class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-navy-600 focus:ring-2 focus:ring-navy-100 transition outline-none text-sm">
           </div>
-          <div>
-            <label class="block text-sm font-bold text-navy-800 mb-1.5">Alamat <span class="text-red-500">*</span></label>
-            <textarea x-model="form.alamat" rows="3" maxlength="500" required minlength="5"
-                      placeholder="Jl. Mawar no 12, Krajan, Bangsalsari, Jember"
-                      class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-navy-600 focus:ring-2 focus:ring-navy-100 transition outline-none resize-none text-sm"></textarea>
-          </div>
+
+          <x-alamat-input
+              x-ref="editAlamatInput"
+              name="alamat_edit"
+              label="Alamat"
+              lat-name="lokasi_lat_edit"
+              lng-name="lokasi_lng_edit"
+              placeholder="Ketik nama jalan, kelurahan, atau tempat..."
+              required
+          />
+
           <label class="flex items-center gap-2 cursor-pointer">
             <input type="checkbox" x-model="form.isDefault" class="w-4 h-4 rounded border-slate-300 text-navy-600 focus:ring-navy-200">
             <span class="text-sm text-slate-700">Jadikan alamat default</span>
@@ -189,6 +197,8 @@
             @csrf @method('PUT')
             <input type="hidden" name="label" :value="form.label">
             <input type="hidden" name="alamat" :value="form.alamat">
+            <input type="hidden" name="lokasi_lat">
+            <input type="hidden" name="lokasi_lng">
             <input type="hidden" name="is_default" :value="form.isDefault ? '1' : '0'">
           </form>
         </div>
@@ -212,10 +222,18 @@
         this.showModal = true;
       },
 
-      openEdit(id, label, alamat) {
+      openEdit(id, label, alamat, lat, lng) {
         this.editId = id;
         this.form = { label, alamat, isDefault: false };
         this.showModal = true;
+        // x-alamat-input di-init sekali oleh Alpine (bukan per row) — sync
+        // ulang address/lat/lng-nya lewat Alpine.$data supaya picker & peta
+        // ikut menampilkan alamat row yang sedang di-edit. $refs mengembalikan
+        // DOM node mentah, bukan data object, makanya perlu Alpine.$data().
+        this.$nextTick(() => {
+          const el = this.$refs.editAlamatInput;
+          if (el) window.Alpine.$data(el).setAddress(alamat, lat, lng);
+        });
       },
 
       closeModal() {
@@ -224,11 +242,16 @@
       },
 
       submitEdit() {
-        if (!this.form.label.trim() || this.form.alamat.trim().length < 5) return;
+        const el = this.$refs.editAlamatInput;
+        const data = el ? window.Alpine.$data(el) : null;
+        const alamat = data ? data.address : this.form.alamat;
+        if (!this.form.label.trim() || !alamat || alamat.trim().length < 5) return;
         const f = document.getElementById('form-edit-submit');
         f.action = `/profil/alamat/${this.editId}`;
         f.querySelector('[name="label"]').value = this.form.label;
-        f.querySelector('[name="alamat"]').value = this.form.alamat;
+        f.querySelector('[name="alamat"]').value = alamat;
+        f.querySelector('[name="lokasi_lat"]').value = data?.lat ?? '';
+        f.querySelector('[name="lokasi_lng"]').value = data?.lng ?? '';
         f.querySelector('[name="is_default"]').value = this.form.isDefault ? '1' : '0';
         f.submit();
       },

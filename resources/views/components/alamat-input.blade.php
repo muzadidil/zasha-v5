@@ -24,7 +24,7 @@
         initialLng: @js($resolvedLng),
      })"
      x-init="init"
-     class="space-y-2">
+     {{ $attributes->merge(['class' => 'space-y-2']) }}>
 
     <label for="{{ $inputId }}" class="block text-sm font-semibold text-navy-800">
         {{ $label }}@if ($required)<span class="text-red-500">&nbsp;*</span>@endif

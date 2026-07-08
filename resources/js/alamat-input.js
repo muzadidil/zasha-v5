@@ -272,6 +272,21 @@ window.alamatInput = function (config) {
             this.mapOpen = false;
         },
 
+        /**
+         * Sinkronkan ulang state dari luar (dipanggil parent via $refs saat
+         * modal Edit dibuka untuk row yang berbeda). Component ini di-init
+         * sekali oleh Alpine untuk seluruh lifetime modal (bukan re-mount
+         * per row), jadi address/lat/lng harus di-reset manual di sini —
+         * cukup assign property reactive, x-model input ikut update otomatis.
+         */
+        setAddress(address, lat, lng) {
+            this.address = address || '';
+            this.lat = lat || '';
+            this.lng = lng || '';
+            this.predictions = [];
+            this.showPredictions = false;
+        },
+
         generateSessionToken() {
             if (window.crypto?.randomUUID) {
                 return window.crypto.randomUUID();
