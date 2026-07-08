@@ -1,0 +1,492 @@
+/*
+ * Homepage etalase publik zasha.online — vanilla CSS, tanpa framework/build
+ * step. Dipakai oleh resources/views/public/landing.blade.php.
+ *
+ * Warna brand:
+ *   navy  #1F2F65 (primary, navbar/CTA)
+ *   gold  #C9A227 (aksen, harga, tombol download)
+ * Font: Plus Jakarta Sans (di-load via Google Fonts di layouts.public)
+ */
+
+:root {
+  --home-navy: #1f2f65;
+  --home-navy-dark: #172548;
+  --home-navy-light: #f0f3fa;
+  --home-gold: #c9a227;
+  --home-gold-dark: #a8841f;
+  --home-gold-light: #fdf9ed;
+  --home-gray-bg: #f8fafc;
+  --home-gray-border: #e2e8f0;
+  --home-text: #1e293b;
+  --home-text-muted: #64748b;
+}
+
+.home-page * {
+  box-sizing: border-box;
+}
+
+.home-page {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  color: var(--home-text);
+  background: var(--home-gray-bg);
+}
+
+.home-page a {
+  text-decoration: none;
+  color: inherit;
+}
+
+.home-page img {
+  max-width: 100%;
+  display: block;
+}
+
+/* ---------- Navbar ---------- */
+.home-navbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: var(--home-navy);
+  padding: 0.75rem 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.home-navbar__logo {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+  color: #fff;
+  font-weight: 800;
+  font-size: 1.125rem;
+}
+
+.home-navbar__logo img {
+  height: 2rem;
+  width: auto;
+}
+
+.home-navbar__search {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: #fff;
+  border-radius: 999px;
+  padding: 0.55rem 1rem;
+}
+
+.home-navbar__search input {
+  border: none;
+  outline: none;
+  flex: 1;
+  font-family: inherit;
+  font-size: 0.875rem;
+  color: var(--home-text);
+  min-width: 0;
+}
+
+.home-navbar__search svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  color: var(--home-text-muted);
+  flex-shrink: 0;
+}
+
+/* ---------- Banner ---------- */
+.home-banners {
+  max-width: 1200px;
+  margin: 1rem auto 0;
+  padding: 0 1rem;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+}
+
+@media (min-width: 768px) {
+  .home-banners {
+    grid-template-columns: 2fr 1fr 1fr;
+  }
+}
+
+.home-banner {
+  border-radius: 1rem;
+  padding: 1.5rem;
+  min-height: 140px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.home-banner--main {
+  background: linear-gradient(135deg, var(--home-navy) 0%, var(--home-navy-dark) 100%);
+  color: #fff;
+}
+
+.home-banner--main h1 {
+  font-size: 1.5rem;
+  font-weight: 800;
+  margin: 0 0 0.4rem;
+  line-height: 1.3;
+}
+
+.home-banner--main p {
+  font-size: 0.875rem;
+  color: #cdd6ea;
+  margin: 0;
+}
+
+.home-banner--gold {
+  background: linear-gradient(135deg, var(--home-gold) 0%, var(--home-gold-dark) 100%);
+  color: #fff;
+}
+
+.home-banner--white {
+  background: #fff;
+  border: 1px solid var(--home-gray-border);
+  color: var(--home-navy);
+}
+
+.home-banner-mini h3 {
+  font-size: 1rem;
+  font-weight: 700;
+  margin: 0 0 0.25rem;
+}
+
+.home-banner-mini p {
+  font-size: 0.8rem;
+  margin: 0;
+  opacity: 0.85;
+}
+
+/* ---------- Section shell ---------- */
+.home-section {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 1.5rem 1rem;
+}
+
+.home-section__header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 0.9rem;
+}
+
+.home-section__title {
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: var(--home-navy);
+  margin: 0;
+}
+
+.home-section__link {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--home-gold-dark);
+}
+
+/* ---------- Kategori grid ---------- */
+.home-kategori-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.6rem;
+}
+
+.home-kategori-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  text-align: center;
+}
+
+.home-kategori-icon {
+  width: 3rem;
+  height: 3rem;
+  border-radius: 999px;
+  background: var(--home-navy-light);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.4rem;
+  color: var(--home-navy);
+}
+
+.home-kategori-item span {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--home-text);
+  line-height: 1.2;
+}
+
+/* ---------- Horizontal scroll rows ---------- */
+.home-scroll-row {
+  display: flex;
+  gap: 0.75rem;
+  overflow-x: auto;
+  padding-bottom: 0.5rem;
+  scrollbar-width: thin;
+}
+
+.home-scroll-row::-webkit-scrollbar {
+  height: 6px;
+}
+
+.home-scroll-row::-webkit-scrollbar-thumb {
+  background: var(--home-gray-border);
+  border-radius: 999px;
+}
+
+/* Produk terlaris card */
+.home-produk-card {
+  flex: 0 0 150px;
+  background: #fff;
+  border-radius: 0.75rem;
+  border: 1px solid var(--home-gray-border);
+  overflow: hidden;
+}
+
+.home-produk-card__img {
+  width: 100%;
+  height: 150px;
+  object-fit: cover;
+  background: #e2e8f0;
+}
+
+.home-produk-card__body {
+  padding: 0.6rem;
+}
+
+.home-produk-card__nama {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--home-text);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 2.1rem;
+  margin: 0 0 0.35rem;
+}
+
+.home-produk-card__harga {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--home-gold-dark);
+  margin: 0 0 0.4rem;
+}
+
+.home-produk-card__terjual-bar {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--home-gray-border);
+  overflow: hidden;
+  margin-bottom: 0.3rem;
+}
+
+.home-produk-card__terjual-fill {
+  height: 100%;
+  background: var(--home-gold);
+  border-radius: 999px;
+}
+
+.home-produk-card__terjual-label {
+  font-size: 0.65rem;
+  color: var(--home-text-muted);
+  margin: 0;
+}
+
+/* Toko card */
+.home-toko-card {
+  flex: 0 0 92px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.35rem;
+}
+
+.home-toko-avatar {
+  width: 4rem;
+  height: 4rem;
+  border-radius: 999px;
+  object-fit: cover;
+  background: var(--home-navy-light);
+  border: 2px solid var(--home-gray-border);
+}
+
+.home-toko-avatar--placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--home-navy);
+  font-weight: 800;
+  font-size: 1.25rem;
+}
+
+.home-toko-card__nama {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--home-text);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.2;
+}
+
+.home-toko-card__rating {
+  font-size: 0.68rem;
+  color: var(--home-gold-dark);
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+}
+
+/* ---------- Rekomendasi grid ---------- */
+.home-rekomendasi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.75rem;
+}
+
+@media (min-width: 640px) {
+  .home-rekomendasi-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (min-width: 1024px) {
+  .home-rekomendasi-grid {
+    grid-template-columns: repeat(5, 1fr);
+  }
+}
+
+.home-rekomendasi-card {
+  background: #fff;
+  border-radius: 0.75rem;
+  border: 1px solid var(--home-gray-border);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.home-rekomendasi-card__img {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  background: #e2e8f0;
+}
+
+.home-rekomendasi-card__body {
+  padding: 0.65rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  flex: 1;
+}
+
+.home-rekomendasi-card__nama {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--home-text);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 2.1rem;
+}
+
+.home-rekomendasi-card__harga {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: var(--home-gold-dark);
+}
+
+.home-rekomendasi-card__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.68rem;
+  color: var(--home-text-muted);
+  margin-top: auto;
+}
+
+.home-rekomendasi-card__rating {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+  color: var(--home-gold-dark);
+  font-weight: 700;
+}
+
+.home-rekomendasi-card__toko {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 60%;
+}
+
+/* ---------- Empty state ---------- */
+.home-empty {
+  font-size: 0.8rem;
+  color: var(--home-text-muted);
+  padding: 1.5rem 0;
+  text-align: center;
+}
+
+/* ---------- CTA bawah ---------- */
+.home-cta {
+  background: linear-gradient(135deg, var(--home-navy) 0%, var(--home-navy-dark) 100%);
+  padding: 2rem 1rem;
+  text-align: center;
+  margin-top: 1rem;
+}
+
+.home-cta h2 {
+  color: #fff;
+  font-size: 1.35rem;
+  font-weight: 800;
+  margin: 0 0 0.5rem;
+}
+
+.home-cta p {
+  color: #cdd6ea;
+  font-size: 0.85rem;
+  margin: 0 0 1.25rem;
+}
+
+.home-cta__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: var(--home-gold);
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.9rem;
+  padding: 0.75rem 1.75rem;
+  border-radius: 999px;
+}
+
+.home-cta__btn:hover {
+  background: var(--home-gold-dark);
+}
+
+/* ---------- Responsive: desktop tweaks ---------- */
+@media (min-width: 768px) {
+  .home-navbar {
+    padding: 1rem 2rem;
+  }
+
+  .home-banner--main h1 {
+    font-size: 1.9rem;
+  }
+
+  .home-section {
+    padding: 2rem 2rem;
+  }
+}
