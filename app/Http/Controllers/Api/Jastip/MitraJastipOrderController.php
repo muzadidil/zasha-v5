@@ -122,6 +122,15 @@ class MitraJastipOrderController extends Controller
             return response()->json(['message' => 'Anda tidak memiliki toko jastip.'], 403);
         }
 
+        // GATE order aktif — SAMA dengan submitOffer bidding biasa
+        // (BiddingService line ~243). Mitra yang masih punya order
+        // sepakat/berjalan TIDAK BOLEH terima order jastip baru.
+        if (app(\App\Services\BiddingService::class)->hasOrderAktif($mitra)) {
+            return response()->json([
+                'message' => 'Kamu masih punya order aktif. Selesaikan dulu sebelum terima order baru.',
+            ], 422);
+        }
+
         $order = Order::query()
             ->where('uuid', $uuid)
             ->where('jastip_toko_id', $toko->id)
@@ -253,6 +262,17 @@ class MitraJastipOrderController extends Controller
                     throw new BiddingException('Toko jastip tidak ditemukan, hubungi admin.');
                 }
 
+                // GATE order aktif mitra — tutup race: mitra tawar saat bebas,
+                // lalu ambil order lain di board, baru pelanggan accept ongkir.
+                // Tanpa cek ini mitra bisa punya 2 order aktif sekaligus.
+                $mitraToko = Zasha::find($tokoZashaId);
+                if ($mitraToko !== null
+                    && app(\App\Services\BiddingService::class)->hasOrderAktif($mitraToko)) {
+                    throw new BiddingException(
+                        'Mitra toko sedang mengerjakan order lain. Coba lagi setelah order mitra selesai.'
+                    );
+                }
+
                 // --- Generate PIN (pola sama BiddingService::generatePin) ---
                 $pin = str_pad(
                     (string) random_int(0, 10 ** 6 - 1),
@@ -347,6 +367,57 @@ class MitraJastipOrderController extends Controller
         return response()->json([
             'message' => 'Tawaran ongkir ditolak. Mitra dapat mengajukan tawaran baru.',
             'order'   => BiddingPresenter::order($order, 'pelanggan'),
+        ]);
+    }
+
+    /**
+     * POST /api/v1/zasha/jastip/orders/{uuid}/tolak
+     *
+     * Mitra pemilik toko MENOLAK pesanan produk yang masuk. Hanya boleh
+     * saat status mencari/nego (belum sepakat) — setelah sepakat berlaku
+     * aturan "tidak bisa cancel". Status → batal + alasan, pelanggan
+     * dapat broadcast + FCM.
+     */
+    public function tolak(Request $request, string $uuid): JsonResponse
+    {
+        $mitra = $request->user();
+        $toko  = $mitra->jastipToko;
+
+        if ($toko === null) {
+            return response()->json(['message' => 'Anda tidak memiliki toko jastip.'], 403);
+        }
+
+        $order = DB::transaction(function () use ($toko, $uuid) {
+            $locked = Order::query()
+                ->where('uuid', $uuid)
+                ->where('jastip_toko_id', $toko->id)
+                ->lockForUpdate()
+                ->first();
+
+            if ($locked === null) {
+                abort(404, 'Order tidak ditemukan.');
+            }
+            $tolakable = [Order::STATUS_MENCARI, Order::STATUS_NEGO];
+            if (! in_array($locked->status, $tolakable, true)) {
+                abort(422, 'Order sudah tidak bisa ditolak (status: ' . $locked->status . ').');
+            }
+
+            $locked->forceFill([
+                'status'       => Order::STATUS_BATAL,
+                'batal_at'     => now(),
+                'batal_reason' => 'Ditolak toko — toko sedang tidak bisa memproses pesanan.',
+            ])->save();
+
+            return $locked->refresh();
+        });
+
+        $this->broadcastSafely(fn () => event(new OrderStatusChanged($order)));
+        $this->notifPelangganTolak($order);
+
+        return response()->json([
+            'message' => 'Pesanan ditolak. Pelanggan sudah diinformasikan.',
+            'uuid'    => $order->uuid,
+            'status'  => $order->status,
         ]);
     }
 
@@ -577,6 +648,28 @@ class MitraJastipOrderController extends Controller
             );
         } catch (\Throwable $e) {
             Log::warning('JastipOrder: notif pelanggan proses belanja gagal', ['order_id' => $order->id, 'error' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * FCM ke pelanggan saat toko menolak pesanan.
+     */
+    private function notifPelangganTolak(Order $order): void
+    {
+        try {
+            $order->loadMissing('pelanggan:id,fcm_token,nama');
+            $token = $order->pelanggan?->fcm_token ?? null;
+            if (empty($token)) {
+                return;
+            }
+            FcmService::send(
+                token: $token,
+                title: 'Pesanan Ditolak Toko',
+                body:  'Maaf, toko sedang tidak bisa memproses pesananmu. Coba toko lain ya.',
+                data:  ['type' => 'jastip_ditolak', 'order_uuid' => $order->uuid],
+            );
+        } catch (\Throwable $e) {
+            Log::warning('JastipOrder: notif pelanggan tolak gagal', ['order_id' => $order->id, 'error' => $e->getMessage()]);
         }
     }
 

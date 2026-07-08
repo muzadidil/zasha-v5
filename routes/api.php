@@ -62,21 +62,21 @@ use Illuminate\Support\Facades\Route;
 */
 // throttle:60,1 — cukup longgar untuk subscribe channel normal, tapi
 // menahan reconnect-loop yang spam tanpa batas (penyebab 429 downstream).
-Route::middleware(['auth:sanctum_zasha,sanctum_pelanggan', 'throttle:60,1'])->post('/broadcasting/auth', function (Request $request) {
+Route::middleware(['auth:sanctum_zasha,sanctum_pelanggan', 'throttle:60,1,bcast'])->post('/broadcasting/auth', function (Request $request) {
     return Broadcast::auth($request);
 });
 
 // Chat broadcasting auth — sign via Pusher cloud (bukan Reverb default).
 // Flutter pakai endpoint ini khusus untuk subscribe private-chat.order.* channel.
 // Multi-guard + throttle sama dengan endpoint auth di atas.
-Route::middleware(['auth:sanctum_zasha,sanctum_pelanggan', 'throttle:60,1'])->post('/chat/broadcasting/auth', function (Request $request) {
+Route::middleware(['auth:sanctum_zasha,sanctum_pelanggan', 'throttle:60,1,bcast_chat'])->post('/chat/broadcasting/auth', function (Request $request) {
     return Broadcast::driver('pusher_cloud')->auth($request);
 });
 
 Route::prefix('v1')->group(function () {
 
     // Public — master data (kategori). Throttle 60/min cukup dgn cache 5m.
-    Route::middleware('throttle:60,1')->group(function () {
+    Route::middleware('throttle:60,1,pub')->group(function () {
         Route::get('/kategoris', [KategoriApiController::class, 'index']);
         Route::get('/home',      [HomeApiController::class, 'index']);
     });
@@ -92,7 +92,7 @@ Route::prefix('v1')->group(function () {
         // Register mitra MVP — skip OTP + skip foto KTP/selfie. NIK + alamat
         // tetap collect upfront (anti-fraud minimum). Throttle ketat 5/min
         // per IP — register endpoint = target abuse paling tinggi.
-        Route::middleware('throttle:5,1')->post('/register', [ZashaAuthController::class, 'register']);
+        Route::middleware('throttle:5,1,reg')->post('/register', [ZashaAuthController::class, 'register']);
     });
 
     // Protected — pelanggan
@@ -104,16 +104,16 @@ Route::prefix('v1')->group(function () {
 
         // Riwayat order — read only. Throttle 120/min konsisten dengan
         // /bidding GET reads (boleh polling untuk auto-refresh).
-        Route::middleware('throttle:120,1')->get('/pelanggan/orders', [OrderApiController::class, 'index']);
+        Route::middleware('throttle:120,1,pel_read')->get('/pelanggan/orders', [OrderApiController::class, 'index']);
 
         // Order Jastip Katalog — POST buat order dari produk toko jastip.
         // Throttle 30/min (mutasi + FCM notif ke mitra).
-        Route::middleware('throttle:30,1')
+        Route::middleware('throttle:30,1,order_create')
              ->post('/pelanggan/orders/jastip', [\App\Http\Controllers\Api\Jastip\JastipOrderApiController::class, 'store']);
 
         // Terima / tolak ongkir jastip — pelanggan merespons tawaran mitra toko.
         // Throttle 30/min sama dengan accept-offer (mutasi + potong komisi + FCM).
-        Route::middleware('throttle:30,1')->group(function () {
+        Route::middleware('throttle:30,1,jastip_respon')->group(function () {
             Route::post('/pelanggan/jastip/orders/{uuid}/terima-ongkir', [\App\Http\Controllers\Api\Jastip\MitraJastipOrderController::class, 'terimaOngkir']);
             Route::post('/pelanggan/jastip/orders/{uuid}/tolak-ongkir',  [\App\Http\Controllers\Api\Jastip\MitraJastipOrderController::class, 'tolakOngkir']);
         });
@@ -121,7 +121,7 @@ Route::prefix('v1')->group(function () {
         // CRUD alamat tersimpan pelanggan. Service Pattern: delegasi ke
         // PelangganAlamatService (sama dengan web Blade controller).
         // Throttle 60/min — cukup untuk UI CRUD biasa.
-        Route::middleware('throttle:60,1')->prefix('pelanggan/alamats')->group(function () {
+        Route::middleware('throttle:60,1,alamat')->prefix('pelanggan/alamats')->group(function () {
             Route::get('/',              [AlamatApiController::class, 'index']);
             Route::post('/',             [AlamatApiController::class, 'store']);
             Route::put('/{id}',          [AlamatApiController::class, 'update'])->whereNumber('id');
@@ -131,7 +131,7 @@ Route::prefix('v1')->group(function () {
 
         // Proxy Google Places + Geocoding (reuse PlacesController web — cache & response sama).
         // Rate limit per user 60 req/menit sama dengan versi web.
-        Route::middleware('throttle:60,1')->prefix('pelanggan/places')->group(function () {
+        Route::middleware('throttle:60,1,places')->prefix('pelanggan/places')->group(function () {
             Route::get('/autocomplete', [PlacesController::class, 'autocomplete']);
             Route::get('/details',      [PlacesController::class, 'details']);
             Route::get('/reverse',      [PlacesController::class, 'reverse']);
@@ -139,17 +139,17 @@ Route::prefix('v1')->group(function () {
 
         // Estimasi harga order berdasarkan jarak pickup → tujuan (OSRM, fallback Haversine).
         // Throttle 30/min — kalkulasi ini call HTTP eksternal, tidak perlu polling ketat.
-        Route::middleware('throttle:30,1')
+        Route::middleware('throttle:30,1,estimasi')
              ->post('/pelanggan/order/estimasi-harga', EstimasiHargaController::class);
 
         // Rating yang diterima pelanggan (dari mitra).
-        Route::middleware('throttle:120,1')->get('/pelanggan/ratings', [RatingApiController::class, 'pelangganRatings']);
+        Route::middleware('throttle:120,1,rating_read')->get('/pelanggan/ratings', [RatingApiController::class, 'pelangganRatings']);
 
         // Jastip Katalog — READ-ONLY untuk app pelanggan (Tahap 2a).
         // Throttle 120/min (boleh polling/refresh produk).
         // /produk/promo HARUS didaftarkan SEBELUM /produk/{id} agar route
         // tidak salah resolve "promo" sebagai integer {id}.
-        Route::middleware('throttle:120,1')->prefix('jastip')->group(function () {
+        Route::middleware('throttle:120,1,jastip_read')->prefix('jastip')->group(function () {
             Route::get('/produk',           [\App\Http\Controllers\Api\Jastip\JastipApiController::class, 'produkList']);
             Route::get('/produk/promo',     [\App\Http\Controllers\Api\Jastip\JastipApiController::class, 'produkPromo']);
             Route::get('/kategoris',        [\App\Http\Controllers\Api\Jastip\JastipApiController::class, 'kategoriList']);
@@ -163,7 +163,7 @@ Route::prefix('v1')->group(function () {
         // tabel `notifications` standar Laravel via Notifiable trait di Pelanggan.
         // unread-count rawan di-poll Flutter (badge update) → pakai throttle
         // longgar 120/min sama dgn pattern GET reads lain.
-        Route::middleware('throttle:120,1')->prefix('pelanggan/notifications')->group(function () {
+        Route::middleware('throttle:120,1,notif')->prefix('pelanggan/notifications')->group(function () {
             Route::get('/',              [NotificationApiController::class, 'index']);
             Route::get('/unread-count',  [NotificationApiController::class, 'unreadCount']);
             Route::post('/read-all',     [NotificationApiController::class, 'markAllRead']);
@@ -175,7 +175,7 @@ Route::prefix('v1')->group(function () {
 
         // FCM token — simpan device token untuk push notification.
         // Throttle longgar: operasi idempotent, jarang dipanggil (cuma saat login/refresh token).
-        Route::middleware('throttle:30,1')->group(function () {
+        Route::middleware('throttle:30,1,pel_mut')->group(function () {
             Route::put('/pelanggan/fcm-token',    [FcmTokenController::class, 'store']);
             Route::delete('/pelanggan/fcm-token', [FcmTokenController::class, 'destroy']);
         });
@@ -183,7 +183,7 @@ Route::prefix('v1')->group(function () {
         // Lapor Pelanggan (abuse + bug, satu pintu via kolom kategori).
         // Storage reuse tabel existing `bug_reports`. Throttle ketat 5/jam
         // per user — anti-spam laporan.
-        Route::middleware('throttle:5,60')->post('/pelanggan/laporan', [LaporanApiController::class, 'store']);
+        Route::middleware('throttle:5,60,laporan')->post('/pelanggan/laporan', [LaporanApiController::class, 'store']);
 
     });
 
@@ -195,7 +195,7 @@ Route::prefix('v1')->group(function () {
     Route::middleware('auth:sanctum_zasha')->group(function () {
         Route::post('/zasha/logout', [ZashaAuthController::class, 'logout']);
 
-        Route::middleware('throttle:120,1')->group(function () {
+        Route::middleware('throttle:120,1,zasha_read')->group(function () {
             Route::get('/zasha/profile',              [ZashaAuthController::class, 'profile']);
             Route::get('/zasha/dashboard',            [ZashaDashboardController::class, 'index']);
             Route::get('/zasha/referral',             [ZashaReferralController::class, 'show']);
@@ -210,11 +210,13 @@ Route::prefix('v1')->group(function () {
             Route::get('/zasha/jastip/orders/{uuid}/estimasi-ongkir',           [\App\Http\Controllers\Api\Jastip\MitraJastipOrderController::class, 'estimasiOngkir']);
         });
 
-        Route::middleware('throttle:30,1')->group(function () {
+        Route::middleware('throttle:30,1,jastip_mut')->group(function () {
             // Tawar ongkir ke pelanggan — mutasi, throttle 30/min.
             Route::post('/zasha/jastip/orders/{uuid}/tawar-ongkir',    [\App\Http\Controllers\Api\Jastip\MitraJastipOrderController::class, 'tawarOngkir']);
             // Mulai proses belanja — transisi sepakat → berjalan + notif pelanggan.
             Route::post('/zasha/jastip/orders/{uuid}/proses-belanja',  [\App\Http\Controllers\Api\Jastip\MitraJastipOrderController::class, 'prosesBelanja']);
+            // Tolak pesanan produk (mencari/nego → batal) + notif pelanggan.
+            Route::post('/zasha/jastip/orders/{uuid}/tolak',           [\App\Http\Controllers\Api\Jastip\MitraJastipOrderController::class, 'tolak']);
         });
 
         // Konfirmasi PIN jastip (uang) — transisi berjalan → selesai + potong komisi 5%.
@@ -226,7 +228,7 @@ Route::prefix('v1')->group(function () {
             [\App\Http\Controllers\Api\Jastip\MitraJastipOrderController::class, 'confirmPin']
         );
 
-        Route::middleware('throttle:30,1')->group(function () {
+        Route::middleware('throttle:30,1,zasha_mut')->group(function () {
             Route::post('/zasha/topup',              [ZashaTopupController::class, 'store']);
             Route::put('/zasha/fcm-token',           [FcmTokenController::class, 'store']);
             Route::delete('/zasha/fcm-token',        [FcmTokenController::class, 'destroy']);
@@ -235,13 +237,13 @@ Route::prefix('v1')->group(function () {
         });
 
         // Laporan bug dari mitra. Auth-only (sanctum_zasha) → risiko spam rendah.
-        Route::middleware('throttle:20,1')->post('/zasha/laporan-bug', [LaporanBugApiController::class, 'store']);
+        Route::middleware('throttle:20,1,bug')->post('/zasha/laporan-bug', [LaporanBugApiController::class, 'store']);
 
         // CRUD alamat tersimpan mitra + proxy Google Places. Mirror pola
         // pelanggan (AlamatApiController + PlacesController — cache & response
         // sama). Throttle 60/min cukup untuk UI CRUD + autocomplete search
         // (sudah di-debounce di client).
-        Route::middleware('throttle:60,1')->group(function () {
+        Route::middleware('throttle:60,1,zasha_alamat')->group(function () {
             Route::prefix('zasha/alamats')->group(function () {
                 Route::get('/',              [MitraAlamatApiController::class, 'index']);
                 Route::post('/',             [MitraAlamatApiController::class, 'store']);
@@ -282,9 +284,9 @@ Route::prefix('v1')->group(function () {
     */
     Route::middleware('auth:sanctum_zasha,sanctum_pelanggan')->group(function () {
         // Throttle: 60/min kirim (anti-spam), 120/min history (polling-friendly).
-        Route::middleware('throttle:60,1')->post('/chat/{order}/send', [ChatController::class, 'send']);
-        Route::middleware('throttle:120,1')->get('/chat/{order}/history', [ChatController::class, 'history']);
-        Route::middleware('throttle:60,1')->post('/chat/{order}/read', [ChatController::class, 'markRead']);
+        Route::middleware('throttle:60,1,chat_send')->post('/chat/{order}/send', [ChatController::class, 'send']);
+        Route::middleware('throttle:120,1,chat_read')->get('/chat/{order}/history', [ChatController::class, 'history']);
+        Route::middleware('throttle:60,1,chat_mark')->post('/chat/{order}/read', [ChatController::class, 'markRead']);
     });
 
     /*
@@ -305,7 +307,7 @@ Route::prefix('v1')->group(function () {
 
         /* --- PELANGGAN --- */
         Route::middleware('auth:sanctum_pelanggan')->group(function () {
-            Route::middleware('throttle:30,1')->group(function () {
+            Route::middleware('throttle:30,1,bid_pel_mut')->group(function () {
                 Route::post('/orders',                     [OrderApiController::class, 'store']);
                 Route::post('/orders/{uuid}/accept-offer',            [OrderApiController::class, 'acceptOffer']);
                 Route::post('/orders/{uuid}/offers/{offer_id}/reject', [OrderApiController::class, 'rejectOffer']);
@@ -314,7 +316,7 @@ Route::prefix('v1')->group(function () {
                 Route::patch('/orders/{uuid}/harga',       [OrderApiController::class, 'raiseHarga']);
             });
 
-            Route::middleware('throttle:120,1')->group(function () {
+            Route::middleware('throttle:120,1,bid_pel_read')->group(function () {
                 Route::get('/orders/{uuid}',        [OrderApiController::class, 'show']);
                 Route::get('/orders/{uuid}/status', [OrderApiController::class, 'status']);
             });
@@ -322,7 +324,7 @@ Route::prefix('v1')->group(function () {
 
         /* --- MITRA --- */
         Route::middleware('auth:sanctum_zasha')->group(function () {
-            Route::middleware('throttle:30,1')->group(function () {
+            Route::middleware('throttle:30,1,bid_mitra_mut')->group(function () {
                 Route::post('/orders/{uuid}/offer',          [BoardApiController::class, 'submitOffer']);
                 Route::post('/orders/{uuid}/selesai',        [MitraOrderApiController::class, 'selesai']);
                 Route::post('/orders/{uuid}/batal',          [MitraOrderApiController::class, 'batal']);
@@ -344,7 +346,7 @@ Route::prefix('v1')->group(function () {
                 Route::post('/orders/{uuid}/location', [MitraOrderApiController::class, 'updateLocation']);
             });
 
-            Route::middleware('throttle:120,1')->group(function () {
+            Route::middleware('throttle:120,1,bid_mitra_read')->group(function () {
                 Route::get('/board',                                  [BoardApiController::class, 'index']);
                 Route::get('/board/{uuid}',                           [BoardApiController::class, 'show']);
                 Route::get('/orders/{uuid}/my-offer-status',          [BoardApiController::class, 'myOfferStatus']);
