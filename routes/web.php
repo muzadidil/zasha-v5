@@ -204,16 +204,19 @@ $mitraGroup = function (): void {
         Route::get('/topup/{id}/status',     [MitraTopupController::class, 'status'])->name('topup.status')->whereNumber('id');
         Route::post('/topup/{id}/fake-pay',  [MitraTopupController::class, 'fakeMarkPaid'])->name('topup.fakePay')->whereNumber('id');
 
-        Route::get('/profil/alamat',         [MitraAlamatController::class, 'index'])->name('alamat.index');
-        Route::post('/profil/alamat',        [MitraAlamatController::class, 'store'])->name('alamat.store');
-        Route::put('/profil/alamat/{id}',    [MitraAlamatController::class, 'update'])->name('alamat.update')->whereNumber('id');
-        Route::delete('/profil/alamat/{id}', [MitraAlamatController::class, 'destroy'])->name('alamat.destroy')->whereNumber('id');
-        Route::post('/profil/alamat/{id}/default', [MitraAlamatController::class, 'setDefault'])->name('alamat.default')->whereNumber('id');
-
-        Route::get('/api/places/autocomplete', [PelangganPlacesController::class, 'autocomplete'])->name('places.autocomplete');
-        Route::get('/api/places/details',      [PelangganPlacesController::class, 'details'])->name('places.details');
-        Route::get('/api/places/reverse',      [PelangganPlacesController::class, 'reverse'])->name('places.reverse');
     });
+
+    // Alamat tersimpan mitra — disembunyikan lagi (Batch: fokus produk ke
+    // lokasi real-time / GPS live, bukan alamat pilihan manual tersimpan).
+    // Controller & view TIDAK dihapus untuk rollback, cuma di-redirect.
+    Route::get('/profil/alamat',         fn () => redirect('/#download'))->name('alamat.index');
+    Route::post('/profil/alamat',        fn () => redirect('/'))->name('alamat.store');
+    Route::put('/profil/alamat/{id}',    fn () => redirect('/'))->name('alamat.update')->whereNumber('id');
+    Route::delete('/profil/alamat/{id}', fn () => redirect('/'))->name('alamat.destroy')->whereNumber('id');
+    Route::post('/profil/alamat/{id}/default', fn () => redirect('/'))->name('alamat.default')->whereNumber('id');
+    Route::get('/api/places/autocomplete', fn () => redirect('/'))->name('places.autocomplete');
+    Route::get('/api/places/details',      fn () => redirect('/'))->name('places.details');
+    Route::get('/api/places/reverse',      fn () => redirect('/'))->name('places.reverse');
 };
 
 /*

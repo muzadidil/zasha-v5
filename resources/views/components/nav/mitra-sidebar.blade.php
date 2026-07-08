@@ -98,12 +98,9 @@
             Profil
         </a>
 
-        <a href="{{ route('mitra.alamat.index') }}"
-           class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-semibold transition
-                  {{ request()->routeIs('mitra.alamat.*') ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-slate-50' }}">
-            <x-zicon name="map-pin" class="w-5 h-5"/>
-            Alamat Saya
-        </a>
+        {{-- Alamat Saya disembunyikan — fokus produk ke lokasi real-time
+             (GPS live), bukan alamat tersimpan pilihan manual. Route & view
+             tetap ada untuk rollback, cuma tidak ditautkan di sini. --}}
     </nav>
 
     {{-- User + logout --}}
