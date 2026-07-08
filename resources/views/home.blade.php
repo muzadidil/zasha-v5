@@ -60,7 +60,35 @@
       @foreach ($kategorisJastip as $kategori)
         <div class="home-kategori-item">
           <div class="home-kategori-icon">
-            <x-cat-icon :icon="$kategori->icon" class="w-6 h-6" />
+            @php
+              // Sebagian nama icon di produk_kategoris ternyata bukan
+              // heroicon valid (mis. "heroicon-o-cake" tidak ada di set
+              // Heroicons resmi) -> <x-dynamic-component> throw exception
+              // kalau dipaksa render (bikin 500 di seluruh halaman).
+              // Render ke string dulu lewat Blade::render() di dalam
+              // try/catch -- apapun bentuk exception-nya (component tidak
+              // ketemu, view tidak ketemu, dst) tertangkap di sini dan
+              // fallback ke emoji, tidak pernah bocor jadi 500.
+              $iconName = $kategori->icon;
+              $iconHtml = null;
+              if ($iconName && str_starts_with($iconName, 'heroicon')) {
+                  try {
+                      $iconHtml = \Illuminate\Support\Facades\Blade::render(
+                          '<x-dynamic-component :component="$name" class="w-6 h-6" />',
+                          ['name' => $iconName]
+                      );
+                  } catch (\Throwable $e) {
+                      $iconHtml = null;
+                  }
+              }
+            @endphp
+            @if ($iconHtml)
+              {!! $iconHtml !!}
+            @elseif ($iconName && ! str_starts_with($iconName, 'heroicon'))
+              <span class="text-xl leading-none select-none">{{ $iconName }}</span>
+            @else
+              <span class="text-xl leading-none select-none">🛍️</span>
+            @endif
           </div>
           <span>{{ $kategori->nama }}</span>
         </div>
