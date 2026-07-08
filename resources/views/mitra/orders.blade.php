@@ -61,21 +61,25 @@
 
     {{-- Status Tabs --}}
     @php
+      // PHP array key `null` auto-cast jadi string '' — dulu dipakai langsung
+      // sebagai key ('' !== null saat di-iterate foreach), bikin $key === null
+      // selalu false dan tab "Semua" salah baca $statusCounts[''] (selalu 0).
+      // Pakai sentinel string 'all' supaya perbandingan konsisten.
       $tabs = [
-        null         => ['label' => 'Semua',     'color' => 'navy'],
-        'diambil'    => ['label' => 'Aktif',     'color' => 'sky'],
-        'selesai'    => ['label' => 'Selesai',   'color' => 'emerald'],
-        'cancelled'  => ['label' => 'Dibatalkan','color' => 'red'],
+        'all'        => ['label' => 'Semua',     'color' => 'navy',    'status' => null],
+        'diambil'    => ['label' => 'Aktif',     'color' => 'sky',     'status' => 'diambil'],
+        'selesai'    => ['label' => 'Selesai',   'color' => 'emerald', 'status' => 'selesai'],
+        'cancelled'  => ['label' => 'Dibatalkan','color' => 'red',     'status' => 'cancelled'],
       ];
     @endphp
     <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-2 mb-6 overflow-x-auto">
       <div class="flex gap-1 min-w-max">
         @foreach ($tabs as $key => $tab)
           @php
-            $count = $key === null ? $totalOrders : ($statusCounts[$key] ?? 0);
-            $active = $currentStatus === $key;
+            $count = $tab['status'] === null ? $totalOrders : ($statusCounts[$tab['status']] ?? 0);
+            $active = $currentStatus === $tab['status'];
           @endphp
-          <a href="{{ $key === null ? route('mitra.orders') : route('mitra.orders', ['status' => $key]) }}"
+          <a href="{{ $tab['status'] === null ? route('mitra.orders') : route('mitra.orders', ['status' => $tab['status']]) }}"
              class="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap transition
                     {{ $active ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-600 hover:bg-slate-50' }}">
             {{ $tab['label'] }}

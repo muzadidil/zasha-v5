@@ -30,25 +30,25 @@
     </div>
 
     {{-- Nav items --}}
-    <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-0.5">
-        <p class="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Menu</p>
+    <nav class="flex-1 overflow-y-auto px-3 py-3 space-y-0.5">
+        <p class="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Menu</p>
 
         <a href="{{ route('mitra.beranda') }}"
-           class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold transition
+           class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-semibold transition
                   {{ request()->routeIs('mitra.beranda') ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-slate-50' }}">
             <x-zicon name="home" class="w-5 h-5"/>
             Beranda
         </a>
 
         <a href="{{ route('mitra.board') }}"
-           class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold transition
+           class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-semibold transition
                   {{ request()->routeIs('mitra.board') || request()->routeIs('mitra.board.*') ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-slate-50' }}">
             <x-zicon name="clipboard-list" class="w-5 h-5"/>
             Board Order
         </a>
 
         <a href="{{ route('mitra.orders') }}"
-           class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold transition
+           class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-semibold transition
                   {{ request()->routeIs('mitra.orders') ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-slate-50' }}">
             <x-zicon name="clipboard-check" class="w-5 h-5"/>
             Riwayat Order
@@ -56,7 +56,7 @@
 
         @if ($mitraUser->jastipToko?->boleh_kelola_produk)
         <a href="{{ route('mitra.produk.index') }}"
-           class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold transition
+           class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-semibold transition
                   {{ request()->routeIs('mitra.produk.*') ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-slate-50' }}">
             <x-zicon name="shopping-bag" class="w-5 h-5"/>
             Produk Saya
@@ -64,21 +64,21 @@
         @endif
 
         <a href="{{ route('mitra.topup') }}"
-           class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold transition
+           class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-semibold transition
                   {{ request()->routeIs('mitra.topup*') ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-slate-50' }}">
             <x-zicon name="wallet" class="w-5 h-5"/>
             Topup Saldo
         </a>
 
         <a href="{{ route('mitra.mutasi') }}"
-           class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold transition
+           class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-semibold transition
                   {{ request()->routeIs('mitra.mutasi*') ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-slate-50' }}">
             <x-zicon name="banknotes" class="w-5 h-5"/>
             Mutasi Saldo
         </a>
 
         <a href="{{ route('mitra.notifikasi') }}"
-           class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold transition
+           class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-semibold transition
                   {{ request()->routeIs('mitra.notifikasi') ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-slate-50' }}">
             <x-zicon name="bell" class="w-5 h-5"/>
             <span class="flex-1">Notifikasi</span>
@@ -89,17 +89,17 @@
             @endif
         </a>
 
-        <p class="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5 mt-4">Akun</p>
+        <p class="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1 mt-3">Akun</p>
 
         <a href="{{ route('mitra.profile') }}"
-           class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold transition
+           class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-semibold transition
                   {{ request()->routeIs('mitra.profile') ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-slate-50' }}">
             <x-zicon name="user" class="w-5 h-5"/>
             Profil
         </a>
 
         <a href="{{ route('mitra.alamat.index') }}"
-           class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold transition
+           class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-semibold transition
                   {{ request()->routeIs('mitra.alamat.*') ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-slate-50' }}">
             <x-zicon name="map-pin" class="w-5 h-5"/>
             Alamat Saya
