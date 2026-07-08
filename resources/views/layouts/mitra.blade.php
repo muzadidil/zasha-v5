@@ -46,9 +46,21 @@
 
 @stack('head')
 </head>
-<body class="bg-white text-slate-900">
+<body class="bg-slate-50 text-slate-900">
 
-{{-- NAVBAR mitra-specific (semua link route('mitra.*')) --}}
+@auth('zasha')
+{{-- Shell dashboard ala Filament: sidebar kiri (desktop) / drawer (mobile) --}}
+<div x-data="{ sidebarOpen: false }">
+    <x-nav.mitra-sidebar />
+
+    <div class="lg:pl-72">
+        <div class="pt-16 lg:pt-0">
+            @yield('content')
+        </div>
+    </div>
+</div>
+@else
+{{-- NAVBAR landing (guest, login/register) --}}
 <x-nav.mitra />
 
 {{-- MAIN CONTENT --}}
@@ -56,6 +68,7 @@
 
 {{-- FOOTER variant=mitra --}}
 <x-footer variant="mitra" />
+@endauth
 
 {{-- Global toast + confirm-modal — sama dengan layouts.public --}}
 <x-toast />

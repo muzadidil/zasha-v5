@@ -3,22 +3,22 @@
 @section('title', 'Tambah Produk — Zasha Mitra')
 
 @section('content')
-<section class="min-h-screen pt-24 pb-12 bg-gradient-to-br from-slate-50 to-emerald-50/30">
-    <div class="max-w-2xl mx-auto px-4 sm:px-6">
+<section class="min-h-screen pb-12">
+    <div class="max-w-2xl mx-auto px-4 sm:px-6 pt-6">
 
         {{-- Breadcrumb --}}
         <nav class="flex items-center gap-1.5 text-xs text-slate-500 mb-5">
-            <a href="{{ route('mitra.beranda') }}" class="hover:text-navy-700 transition">Beranda</a>
+            <a href="{{ route('mitra.beranda') }}" class="hover:text-emerald-700 transition">Beranda</a>
             <span>/</span>
-            <a href="{{ route('mitra.produk.index') }}" class="hover:text-navy-700 transition">Produk Saya</a>
+            <a href="{{ route('mitra.produk.index') }}" class="hover:text-emerald-700 transition">Produk Saya</a>
             <span>/</span>
-            <span class="text-navy-700 font-semibold">Tambah Produk</span>
+            <span class="text-slate-700 font-semibold">Tambah Produk</span>
         </nav>
 
         {{-- Header --}}
         <div class="mb-6">
             <p class="text-xs font-semibold uppercase tracking-widest text-emerald-700 mb-1">{{ $toko->nama_toko }}</p>
-            <h1 class="text-2xl sm:text-3xl font-extrabold text-navy-800">Tambah Produk</h1>
+            <h1 class="text-xl sm:text-2xl font-bold text-slate-900">Tambah Produk</h1>
         </div>
 
         {{-- Validation errors --}}
