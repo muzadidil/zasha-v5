@@ -4,8 +4,8 @@
 
 @section('content')
 
-<section class="min-h-screen pt-24 pb-12 bg-gradient-to-br from-slate-50 to-emerald-50/30">
-  <div class="max-w-2xl mx-auto px-4 sm:px-6"
+<section class="min-h-screen pb-12">
+  <div class="max-w-2xl mx-auto px-4 sm:px-6 pt-6"
        x-data="mitraAlamatManager()">
 
     {{-- Header --}}

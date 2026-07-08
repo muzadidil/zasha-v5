@@ -3,7 +3,10 @@
 | drawer overlay di mobile via Alpine `sidebarOpen`).
 | Dipakai oleh layouts.mitra untuk area dashboard (auth('zasha') saja).
 --}}
-@php $mitraUser = auth('zasha')->user(); @endphp
+@php
+    $mitraUser = auth('zasha')->user();
+    $unreadNotif = \App\Models\NotifikasiZasha::where('zasha_id', $mitraUser->id)->whereNull('read_at')->count();
+@endphp
 
 {{-- Overlay mobile --}}
 <div x-show="sidebarOpen"
@@ -37,6 +40,20 @@
             Beranda
         </a>
 
+        <a href="{{ route('mitra.board') }}"
+           class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold transition
+                  {{ request()->routeIs('mitra.board') || request()->routeIs('mitra.board.*') ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-slate-50' }}">
+            <x-zicon name="clipboard-list" class="w-5 h-5"/>
+            Board Order
+        </a>
+
+        <a href="{{ route('mitra.orders') }}"
+           class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold transition
+                  {{ request()->routeIs('mitra.orders') ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-slate-50' }}">
+            <x-zicon name="clipboard-check" class="w-5 h-5"/>
+            Riwayat Order
+        </a>
+
         @if ($mitraUser->jastipToko?->boleh_kelola_produk)
         <a href="{{ route('mitra.produk.index') }}"
            class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold transition
@@ -45,6 +62,48 @@
             Produk Saya
         </a>
         @endif
+
+        <a href="{{ route('mitra.topup') }}"
+           class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold transition
+                  {{ request()->routeIs('mitra.topup*') ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-slate-50' }}">
+            <x-zicon name="wallet" class="w-5 h-5"/>
+            Topup Saldo
+        </a>
+
+        <a href="{{ route('mitra.mutasi') }}"
+           class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold transition
+                  {{ request()->routeIs('mitra.mutasi*') ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-slate-50' }}">
+            <x-zicon name="banknotes" class="w-5 h-5"/>
+            Mutasi Saldo
+        </a>
+
+        <a href="{{ route('mitra.notifikasi') }}"
+           class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold transition
+                  {{ request()->routeIs('mitra.notifikasi') ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-slate-50' }}">
+            <x-zicon name="bell" class="w-5 h-5"/>
+            <span class="flex-1">Notifikasi</span>
+            @if ($unreadNotif > 0)
+                <span class="inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1 rounded-full bg-rose-500 text-white text-[11px] font-bold">
+                    {{ $unreadNotif > 9 ? '9+' : $unreadNotif }}
+                </span>
+            @endif
+        </a>
+
+        <p class="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5 mt-4">Akun</p>
+
+        <a href="{{ route('mitra.profile') }}"
+           class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold transition
+                  {{ request()->routeIs('mitra.profile') ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-slate-50' }}">
+            <x-zicon name="user" class="w-5 h-5"/>
+            Profil
+        </a>
+
+        <a href="{{ route('mitra.alamat.index') }}"
+           class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold transition
+                  {{ request()->routeIs('mitra.alamat.*') ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-slate-50' }}">
+            <x-zicon name="map-pin" class="w-5 h-5"/>
+            Alamat Saya
+        </a>
     </nav>
 
     {{-- User + logout --}}

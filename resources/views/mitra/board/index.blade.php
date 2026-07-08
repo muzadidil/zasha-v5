@@ -7,12 +7,12 @@
 
 {{-- INTENTIONALLY wider than standard (max-w-2xl di /akun): board mitra
      ada untuk scan banyak order sekaligus, butuh space horizontal. --}}
-<section class="min-h-screen pt-24 pb-12 bg-gradient-to-br from-slate-50 to-emerald-50/30">
-  <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+<section class="min-h-screen pb-12">
+  <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
 
     {{-- Breadcrumb --}}
     <nav class="flex items-center gap-2 text-sm text-slate-500 mb-4">
-      <a href="{{ route('mitra.dashboard') }}" class="hover:text-navy-700 transition">Dashboard</a>
+      <a href="{{ route('mitra.beranda') }}" class="hover:text-navy-700 transition">Dashboard</a>
       <span>/</span>
       <span class="text-navy-700 font-semibold">Board Order</span>
     </nav>

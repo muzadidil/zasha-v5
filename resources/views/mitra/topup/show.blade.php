@@ -6,13 +6,13 @@
 
 {{-- INTENTIONALLY narrower than standard (max-w-2xl di /akun): receipt
      topup, info terpusat (status QRIS + timer poll). --}}
-<section class="min-h-screen pt-24 pb-12 bg-gradient-to-br from-slate-50 to-emerald-50/30">
-  <div class="max-w-xl mx-auto px-4 sm:px-6 lg:px-8"
+<section class="min-h-screen pb-12">
+  <div class="max-w-xl mx-auto px-4 sm:px-6 lg:px-8 pt-6"
        x-data="topupPoll({{ $topup->id }}, '{{ $topup->status }}')"
        x-init="start()">
 
     <nav class="flex items-center gap-2 text-sm text-slate-500 mb-4">
-      <a href="{{ route('mitra.dashboard') }}" class="hover:text-navy-700 transition">Dashboard</a>
+      <a href="{{ route('mitra.beranda') }}" class="hover:text-navy-700 transition">Dashboard</a>
       <span>/</span>
       <a href="{{ route('mitra.topup') }}" class="hover:text-navy-700 transition">Topup</a>
       <span>/</span>
@@ -124,7 +124,7 @@
               Cari Order Baru
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
             </a>
-            <a href="{{ route('mitra.dashboard') }}"
+            <a href="{{ route('mitra.beranda') }}"
                class="inline-flex items-center justify-center gap-2 bg-white text-navy-700 font-bold px-6 py-3 rounded-full border-2 border-navy-200 hover:border-emerald-400 transition text-sm">
               Kembali ke Dashboard
             </a>

@@ -5,12 +5,12 @@
 @section('content')
 
 {{-- Container width: standardized to /akun (max-w-2xl mx-auto px-4 sm:px-6, pt-24 pb-12). --}}
-<section class="min-h-screen pt-24 pb-12 bg-gradient-to-br from-slate-50 to-emerald-50/30">
-  <div class="max-w-2xl mx-auto px-4 sm:px-6">
+<section class="min-h-screen pb-12">
+  <div class="max-w-2xl mx-auto px-4 sm:px-6 pt-6">
 
     {{-- Breadcrumb --}}
     <nav class="flex items-center gap-2 text-sm text-slate-500 mb-4">
-      <a href="{{ route('mitra.dashboard') }}" class="hover:text-navy-700 transition">Dashboard</a>
+      <a href="{{ route('mitra.beranda') }}" class="hover:text-navy-700 transition">Dashboard</a>
       <span>/</span>
       <span class="text-navy-700 font-semibold">Profil</span>
     </nav>
@@ -242,7 +242,7 @@
 
     {{-- Back link --}}
     <div class="mt-6 text-center">
-      <a href="{{ route('mitra.dashboard') }}" class="text-sm text-slate-500 hover:text-navy-700 transition inline-flex items-center gap-1">
+      <a href="{{ route('mitra.beranda') }}" class="text-sm text-slate-500 hover:text-navy-700 transition inline-flex items-center gap-1">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
         Kembali ke Dashboard
       </a>

@@ -172,35 +172,48 @@ $mitraGroup = function (): void {
     });
 
     Route::get('/dashboard',             fn () => redirect('/#download'))->name('dashboard');
-    Route::get('/profile',               fn () => redirect('/#download'))->name('profile');
-    Route::post('/profile',              fn () => redirect('/'))->name('profile.update');
-    Route::post('/profile/avatar',       fn () => redirect('/'))->name('profile.avatar.upload');
-    Route::delete('/profile/avatar',     fn () => redirect('/'))->name('profile.avatar.delete');
-    Route::get('/board',                 fn () => redirect('/#download'))->name('board');
-    Route::get('/board/{uuid}',          fn () => redirect('/#download'))->name('board.show');
-    Route::post('/board/{uuid}/ambil',   fn () => redirect('/'))->name('board.take');
-    Route::post('/board/{uuid}/selesai', fn () => redirect('/'))->name('board.complete');
-    Route::post('/board/{uuid}/rate',    fn () => redirect('/'))->name('board.rate');
-    Route::get('/orders',                fn () => redirect('/#download'))->name('orders');
-    Route::get('/notifikasi',            fn () => redirect('/#download'))->name('notifikasi');
-    Route::post('/notifikasi/{id}/read', fn () => redirect('/'))->name('notifikasi.read')->whereNumber('id');
-    Route::post('/notifikasi/mark-all-read', fn () => redirect('/'))->name('notifikasi.markAllRead');
-    Route::get('/mutasi',                fn () => redirect('/#download'))->name('mutasi');
-    Route::get('/mutasi/export',         fn () => redirect('/#download'))->name('mutasi.export');
-    Route::get('/topup',                 fn () => redirect('/#download'))->name('topup');
-    Route::get('/topup/create',          fn () => redirect('/#download'))->name('topup.create');
-    Route::post('/topup',                fn () => redirect('/'))->name('topup.store');
-    Route::get('/topup/{id}',            fn () => redirect('/#download'))->name('topup.show')->whereNumber('id');
-    Route::get('/topup/{id}/status',     fn () => redirect('/#download'))->name('topup.status')->whereNumber('id');
-    Route::post('/topup/{id}/fake-pay',  fn () => redirect('/'))->name('topup.fakePay')->whereNumber('id');
-    Route::get('/profil/alamat',         fn () => redirect('/#download'))->name('alamat.index');
-    Route::post('/profil/alamat',        fn () => redirect('/'))->name('alamat.store');
-    Route::put('/profil/alamat/{id}',    fn () => redirect('/'))->name('alamat.update')->whereNumber('id');
-    Route::delete('/profil/alamat/{id}', fn () => redirect('/'))->name('alamat.destroy')->whereNumber('id');
-    Route::post('/profil/alamat/{id}/default', fn () => redirect('/'))->name('alamat.default')->whereNumber('id');
-    Route::get('/api/places/autocomplete', fn () => redirect('/'))->name('places.autocomplete');
-    Route::get('/api/places/details',      fn () => redirect('/'))->name('places.details');
-    Route::get('/api/places/reverse',      fn () => redirect('/'))->name('places.reverse');
+
+    // Halaman transaksional mitra — direaktivasi (controller & view sudah
+    // lengkap, sebelumnya sengaja di-redirect ke /#download demi mendorong
+    // pemakaian app Flutter). Semua di bawah wajib login mitra.
+    Route::middleware('auth:zasha')->group(function () {
+        Route::get('/profile',               [MitraProfileController::class, 'show'])->name('profile');
+        Route::post('/profile',              [MitraProfileController::class, 'update'])->name('profile.update');
+        Route::post('/profile/avatar',       [MitraProfileController::class, 'uploadAvatar'])->name('profile.avatar.upload');
+        Route::delete('/profile/avatar',     [MitraProfileController::class, 'deleteAvatar'])->name('profile.avatar.delete');
+
+        Route::get('/board',                 [MitraBoardController::class, 'index'])->name('board');
+        Route::get('/board/{uuid}',          [MitraBoardController::class, 'show'])->name('board.show');
+        Route::post('/board/{uuid}/ambil',   [MitraBoardController::class, 'take'])->name('board.take');
+        Route::post('/board/{uuid}/selesai', [MitraBoardController::class, 'complete'])->name('board.complete');
+        Route::post('/board/{uuid}/rate',    [MitraBoardController::class, 'rate'])->name('board.rate');
+
+        Route::get('/orders',                [MitraOrderController::class, 'index'])->name('orders');
+
+        Route::get('/notifikasi',            [MitraNotifikasiController::class, 'index'])->name('notifikasi');
+        Route::post('/notifikasi/{id}/read', [MitraNotifikasiController::class, 'markRead'])->name('notifikasi.read')->whereNumber('id');
+        Route::post('/notifikasi/mark-all-read', [MitraNotifikasiController::class, 'markAllRead'])->name('notifikasi.markAllRead');
+
+        Route::get('/mutasi',                [MitraMutasiController::class, 'index'])->name('mutasi');
+        Route::get('/mutasi/export',         [MitraMutasiController::class, 'export'])->name('mutasi.export');
+
+        Route::get('/topup',                 [MitraTopupController::class, 'index'])->name('topup');
+        Route::get('/topup/create',          [MitraTopupController::class, 'create'])->name('topup.create');
+        Route::post('/topup',                [MitraTopupController::class, 'store'])->name('topup.store');
+        Route::get('/topup/{id}',            [MitraTopupController::class, 'show'])->name('topup.show')->whereNumber('id');
+        Route::get('/topup/{id}/status',     [MitraTopupController::class, 'status'])->name('topup.status')->whereNumber('id');
+        Route::post('/topup/{id}/fake-pay',  [MitraTopupController::class, 'fakeMarkPaid'])->name('topup.fakePay')->whereNumber('id');
+
+        Route::get('/profil/alamat',         [MitraAlamatController::class, 'index'])->name('alamat.index');
+        Route::post('/profil/alamat',        [MitraAlamatController::class, 'store'])->name('alamat.store');
+        Route::put('/profil/alamat/{id}',    [MitraAlamatController::class, 'update'])->name('alamat.update')->whereNumber('id');
+        Route::delete('/profil/alamat/{id}', [MitraAlamatController::class, 'destroy'])->name('alamat.destroy')->whereNumber('id');
+        Route::post('/profil/alamat/{id}/default', [MitraAlamatController::class, 'setDefault'])->name('alamat.default')->whereNumber('id');
+
+        Route::get('/api/places/autocomplete', [PelangganPlacesController::class, 'autocomplete'])->name('places.autocomplete');
+        Route::get('/api/places/details',      [PelangganPlacesController::class, 'details'])->name('places.details');
+        Route::get('/api/places/reverse',      [PelangganPlacesController::class, 'reverse'])->name('places.reverse');
+    });
 };
 
 /*
