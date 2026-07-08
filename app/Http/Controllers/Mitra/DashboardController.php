@@ -29,9 +29,18 @@ class DashboardController extends Controller
             ? $this->ratingService->getPendingRatingsForZasha($zasha)
             : collect();
 
+        // Rating terbaru yang diterima zasha (dengan komentar), untuk ditampilkan di dashboard
+        $ratingsTerbaru = $zasha->isActive()
+            ? $zasha->ratingsReceived()->latest()->limit(3)->get()
+            : collect();
+
+        $jumlahDownline = $zasha->isActive() ? $zasha->downlines()->count() : 0;
+
         return view('mitra.dashboard', [
             'zasha'          => $zasha,
             'pendingRatings' => $pendingRatings,
+            'ratingsTerbaru' => $ratingsTerbaru,
+            'jumlahDownline' => $jumlahDownline,
         ]);
     }
 }
