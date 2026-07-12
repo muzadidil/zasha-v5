@@ -103,6 +103,21 @@ class SettingSeeder extends Seeder
                 'label' => 'Service Account JSON',
                 'description' => 'Paste full JSON dari Firebase Console → Project Settings → Service Accounts. Dipakai untuk server SDK (push notifikasi).',
             ],
+
+            // ─── Polling fallback (app Flutter) ────────────────────────────
+            // Dibaca app via GET /v1/app-config (public, cached). Kill-switch
+            // untuk polling fallback (chat, radar tawaran, tracking, dll)
+            // yang jalan di samping Pusher/Reverb. Row baru (value belum
+            // di-set admin) fallback ke default TRUE di AppConfigApiController
+            // — jadi polling tetap AKTIF sampai admin sengaja matikan.
+            // Perubahan kebaca app di sesi berikutnya (app fetch sekali saat
+            // start, bukan live).
+            [
+                'key' => 'polling.enabled', 'group' => 'polling', 'urutan' => 1,
+                'type' => 'boolean',
+                'label' => 'Polling Fallback Aktif',
+                'description' => 'Kalau mati, app Flutter (pelanggan & mitra) HANYA mengandalkan Pusher/Reverb — tanpa jaring pengaman polling. Matikan hanya kalau realtime sudah stabil.',
+            ],
         ];
 
         foreach ($settings as $s) {

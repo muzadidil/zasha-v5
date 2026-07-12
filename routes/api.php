@@ -77,8 +77,10 @@ Route::prefix('v1')->group(function () {
 
     // Public — master data (kategori). Throttle 60/min cukup dgn cache 5m.
     Route::middleware('throttle:60,1,pub')->group(function () {
-        Route::get('/kategoris', [KategoriApiController::class, 'index']);
-        Route::get('/home',      [HomeApiController::class, 'index']);
+        Route::get('/kategoris',  [KategoriApiController::class, 'index']);
+        Route::get('/home',       [HomeApiController::class, 'index']);
+        // Flag remote (polling.enabled, dll) — app fetch sekali saat start.
+        Route::get('/app-config', [\App\Http\Controllers\Api\AppConfigApiController::class, 'index']);
     });
 
     // Public auth endpoints

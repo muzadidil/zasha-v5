@@ -51,8 +51,7 @@ class Pengaturan extends Page implements HasForms
 
     public static function shouldRegisterNavigation(): bool
     {
-        // Hidden from sidebar: API config moved to .env — 2026
-        return false;
+        return true;
     }
 
     /** Bind data form state. */
@@ -85,6 +84,11 @@ class Pengaturan extends Page implements HasForms
                             ->icon('heroicon-o-fire')
                             ->badge('Notification')
                             ->schema($this->buildGroupFields('firebase')),
+
+                        Tabs\Tab::make('Polling')
+                            ->icon('heroicon-o-arrow-path')
+                            ->badge('Realtime Fallback')
+                            ->schema($this->buildGroupFields('polling')),
                     ])
                     ->persistTabInQueryString(),
             ])
@@ -139,9 +143,17 @@ class Pengaturan extends Page implements HasForms
 
         DB::transaction(function () use ($values) {
             foreach ($values as $key => $value) {
+                // Toggle field kirim PHP bool asli. PDO bind bool → string
+                // implisit ('' untuk false, BUKAN '0') — Setting::get()
+                // treat string kosong sebagai "belum di-set" dan jatuh ke
+                // default. Tanpa cast eksplisit ini, mematikan toggle malah
+                // tidak pernah tersimpan sebagai "mati". Cast eksplisit ke
+                // '1'/'0' supaya representasi selalu jelas.
+                $stored = is_bool($value) ? ($value ? '1' : '0') : $value;
+
                 Setting::query()
                     ->where('key', $key)
-                    ->update(['value' => $value]);
+                    ->update(['value' => $stored]);
             }
         });
 
