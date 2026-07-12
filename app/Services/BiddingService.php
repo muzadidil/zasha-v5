@@ -391,6 +391,11 @@ class BiddingService
             $this->broadcastSafely(fn () => event(new TawaranDitolak($fresh, $rejected)));
         }
 
+        // FCM ke mitra pemenang — Pusher hanya sampai kalau app foreground;
+        // tanpa push ini mitra yang lagi background tidak pernah tahu
+        // tawarannya diterima sampai buka app sendiri.
+        $this->sendFcmOrderSepakat($fresh, $winner);
+
         return $fresh;
     }
 
@@ -797,12 +802,18 @@ class BiddingService
      */
     public function getMitraUntukNotifOrder(Order $order): \Illuminate\Support\Collection
     {
-        // Ambil mitra aktif + punya fcm_token + terdaftar di kategori order
+        // Ambil mitra aktif + punya fcm_token + terdaftar di kategori order.
+        // Mitra yang BELUM memilih kategori sama sekali (pivot kosong) ikut
+        // menerima — paritas dengan BoardApiController::index yang fallback
+        // menampilkan semua order ke mitra pivot kosong. Tanpa ini, mitra
+        // baru melihat order di board tapi tidak pernah dapat push notif.
         $mitras = Zasha::query()
             ->where('status', 'active')
             ->whereNotNull('fcm_token')
-            ->whereHas('kategoris', function ($q) use ($order) {
-                $q->where('kategoris.id', $order->kategori_id);
+            ->where(function ($q) use ($order) {
+                $q->whereHas('kategoris', function ($k) use ($order) {
+                    $k->where('kategoris.id', $order->kategori_id);
+                })->orWhereDoesntHave('kategoris');
             })
             ->select(['id', 'fcm_token', 'lokasi_lat', 'lokasi_lng'])
             ->get();
@@ -878,6 +889,29 @@ class BiddingService
             ]);
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::warning('sendFcmOrderBaru failed', ['error' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * FCM ke mitra pemenang saat tawarannya diterima pelanggan (sepakat).
+     * type=order_sepakat → app mitra route langsung ke halaman tracking.
+     * Dipanggil setelah broadcast OrderSepakat — tidak blok flow accept.
+     */
+    private function sendFcmOrderSepakat(Order $order, OrderOffer $winner): void
+    {
+        try {
+            $token = Zasha::query()->whereKey($winner->zasha_id)->value('fcm_token');
+            if (empty($token)) {
+                return;
+            }
+
+            $harga = 'Rp ' . number_format((int) ($order->harga_sepakat ?? $winner->harga_tawar), 0, ',', '.');
+            FcmService::send($token, 'Tawaranmu diterima! 🎉', "Deal {$harga}. Buka tracking dan berangkat sekarang.", [
+                'type'       => 'order_sepakat',
+                'order_uuid' => $order->uuid,
+            ]);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('sendFcmOrderSepakat failed', ['error' => $e->getMessage()]);
         }
     }
 

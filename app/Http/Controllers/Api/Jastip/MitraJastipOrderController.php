@@ -81,6 +81,9 @@ class MitraJastipOrderController extends Controller
             ->with([
                 'pelanggan:id,nama,hp',
                 'jastipItems.produk:id,nama,foto',
+                // Koordinat toko — dipakai app mitra untuk render 3-waypoint
+                // tracking map (mitra → toko → pelanggan) di status sepakat/berjalan.
+                'jastipToko:id,lat,lng',
             ])
             ->latest('created_at')
             ->paginate(20);
@@ -584,6 +587,8 @@ class MitraJastipOrderController extends Controller
             'alamat_antar'   => $order->alamat,
             'lokasi_lat'     => $order->lokasi_lat !== null ? (float) $order->lokasi_lat : null,
             'lokasi_lng'     => $order->lokasi_lng !== null ? (float) $order->lokasi_lng : null,
+            'toko_lat'       => $order->jastipToko?->lat !== null ? (float) $order->jastipToko->lat : null,
+            'toko_lng'       => $order->jastipToko?->lng !== null ? (float) $order->jastipToko->lng : null,
             'items'          => $items,
             'total_produk'   => $totalProduk,
             'harga_ajuan'    => $order->harga_ajuan !== null ? (int) $order->harga_ajuan : null,
