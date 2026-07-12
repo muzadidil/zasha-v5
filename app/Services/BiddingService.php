@@ -160,6 +160,12 @@ class BiddingService
                 'lokasi_lat'           => $data['lokasi_lat']  ?? null,
                 'lokasi_lng'           => $data['lokasi_lng']  ?? null,
                 'alamat'               => $data['alamat']      ?? '',
+                // Titik penjemputan/belanja (kategori jastip/kurir) — null
+                // untuk kategori biasa. Dipakai mitra untuk peta 3 titik
+                // (mitra → penjemputan → pelanggan).
+                'alamat_pickup'        => $data['alamat_pickup']     ?? null,
+                'alamat_pickup_lat'    => $data['alamat_pickup_lat'] ?? null,
+                'alamat_pickup_lng'    => $data['alamat_pickup_lng'] ?? null,
                 'metode_bayar'         => $data['metode_bayar'] ?? 'cash',
                 'metode_bayar_detail'  => $data['metode_bayar_detail'] ?? null,
                 'rincian'              => $data['rincian'] ?? null,

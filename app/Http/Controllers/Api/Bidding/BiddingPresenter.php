@@ -102,6 +102,13 @@ class BiddingPresenter
                 'lat'  => (float) $order->jastipToko->lat,
                 'lng'  => (float) $order->jastipToko->lng,
             ] : null,
+            // Titik penjemputan/belanja (kategori jastip/kurir). Tampil ke
+            // SEMUA audience termasuk board pre-sepakat — ini lokasi toko/
+            // tempat beli publik, BUKAN rumah pelanggan (yang tetap disensor
+            // sebelum match). Mitra butuh tahu lokasi belanja sebelum menawar.
+            'alamat_pickup'     => $order->alamat_pickup,
+            'alamat_pickup_lat' => $order->alamat_pickup_lat !== null ? (float) $order->alamat_pickup_lat : null,
+            'alamat_pickup_lng' => $order->alamat_pickup_lng !== null ? (float) $order->alamat_pickup_lng : null,
             'timeout_at'        => $order->timeout_at?->toIso8601String(),
             'matched_at'        => $order->matched_at?->toIso8601String(),
             'pin_confirmed_at'  => $order->pin_confirmed_at?->toIso8601String(),
