@@ -105,32 +105,69 @@ class SettingSeeder extends Seeder
             ],
 
             // ─── Polling fallback (app Flutter) ────────────────────────────
-            // Dibaca app via GET /v1/app-config (public, cached). Kill-switch
-            // untuk polling fallback (chat, radar tawaran, tracking, dll)
-            // yang jalan di samping Pusher/Reverb. Row baru (value belum
-            // di-set admin) fallback ke default TRUE di AppConfigApiController
-            // — jadi polling tetap AKTIF sampai admin sengaja matikan.
-            // Perubahan kebaca app di sesi berikutnya (app fetch sekali saat
-            // start, bukan live).
+            // Dibaca app via GET /v1/app-config (public, cached). Tiap
+            // layar realtime punya toggle SENDIRI — polling di layar itu
+            // adalah jaring pengaman untuk channel Pusher yang disebutkan
+            // di description. Row baru (value belum di-set admin) fallback
+            // ke default TRUE di AppConfigApiController — polling tetap
+            // AKTIF sampai admin sengaja matikan per-layar. Perubahan
+            // kebaca app di sesi berikutnya (app fetch sekali saat start).
             [
-                'key' => 'polling.enabled', 'group' => 'polling', 'urutan' => 1,
+                'key' => 'polling.radar_enabled', 'group' => 'polling', 'urutan' => 1,
                 'type' => 'boolean',
-                'label' => 'Polling Fallback Aktif',
-                'description' => 'Kalau mati, app Flutter (pelanggan & mitra) HANYA mengandalkan Pusher/Reverb — tanpa jaring pengaman polling. Matikan hanya kalau realtime sudah stabil.',
+                'label' => '[Pelanggan] Radar Tunggu Tawaran',
+                'description' => 'Channel order.{uuid} — event TawaranMasuk, OrderSepakat, OrderStatusChanged, OrderBerjalan, MitraLocationUpdated.',
             ],
+            [
+                'key' => 'polling.matched_enabled', 'group' => 'polling', 'urutan' => 2,
+                'type' => 'boolean',
+                'label' => '[Pelanggan] Matched / Tracking',
+                'description' => 'Channel order.{uuid} — event OrderSepakat, OrderStatusChanged, OrderBerjalan, MitraLocationUpdated.',
+            ],
+            [
+                'key' => 'polling.chat_pelanggan_enabled', 'group' => 'polling', 'urutan' => 3,
+                'type' => 'boolean',
+                'label' => '[Pelanggan] Chat',
+                'description' => 'Channel chat.order.{id} (Pusher Cloud) — event chat.message.sent, chat.read.',
+            ],
+            [
+                'key' => 'polling.chat_mitra_enabled', 'group' => 'polling', 'urutan' => 4,
+                'type' => 'boolean',
+                'label' => '[Mitra] Chat',
+                'description' => 'Channel chat.order.{id} (Pusher Cloud) — event chat.message.sent, chat.read.',
+            ],
+            [
+                'key' => 'polling.order_detail_mitra_enabled', 'group' => 'polling', 'urutan' => 5,
+                'type' => 'boolean',
+                'label' => '[Mitra] Detail Order (sebelum sepakat)',
+                'description' => 'Channel zasha.{id}.notifications — event OrderSepakat, TawaranDitolak, OrderKadaluarsa, OrderDibatalkan.',
+            ],
+            [
+                'key' => 'polling.tracking_mitra_enabled', 'group' => 'polling', 'urutan' => 6,
+                'type' => 'boolean',
+                'label' => '[Mitra] Tracking (setelah sepakat)',
+                'description' => 'Channel zasha.{id}.notifications — event OrderSepakat, OrderDibatalkan.',
+            ],
+            [
+                'key' => 'polling.pesanan_toko_enabled', 'group' => 'polling', 'urutan' => 7,
+                'type' => 'boolean',
+                'label' => '[Mitra] Pesanan Toko Jastip',
+                'description' => 'Channel zasha.{id}.notifications — event OngkirSepakat, OngkirDitolak, JastipOrderBaru.',
+            ],
+
             // Interval per app (detik) — SATU angka berlaku untuk SEMUA
-            // layar polling di app itu (pelanggan: radar/matched/chat;
-            // mitra: chat/detail/tracking/pesanan toko). Row baru (value
+            // layar polling di app itu (kontrol granular ada di toggle
+            // per-layar di atas; ini cuma atur JEDA-nya). Row baru (value
             // belum di-set admin) fallback ke default di
             // AppConfigApiController (pelanggan=5, mitra=10).
             [
-                'key' => 'polling.pelanggan_interval_seconds', 'group' => 'polling', 'urutan' => 2,
+                'key' => 'polling.pelanggan_interval_seconds', 'group' => 'polling', 'urutan' => 8,
                 'type' => 'number',
                 'label' => 'Interval Polling Pelanggan (detik)',
                 'description' => 'Jeda polling fallback di app pelanggan (radar tunggu tawaran, tracking, chat). Default 5 detik.',
             ],
             [
-                'key' => 'polling.mitra_interval_seconds', 'group' => 'polling', 'urutan' => 3,
+                'key' => 'polling.mitra_interval_seconds', 'group' => 'polling', 'urutan' => 9,
                 'type' => 'number',
                 'label' => 'Interval Polling Mitra (detik)',
                 'description' => 'Jeda polling fallback di app mitra (chat, detail/tracking order, pesanan toko jastip). Default 10 detik.',

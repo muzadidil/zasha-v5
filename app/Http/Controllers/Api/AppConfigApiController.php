@@ -17,10 +17,17 @@ class AppConfigApiController
     public function index(): JsonResponse
     {
         return response()->json([
-            // Kill-switch polling fallback (chat, radar tawaran, tracking,
-            // dll) yang jalan di samping Pusher/Reverb. Default TRUE —
-            // row belum di-set admin / value kosong = polling tetap aktif.
-            'polling_enabled' => (bool) Setting::get('polling.enabled', true),
+            // Toggle per-layar — masing-masing jaring pengaman untuk
+            // channel Pusher tertentu (lihat SettingSeeder untuk detail
+            // channel/event). Default TRUE — row belum di-set admin /
+            // value kosong = polling tetap aktif di layar itu.
+            'polling_radar_enabled'             => (bool) Setting::get('polling.radar_enabled', true),
+            'polling_matched_enabled'           => (bool) Setting::get('polling.matched_enabled', true),
+            'polling_chat_pelanggan_enabled'    => (bool) Setting::get('polling.chat_pelanggan_enabled', true),
+            'polling_chat_mitra_enabled'        => (bool) Setting::get('polling.chat_mitra_enabled', true),
+            'polling_order_detail_mitra_enabled' => (bool) Setting::get('polling.order_detail_mitra_enabled', true),
+            'polling_tracking_mitra_enabled'    => (bool) Setting::get('polling.tracking_mitra_enabled', true),
+            'polling_pesanan_toko_enabled'      => (bool) Setting::get('polling.pesanan_toko_enabled', true),
             // Interval detik — SATU angka berlaku untuk semua layar polling
             // di app itu. Default berbeda per app (mitra lebih longgar,
             // beban query tracking + chat lebih berat dari sekadar radar).
