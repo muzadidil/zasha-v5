@@ -39,15 +39,18 @@ class OrderBaru implements ShouldBroadcastNow
 
     public function broadcastWith(): array
     {
+        // PRIVACY: channel kategori.{id} di-subscribe SEMUA mitra aktif —
+        // sama dengan audience 'mitra_board' di BiddingPresenter. Alamat
+        // lengkap + koordinat persis TIDAK boleh ikut (pre-match hanya area;
+        // detail muncul setelah sepakat). App mitra memakai event ini cuma
+        // sebagai trigger refresh board, payload lokasi memang tak dibaca.
         return [
             'order_uuid'  => $this->order->uuid,
             'kategori'    => $this->order->kategori,
             'title'       => $this->order->title,
             'deskripsi'   => $this->order->deskripsi,
             'harga_ajuan' => (int) ($this->order->harga_ajuan ?? 0),
-            'alamat'      => $this->order->alamat,
-            'lokasi_lat'  => $this->order->lokasi_lat,
-            'lokasi_lng'  => $this->order->lokasi_lng,
+            'alamat_area' => \App\Http\Controllers\Api\Bidding\BiddingPresenter::areaSnippet($this->order->alamat),
             'timeout_at'  => $this->order->timeout_at?->toIso8601String(),
             'created_at'  => $this->order->created_at?->toIso8601String(),
         ];

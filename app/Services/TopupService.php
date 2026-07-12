@@ -129,6 +129,32 @@ class TopupService
             throw TopupException::sudahExpired();
         }
 
+        // Verifikasi NOMINAL — jangan percaya status Success saja. Signature
+        // Tokopay (md5 merchant:secret:reff_id) tidak meng-cover amount, jadi
+        // callback dengan nominal kurang tetap lolos signature. Kalau payload
+        // membawa data.total_dibayar dan nilainya < amount topup → tandai
+        // failed (admin bisa review via failed_reason), JANGAN deposit penuh.
+        // Payload null (manual approve admin dari Filament) → skip cek ini.
+        // Di luar transaksi (pattern sama dgn expired pre-check) supaya flip
+        // status failed tetap persist walau method ini throw.
+        $totalDibayar = data_get($payload, 'data.total_dibayar');
+        if ($preCheck->isPending()
+            && is_numeric($totalDibayar)
+            && (float) $totalDibayar < (float) $preCheck->amount
+        ) {
+            $preCheck->forceFill([
+                'status'           => TopupRequest::STATUS_FAILED,
+                'failed_at'        => now(),
+                'failed_reason'    => sprintf(
+                    'Nominal dibayar (Rp %s) kurang dari amount topup (Rp %s) — callback ditolak.',
+                    number_format((float) $totalDibayar, 0, ',', '.'),
+                    number_format((float) $preCheck->amount, 0, ',', '.'),
+                ),
+                'provider_payload' => $payload,
+            ])->save();
+            throw TopupException::nominalTidakSesuai((float) $totalDibayar, (float) $preCheck->amount);
+        }
+
         $paidTopup = DB::transaction(function () use ($topup, $providerRef, $payload) {
             // Re-fetch with lock untuk anti race condition callback ganda
             $locked = TopupRequest::whereKey($topup->id)->lockForUpdate()->first();

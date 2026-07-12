@@ -37,7 +37,7 @@ class RegisterController extends Controller
                 'regex:/^(08|62|\+62)[0-9]{8,12}$/',
                 'unique:pelanggans,hp',
             ],
-            'password' => 'required|string|min:6|confirmed',
+            'password' => 'required|string|min:8|confirmed',
             'agree' => 'required|accepted',
         ], [
             'nama.required' => 'Nama wajib diisi.',
@@ -46,7 +46,7 @@ class RegisterController extends Controller
             'hp.regex' => 'Format HP salah. Contoh: 08xxxxxxxx atau 628xxxxxxxx',
             'hp.unique' => 'Nomor HP sudah terdaftar. Silakan login.',
             'password.required' => 'Password wajib diisi.',
-            'password.min' => 'Password minimal 6 karakter.',
+            'password.min' => 'Password minimal 8 karakter.',
             'password.confirmed' => 'Konfirmasi password tidak cocok.',
             'agree.required' => 'Kamu harus setuju dengan Syarat & Privasi.',
             'agree.accepted' => 'Kamu harus setuju dengan Syarat & Privasi.',

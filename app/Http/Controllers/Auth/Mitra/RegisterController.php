@@ -60,7 +60,7 @@ class RegisterController extends Controller
                 'regex:/^[0-9]+$/',
                 'unique:zashas,ktp_nik',
             ],
-            'password' => 'required|string|min:6|confirmed',
+            'password' => 'required|string|min:8|confirmed',
             'agree' => 'required|accepted',
         ], [
             'nama.required'      => 'Nama lengkap (sesuai KTP) wajib diisi.',
@@ -73,7 +73,7 @@ class RegisterController extends Controller
             'ktp_nik.regex'      => 'NIK hanya angka.',
             'ktp_nik.unique'     => 'NIK ini sudah terdaftar. 1 KTP = 1 akun mitra.',
             'password.required'  => 'Password wajib diisi.',
-            'password.min'       => 'Password minimal 6 karakter.',
+            'password.min'       => 'Password minimal 8 karakter.',
             'password.confirmed' => 'Konfirmasi password tidak cocok.',
             'agree.accepted'     => 'Kamu harus setuju dengan Syarat & Privasi.',
         ]);

@@ -97,7 +97,7 @@ class ZashaAuthController extends Controller
                 'regex:/^08[0-9]{8,13}$/',
                 Rule::unique('zashas', 'hp')->whereNull('deleted_at'),
             ],
-            'password'    => ['required', 'string', 'min:6', 'max:60'],
+            'password'    => ['required', 'string', 'min:8', 'max:60'],
             'ktp_nik'     => [
                 'required',
                 'string',
@@ -117,7 +117,7 @@ class ZashaAuthController extends Controller
             'hp.regex'            => 'Format nomor HP tidak valid (contoh: 081234567890).',
             'hp.unique'           => 'Nomor HP sudah terdaftar sebagai mitra.',
             'password.required'   => 'Password wajib diisi.',
-            'password.min'        => 'Password minimal 6 karakter.',
+            'password.min'        => 'Password minimal 8 karakter.',
             'ktp_nik.required'    => 'NIK KTP wajib diisi.',
             'ktp_nik.size'        => 'NIK harus 16 digit.',
             'ktp_nik.regex'       => 'NIK hanya boleh angka.',

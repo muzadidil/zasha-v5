@@ -25,7 +25,8 @@ use App\Models\Zasha;
  * Upline resolution:
  *   - downline.upline_id valid → upline = downline.upline_id
  *   - null / invalid           → upline = self::systemUplineId()
- *                                (resolve dari env SYSTEM_UPLINE_ZASHA_ID, default 15)
+ *                                (config services.zasha.system_upline_id /
+ *                                 env SYSTEM_UPLINE_ZASHA_ID, default 15)
  *   - upline == downline (self-pay) → fallback ke self::systemUplineId()
  *                                (kecuali downline.id sudah == systemUplineId())
  *
@@ -45,21 +46,20 @@ class KomisiPayoutService
     public const REFERRAL_PERCENT = 1;
 
     /**
-     * Upline fallback Zasha ID — resolved per-environment dari env
-     * SYSTEM_UPLINE_ZASHA_ID (default 15 = production "Zasha System").
+     * Upline fallback Zasha ID — resolved per-environment dari config
+     * services.zasha.system_upline_id (env SYSTEM_UPLINE_ZASHA_ID, default
+     * 15 = production "Zasha System").
      *
-     * Strategi env-based (BUKAN const literal) supaya local dev & production
-     * bisa beda id untuk row Zasha System tanpa crash. Cek id Zasha System
-     * di env masing-masing via tinker:
+     * Strategi config-based (BUKAN env() langsung) supaya local dev &
+     * production bisa beda id untuk row Zasha System tanpa crash, DAN tetap
+     * benar saat `php artisan config:cache` dijalankan — env() di runtime
+     * return null kalau config di-cache, config() selalu resolve. Cek id
+     * Zasha System di env masing-masing via tinker:
      *   \App\Models\Zasha::withTrashed()->where('nama','Zasha System')->first()?->id
-     *
-     * Method (bukan const) karena env() di-read setiap call — aman dengan
-     * deploy protokol project yang pakai config:clear (BUKAN config:cache,
-     * yang akan freeze env reads).
      */
     public static function systemUplineId(): int
     {
-        return (int) env('SYSTEM_UPLINE_ZASHA_ID', 15);
+        return (int) config('services.zasha.system_upline_id', 15);
     }
 
     /**

@@ -82,14 +82,25 @@ class WebhookTest extends TestCase
         return md5(self::MERCHANT . ':' . self::SECRET . ':' . $reffId);
     }
 
-    private function payload(string $reffId, string $status = 'Success', ?string $signature = null): array
-    {
+    private function payload(
+        string $reffId,
+        string $status = 'Success',
+        ?string $signature = null,
+        ?float $totalDibayar = null,
+    ): array {
+        // Default total_dibayar mengikuti amount topup ybs (skenario normal
+        // QRIS: dibayar persis sesuai tagihan). Override eksplisit hanya untuk
+        // test kurang-bayar (markPaid menolak total_dibayar < amount).
+        $totalDibayar ??= (float) (TopupRequest::query()
+            ->where('reference_id', $reffId)
+            ->value('amount') ?? 50000);
+
         return [
             'data' => [
                 'merchant_id'     => self::MERCHANT,
                 'payment_channel' => 'QRISREALTIME',
-                'total_dibayar'   => 50000,
-                'total_diterima'  => 49000,
+                'total_dibayar'   => $totalDibayar,
+                'total_diterima'  => $totalDibayar - 1000,
             ],
             'reference' => 'TP' . strtoupper(uniqid()),
             'reff_id'   => $reffId,
@@ -118,6 +129,27 @@ class WebhookTest extends TestCase
         $this->assertNotNull($topup->provider_payload);
 
         $this->assertSame(75000.0, (float) $zasha->refresh()->walletUtama()->balanceFloat);
+    }
+
+    public function test_underpaid_callback_rejected_and_topup_marked_failed(): void
+    {
+        $zasha = $this->makeZasha();
+        $topup = $this->makeTopup($zasha, 75000);
+
+        // Callback Success tapi cuma bayar 50rb dari tagihan 75rb —
+        // signature Tokopay tidak meng-cover amount, jadi markPaid yang
+        // wajib menolak. Saldo TIDAK boleh masuk, status → failed.
+        $response = $this->postJson('/webhook/tokopay', $this->payload(
+            $topup->reference_id,
+            totalDibayar: 50000,
+        ));
+
+        $response->assertStatus(422)->assertJson(['ok' => false]);
+
+        $topup->refresh();
+        $this->assertSame(TopupRequest::STATUS_FAILED, $topup->status);
+        $this->assertStringContainsString('kurang dari amount', (string) $topup->failed_reason);
+        $this->assertSame(0.0, (float) $zasha->refresh()->walletUtama()->balanceFloat);
     }
 
     public function test_invalid_signature_returns_401_and_topup_stays_pending(): void

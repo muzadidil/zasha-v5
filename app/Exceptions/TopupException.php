@@ -44,6 +44,17 @@ class TopupException extends RuntimeException
     }
 
     /**
+     * Callback Success tapi nominal yang dibayar lebih kecil dari amount
+     * topup — jangan deposit penuh atas pembayaran kurang.
+     */
+    public static function nominalTidakSesuai(float $dibayar, float $amount): self
+    {
+        $d = number_format($dibayar, 0, ',', '.');
+        $a = number_format($amount,  0, ',', '.');
+        return new self("Nominal dibayar Rp {$d} kurang dari amount topup Rp {$a}. Topup ditandai failed — hubungi admin.");
+    }
+
+    /**
      * Reject paid topup hanya boleh untuk status `paid`. Status lain
      * (pending/failed/expired/reversed) tidak punya saldo untuk ditarik.
      */

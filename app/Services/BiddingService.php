@@ -311,8 +311,17 @@ class BiddingService
      */
     public function acceptOffer(OrderOffer $offer, Pelanggan $pelanggan): Order
     {
-        return DB::transaction(function () use ($offer, $pelanggan) {
-            // Lock offer dulu (target accept)
+        [$fresh, $winner, $rejectedOffers] = DB::transaction(function () use ($offer, $pelanggan) {
+            // Lock ORDER dulu, baru offer — urutan lock KONSISTEN dengan
+            // submitOffer/confirmPin (parent order → child). Urutan campur
+            // (offer → order) bikin deadlock saat accept & submit jalan
+            // bersamaan di order yang sama. order_id immutable, aman dibaca
+            // dari instance yang belum di-lock.
+            $order = Order::whereKey($offer->order_id)->lockForUpdate()->first();
+            if ($order === null) {
+                throw new BiddingException('Order tidak ditemukan.');
+            }
+
             $lockedOffer = OrderOffer::whereKey($offer->id)->lockForUpdate()->first();
             if ($lockedOffer === null) {
                 throw new BiddingException('Tawaran tidak ditemukan.');
@@ -321,11 +330,6 @@ class BiddingService
                 throw BiddingException::offerTidakPending($lockedOffer->status);
             }
 
-            // Lock order
-            $order = Order::whereKey($lockedOffer->order_id)->lockForUpdate()->first();
-            if ($order === null) {
-                throw new BiddingException('Order tidak ditemukan.');
-            }
             if ($order->pelanggan_id !== $pelanggan->id) {
                 throw BiddingException::bukanPemilikOrder();
             }
@@ -362,29 +366,32 @@ class BiddingService
                 'matched_at'    => now(),
             ])->save();
 
-            // Broadcast (post-commit jadi safe panggil di sini — broadcastSafely catch error)
-            $fresh = $order->refresh();
-            $this->broadcastSafely(function () use ($fresh, $lockedOffer) {
-                event(new OrderSepakat($fresh, $lockedOffer->refresh()));
-                event(new OrderStatusChanged($fresh));  // backward compat untuk listener lama
-                event(new OrderDiambil($fresh));        // hapus card dari board mitra lain
-            });
-
-            // Kabari mitra yang KALAH — offer mereka baru di-reject.
-            // Query post-commit: bulk update sudah commit, ambil offer rejected
-            // (kecuali winner) dan kirim event per mitra via broadcastSafely.
-            $rejectedOffers = OrderOffer::query()
+            // Kumpulkan offer yang KALAH (baru saja di-reject) untuk
+            // broadcast TawaranDitolak setelah commit.
+            $rejected = OrderOffer::query()
                 ->where('order_id', $order->id)
                 ->where('id', '!=', $lockedOffer->id)
                 ->where('status', OrderOffer::STATUS_REJECTED)
                 ->get(['id', 'order_id', 'zasha_id']);
 
-            foreach ($rejectedOffers as $rejected) {
-                $this->broadcastSafely(fn () => event(new TawaranDitolak($fresh, $rejected)));
-            }
-
-            return $fresh;
+            return [$order->refresh(), $lockedOffer->refresh(), $rejected];
         });
+
+        // Broadcast POST-COMMIT — event ShouldBroadcastNow terkirim sync;
+        // kalau dipanggil di dalam transaksi lalu transaksi rollback
+        // (deadlock/error), client terlanjur terima event phantom.
+        $this->broadcastSafely(function () use ($fresh, $winner) {
+            event(new OrderSepakat($fresh, $winner));
+            event(new OrderStatusChanged($fresh));  // backward compat untuk listener lama
+            event(new OrderDiambil($fresh));        // hapus card dari board mitra lain
+        });
+
+        // Kabari mitra yang kalah — offer mereka baru di-reject.
+        foreach ($rejectedOffers as $rejected) {
+            $this->broadcastSafely(fn () => event(new TawaranDitolak($fresh, $rejected)));
+        }
+
+        return $fresh;
     }
 
     /* =========================================================================
@@ -427,7 +434,7 @@ class BiddingService
      */
     public function confirmPin(Order $order, Zasha $zasha, string $inputPin): Order
     {
-        return DB::transaction(function () use ($order, $zasha, $inputPin) {
+        $fresh = DB::transaction(function () use ($order, $zasha, $inputPin) {
             $lockedOrder = Order::whereKey($order->id)->lockForUpdate()->first();
             if ($lockedOrder === null) {
                 throw new BiddingException('Order tidak ditemukan.');
@@ -468,21 +475,25 @@ class BiddingService
                 'pin_confirmed_at' => now(),
             ])->save();
 
-            $fresh = $lockedOrder->refresh();
-            $this->broadcastSafely(function () use ($fresh) {
-                event(new OrderStatusChanged($fresh));
-            });
-
-            // In-app notif ke pelanggan: order selesai, minta rating
-            $this->notifyPelangganSafely($fresh, function () use ($fresh) {
-                $pelanggan = Pelanggan::find($fresh->pelanggan_id);
-                if ($pelanggan !== null) {
-                    Notification::send($pelanggan, OrderStatusNotification::orderSelesai($fresh));
-                }
-            });
-
-            return $fresh;
+            return $lockedOrder->refresh();
         });
+
+        // POST-COMMIT: broadcast + notif setelah transaksi commit. Di dalam
+        // transaksi, rollback (mis. deadlock) = client terima event phantom
+        // "selesai" padahal komisi tidak jadi terpotong.
+        $this->broadcastSafely(function () use ($fresh) {
+            event(new OrderStatusChanged($fresh));
+        });
+
+        // In-app notif ke pelanggan: order selesai, minta rating
+        $this->notifyPelangganSafely($fresh, function () use ($fresh) {
+            $pelanggan = Pelanggan::find($fresh->pelanggan_id);
+            if ($pelanggan !== null) {
+                Notification::send($pelanggan, OrderStatusNotification::orderSelesai($fresh));
+            }
+        });
+
+        return $fresh;
     }
 
     /* =========================================================================
@@ -506,7 +517,7 @@ class BiddingService
             throw BiddingException::statusBukanBerjalan($order->status);
         }
 
-        return DB::transaction(function () use ($order) {
+        $fresh = DB::transaction(function () use ($order) {
             $locked = Order::whereKey($order->id)->lockForUpdate()->first();
             if (! $locked->isBerjalan()) {
                 throw BiddingException::statusBukanBerjalan($locked->status);
@@ -514,11 +525,13 @@ class BiddingService
 
             $locked->forceFill(['status' => Order::STATUS_SELESAI])->save();
 
-            $fresh = $locked->refresh();
-            $this->broadcastSafely(fn () => event(new OrderStatusChanged($fresh)));
-
-            return $fresh;
+            return $locked->refresh();
         });
+
+        // POST-COMMIT — jangan broadcast di dalam transaksi (event phantom saat rollback).
+        $this->broadcastSafely(fn () => event(new OrderStatusChanged($fresh)));
+
+        return $fresh;
     }
 
     /* =========================================================================
@@ -545,7 +558,7 @@ class BiddingService
      */
     public function raiseHarga(Order $order, Pelanggan $pelanggan, int $hargaBaru): Order
     {
-        return DB::transaction(function () use ($order, $pelanggan, $hargaBaru) {
+        $fresh = DB::transaction(function () use ($order, $pelanggan, $hargaBaru) {
             $locked = Order::whereKey($order->id)->lockForUpdate()->first();
             if ($locked === null) {
                 throw new BiddingException('Order tidak ditemukan.');
@@ -582,11 +595,13 @@ class BiddingService
                 'budget'      => $hargaBaru,
             ])->save();
 
-            $fresh = $locked->refresh();
-            $this->broadcastSafely(fn () => event(new HargaDinaikkan($fresh)));
-
-            return $fresh;
+            return $locked->refresh();
         });
+
+        // POST-COMMIT — jangan broadcast di dalam transaksi (event phantom saat rollback).
+        $this->broadcastSafely(fn () => event(new HargaDinaikkan($fresh)));
+
+        return $fresh;
     }
 
     /* =========================================================================
@@ -612,7 +627,7 @@ class BiddingService
         ?Pelanggan $pelanggan = null,
         ?Zasha $zasha = null,
     ): Order {
-        return DB::transaction(function () use ($order, $reason, $pelanggan, $zasha) {
+        $fresh = DB::transaction(function () use ($order, $reason, $pelanggan, $zasha) {
             $locked = Order::whereKey($order->id)->lockForUpdate()->first();
             if ($locked === null) {
                 throw new BiddingException('Order tidak ditemukan.');
@@ -647,22 +662,25 @@ class BiddingService
                 'batal_reason' => $reason,
             ])->save();
 
-            $fresh = $locked->refresh();
-            $this->broadcastSafely(fn () => event(new OrderStatusChanged($fresh)));
-            $this->broadcastSafely(fn () => event(new OrderDibatalkan($fresh)));
-
-            // In-app notif ke pelanggan kalau yang membatalkan adalah mitra
-            if ($zasha !== null) {
-                $this->notifyPelangganSafely($fresh, function () use ($fresh, $reason) {
-                    $pelanggan = Pelanggan::find($fresh->pelanggan_id);
-                    if ($pelanggan !== null) {
-                        Notification::send($pelanggan, OrderStatusNotification::orderBatal($fresh, $reason));
-                    }
-                });
-            }
-
-            return $fresh;
+            return $locked->refresh();
         });
+
+        // POST-COMMIT: broadcast + notif setelah transaksi commit — jangan
+        // di dalam transaksi (event phantom saat rollback).
+        $this->broadcastSafely(fn () => event(new OrderStatusChanged($fresh)));
+        $this->broadcastSafely(fn () => event(new OrderDibatalkan($fresh)));
+
+        // In-app notif ke pelanggan kalau yang membatalkan adalah mitra
+        if ($zasha !== null) {
+            $this->notifyPelangganSafely($fresh, function () use ($fresh, $reason) {
+                $pelanggan = Pelanggan::find($fresh->pelanggan_id);
+                if ($pelanggan !== null) {
+                    Notification::send($pelanggan, OrderStatusNotification::orderBatal($fresh, $reason));
+                }
+            });
+        }
+
+        return $fresh;
     }
 
     /* =========================================================================

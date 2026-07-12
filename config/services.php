@@ -74,4 +74,12 @@ return [
         'credentials' => env('FIREBASE_CREDENTIALS', storage_path('app/firebase/service-account.json')),
     ],
 
+    'zasha' => [
+        // Zasha ID fallback penerima referral 1% saat mitra tidak punya upline
+        // (row "Zasha System"). Dibaca via config() — BUKAN env() langsung —
+        // supaya tetap benar saat `php artisan config:cache` dijalankan
+        // (env() return null di runtime kalau config sudah di-cache).
+        'system_upline_id' => (int) env('SYSTEM_UPLINE_ZASHA_ID', 15),
+    ],
+
 ];

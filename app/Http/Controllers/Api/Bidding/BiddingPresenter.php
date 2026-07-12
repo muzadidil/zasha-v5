@@ -116,22 +116,27 @@ class BiddingPresenter
             $base['lokasi_lng'] = $order->lokasi_lng;
             $base['alamat']     = $order->alamat;
         } else {
-            // mitra_board → alamat snippet (area only, max 40 char)
-            $base['alamat_area'] = $order->alamat
-                ? \Illuminate\Support\Str::limit($order->alamat, 40, '...')
-                : null;
+            // mitra_board → area saja (kelurahan/kecamatan/kota), BUKAN awal
+            // alamat — segmen pertama alamat justru paling spesifik (nama
+            // jalan + nomor rumah). Lihat areaSnippet().
+            $base['alamat_area'] = self::areaSnippet($order->alamat);
             // Tidak tampilkan lokasi_lat/lng → cegah mitra "ngintai" lokasi
             // sebelum offer diterima.
             // jarak_km dihitung SERVER-SIDE dari koordinat order (tidak dikirim)
             // vs alamat default mitra — aman untuk privasi pelanggan.
+            // Resolusi sengaja dikasarkan ke 1 km (bukan 0.1 km): mitra bisa
+            // ganti alamat default berulang lalu trilaterasi posisi pelanggan
+            // dari beberapa sampel jarak presisi. 1 km cukup untuk keputusan
+            // ambil/skip, terlalu kasar untuk menebak titik rumah.
             if ($viewer !== null) {
                 $viewer->loadMissing('alamatDefault:id,zasha_id,lokasi_lat,lokasi_lng');
-                $base['jarak_km'] = self::jarakKm(
+                $jarak = self::jarakKm(
                     $order->lokasi_lat,
                     $order->lokasi_lng,
                     $viewer->alamatDefault?->lokasi_lat,
                     $viewer->alamatDefault?->lokasi_lng,
                 );
+                $base['jarak_km'] = $jarak !== null ? max(1.0, round($jarak)) : null;
             }
         }
 
@@ -238,8 +243,10 @@ class BiddingPresenter
      * Offer untuk pelanggan lihat di list tawaran.
      *
      * PRIVACY: zasha info TANPA HP. Pelanggan baru bisa kontak setelah accept.
-     * `jarak_km` di-round 1 desimal (gak bisa triangulate alamat mitra),
-     * `kota_snippet` truncated 25 char (hide detail rumah, kasih konteks area).
+     * `jarak_km` di-round 1 desimal (order location fix — pelanggan tidak bisa
+     * sampling multi-titik untuk triangulate alamat mitra),
+     * `kota_snippet` via areaSnippet() (area belakang alamat, bukan awal —
+     * hide detail rumah, kasih konteks area).
      *
      * `$order` optional — kalau caller punya Order di scope (controller polling
      * path), pass langsung untuk hindari N+1. Kalau null, fallback loadMissing
@@ -279,9 +286,7 @@ class BiddingPresenter
                     $order?->lokasi_lat, $order?->lokasi_lng,
                     $mitraLat, $mitraLng,
                 ),
-                'kota_snippet' => $alamatDefault?->alamat
-                    ? \Illuminate\Support\Str::limit($alamatDefault->alamat, 25, '…')
-                    : null,
+                'kota_snippet' => self::areaSnippet($alamatDefault?->alamat, 2),
                 // NO 'hp' — privacy guard, sengaja
             ] : null,
             'created_at'  => $offer->created_at?->toIso8601String(),
@@ -302,6 +307,48 @@ class BiddingPresenter
             'rejected_at' => $offer->rejected_at?->toIso8601String(),
             'created_at'  => $offer->created_at?->toIso8601String(),
         ];
+    }
+
+    /* =========================================================================
+     | PRIVACY HELPER (alamat → area)
+     | =======================================================================*/
+
+    /**
+     * Ambil bagian AREA dari alamat lengkap untuk tampilan pre-match.
+     *
+     * Alamat hasil geocoding/manual umumnya koma-separated dari spesifik ke
+     * umum: "Jl. Mawar No. 12, RT 03/RW 05, Sidomoro, Kec. Kebomas, Gresik".
+     * Segmen PERTAMA = paling spesifik (jalan + nomor rumah) → dibuang;
+     * yang ditampilkan hanya $parts segmen TERAKHIR (kelurahan/kecamatan/kota).
+     *
+     * Alamat tanpa koma tidak bisa dipilah aman → return null (jangan bocorkan
+     * string spesifik apa pun). Konsumen (board mitra / list offer) sudah
+     * null-tolerant.
+     */
+    public static function areaSnippet(?string $alamat, int $parts = 3): ?string
+    {
+        $alamat = trim((string) $alamat);
+        if ($alamat === '') {
+            return null;
+        }
+
+        $segments = array_values(array_filter(
+            array_map('trim', explode(',', $alamat)),
+            fn (string $s) => $s !== '',
+        ));
+
+        // Satu segmen = alamat bebas tanpa pemisah (kemungkinan "Jl. X No. 5")
+        // → tidak aman ditampilkan sebagian.
+        if (count($segments) < 2) {
+            return null;
+        }
+
+        // Buang segmen paling spesifik (index 0), ambil maksimal $parts
+        // segmen paling belakang.
+        $area = array_slice($segments, 1);
+        $area = array_slice($area, -$parts);
+
+        return \Illuminate\Support\Str::limit(implode(', ', $area), 60, '…');
     }
 
     /* =========================================================================

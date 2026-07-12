@@ -87,10 +87,10 @@ class ForgotPasswordController extends Controller
 
         $validator = Validator::make($request->all(), [
             'otp' => 'required|string|size:6|regex:/^[0-9]+$/',
-            'password' => 'required|string|min:6|confirmed',
+            'password' => 'required|string|min:8|confirmed',
         ], [
             'otp.size' => 'Kode OTP harus 6 digit.',
-            'password.min' => 'Password minimal 6 karakter.',
+            'password.min' => 'Password minimal 8 karakter.',
             'password.confirmed' => 'Konfirmasi password tidak cocok.',
         ]);
 
