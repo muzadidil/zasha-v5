@@ -118,6 +118,23 @@ class SettingSeeder extends Seeder
                 'label' => 'Polling Fallback Aktif',
                 'description' => 'Kalau mati, app Flutter (pelanggan & mitra) HANYA mengandalkan Pusher/Reverb — tanpa jaring pengaman polling. Matikan hanya kalau realtime sudah stabil.',
             ],
+            // Interval per app (detik) — SATU angka berlaku untuk SEMUA
+            // layar polling di app itu (pelanggan: radar/matched/chat;
+            // mitra: chat/detail/tracking/pesanan toko). Row baru (value
+            // belum di-set admin) fallback ke default di
+            // AppConfigApiController (pelanggan=5, mitra=10).
+            [
+                'key' => 'polling.pelanggan_interval_seconds', 'group' => 'polling', 'urutan' => 2,
+                'type' => 'number',
+                'label' => 'Interval Polling Pelanggan (detik)',
+                'description' => 'Jeda polling fallback di app pelanggan (radar tunggu tawaran, tracking, chat). Default 5 detik.',
+            ],
+            [
+                'key' => 'polling.mitra_interval_seconds', 'group' => 'polling', 'urutan' => 3,
+                'type' => 'number',
+                'label' => 'Interval Polling Mitra (detik)',
+                'description' => 'Jeda polling fallback di app mitra (chat, detail/tracking order, pesanan toko jastip). Default 10 detik.',
+            ],
         ];
 
         foreach ($settings as $s) {

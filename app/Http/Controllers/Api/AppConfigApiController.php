@@ -21,6 +21,11 @@ class AppConfigApiController
             // dll) yang jalan di samping Pusher/Reverb. Default TRUE —
             // row belum di-set admin / value kosong = polling tetap aktif.
             'polling_enabled' => (bool) Setting::get('polling.enabled', true),
+            // Interval detik — SATU angka berlaku untuk semua layar polling
+            // di app itu. Default berbeda per app (mitra lebih longgar,
+            // beban query tracking + chat lebih berat dari sekadar radar).
+            'polling_pelanggan_interval_seconds' => (int) Setting::get('polling.pelanggan_interval_seconds', 5),
+            'polling_mitra_interval_seconds'     => (int) Setting::get('polling.mitra_interval_seconds', 10),
         ]);
     }
 }

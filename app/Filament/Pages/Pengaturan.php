@@ -124,6 +124,10 @@ class Pengaturan extends Page implements HasForms
                     ->revealable(),
                 'textarea' => Forms\Components\Textarea::make($s->key)->rows(6),
                 'boolean'  => Forms\Components\Toggle::make($s->key),
+                'number'   => Forms\Components\TextInput::make($s->key)
+                    ->numeric()
+                    ->minValue(1)
+                    ->maxValue(300),
                 default    => Forms\Components\TextInput::make($s->key),
             };
 
