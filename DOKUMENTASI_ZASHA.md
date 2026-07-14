@@ -1,0 +1,331 @@
+# DOKUMENTASI ZASHA — CATATAN PRIBADI
+
+> **Untuk Claude/AI:** File ini adalah dokumentasi pribadi developer (Muzadidil). Baca dulu sebelum bantu apa pun soal proyek Zasha supaya paham konteks, aturan, dan batasan. **JANGAN dipublikasikan.**
+>
+> **Aturan file ini:** Perbarui setiap ada perubahan penting (fitur baru, fix, perubahan struktur DB, event Pusher baru, dll). Isi ringkas — hanya informasi dasar penting, bukan dokumentasi kompleks.
+>
+> Terakhir diperbarui: **14 Juli 2026** (+ stepper 2-tahap universal)
+
+---
+
+## 0. RINGKASAN CEPAT
+
+Zasha (zasha.online) = marketplace jasa on-demand area Jember/Tanggul, model seperti inDrive.
+Alur: pelanggan posting kebutuhan → mitra menawar harga → pelanggan pilih → PIN saat ketemu → rating.
+**Bisnis utama: JASTIP** (titip beli/tugas). Developer: 1 orang. Umur proyek: ±7 bulan.
+Brand: navy + emas, font Plus Jakarta Sans.
+
+---
+
+## 1. STRUKTUR REPO (3 UTAMA + 2 PENDUKUNG)
+
+| Repo | Folder lokal | Peran | Stack |
+|------|-------------|-------|-------|
+| **zasha-v5** | `zasha-app` | Backend (dapur) — API, admin, logika | Laravel 12 + Filament 3 + MariaDB |
+| **zasha-mobile** | `zasha_mobile` | App pelanggan | Flutter (Riverpod, go_router, Dio) |
+| **zasha-mitra** | `zasha_mitra` | App mitra | Flutter |
+| zasha_promt | — | Prompt builder (prompt.zasha.online) | GitHub Pages |
+| post_multy | — | Autoposting Blogger+Telegram+FB | PHP di Hostinger |
+
+---
+
+## 2. STRUKTUR DATABASE
+
+> ⚠️ **PERLU AUDIT** — skema lengkap belum didokumentasikan. Isi di bawah dari yang sudah diketahui.
+
+### Tabel `orders`
+10 konstanta status (di `Order.php`):
+
+**Legacy FCFS:** `pending`, `diambil`, `selesai`, `expired`, `cancelled`
+**Bidding aktif:** `mencari`, `nego`, `sepakat`, `berjalan`, `batal`
+
+- `selesai` & `expired` dipakai bersama kedua alur.
+- **Alur bidding aktual:** `mencari → nego → sepakat → berjalan → selesai` (`batal` bisa kapan saja sebelum selesai).
+- Kolom terkait Jastip: `jastip_toko_id`, `alamat_pickup*`.
+- ⚠️ **TIDAK ADA** sub-status Jastip. Fase "belanja" dan "antar" dua-duanya = status `berjalan`. Backend tidak bisa membedakannya.
+
+### Tabel `zashas` (data mitra)
+- ⚠️ **PENTING:** Kolom `lokasi_lat` / `lokasi_lng` di tabel ini **KOSONG/tidak dipakai.**
+- Lokasi mitra sebenarnya ada di tabel **`zasha_alamats`** lewat relasi **`alamatDefault`**.
+- **ATURAN: SELALU baca lokasi mitra dari `alamatDefault`, bukan dari kolom `lokasi_*` di `zashas`.**
+
+### Tabel `zasha_alamats`
+Menyimpan alamat + koordinat mitra (sumber lokasi sebenarnya).
+
+> TODO: lengkapi tabel lain (users, tawaran/bids, chat, referral, saldo/mutasi) saat ada waktu — jalankan prompt audit DB.
+
+---
+
+## 3. STRUKTUR ROOT SHARED HOSTING
+
+Server: **Hostinger shared hosting**. SSH port **65002**. Branch produksi: **`feat/reverb-migration`**.
+
+Batasan penting ("ngontrak kamar kos"):
+- ❌ **Tidak ada queue worker** → semua event realtime WAJIB `ShouldBroadcastNow`.
+- ❌ `shell_exec` mati → tidak bisa `php artisan tinker` di server.
+- ❌ `route:cache` **dilarang** (bikin rusak) → hanya `route:clear`.
+- ⚠️ OPcache bandel → tiap deploy harus `touch` file PHP yang berubah.
+- ⚠️ CSS pakai `?v=X` biar tidak nyangkut cache.
+- ⚠️ Khusus **post_multy**: setelah `git pull` wajib `cp -r public_html/post/* .`
+
+> ⚠️ **PERLU AUDIT** — struktur folder root (`public_html`, dll) belum didetailkan. Jalankan prompt audit hosting saat perlu.
+
+---
+
+## 4. REALTIME — PUSHER
+
+Layanan: **Pusher** (paket gratis — ada batas koneksi & pesan). Semua event WAJIB **`ShouldBroadcastNow`** (tidak ada queue worker). Semua pakai **PrivateChannel**. Koneksi `default` kecuali chat pakai koneksi terpisah `pusher_cloud`.
+
+### 18 Event broadcast dari backend (zasha-app)
+
+| Event | Channel | Trigger |
+|-------|---------|---------|
+| `OrderBaru` | `kategori.{id}` | Pelanggan posting order baru |
+| `TawaranMasuk` | `order.{uuid}` | Mitra kirim/counter tawaran |
+| `OrderSepakat` | `order.{uuid}` + `zasha.{winner}.notifications` | Pelanggan terima tawaran |
+| `OrderStatusChanged` | `order.{uuid}` | Generic "status berubah" (banyak call site) |
+| `OrderDiambil` | `kategori.{id}` | acceptOffer (hapus card board) + terimaOngkir jastip |
+| `TawaranDitolak` | `zasha.{id}.notifications` | Offer kalah auto-reject + pelanggan tolak manual |
+| `HargaDinaikkan` | `kategori.{id}` | Pelanggan naikkan harga ajuan |
+| `OrderDibatalkan` | `kategori.{id}` (+ `zasha.{id}.notifications` kalau matched) | batal() |
+| `OrderKadaluarsa` | `zasha.{id}.notifications` | lazyExpireIfTimeout, per mitra punya offer pending |
+| `OrderBerjalan` | `order.{uuid}` | Mitra jastip mulai belanja (prosesBelanja) |
+| `OngkirSepakat` | `order.{uuid}` + `zasha.{id}.notifications` | Pelanggan setuju ongkir jastip |
+| `OngkirDitolak` | `zasha.{mitraZashaId}.notifications` | Pelanggan tolak ongkir jastip |
+| `JastipOrderBaru` | `zasha.{mitraId}.notifications` | Order jastip katalog baru |
+| `MitraLocationUpdated` | `order.{uuid}` | Mitra POST GPS saat status sepakat |
+| `NotifikasiBaru` | `pelanggan.{id}.notifications` | broadcastStatus legacy FCFS + test command |
+| `NotifikasiBaruZasha` | `zasha.{id}.notifications` | ⚠️ Hanya test command — tidak ada call site produksi |
+| `ChatMessageSent` | `chat.order.{id}` | Kirim chat (koneksi `pusher_cloud`) |
+| `ChatRead` | `chat.order.{id}` | Tandai chat dibaca (koneksi `pusher_cloud`) |
+
+### Listener Pusher di Flutter
+
+**zasha_mobile (pelanggan):**
+- `PusherService` → channel `order.{uuid}` → bind: `TawaranMasuk`, `OrderStatusChanged`, `OrderSepakat`, `OrderBerjalan`, `MitraLocationUpdated`. Dipasang dari `form_order_screen.dart`, `matched_screen.dart`, `jastip_order_screen.dart`.
+- `ChatPusherService` → `chat.order.{id}` → `chat.message.sent`, `chat.read`. Dari `chat_notifier.dart`.
+
+**zasha_mitra (mitra):**
+- `PusherService` → `zasha.{mitraId}.notifications` → bind: `OrderSepakat`, `OngkirSepakat`, `TawaranDitolak`, `OrderKadaluarsa`, `OngkirDitolak`, `OrderDibatalkan`, `JastipOrderBaru`. Dipasang 1x dari `pusher_controller.dart` (di shell scaffold).
+- `PusherService` → `kategori.{id}` × N (semua kategori aktif dari `GET /v1/kategoris`) → bind: `OrderBaru`, `OrderDibatalkan`, `OrderDiambil`, `HargaDinaikkan`. Dari `pusher_controller.dart`.
+- `ChatPusherService` → `chat.order.{id}` → `chat.message.sent`, `chat.read`. Dari `chat_notifier.dart`.
+- File tambahan: `zasha_auth_delegate.dart` (shared auth delegate, tanpa channel sendiri).
+
+### ⚠️ Event tanpa pendengar (temuan audit)
+- `NotifikasiBaru` (`pelanggan.{id}.notifications`) — **tidak ada subscriber** di zasha_mobile. Badge/list notifikasi pelanggan kemungkinan REST fetch manual, bukan realtime. Berpotensi badge count tidak update live.
+- `NotifikasiBaruZasha` — tidak ada call site produksi & tidak di-bind di mitra.
+- `OngkirSepakat` di channel `order.{uuid}` tidak di-bind PusherService pelanggan (cuma 5 event tetap). Mitra tetap dapat lewat channel notifikasinya.
+
+> `mitra_location` (GPS live) di presenter cuma di-expose saat status `sepakat`, BUKAN `berjalan` — tracking berhenti saat mitra mulai berjalan. (Kemungkinan bug, relevan kalau mau tracking "sedang antar".)
+
+---
+
+## 5. POLLING
+
+Semua polling dinamis dikontrol `PollingConfig` (interval + flag on/off, default aktif/fail-open). Toggle "Pengaturan → Polling" mengontrol 7 lokasi berflag — TAPI 2 polling tanpa flag (topup QRIS & GPS) **tidak tercakup toggle manapun.**
+
+### Polling yang memanggil server (HTTP)
+
+| # | Repo | File | Interval | Endpoint | Flag |
+|---|------|------|----------|----------|------|
+| 1 | mobile | `chat_notifier.dart` | 5s | GET riwayat chat | `chatEnabled` |
+| 2 | mobile | `form_order_screen.dart` | 5s | `GET /v1/bidding/orders/{uuid}/status` | `radarEnabled` |
+| 3 | mobile | `matched_screen.dart` | 5s | `GET /v1/bidding/orders/{uuid}/status` | `matchedEnabled` |
+| 4 | mitra | `chat_notifier.dart` | 10s | GET riwayat chat | `chatEnabled` |
+| 5 | mitra | `order_detail_screen.dart` | 10s | `GET /v1/bidding/board/{uuid}` | `orderDetailEnabled` |
+| 6 | mitra | `tracking_screen.dart` | 10s | `GET /v1/bidding/board/{uuid}` | `trackingEnabled` |
+| 7 | mitra | `pesanan_toko_detail_screen.dart` | 10s | GET jastip orders (hingga 3x/tick) | `pesananTokoEnabled` |
+| 8 | mitra | `topup_screen.dart` | **3s hardcoded** | `GET /v1/zasha/topup/{id}/status` | ⚠️ **TANPA FLAG** |
+| 9 | mitra | `location_tracking_controller.dart` | **5s hardcoded** | `POST .../update-location` (GPS) | ⚠️ **TANPA FLAG**, start/stop manual saat sepakat |
+
+### Timer lokal (TIDAK ke server, tidak membebani)
+- mobile `form_order_screen.dart` `_countdownTimer` (1s) — label MM:SS + cek expiry lokal.
+- mobile `form_order_screen.dart` `_zoomOutTimer` (5s) — animasi zoom radar (animateCamera).
+- mitra `topup_screen.dart` `_tickTimer` (1s) — countdown MM:SS QRIS.
+
+### Estimasi beban per user aktif (interval default)
+- **Pelanggan** radar/matched sendirian: 12 req/menit. + chat dibuka bareng: 24 req/menit.
+- **Mitra** chat/detail/tracking sendirian: 6 req/menit masing-masing.
+- **GPS POST** saat order aktif: 12 req/menit — always-on, tanpa kill-switch.
+- **Topup QRIS: 20 req/menit** — tertinggi di sistem, tanpa flag.
+- Skenario mitra jalankan order + chat: tracking(6) + chat(6) + GPS(12) = 24 req/menit.
+
+### ⚠️ Titik beban tertinggi (di luar toggle polling)
+1. **Topup QRIS** — 20/menit fixed, tanpa flag. Cuma polling (tidak ada Pusher untuk status bayar).
+2. **GPS tracking + chat + tracking mitra** — 24/menit saat order aktif.
+
+### ⚠️ Fitur cuma Pusher tanpa fallback polling
+- **Board kategori mitra** (`OrderBaru`, `OrderDiambil`, dll) — kalau Reverb/Pusher mati, board mitra tidak update sampai refresh manual.
+
+### Fallback polling 15 detik zasha-mobile
+Disebut di laporan lama sebagai "belum commit/dites" — audit menunjukkan interval aktual default **5 detik** (pelanggan) via `PollingConfig`, bukan 15s. ⚠️ Klarifikasi status ini.
+
+---
+
+## 6. LAYANAN LUAR & BIAYA
+
+| Layanan | Fungsi | Catatan biaya |
+|---------|--------|--------------|
+| Pusher | Realtime | Gratis, ada limit |
+| Google Maps (`google_maps_flutter`) | Peta radar pencarian mitra | Dalam kredit gratis $200/bln. Map load kena biaya, animateCamera/zoom TIDAK |
+| Google Places | Pencarian tempat | SKU termahal — hati-hati |
+| OSM + flutter_map | Peta lain (picker lokasi, lokasi pelanggan) | Gratis |
+| OSRM publik | Hitung jarak km (ongkir) | Gratis, tanpa jaminan |
+| Tokopay | Topup saldo | — |
+| FCM | Notifikasi push | — |
+
+> Catatan migrasi: radar pencarian mitra di `zasha_mobile` sudah dipindah dari flutter_map/OSM → **Google Maps** (`google_maps_flutter`). Peta lain masih OSM.
+
+> ⚠️ **PERLU AUDIT BIAYA** — jalankan prompt audit Google Maps untuk tahu titik konsumsi biaya pasti.
+
+---
+
+## 7. ATURAN MAIN (JANGAN DILANGGAR)
+
+1. **Git 100% manual** oleh developer lewat PowerShell. **Claude Code DILARANG menyentuh git** (pernah kejadian 51 file terdorong sendiri — commit b7eead2, di-revert b9d8db0).
+2. `git add` sebut nama file **satu per satu**. Haram `-A` atau `.`
+3. Sebelum deploy: cek `git log`, catat hash untuk rollback.
+4. Deploy: PowerShell push → SSH `git pull` → `php artisan optimize:clear` → `touch` file PHP yang berubah.
+5. Semua event broadcast pakai `ShouldBroadcastNow`.
+6. Tes realtime/GPS **hanya di HP fisik** (Samsung SM-A145P). Jangan pakai Chrome.
+7. **UI final** — tidak diubah tanpa perintah eksplisit.
+8. Fokus saat ini: **bug kecil tampilan/UI** — perubahan minimal & targeted, jangan rusak kode yang sudah jalan.
+9. Alur inti order (posting → bidding → sepakat → PIN → rating) **tidak boleh disentuh sembarangan.**
+
+---
+
+## 8. QUIRKS ARSITEKTUR (GAMPANG SALAH BACA)
+
+- Lokasi mitra di `zasha_alamats` (via `alamatDefault`), **bukan** `zashas`. → lihat Bagian 2.
+- Jastip: fase belanja & antar dua-duanya status `berjalan`. Backend tidak bedakan.
+- Order Umum: status `berjalan` nyaris tak pernah dihuni — PIN langsung lompat `sepakat → selesai`.
+- **Stepper di `matched_screen.dart`**: sejak 14 Juli 2026 diganti jadi `OrderStepper` (2 tahap universal, "Dikerjakan/Proses Belanja & Antar" → "Selesai") — dipakai untuk SEMUA kategori (Umum + Jastip manual/bidding), bukan cuma Jastip. Tidak bergantung ke `jastip_toko`, hanya baca `order.status` + `kategori.nama` (label tahap 1 beda kalau nama kategori mengandung "jastip"). Lihat § 9 changelog 14 Juli.
+- **`JastipOrderScreen`** (jalur Jastip **katalog**, terpisah dari bidding) punya stepper sendiri `_JastipTimeline` (5 tahap: Hubungi Toko/Nego Ongkir/Diambil/Diproses/Selesai) — TIDAK diubah, TIDAK terhubung dengan `OrderStepper` di atas. Dua widget stepper berbeda untuk dua alur order yang berbeda (bidding manual vs katalog toko).
+- App mitra: widget stepper `_StatusSteps` cuma 2 tahap ("Menunggu PIN" → "Selesai").
+- `BiddingOrder.fromJson()` sekarang **sudah** parse `jastip_toko` + getter `isJastip` (per 13 Juli 2026).
+
+---
+
+## 9. RIWAYAT PERUBAHAN (CHANGELOG)
+
+### 14 Juli 2026
+- **Ganti stepper Jastip 5-tahap → `OrderStepper` 2-tahap universal.** File baru `zasha_mobile/.../order/widgets/order_stepper.dart` — dipakai di `matched_screen.dart` untuk SEMUA kategori order (bukan cuma Jastip lagi), tanpa gating `isJastip`/`jastip_toko`. Mapping: `sepakat/berjalan` → tahap 1 ("Dikerjakan", atau "Proses Belanja & Antar" kalau nama kategori mengandung "jastip"), `selesai` → tahap 2. Class lama `_JastipStepper` (5 tahap, di `matched_screen.dart`) dihapus total. `JastipOrderScreen` (jalur Jastip katalog, `_JastipTimeline`) TIDAK disentuh — tetap alur terpisah. Field `isJastip`/`JastipTokoRef`/`jastipToko` di `bidding_order.dart` dipertahankan (dead code untuk saat ini, dipakai di tempat lain sebelumnya) tapi tidak lagi dipakai stepper.
+- Investigasi (analisa-only, belum dieksekusi): opsi refactor `_BiddingScreen` (radar) dari `Navigator.push(MaterialPageRoute)` → bottom sheet mengikuti pola `DraggableScrollableSheet` non-modal yang sudah dipakai `matched_screen.dart` (PIN) dan `_buildFormSheet` di form order. Kesimpulan: bukan perubahan 1-baris — perlu restructure `_BiddingScreen.build()` (dari `Scaffold` jadi `Stack`+sheet) dan ganti semua `Navigator.pop/maybePop/popUntil` internal jadi callback (`onClose`/`onCariLagi`) dari parent. Estimasi 11–23 jam / 2–4 sesi kerja. **Diputuskan: TIDAK dikerjakan** — pakai struktur yang sudah ada apa adanya.
+
+### 13 Juli 2026
+- **Fix encoding mojibake** di `zasha_mobile/.../form_order_screen.dart` — 1.378 karakter rusak (double-encoding UTF-8→Win1252). 6 string user-facing diperbaiki ("Mencari mitra…", "Menyebar ke mitra terdekat…", dll). Byte-level fix, valid UTF-8 tanpa BOM.
+- **Fix animasi zoom radar** — `animateCamera()` tanpa `duration` (melompat). Ditambah `duration: 1800ms` + guard `bool _zoomAnimating` supaya tick 5 detik tidak overlap. File: `form_order_screen.dart`.
+- **Parse jastip_toko** di `bidding_order.dart` — tambah class `JastipTokoRef`, field `jastipToko`, getter `isJastip`. Additive, tidak ubah yang lama.
+- **Stepper Jastip** di `matched_screen.dart` — widget `_JastipStepper` 5 tahap, hanya render kalau `isJastip`. AnimatedContainer 350ms, warna navy+emas. Order Umum tidak terpengaruh.
+- **Audit realtime lengkap** dijalankan — Bagian 4 & 5 diperbarui dengan 18 event Pusher & 9 polling terverifikasi. Temuan: 3 event tanpa pendengar, board kategori mitra tanpa fallback, topup QRIS 20 req/menit tanpa flag.
+
+> File berubah hari ini (belum tentu sudah di-commit — cek): `form_order_screen.dart`, `bidding_order.dart`, `matched_screen.dart`.
+
+---
+
+## 10. YANG BELUM SELESAI / BACKLOG
+
+**Prioritas (dari laporan):**
+1. ⚠️ **Amankan kode** — fitur produk mitra live di server tapi belum merge ke main; kode Pusher zasha-mobile belum commit.
+2. **Bug tolak tawaran** — pelanggan tolak → app mitra menggantung selamanya. Solusi sudah jelas (3 langkah, lihat laporan).
+3. UI Flutter Jastip Tahap 2.
+4. Jastip Katalog Fase 1 (gaya GoFood).
+5. Peta live tracking (visual, berhenti di PIN).
+6. Ganti polling 3 detik → Pusher.
+7. Migrasi VPS + Reverb (paling terakhir, kalau Pusher mentok).
+
+**Bug parkir (fungsi jalan, mengganggu):**
+- Logo login ada kotak biru (butuh versi transparan).
+- Riwayat Mutasi saldo: tanda +/- & warna terbalik.
+- Halaman Notifikasi pelanggan: "Gagal memuat notifikasi".
+- Tap notif FCM → GoException (rute `/order/{id}/chat` belum terdaftar di go_router, kedua app).
+- Header "10 zasha terdaftar" → ganti "seller aktif".
+
+**Keputusan ditunda:**
+- Stepper Jastip Versi B (5 tahap penuh belanja≠antar) — butuh kolom `jastip_fase` + endpoint + tombol mitra. Fitur baru, bukan bug.
+- Alur "tawar ulang" untuk order hangus — masih PR desain.
+
+**Pertanyaan terbuka:**
+- Apakah backup otomatis database di Hostinger sudah aktif? **PERLU DICEK.**
+
+---
+
+## 11. ALAT TES
+
+- HP fisik **Samsung SM-A145P**.
+- Realtime/GPS **wajib** di HP fisik, jangan Chrome.
+
+---
+
+## 12. PROFIL DEVELOPER — MUZADIDIL
+
+**Muzadidil Fuad** (panggilan: Muzadidil). **Solo developer** — mengerjakan semua sendiri dengan bantuan AI: design, workflow, pemasaran, coding, testing, bahkan jadi pekerja di aplikasinya sendiri.
+
+Menganggap dirinya bukan orang teknis yang cerdas, tapi sangat ingin melakukan perubahan.
+
+> **⚠️ UNTUK CLAUDE — WAJIB:** LARANG Muzadidil kalau ide/permintaannya melewati batas kapasitas solo dev. Kalau sebuah fitur realistis makan waktu berminggu-minggu atau menyentuh terlalu banyak bagian sistem sekaligus, **katakan terus terang**, jangan iyakan saja. Beri pushback jujur soal scope. Tawarkan versi kecil/bertahap yang bisa dia kerjakan sendiri. Ini permintaan eksplisit dari Muzadidil demi kesehatan proyek & dirinya.
+
+---
+
+## 13. CARA KERJA MUZADIDIL (ALUR AI)
+
+```
+Claude Browser ("otak")  ← diskusi & pikir di sini
+        │
+        ├─ hasilkan PROMPT →  Claude for VS Code   (eksekusi kode)
+        │                  →  Claude ext. Chrome   (tugas browser)
+        │
+        └─ hasil dimasak ulang di Claude otak → diskusi → prompt lanjutan
+                            ⟳ berulang sampai selesai
+```
+
+Claude Browser = tempat berpikir & menyusun strategi. Claude VS Code / Chrome = tangan eksekusi. Output eksekusi selalu dibawa balik ke Claude otak untuk dievaluasi sebelum langkah berikutnya.
+
+**Prinsip yang selalu dipegang:**
+1. Selalu **bandingkan dengan aplikasi besar** sebagai pembanding. Ambil ~10% dari cara mereka yang realistis diimplementasikan ke Zasha. Alasan: aplikasi besar punya banyak pengalaman, keputusan mereka pasti ada dasarnya, bukan ngawur.
+2. Selalu **simpan perubahan penting ke file MD ini** — sebagai catatan pribadi untuk evaluasi & baca ringkasan.
+3. **Fokus ke topik** yang dibahas. Jangan ubah file yang tidak berhubungan. Kalau ada file lain yang ternyata berhubungan → **buat analisa + laporan dulu**, jangan langsung ubah — biar bisa didiskusikan di Claude otak.
+
+---
+
+## 14. TEMPLATE PROMPT UNTUK CLAUDE FOR VS CODE
+
+Template standar yang dikirim ke Claude for VS Code. Ganti bagian `[...]` sesuai tugas.
+
+```
+KONTEKS: Proyek Zasha (baca DOKUMENTASI_ZASHA.md kalau ada). Saya Muzadidil, solo developer.
+
+TUGAS: [jelaskan tugas spesifik di sini]
+
+CARA KERJA — IKUTI URUTAN INI:
+
+1. ANALISA DULU
+   - Investigasi kode terkait sebelum mengubah apa pun.
+   - Kalau perlu, bandingkan dengan bagaimana aplikasi besar menangani hal serupa
+     (ambil prinsipnya, bukan copy penuh — sesuaikan skala Zasha).
+   - Laporkan temuan + rencana. JANGAN ubah kode di tahap ini.
+
+2. SIKLUS KERJAKAN ⟳ EVALUASI (berulang sampai sepakat)
+   - Kerjakan satu langkah kecil.
+   - Evaluasi hasilnya: apa yang berubah, apa risikonya, apakah ada yang rusak.
+   - Lanjut langkah berikutnya hanya kalau langkah sebelumnya aman.
+
+3. SELESAI
+   - Ringkas semua yang diubah (file + diff singkat).
+   - Update DOKUMENTASI_ZASHA.md dengan perubahan ini (bagian Changelog + bagian
+     terkait). Isi ringkas, informasi dasar penting saja.
+
+ATURAN WAJIB (JANGAN DILANGGAR):
+- JANGAN sentuh git sama sekali (add/commit/push/pull). Git 100% manual oleh saya.
+- FOKUS ke topik ini saja. JANGAN ubah file yang tidak berhubungan.
+- Kalau ada file lain yang ternyata berhubungan → buat ANALISA + LAPORAN dulu,
+  jangan langsung ubah. Saya akan diskusikan dulu di Claude otak.
+- Perubahan minimal & targeted. Jangan refactor tanpa izin. Jangan rusak kode yang sudah jalan.
+- Alur inti order (posting→bidding→sepakat→PIN→rating) tidak boleh disentuh sembarangan.
+- UI final tidak diubah tanpa perintah eksplisit.
+- Kalau tugas ini ternyata terlalu besar untuk solo dev (makan waktu berminggu-minggu
+  atau menyentuh banyak sistem) → BERHENTI, katakan terus terang, tawarkan versi bertahap.
+
+Tunjukkan diff sebelum/sesudah setiap perubahan.
+```
+
