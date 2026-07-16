@@ -206,6 +206,7 @@ Route::prefix('v1')->group(function () {
             Route::get('/zasha/dashboard',            [ZashaDashboardController::class, 'index']);
             Route::get('/zasha/referral',             [ZashaReferralController::class, 'show']);
             Route::get('/zasha/ratings',              [RatingApiController::class, 'zashaRatings']);
+            Route::get('/zasha/pelanggan/{id}/reviews', [RatingApiController::class, 'pelangganReviewsForZasha']);
             Route::get('/zasha/wallet',               [ZashaWalletController::class, 'index']);
             Route::get('/zasha/wallet/transactions',  [ZashaWalletController::class, 'transactions']);
             Route::get('/zasha/topup/{id}/status',    [ZashaTopupController::class, 'status'])->whereNumber('id');

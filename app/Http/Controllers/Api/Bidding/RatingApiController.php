@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Bidding;
 use App\Exceptions\RatingException;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
+use App\Models\Pelanggan;
 use App\Models\Rating;
 use App\Models\Zasha;
 use App\Services\RatingService;
@@ -26,6 +27,7 @@ use Illuminate\Support\Facades\Validator;
  *  - GET  /api/v1/pelanggan/ratings              → list rating yang DITERIMA pelanggan
  *  - GET  /api/v1/zasha/ratings                  → list rating yang DITERIMA mitra
  *  - GET  /api/v1/pelanggan/zasha/{id}/reviews    → pelanggan lihat review mitra tertentu (offer card popup)
+ *  - GET  /api/v1/zasha/pelanggan/{id}/reviews    → mitra lihat review pelanggan tertentu
  *  - POST /api/v1/bidding/orders/{uuid}/rate      → pelanggan → zasha
  *  - POST /api/v1/bidding/orders/{uuid}/rate-pelanggan → zasha → pelanggan
  */
@@ -138,6 +140,53 @@ class RatingApiController extends Controller
                 'bintang'       => (int) $r->bintang,
                 'komentar'      => $r->komentar,
                 'from_nama'     => $r->fromUser()?->nama ?? 'Pelanggan',
+                'created_at'    => $r->created_at?->toIso8601String(),
+                'waktu_relatif' => $r->created_at?->diffForHumans(),
+            ])->all(),
+        ]);
+    }
+
+    /* =========================================================================
+     | GET /api/v1/zasha/pelanggan/{id}/reviews (auth:sanctum_zasha)
+     | Mitra lihat review pelanggan TERTENTU — kebalikan dari
+     | zashaReviewsForPelanggan() di atas. Pelanggan tidak punya kolom cache
+     | rating_avg/total_order (beda dari Zasha) — dihitung langsung dari query.
+     | total_order dihitung dari order yang SELESAI (bukan count rating —
+     | rating opsional per order, order selesai lebih representatif).
+     | =======================================================================*/
+    public function pelangganReviewsForZasha(int $pelangganId): JsonResponse
+    {
+        $pelanggan = Pelanggan::query()->find($pelangganId);
+        if ($pelanggan === null) {
+            return response()->json(['message' => 'Pelanggan tidak ditemukan.'], 404);
+        }
+
+        $reviews = Rating::query()
+            ->toPelanggan($pelanggan->id)
+            ->with('order:id,uuid')
+            ->latest()
+            ->take(20)
+            ->get();
+
+        $ratingAvg = Rating::query()->toPelanggan($pelanggan->id)->avg('bintang');
+        $totalOrder = Order::query()
+            ->where('pelanggan_id', $pelanggan->id)
+            ->where('status', 'selesai')
+            ->count();
+
+        return response()->json([
+            'pelanggan' => [
+                'id'          => $pelanggan->id,
+                'nama'        => $pelanggan->nama,
+                'avatar_url'  => $pelanggan->avatar_url,
+                'rating_avg'  => $ratingAvg !== null ? round((float) $ratingAvg, 2) : null,
+                'total_order' => $totalOrder,
+            ],
+            'reviews' => $reviews->map(fn (Rating $r) => [
+                'id'            => $r->id,
+                'bintang'       => (int) $r->bintang,
+                'komentar'      => $r->komentar,
+                'from_nama'     => $r->fromUser()?->nama ?? 'Mitra',
                 'created_at'    => $r->created_at?->toIso8601String(),
                 'waktu_relatif' => $r->created_at?->diffForHumans(),
             ])->all(),
