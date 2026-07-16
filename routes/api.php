@@ -215,6 +215,11 @@ Route::prefix('v1')->group(function () {
             Route::get('/zasha/jastip/orders',                                  [\App\Http\Controllers\Api\Jastip\MitraJastipOrderController::class, 'index']);
             // GET estimasi ongkir berdasarkan posisi GPS mitra (?lat=&lng=).
             Route::get('/zasha/jastip/orders/{uuid}/estimasi-ongkir',           [\App\Http\Controllers\Api\Jastip\MitraJastipOrderController::class, 'estimasiOngkir']);
+            // Kelola produk toko jastip milik mitra login (CRUD flat, varian ditunda).
+            Route::get('/zasha/produk',           [\App\Http\Controllers\Api\Mitra\ProdukApiController::class, 'index']);
+            // Dropdown kategori produk aktif — dipisah dari /zasha/produk supaya
+            // bisa di-fetch independen (mis. saat buka form tambah produk).
+            Route::get('/zasha/produk-kategori',  [\App\Http\Controllers\Api\Mitra\ProdukApiController::class, 'kategoriProduk']);
         });
 
         Route::middleware('throttle:30,1,jastip_mut')->group(function () {
@@ -241,6 +246,11 @@ Route::prefix('v1')->group(function () {
             Route::delete('/zasha/fcm-token',        [FcmTokenController::class, 'destroy']);
             Route::post('/zasha/avatar',             [ZashaAuthController::class, 'uploadAvatar']);
             Route::put('/zasha/referral/code',       [ZashaReferralController::class, 'updateCode']);
+            // CRUD produk toko jastip (varian ditunda — lihat ProdukApiController).
+            Route::post('/zasha/produk',                 [\App\Http\Controllers\Api\Mitra\ProdukApiController::class, 'store']);
+            Route::put('/zasha/produk/{id}',              [\App\Http\Controllers\Api\Mitra\ProdukApiController::class, 'update'])->whereNumber('id');
+            Route::delete('/zasha/produk/{id}',           [\App\Http\Controllers\Api\Mitra\ProdukApiController::class, 'destroy'])->whereNumber('id');
+            Route::patch('/zasha/produk/{id}/toggle',     [\App\Http\Controllers\Api\Mitra\ProdukApiController::class, 'toggleTersedia'])->whereNumber('id');
         });
 
         // Laporan bug dari mitra. Auth-only (sanctum_zasha) → risiko spam rendah.
