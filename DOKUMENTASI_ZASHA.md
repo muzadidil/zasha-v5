@@ -4,7 +4,7 @@
 >
 > **Aturan file ini:** Perbarui setiap ada perubahan penting (fitur baru, fix, perubahan struktur DB, event Pusher baru, dll). Isi ringkas — hanya informasi dasar penting, bukan dokumentasi kompleks.
 >
-> Terakhir diperbarui: **15 Juli 2026** (+ _BiddingScreen jadi bottom sheet)
+> Terakhir diperbarui: **16 Juli 2026** (+ order flow bottom sheet 1 peta, popup review, submit Play Store)
 
 ---
 
@@ -111,7 +111,7 @@ Layanan: **Pusher** (paket gratis — ada batas koneksi & pesan). Semua event WA
 - `ChatPusherService` → `chat.order.{id}` → `chat.message.sent`, `chat.read`. Dari `chat_notifier.dart`.
 - File tambahan: `zasha_auth_delegate.dart` (shared auth delegate, tanpa channel sendiri).
 
-### ⚠️ Event tanpa pendengar (temuan audit)
+### ⚠️ Event tanpa pendengar (temuan audit — masih berlaku per 16 Juli 2026, belum diperbaiki)
 - `NotifikasiBaru` (`pelanggan.{id}.notifications`) — **tidak ada subscriber** di zasha_mobile. Badge/list notifikasi pelanggan kemungkinan REST fetch manual, bukan realtime. Berpotensi badge count tidak update live.
 - `NotifikasiBaruZasha` — tidak ada call site produksi & tidak di-bind di mitra.
 - `OngkirSepakat` di channel `order.{uuid}` tidak di-bind PusherService pelanggan (cuma 5 event tetap). Mitra tetap dapat lewat channel notifikasinya.
@@ -178,6 +178,13 @@ Disebut di laporan lama sebagai "belum commit/dites" — audit menunjukkan inter
 
 > ⚠️ **PERLU AUDIT BIAYA** — jalankan prompt audit Google Maps untuk tahu titik konsumsi biaya pasti.
 
+### Google Play Console (per 16 Juli 2026)
+
+| App | Package | Status |
+|---|---|---|
+| Pelanggan (Zasha Online) | `online.zasha.zasha_mobile` | Dikirim untuk review Play Store, versionCode 2. Menunggu persetujuan Google. |
+| Mitra (Zasha Mitra) | `online.zasha.zasha_mitra` | Pengujian tertutup — baru 3 dari 12 penguji minimum. Butuh 12 penguji + 14 hari masa uji sebelum bisa ajukan produksi. |
+
 ---
 
 ## 7. ATURAN MAIN (JANGAN DILANGGAR)
@@ -204,9 +211,32 @@ Disebut di laporan lama sebagai "belum commit/dites" — audit menunjukkan inter
 - App mitra: widget stepper `_StatusSteps` cuma 2 tahap ("Menunggu PIN" → "Selesai").
 - `BiddingOrder.fromJson()` sekarang **sudah** parse `jastip_toko` + getter `isJastip` (per 13 Juli 2026).
 
+### Arsitektur order flow pelanggan BARU (sejak 16 Juli 2026)
+
+Setelah refactor bottom sheet 1-peta-tunggal ala inDrive (percobaan pertama 15 Juli gagal/di-revert — lihat § 9 — percobaan kedua 16 Juli berhasil):
+
+- **`OrderFlowScreen`** (host tunggal, `lib/features/pelanggan/order/order_flow_screen.dart`) — 1 `Scaffold`, 1 `OrderFlowMap` fullscreen di belakang, 1 `DraggableScrollableSheet` di depan. Route `/form` di `app_router.dart` dialihkan ke sini (dulu ke `FormOrderScreen`).
+- **`OrderFlowNotifier`** (Riverpod `Notifier`, `state/order_flow_notifier.dart`) — mengelola `OrderFlowStep` (enum 7 tahap: form/searching/offers/matched/pin/rating/closed), `order` aktif, `offers`.
+- **`OrderFlowMap`** (`widgets/order_flow_map.dart`) — widget peta shared, 3 mode: `radar` (form/searching/offers), `tracking` (matched/pin), `static` (rating/closed).
+- **Konten sheet berganti per step** (widget terpisah, dipasang bergantian oleh host): `OrderFormContent` → `OrderBiddingContent` → `OrderMatchedContent` (yang terakhir ini mencakup PIN, rating, closed, thanks — semua sub-state pasca-matching).
+- **File lama TETAP ADA sebagai fallback**: `FormOrderScreen`, `_BiddingScreen`, `MatchedScreen` tidak dihapus. Rollback ke arsitektur lama cukup ganti 1 baris builder route `/form` di `app_router.dart` balik ke `FormOrderScreen`.
+- Route `/orders/matched` (dibuka dari Riwayat) **masih pakai `MatchedScreen` lama** — belum dialihkan ke `OrderFlowScreen`. Dua jalur berbeda untuk "lihat order matched" sekarang: flow baru (dari form) vs riwayat (lama).
+- GPS: auto-fetch one-shot saat `OrderFlowScreen` dibuka (bukan streaming), blue dot bawaan Google Maps (`myLocationEnabled: true`, bukan marker merah custom) untuk step form/searching/offers. Step matched/pin tetap marker merah (pelanggan) + kuning (mitra) untuk tracking. Fallback koordinat kalau GPS gagal total: **Jember** (`-8.1845, 113.6681`) — bukan Gresik lagi.
+
 ---
 
 ## 9. RIWAYAT PERUBAHAN (CHANGELOG)
+
+### 16 Juli 2026
+- **Refactor order flow pelanggan → bottom sheet 1 peta tunggal ala inDrive (BERHASIL, beda dari percobaan 15 Juli yang di-revert).** 6 file baru: `order_flow_screen.dart` (host), `state/order_flow_notifier.dart`, `widgets/order_flow_map.dart`, `widgets/order_form_content.dart`, `widgets/order_bidding_content.dart`, `widgets/order_matched_content.dart`. Route `/form` di `app_router.dart` dialihkan dari `FormOrderScreen` → `OrderFlowScreen`. File lama (`FormOrderScreen`, `_BiddingScreen`, `MatchedScreen`) **tetap utuh** sebagai fallback — rollback cuma ganti 1 baris route. Detail arsitektur lihat § 8.
+- **Blue dot GPS** menggantikan marker merah di step form/searching/offers — `myLocationEnabled: true` di `OrderFlowMap`. Marker merah (pelanggan) + kuning (mitra) tetap dipakai di step matched/PIN untuk tracking.
+- **Auto-fetch GPS** saat layar order dibuka (one-shot `getCurrentPosition`, BUKAN streaming/listener). Default fallback koordinat diubah dari Gresik → **Jember** (`-8.1845, 113.6681`).
+- **Tombol My Location** (FAB biru, pojok kanan peta) untuk re-center manual kapan saja.
+- **Fix overflow 0.333px** grid kategori beranda (`home_screen.dart`) — `SizedBox` height 6→4 + `mainAxisSize.min` di `Column` pembungkus card kategori.
+- **Popup review mitra** (`zasha_mobile`) — pelanggan tap avatar mitra di kartu tawaran (offer card) → bottom sheet daftar review (bintang+komentar+nama+waktu relatif). File baru: `widgets/zasha_review_sheet.dart`. Backend endpoint baru: `GET /v1/pelanggan/zasha/{id}/reviews` (`RatingApiController::zashaReviewsForPelanggan`, grup `auth:sanctum_pelanggan`).
+- **Popup review pelanggan** (`zasha_mitra`) — mitra tap avatar pelanggan di kartu info pelanggan (`order_detail_screen.dart`, `_PelangganRatingCard`) → bottom sheet serupa. File baru: `widgets/pelanggan_review_sheet.dart`. Backend endpoint baru: `GET /v1/zasha/pelanggan/{id}/reviews` (`RatingApiController::pelangganReviewsForZasha`, grup `auth:sanctum_zasha`). Catatan: `Pelanggan` model **tidak** punya kolom cache `rating_avg`/`total_order` (beda dari `Zasha`) — dihitung on-the-fly dari query (`AVG(bintang)` + `COUNT` order status `selesai`). Avatar pelanggan di popup pakai fallback inisial (model `OrderPelangganRef` tidak punya field foto).
+- **App pelanggan (Zasha Online) dikirim ke Google Play** untuk review. Package `online.zasha.zasha_mobile`, versionCode 2.
+- **App mitra (Zasha Mitra)** masih tahap pengujian tertutup — 3 dari 12 penguji minimum, butuh 14 hari sebelum bisa ajukan produksi. Package `online.zasha.zasha_mitra`.
 
 ### 15 Juli 2026
 - **Stepper 2 tahap universal** di matched_screen.dart — widget OrderStepper (shared, file baru widgets/order_stepper.dart). Render untuk semua kategori (Umum + Jastip manual), bukan cuma Jastip. _JastipStepper lama (5 tahap) dihapus. Jastip katalog (jastip_order_screen.dart) belum, ditunda.
@@ -244,6 +274,11 @@ Disebut di laporan lama sebagai "belum commit/dites" — audit menunjukkan inter
 - Halaman Notifikasi pelanggan: "Gagal memuat notifikasi".
 - Tap notif FCM → GoException (rute `/order/{id}/chat` belum terdaftar di go_router, kedua app).
 - Header "10 zasha terdaftar" → ganti "seller aktif".
+- **Fit-bounds kamera tracking** (saat mitra bergerak, step matched) belum diimplementasi di `OrderFlowMap`/`OrderFlowScreen` — peta tidak otomatis re-frame mengikuti posisi mitra terbaru (host baru punya blue dot + marker statis, belum ada logic auto-fit).
+- **"Coba Lagi" dari expired (radar timeout) → state form hilang** — karena `OrderFormContent` di-unmount saat pindah step, isian form sebelumnya (kategori/deskripsi/budget) tidak ter-preserve, pelanggan harus isi ulang dari nol.
+- **Route `/orders/matched` (dibuka dari Riwayat) masih pakai `MatchedScreen` lama**, belum `OrderFlowScreen` — dua jalur berbeda untuk kasus yang secara konsep sama (lihat order matched).
+- **Konsistensi UX: stepper di `jastip_order_screen.dart` (jalur Jastip katalog) belum disentuh** — masih pakai `_JastipTimeline` 5 tahap sendiri, tidak ikut refactor bottom sheet maupun `OrderStepper` universal.
+- **`zashas.total_order`** — tidak ditemukan kode yang meng-update kolom ini (beda dari `rating_avg` yang punya `RatingService::recalcZashaRatingAvg()` jelas). Kalau di produksi angkanya selalu 0/stale, ini bukan bug di endpoint baru (popup review) — perlu dicek `OrderService`/`BiddingService`.
 
 **Keputusan ditunda:**
 - Stepper Jastip Versi B (5 tahap penuh belanja≠antar) — butuh kolom `jastip_fase` + endpoint + tombol mitra. Fitur baru, bukan bug.
