@@ -4,7 +4,7 @@
 >
 > **Aturan file ini:** Perbarui setiap ada perubahan penting (fitur baru, fix, perubahan struktur DB, event Pusher baru, dll). Isi ringkas — hanya informasi dasar penting, bukan dokumentasi kompleks.
 >
-> Terakhir diperbarui: **14 Juli 2026** (+ stepper 2-tahap universal)
+> Terakhir diperbarui: **15 Juli 2026** (+ _BiddingScreen jadi bottom sheet)
 
 ---
 
@@ -207,6 +207,10 @@ Disebut di laporan lama sebagai "belum commit/dites" — audit menunjukkan inter
 ---
 
 ## 9. RIWAYAT PERUBAHAN (CHANGELOG)
+
+### 15 Juli 2026
+- **Stepper 2 tahap universal** di matched_screen.dart — widget OrderStepper (shared, file baru widgets/order_stepper.dart). Render untuk semua kategori (Umum + Jastip manual), bukan cuma Jastip. _JastipStepper lama (5 tahap) dihapus. Jastip katalog (jastip_order_screen.dart) belum, ditunda.
+- **Refactor _BiddingScreen → bottom sheet: DICOBA, DI-REVERT.** Restructure FormOrderScreen.build() ke Stack + DraggableScrollableSheet. Hasil: 2 peta muncul bersamaan, header nyangkut di tengah, overflow 112px. Di-revert ke kondisi ba871c9. Kesimpulan: perlu pendekatan berbeda (bukan sekadar bungkus Scaffold jadi sheet content). Ditunda.
 
 ### 14 Juli 2026
 - **Ganti stepper Jastip 5-tahap → `OrderStepper` 2-tahap universal.** File baru `zasha_mobile/.../order/widgets/order_stepper.dart` — dipakai di `matched_screen.dart` untuk SEMUA kategori order (bukan cuma Jastip lagi), tanpa gating `isJastip`/`jastip_toko`. Mapping: `sepakat/berjalan` → tahap 1 ("Dikerjakan", atau "Proses Belanja & Antar" kalau nama kategori mengandung "jastip"), `selesai` → tahap 2. Class lama `_JastipStepper` (5 tahap, di `matched_screen.dart`) dihapus total. `JastipOrderScreen` (jalur Jastip katalog, `_JastipTimeline`) TIDAK disentuh — tetap alur terpisah. Field `isJastip`/`JastipTokoRef`/`jastipToko` di `bidding_order.dart` dipertahankan (dead code untuk saat ini, dipakai di tempat lain sebelumnya) tapi tidak lagi dipakai stepper.

@@ -6,6 +6,7 @@ use App\Exceptions\RatingException;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\Rating;
+use App\Models\Zasha;
 use App\Services\RatingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -24,6 +25,7 @@ use Illuminate\Support\Facades\Validator;
  * Endpoint:
  *  - GET  /api/v1/pelanggan/ratings              → list rating yang DITERIMA pelanggan
  *  - GET  /api/v1/zasha/ratings                  → list rating yang DITERIMA mitra
+ *  - GET  /api/v1/pelanggan/zasha/{id}/reviews    → pelanggan lihat review mitra tertentu (offer card popup)
  *  - POST /api/v1/bidding/orders/{uuid}/rate      → pelanggan → zasha
  *  - POST /api/v1/bidding/orders/{uuid}/rate-pelanggan → zasha → pelanggan
  */
@@ -99,6 +101,46 @@ class RatingApiController extends Controller
                 'per_page'     => $paginator->perPage(),
                 'total'        => $paginator->total(),
             ],
+        ]);
+    }
+
+    /* =========================================================================
+     | GET /api/v1/pelanggan/zasha/{id}/reviews (auth:sanctum_pelanggan)
+     | Pelanggan lihat review mitra TERTENTU — dipanggil dari popup saat tap
+     | foto/avatar mitra di kartu tawaran (offer card). Beda dari zashaRatings()
+     | di atas (itu untuk mitra lihat rating dirinya sendiri, $request->user()).
+     | Tidak perlu pagination — cukup 20 review terakhir untuk isi popup.
+     | =======================================================================*/
+    public function zashaReviewsForPelanggan(int $zashaId): JsonResponse
+    {
+        $zasha = Zasha::query()->find($zashaId);
+        if ($zasha === null) {
+            return response()->json(['message' => 'Mitra tidak ditemukan.'], 404);
+        }
+
+        $reviews = Rating::query()
+            ->toZasha($zasha->id)
+            ->with('order:id,uuid')
+            ->latest()
+            ->take(20)
+            ->get();
+
+        return response()->json([
+            'zasha' => [
+                'id'          => $zasha->id,
+                'nama'        => $zasha->nama,
+                'avatar_url'  => $zasha->avatar_url,
+                'rating_avg'  => $zasha->rating_avg !== null ? round((float) $zasha->rating_avg, 2) : null,
+                'total_order' => (int) ($zasha->total_order ?? 0),
+            ],
+            'reviews' => $reviews->map(fn (Rating $r) => [
+                'id'            => $r->id,
+                'bintang'       => (int) $r->bintang,
+                'komentar'      => $r->komentar,
+                'from_nama'     => $r->fromUser()?->nama ?? 'Pelanggan',
+                'created_at'    => $r->created_at?->toIso8601String(),
+                'waktu_relatif' => $r->created_at?->diffForHumans(),
+            ])->all(),
         ]);
     }
 

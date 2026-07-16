@@ -147,6 +147,10 @@ Route::prefix('v1')->group(function () {
         // Rating yang diterima pelanggan (dari mitra).
         Route::middleware('throttle:120,1,rating_read')->get('/pelanggan/ratings', [RatingApiController::class, 'pelangganRatings']);
 
+        // Review mitra TERTENTU — dipanggil dari popup saat pelanggan tap
+        // foto mitra di kartu tawaran (offer card).
+        Route::middleware('throttle:120,1,rating_read')->get('/pelanggan/zasha/{id}/reviews', [RatingApiController::class, 'zashaReviewsForPelanggan']);
+
         // Jastip Katalog — READ-ONLY untuk app pelanggan (Tahap 2a).
         // Throttle 120/min (boleh polling/refresh produk).
         // /produk/promo HARUS didaftarkan SEBELUM /produk/{id} agar route
