@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Model JastipProduk — produk dalam toko jastip mitra.
@@ -87,6 +88,43 @@ class JastipProduk extends Model
     public function varianGroups(): HasMany
     {
         return $this->hasMany(JastipProdukVarianGroup::class, 'jastip_produk_id');
+    }
+
+    /**
+     * Foto tambahan (Tahap A multi-gambar) — TIDAK termasuk kolom `foto`
+     * lama. Urutan di tabel ini mulai dari 1 (0 dipakai kolom `foto`).
+     */
+    public function fotos(): HasMany
+    {
+        return $this->hasMany(JastipProdukFoto::class, 'jastip_produk_id')
+            ->orderBy('urutan');
+    }
+
+    /* =========================================================================
+     | Accessor
+     | =======================================================================*/
+
+    /**
+     * Gabungan semua URL foto produk: kolom `foto` lama (urutan 0, kalau
+     * ada) + relasi `fotos`. Backward compat — produk lama yang cuma
+     * punya kolom `foto` tanpa record di `jastip_produk_fotos` tetap
+     * tampil normal (array 1 elemen).
+     *
+     * @return array<int, string>
+     */
+    public function getSemuaFotoUrlsAttribute(): array
+    {
+        $urls = [];
+
+        if (! empty($this->foto)) {
+            $urls[] = Storage::disk('public')->url($this->foto);
+        }
+
+        foreach ($this->fotos as $foto) {
+            $urls[] = Storage::disk('public')->url($foto->path);
+        }
+
+        return $urls;
     }
 
     /* =========================================================================

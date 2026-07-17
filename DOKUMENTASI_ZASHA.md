@@ -4,7 +4,7 @@
 >
 > **Aturan file ini:** Perbarui setiap ada perubahan penting (fitur baru, fix, perubahan struktur DB, event Pusher baru, dll). Isi ringkas — hanya informasi dasar penting, bukan dokumentasi kompleks.
 >
-> Terakhir diperbarui: **16 Juli 2026** (+ order flow bottom sheet 1 peta, popup review, submit Play Store)
+> Terakhir diperbarui: **17 Juli 2026** (+ Tahap A multi-gambar produk jastip, max 5 foto)
 
 ---
 
@@ -227,6 +227,22 @@ Setelah refactor bottom sheet 1-peta-tunggal ala inDrive (percobaan pertama 15 J
 
 ## 9. RIWAYAT PERUBAHAN (CHANGELOG)
 
+### 17 Juli 2026
+- **Tahap A — Multi-gambar produk jastip (max 5 foto/produk), backend + Flutter zasha_mitra.**
+  - **Migrasi**: tabel baru `jastip_produk_fotos` (id, jastip_produk_id FK cascade, path, urutan, timestamps). Kolom `foto` lama di `jastip_produk` **TETAP ADA** — dipakai sebagai foto pertama/utama (backward compat, termasuk untuk endpoint pelanggan yang belum disentuh). File: `database/migrations/2026_07_17_100000_create_jastip_produk_fotos_table.php`.
+  - **Model baru** `App\Models\JastipProdukFoto` (belongsTo `JastipProduk`, scope `ordered`). Model `JastipProduk` (`app/Models/JastipProduk.php`) dapat relasi `fotos()` (hasMany, order by urutan) + accessor `semuaFotoUrls` (gabung kolom `foto` lama + relasi `fotos`, untuk backward compat internal — belum dipakai controller manapun, disiapkan untuk endpoint pelanggan nanti).
+  - **`ProdukApiController.php` (API mitra Flutter SAJA — web controller TIDAK disentuh):** `store()`/`update()` terima `fotos[]` (array file, max 5 total). Foto pertama selalu disinkron ke kolom `foto` lama; sisanya (urutan 1-4) masuk `jastip_produk_fotos`. `update()` tambah `hapus_foto_ids[]` (boleh berisi sentinel `0` = hapus foto pertama/kolom `foto` lama — kalau dihapus, foto existing tersisa yang urutannya paling kecil "dipromosikan" jadi foto pertama baru). Validasi total foto setelah operasi (existing tersisa + baru) ditolak 422 kalau > 5. `presentProduk()` sekarang balas array `fotos: [{id, url, urutan}]` (id=0 untuk foto pertama) + tetap `foto_url` lama untuk backward compat. Proses tiap file lewat `ProdukImageService::store()` yang sudah ada (800px WebP), dipanggil per-file dalam `DB::transaction`.
+  - **Flutter zasha_mitra**: `JastipProduk` model — `fotoUrl` (String?) diganti jadi getter derivasi dari `fotos` (List<ProdukFoto>, baru), tambah `fotoUrls`/`fotoIds`. Class baru `ProdukFoto` (id, url, urutan). `ProdukRepository`: `create`/`update` sekarang terima `List<File> fotos` (bukan `File? foto`) + `update` terima `List<int> hapusFotoIds`; `_buildBody()` kirim multipart dengan key literal `fotos[]`/`hapus_foto_ids[]` (konvensi PHP array field). `produk_form_screen.dart`: foto picker tunggal 120×120 diganti `_fotoGrid()` — `Wrap` grid foto existing (network) + foto baru (file lokal) + tombol tambah (disable kalau sudah 5), tiap tile ada badge "Utama" (foto pertama) dan tombol hapus (X). State baru: `_fotoExisting`, `_fotoBaru`, `_hapusFotoIds`.
+  - **Terverifikasi jalan**: migrasi dijalankan di DB lokal (`php artisan migrate`, tabel terkonfirmasi via `DESCRIBE`), model+relasi dites via tinker terhadap data produk asli (backward compat 1-foto lama tetap tampil benar via `semuaFotoUrls`, tambah/hapus row `jastip_produk_fotos` bekerja). `flutter analyze` bersih (seluruh project, bukan cuma file yang diubah).
+  - **TIDAK disentuh** (sesuai scope Tahap A): varian produk (tabel/model/controller/UI — itu Tahap B), `Mitra\ProdukController.php` (web), endpoint pelanggan `JastipApiController` (belum expose multi-foto ke pelanggan — PR terpisah), git.
+  - **Catatan DB lokal**: ditemukan beberapa migrasi lama (`boleh_kelola_produk`, `produk_kategoris`, varian groups/varians) berstatus **Pending** di lokal (belum pernah dijalankan) — di luar scope Tahap A, TIDAK dijalankan/diubah, cuma dicatat sebagai temuan. Perlu `php artisan migrate` manual sebelum test end-to-end HTTP penuh (gate `boleh_kelola_produk` di controller butuh kolom itu).
+- **API Kelola Produk Jastip mitra (backend, zasha-app).** File baru `app/Http/Controllers/Api/Mitra/ProdukApiController.php` — versi API dari `Mitra\ProdukController` (web/Blade), guard `auth:sanctum_zasha` menggantikan guard session. 6 endpoint baru di `routes/api.php`: `GET /v1/zasha/produk` (list), `POST /v1/zasha/produk` (tambah), `PUT /v1/zasha/produk/{id}` (edit), `DELETE /v1/zasha/produk/{id}` (hapus), `PATCH /v1/zasha/produk/{id}/toggle` (toggle tampil/sembunyi), `GET /v1/zasha/produk-kategori` (dropdown kategori aktif). Reuse `ProdukImageService` (kompresi 800px WebP) & validasi yang sama persis dengan controller web — tidak ada FormRequest baru. Gate akses: `mitra->jastipToko` harus ada + `boleh_kelola_produk=true`, kalau tidak → 403. **Varian produk (`JastipProdukVarianGroup`/`JastipProdukVarian`) SENGAJA belum didukung** — `syncVarianGroups()` dari controller web tidak direplikasi di API ini. `Mitra\ProdukController.php` (web) tidak diubah sama sekali, tetap jalan independen.
+- **UI Kelola Produk mitra (Flutter, zasha_mitra).** 2 iterasi:
+  - **Fondasi**: endpoint constants (`Endpoints.zashaProduk*`), model domain `JastipProduk`/`ProdukKategori` (`lib/features/toko/domain/`), `ProdukRepository` (`lib/features/toko/data/produk_repository.dart`) dengan 6 method (`getAll`, `create`, `update`, `delete`, `toggleTersedia`, `getKategoriProduk`). Upload foto pakai `FormData`+`MultipartFile` (pola sama `uploadAvatar`); `update` dengan foto baru dikirim `POST` + `_method: PUT` (method spoofing Laravel, karena PHP tidak parse body multipart pada request `PUT` asli).
+  - **UI**: 2 screen baru — `produk_list_screen.dart` (daftar produk, pull-to-refresh, empty state, `Switch` toggle tersedia langsung dari list, hapus dengan konfirmasi dialog) dan `produk_form_screen.dart` (form tambah/edit satu file, foto picker galeri/kamera, format harga ribuan live, dropdown kategori). Route baru: `/toko/produk`, `/toko/produk/tambah`, `/toko/produk/:id/edit`. Entry-point card baru **"Kelola Produk"** di `papan_screen.dart` (`_KelolaProdukCard`, warna navy), tampil berdampingan dengan card "Pesanan Toko" (gold) — sama-sama di-gate `profile.punyaToko`.
+  - `flutter analyze` bersih di kedua iterasi. Git tidak disentuh (sesuai aturan).
+  - **Backlog terkait**: item lama "UI Flutter Jastip Tahap 2" di § 10 kini sebagian terselesaikan (CRUD produk selesai; varian & Jastip Katalog Fase 1 masih belum).
+
 ### 16 Juli 2026
 - **Refactor order flow pelanggan → bottom sheet 1 peta tunggal ala inDrive (BERHASIL, beda dari percobaan 15 Juli yang di-revert).** 6 file baru: `order_flow_screen.dart` (host), `state/order_flow_notifier.dart`, `widgets/order_flow_map.dart`, `widgets/order_form_content.dart`, `widgets/order_bidding_content.dart`, `widgets/order_matched_content.dart`. Route `/form` di `app_router.dart` dialihkan dari `FormOrderScreen` → `OrderFlowScreen`. File lama (`FormOrderScreen`, `_BiddingScreen`, `MatchedScreen`) **tetap utuh** sebagai fallback — rollback cuma ganti 1 baris route. Detail arsitektur lihat § 8.
 - **Blue dot GPS** menggantikan marker merah di step form/searching/offers — `myLocationEnabled: true` di `OrderFlowMap`. Marker merah (pelanggan) + kuning (mitra) tetap dipakai di step matched/PIN untuk tracking.
@@ -259,10 +275,71 @@ Setelah refactor bottom sheet 1-peta-tunggal ala inDrive (percobaan pertama 15 J
 
 ## 10. YANG BELUM SELESAI / BACKLOG
 
+> Semua rencana TODO dan bug — baru kepikiran, belum dikerjakan, atau ditemukan
+> pas ngobrol — **letakkan di sini juga**, jangan cuma disimpan di percakapan.
+> Biar sekali baca section ini, semua kerjaan tertunda kelihatan.
+
+> ## ⚠️⚠️ PENTING — RENCANA UNIFIKASI 2 JALUR TRACKING PELANGGAN (belum dikerjakan)
+>
+> **Masalah (dari Muzadidil, 17 Juli 2026):** Di app pelanggan ada 2 jalur berbeda
+> untuk lihat tracking order yang sama-sama matched:
+> 1. Dari form order → habis ketemu mitra → masuk `OrderFlowScreen` (arsitektur baru).
+> 2. Dari nav footbar "order aktif" → route `/orders/matched` → masih pakai
+>    `MatchedScreen` **lama** (belum dialihkan, lihat § 8 & backlog di bawah).
+>
+> Dua screen beda = dua stack navigasi beda → **balik (back) dari salah satu
+> jalur bisa nyasar** (harusnya ke halaman rincian order, malah kembali ke
+> halaman tracking order aktif). Ini bukan bug baru — technical debt lama
+> dari refactor 16 Juli yang sengaja belum dituntaskan (rollback safety).
+>
+> **Rencana Muzadidil:** satukan 2 jalur ini jadi 1 (kemungkinan besar:
+> alihkan route `/orders/matched` supaya juga pakai `OrderFlowScreen`,
+> hapus ketergantungan ke `MatchedScreen` lama untuk kasus ini).
+>
+> **Status: BARU RENCANA, BELUM DIKERJAKAN.** JANGAN mulai eksekusi sebelum
+> didiskusikan & disepakati detailnya — ini menyentuh alur navigasi order
+> matched yang dipakai 2 tempat sekaligus, berpotensi lebih besar dari
+> "bug kecil tampilan" (lihat § 7 Aturan Main poin 8-9). Kalau dieksekusi,
+> WAJIB analisa dulu (siapa saja pemanggil `/orders/matched` &
+> `MatchedScreen`, apa risiko regresi ke jalur yang sudah jalan) sebelum ubah kode.
+
+> ## ⚠️⚠️ PENTING — RENCANA UPGRADE PRODUK JASTIP (sebagian dikerjakan)
+>
+> **1. Multi-gambar produk (max 5 foto) — ✅ TAHAP A SELESAI (17 Juli 2026).**
+> `jastip_produk` sekarang bisa punya sampai 5 foto (kolom `foto` lama +
+> tabel baru `jastip_produk_fotos`). Backend (`ProdukApiController`) &
+> Flutter mitra (`produk_form_screen.dart` grid multi-foto) sudah jalan,
+> terverifikasi via migrasi lokal + tinker + `flutter analyze`. Detail
+> lengkap lihat § 9 changelog 17 Juli. **BELUM disentuh** (PR terpisah
+> nanti): endpoint pelanggan `JastipApiController` belum expose multi-foto
+> ke app pelanggan (masih baca kolom `foto` tunggal — otomatis dapat foto
+> pertama via backward compat, tapi belum lihat foto ke-2 dst).
+>
+> **2. Varian produk dengan harga absolut + foto per-varian — BELUM (Tahap B).** Contoh:
+> "Nasi Goreng Fataya" → Standard 10.000, Extra 12.000, Super Jumbo 15.000,
+> tiap varian foto sendiri. Tabel `jastip_produk_varian_groups`/`varians`
+> SUDAH ADA tapi modelnya beda (modifier `tambah_harga` delta, bukan harga
+> absolut per varian) dan TIDAK ada kolom foto di `jastip_produk_varians`.
+> `ProdukApiController` (dipakai app mitra Flutter) SENGAJA belum support
+> varian sama sekali. Butuh keputusan desain dulu (skema harga delta vs
+> absolut) sebelum mulai kode — lihat laporan analisa.
+>
+> **3. Opsi pengambilan barang saat upload produk (dari Muzadidil, 17 Juli
+> 2026):** saat mitra upload produk jastip, tambahkan pilihan cara
+> pengambilan — **diambil sendiri di tempat**, **diantar** (ongkir
+> dihitung/nego seperti sekarang), atau **gratis ongkir**. Belum
+> diinvestigasi struktur DB/backend/Flutter-nya — baru rencana kasar dari
+> percakapan, belum dianalisa.
+>
+> **Status: BARU RENCANA, BELUM DIKERJAKAN.** Kerjakan nanti — bukan
+> prioritas saat ini. Kalau mulai dieksekusi, WAJIB analisa dulu (skema DB,
+> dampak ke endpoint pelanggan `JastipApiController`, kalkulasi ongkir/harga
+> order jastip yang sudah jalan) sebelum ubah kode, sesuai § 13-14.
+
 **Prioritas (dari laporan):**
 1. ⚠️ **Amankan kode** — fitur produk mitra live di server tapi belum merge ke main; kode Pusher zasha-mobile belum commit.
 2. **Bug tolak tawaran** — pelanggan tolak → app mitra menggantung selamanya. Solusi sudah jelas (3 langkah, lihat laporan).
-3. UI Flutter Jastip Tahap 2.
+3. ~~UI Flutter Jastip Tahap 2~~ — **CRUD produk mitra selesai 17 Juli 2026** (API + UI, lihat § 9). Sisa: dukungan varian produk, Jastip Katalog Fase 1.
 4. Jastip Katalog Fase 1 (gaya GoFood).
 5. Peta live tracking (visual, berhenti di PIN).
 6. Ganti polling 3 detik → Pusher.
