@@ -228,6 +228,14 @@ Setelah refactor bottom sheet 1-peta-tunggal ala inDrive (percobaan pertama 15 J
 ## 9. RIWAYAT PERUBAHAN (CHANGELOG)
 
 ### 17 Juli 2026
+- **Satuan produk jastip (Pcs/Porsi/Lembar/dll) — backend saja (zasha-app).** Mitra sebelumnya cuma bisa isi nama+harga+foto+deskripsi+kategori produk, tanpa satuan (padahal produk jastip sering perlu, cth: "Beras 5kg" vs "Beras" + satuan "Kg").
+  - **Migrasi**: tabel baru `satuan_produks` (id, nama, urutan, timestamps — sengaja tanpa slug/is_active/soft delete, beda dari `produk_kategoris`, tidak diminta). Seed 9 satuan awal (Pcs, Porsi, Lembar, Liter, Kg, Bungkus, Pack, Botol, Dus) ditaruh **langsung di `up()` migration** (bukan Seeder class terpisah) supaya pasti terisi begitu `php artisan migrate` jalan — beda dari `ProdukKategoriSeeder` yang manual-only dan gampang lupa dijalankan. File: `database/migrations/2026_07_17_120000_create_satuan_produks_table.php`. Migrasi kedua nambah kolom nullable `satuan_produk_id` (FK, `nullOnDelete`) di `jastip_produk`, pola sama persis dengan `produk_kategori_id`. File: `2026_07_17_120001_add_satuan_produk_id_to_jastip_produk_table.php`.
+  - **Model baru** `App\Models\SatuanProduk` (fillable `nama`+`urutan`, scope `ordered`). `JastipProduk` dapat relasi `satuanProduk()` (belongsTo) + `satuan_produk_id` masuk `$fillable`.
+  - **Filament** `SatuanProdukResource` (CRUD sederhana admin, grup nav "Jastip", sort 62) — **reuse permission `manage_jastip`** (sudah terdaftar di `RoleSeeder`, dipakai `JastipToko`/`JastipProdukResource`), **bukan** bikin permission baru. Alasan: ditemukan `ProdukKategoriResource` pakai permission `manage_produk_kategori` yang ternyata **tidak pernah didaftarkan** di `RoleSeeder` (gap lama, "selamat" cuma karena `Gate::before` di `AppServiceProvider` bypass semua admin) — sengaja tidak diikuti/diduplikasi.
+  - **`ProdukApiController.php` (API mitra Flutter — web `Mitra\ProdukController` TIDAK disentuh):** endpoint baru `GET /v1/zasha/satuan-produk` (dropdown, method `satuanProduk()`, pola sama persis `kategoriProduk()`). `store()`/`update()` terima field `satuan_produk_id` (nullable, `exists:satuan_produks,id`). `presentProduk()` sekarang balas field `satuan` (nama satuan, null kalau belum dipilih). Route baru di `routes/api.php` (grup `auth:sanctum_zasha` + `throttle:120,1,zasha_read`, sejajar `produk-kategori`).
+  - **SENGAJA TIDAK disentuh** (tahap terpisah nanti, sesuai instruksi): dropdown satuan di Flutter mitra (`produk_form_screen.dart`), tampilan satuan di Flutter pelanggan, endpoint pelanggan `JastipApiController`, web `Mitra\ProdukController.php`.
+  - **⚠️ TIDAK BISA DIVERIFIKASI** — tidak ada PHP/`.env`/DB di lingkungan kerja sesi ini (tidak bisa `php artisan migrate` atau buka Filament). Sebelum deploy: jalankan migrasi, buka `SatuanProdukResource` di admin (cek 9 data ter-seed + CRUD jalan), tes `GET /v1/zasha/satuan-produk` dan `POST/PUT /v1/zasha/produk` dengan `satuan_produk_id` via Postman/HTTP client.
+  - **Belum di-push/dites** — semua kode baru ditulis, belum di-review Muzadidil, belum di-push, belum di-deploy, belum dites HP fisik.
 - **Kompresi foto diperluas ke SEMUA titik upload di sistem (bukan cuma produk).** Investigasi grep lengkap `app/` ketemu 8 titik upload foto; sebelumnya cuma foto produk (API) yang 600px/q70. Detail per titik:
   - **Avatar pelanggan+mitra** (`AvatarService.php`): dimensi 256×256 **TIDAK diubah** (sudah lebih kecil dari 600px — menaikkan ke 600 justru memperbesar file, berlawanan tujuan). Quality **80→70** (permintaan eksplisit Muzadidil).
   - **Foto KTP + selfie mitra** (`RegisterController.php`, alur registrasi mitra — satu-satunya jalur upload KTP nyata di sistem): service baru `App\Services\KtpImageService` (600px, **quality 60** — SENGAJA di bawah standar produk 70, permintaan eksplisit Muzadidil "lebih rendah lagi di bawah q70"). Beda dari Avatar/ProdukImageService: field ini masuk Spatie Media Library (`InteractsWithMedia`), jadi service cuma balikin bytes WebP, disimpan via `addMediaFromString()` (ganti dari `addMediaFromRequest()` raw). Limit validasi upload dinaikkan 5MB→**10MB** (kompresi tetap jalan, ini cuma naikkan plafon sebelum-dikompres). ⚠️ **Risiko yang disadari**: dokumen ini dipakai admin untuk verifikasi manual visual (NIK, kecocokan wajah — § 5 MASTER SPEC). Kalau nanti admin lapor foto susah dibaca, naikkan `QUALITY` di `KtpImageService.php` dulu sebelum `MAX_DIMENSION`.
@@ -383,6 +391,17 @@ Setelah refactor bottom sheet 1-peta-tunggal ala inDrive (percobaan pertama 15 J
 > Kalau mulai eksekusi poin 3, WAJIB analisa dulu (skema DB, dampak ke
 > endpoint pelanggan `JastipApiController`, kalkulasi ongkir/harga order
 > jastip yang sudah jalan) sebelum ubah kode, sesuai § 13-14.
+>
+> **4. Satuan produk (Pcs/Porsi/Lembar/dll) — BACKEND SELESAI DIKODE, BELUM
+> LIVE (17 Juli 2026).** Tabel `satuan_produks` + FK `satuan_produk_id` di
+> `jastip_produk`, Filament CRUD, endpoint dropdown `GET
+> /v1/zasha/satuan-produk`, `store()`/`update()`/`presentProduk()` di
+> `ProdukApiController` sudah support. Detail lengkap lihat § 9 changelog
+> 17 Juli. **Sisa kerjaan (2 tahap terpisah, BELUM DIKERJAKAN):**
+> dropdown satuan di form produk Flutter mitra (`produk_form_screen.dart`),
+> lalu tampilkan satuan di Flutter pelanggan. **Juga belum**: migrasi
+> dijalankan di server, verifikasi manual (tidak ada PHP/DB di lingkungan
+> kerja sesi ini), push, review Muzadidil.
 
 **Prioritas (dari laporan):**
 1. ⚠️ **Amankan kode** — fitur produk mitra live di server tapi belum merge ke main; kode Pusher zasha-mobile belum commit.

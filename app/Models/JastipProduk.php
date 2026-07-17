@@ -37,6 +37,7 @@ class JastipProduk extends Model
         'deskripsi',
         'kategori',
         'produk_kategori_id',
+        'satuan_produk_id',
         'harga',
         'harga_promo',
         'stok',
@@ -83,6 +84,11 @@ class JastipProduk extends Model
     public function produkKategori(): BelongsTo
     {
         return $this->belongsTo(ProdukKategori::class, 'produk_kategori_id');
+    }
+
+    public function satuanProduk(): BelongsTo
+    {
+        return $this->belongsTo(SatuanProduk::class, 'satuan_produk_id');
     }
 
     public function varianGroups(): HasMany

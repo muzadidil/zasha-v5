@@ -220,6 +220,8 @@ Route::prefix('v1')->group(function () {
             // Dropdown kategori produk aktif — dipisah dari /zasha/produk supaya
             // bisa di-fetch independen (mis. saat buka form tambah produk).
             Route::get('/zasha/produk-kategori',  [\App\Http\Controllers\Api\Mitra\ProdukApiController::class, 'kategoriProduk']);
+            // Dropdown satuan produk (Pcs/Porsi/Lembar/dll) — sama pola dengan produk-kategori.
+            Route::get('/zasha/satuan-produk',    [\App\Http\Controllers\Api\Mitra\ProdukApiController::class, 'satuanProduk']);
         });
 
         Route::middleware('throttle:30,1,jastip_mut')->group(function () {

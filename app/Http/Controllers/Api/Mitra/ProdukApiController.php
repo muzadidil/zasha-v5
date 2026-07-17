@@ -8,6 +8,7 @@ use App\Models\JastipProdukFoto;
 use App\Models\JastipProdukVarian;
 use App\Models\JastipProdukVarianGroup;
 use App\Models\ProdukKategori;
+use App\Models\SatuanProduk;
 use App\Services\ProdukImageService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -71,7 +72,7 @@ class ProdukApiController extends Controller
         }
 
         $produks = $toko->produks()
-            ->with(['produkKategori:id,nama', 'fotos', 'varianGroups.varians'])
+            ->with(['produkKategori:id,nama', 'satuanProduk:id,nama', 'fotos', 'varianGroups.varians'])
             ->orderBy('urutan')
             ->orderBy('nama')
             ->get();
@@ -97,6 +98,7 @@ class ProdukApiController extends Controller
             'nama'               => ['required', 'string', 'max:200'],
             'deskripsi'          => ['nullable', 'string', 'max:1000'],
             'produk_kategori_id' => ['nullable', 'integer', 'exists:produk_kategoris,id'],
+            'satuan_produk_id'   => ['nullable', 'integer', 'exists:satuan_produks,id'],
             'harga'              => ['required', 'numeric', 'min:0'],
             'stok'               => ['required', 'integer', 'min:0'],
             'fotos'              => ['nullable', 'array', 'max:5'],
@@ -136,6 +138,7 @@ class ProdukApiController extends Controller
             'deskripsi'          => $validated['deskripsi'] ?? null,
             'kategori'           => $kategoriNama,
             'produk_kategori_id' => $kategoriId,
+            'satuan_produk_id'   => $validated['satuan_produk_id'] ?? null,
             'harga'              => $validated['harga'],
             'stok'               => (int) $validated['stok'],
             'foto'               => $fotoPathPertama,
@@ -161,7 +164,7 @@ class ProdukApiController extends Controller
         }
         $this->upsertVarianGroups($produk, $varianGroupsInput, $request);
 
-        $produk->load('produkKategori:id,nama', 'fotos', 'varianGroups.varians');
+        $produk->load('produkKategori:id,nama', 'satuanProduk:id,nama', 'fotos', 'varianGroups.varians');
 
         return response()->json([
             'message' => 'Produk berhasil ditambahkan.',
@@ -188,6 +191,7 @@ class ProdukApiController extends Controller
             'nama'               => ['required', 'string', 'max:200'],
             'deskripsi'          => ['nullable', 'string', 'max:1000'],
             'produk_kategori_id' => ['nullable', 'integer', 'exists:produk_kategoris,id'],
+            'satuan_produk_id'   => ['nullable', 'integer', 'exists:satuan_produks,id'],
             'harga'              => ['required', 'numeric', 'min:0'],
             'stok'               => ['required', 'integer', 'min:0'],
             'fotos'              => ['nullable', 'array', 'max:5'],
@@ -309,6 +313,7 @@ class ProdukApiController extends Controller
             'deskripsi'          => $validated['deskripsi'] ?? null,
             'kategori'           => $kategoriNama,
             'produk_kategori_id' => $kategoriId,
+            'satuan_produk_id'   => $validated['satuan_produk_id'] ?? null,
             'harga'              => $validated['harga'],
             'stok'               => (int) $validated['stok'],
         ]);
@@ -325,7 +330,7 @@ class ProdukApiController extends Controller
             $this->upsertVarianGroups($produk, $varianGroupsInput, $request);
         }
 
-        $produk->load('produkKategori:id,nama', 'fotos', 'varianGroups.varians');
+        $produk->load('produkKategori:id,nama', 'satuanProduk:id,nama', 'fotos', 'varianGroups.varians');
 
         return response()->json([
             'message' => 'Produk berhasil diperbarui.',
@@ -378,6 +383,16 @@ class ProdukApiController extends Controller
         $kategoris = ProdukKategori::active()->ordered()->get(['id', 'nama', 'icon']);
 
         return response()->json($kategoris);
+    }
+
+    /* =========================================================================
+     | GET /api/v1/zasha/satuan-produk — dropdown satuan produk
+     | =======================================================================*/
+    public function satuanProduk(): JsonResponse
+    {
+        $satuans = SatuanProduk::ordered()->get(['id', 'nama']);
+
+        return response()->json($satuans);
     }
 
     /* =========================================================================
@@ -598,6 +613,7 @@ class ProdukApiController extends Controller
             'fotos'          => $fotos,
             'varian_groups'  => $varianGroups,
             'kategori_nama'  => $produk->produkKategori?->nama ?? $produk->kategori,
+            'satuan'         => $produk->satuanProduk?->nama,
             'created_at'     => $produk->created_at?->toIso8601String(),
         ];
     }
