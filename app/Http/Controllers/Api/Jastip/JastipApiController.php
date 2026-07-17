@@ -39,7 +39,7 @@ class JastipApiController extends Controller
             ->whereHas('toko', fn ($q) => $q->where('is_aktif', true)->whereNull('deleted_at'))
             ->where('is_tersedia', true)
             ->whereNull('deleted_at')
-            ->with('toko:id,nama_toko,foto,alamat,lat,lng,tarif_per_km');
+            ->with('toko:id,nama_toko,foto,alamat,lat,lng,tarif_per_km,jam_buka,jam_tutup');
 
         // Filter kategori opsional — dual-mode untuk backward-compat:
         //  - produk_kategori_id (FK baru, prioritas kalau dikirim)
@@ -79,7 +79,7 @@ class JastipApiController extends Controller
             // Eager-load lat/lng/tarif_per_km + alamat — konsisten dgn
             // produkList. Promo card di beranda → tap → detail produk →
             // add cart. Tanpa field ini, ongkir gak ke-hitung.
-            ->with('toko:id,nama_toko,foto,alamat,lat,lng,tarif_per_km')
+            ->with('toko:id,nama_toko,foto,alamat,lat,lng,tarif_per_km,jam_buka,jam_tutup')
             ->orderBy('urutan')
             ->limit(10)
             ->get();
@@ -100,13 +100,16 @@ class JastipApiController extends Controller
             ->where('is_aktif', true)
             ->whereNull('deleted_at')
             ->orderBy('nama_toko')
-            ->get(['id', 'nama_toko', 'foto']);
+            ->get(['id', 'nama_toko', 'foto', 'jam_buka', 'jam_tutup']);
 
         return response()->json([
             'items' => $tokos->map(fn (JastipToko $t) => [
-                'id'        => $t->id,
-                'nama_toko' => $t->nama_toko,
-                'foto'      => $this->fotoUrl($t->foto),
+                'id'          => $t->id,
+                'nama_toko'   => $t->nama_toko,
+                'foto'        => $this->fotoUrl($t->foto),
+                'jam_buka'    => $t->jam_buka,
+                'jam_tutup'   => $t->jam_tutup,
+                'sedang_buka' => $t->sedangBuka(),
             ])->all(),
         ]);
     }
@@ -144,6 +147,9 @@ class JastipApiController extends Controller
                 'lat'          => $toko->lat,
                 'lng'          => $toko->lng,
                 'tarif_per_km' => $toko->tarif_per_km !== null ? (float) $toko->tarif_per_km : null,
+                'jam_buka'     => $toko->jam_buka,
+                'jam_tutup'    => $toko->jam_tutup,
+                'sedang_buka'  => $toko->sedangBuka(),
             ],
             'produks' => $toko->produks->map(fn ($p) => $this->presentProduk($p, includeToko: false))->all(),
         ]);
@@ -164,7 +170,7 @@ class JastipApiController extends Controller
             // dapat toko incomplete → bisaHitungOngkir=false → tampil
             // "Belum bisa dihitung" walau data sebenarnya ada di DB.
             // Konsisten dgn produkList (line ~36).
-            ->with('toko:id,nama_toko,foto,alamat,lat,lng,tarif_per_km')
+            ->with('toko:id,nama_toko,foto,alamat,lat,lng,tarif_per_km,jam_buka,jam_tutup')
             ->with(['varianGroups' => fn ($q) => $q->ordered()->with([
                 'varians' => fn ($vq) => $vq->ordered(),
             ])])
@@ -244,6 +250,9 @@ class JastipApiController extends Controller
                 'lat'         => $p->toko->lat,
                 'lng'         => $p->toko->lng,
                 'tarif_per_km'=> $p->toko->tarif_per_km !== null ? (float) $p->toko->tarif_per_km : null,
+                'jam_buka'    => $p->toko->jam_buka,
+                'jam_tutup'   => $p->toko->jam_tutup,
+                'sedang_buka' => $p->toko->sedangBuka(),
             ];
         }
 

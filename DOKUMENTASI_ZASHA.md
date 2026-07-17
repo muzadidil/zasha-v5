@@ -228,6 +228,26 @@ Setelah refactor bottom sheet 1-peta-tunggal ala inDrive (percobaan pertama 15 J
 ## 9. RIWAYAT PERUBAHAN (CHANGELOG)
 
 ### 17 Juli 2026
+- **Jam operasional toko jastip — backend saja (zasha-app).** Sebelumnya toko cuma punya `is_aktif` (on/off manual mitra) — tidak ada cara pelanggan tahu toko sedang tutup di luar jam kerja tanpa mitra manual toggle tiap hari.
+  - **Opsi dipilih: 1 jam buka + 1 jam tutup per toko, berlaku sama setiap hari** (bukan tabel per-hari Senin-Minggu — dianggap overkill untuk skala Zasha saat ini, 1 kota, toko sedikit). Bisa upgrade ke per-hari nanti kalau ada permintaan nyata, tanpa perlu buang kolom ini (jadi fallback default).
+  - **Migrasi**: `+jam_buka` `+jam_tutup` (kolom `TIME`, nullable) di `jastip_toko`. Null di salah satu/keduanya = toko dianggap **buka 24 jam / belum diisi jadwal** — toko lama otomatis aman, tidak perlu backfill. File: `database/migrations/2026_07_17_130000_add_jam_operasional_to_jastip_toko_table.php`.
+  - **`JastipToko.php`**: `+jam_buka`/`+jam_tutup` di `$fillable` — **sengaja TIDAK di-cast** (tetap string `"HH:MM:SS"` mentah dari kolom TIME), supaya Filament `TimePicker` (yang sudah simpan format `H:i:s` cocok langsung ke kolom TIME) tidak konflik dengan Eloquent yang akan coba format-ulang ke `Y-m-d H:i:s` kalau di-cast `datetime`. Method baru `sedangBuka(): bool` — bandingkan `now('Asia/Jakarta')->format('H:i:s')` (WIB **hardcode**, Zasha cuma operasi Jember) terhadap `jam_buka`/`jam_tutup` pakai perbandingan string (aman untuk format zero-padded ini). Menangani kasus **jam tutup lewat tengah malam** (mis. buka 18:00 tutup 02:00 — `jam_tutup < jam_buka` berarti rentang menyeberang hari).
+  - **`JastipTokoResource.php` (Filament admin)**: section baru "Jam Operasional" (2 `TimePicker`, `seconds(false)`, nullable) ditaruh di antara section "Tarif & Ongkir" dan "Lokasi".
+  - **`JastipApiController.php` (API pelanggan — endpoint mitra/`MitraJastipOrderController` TIDAK disentuh):** 4 titik presentasi toko ditambah `jam_buka`, `jam_tutup`, `sedang_buka` (boolean, dihitung realtime tiap request via `sedangBuka()`): `tokoList()` (+select kolom), `tokoDetail()`, dan sub-objek `toko` di `presentProduk()` (dipakai `produkList`/`produkPromo`/`produkDetail` — 3 eager-load `with('toko:...')` ditambah `jam_buka,jam_tutup` supaya kolomnya ke-load, kalau tidak `sedangBuka()` salah baca null-karena-tidak-di-select sebagai "buka 24 jam"). **Toko yang di luar jam operasional TETAP tampil** (tidak difilter/disembunyikan) — cuma `sedang_buka` jadi `false`, sesuai instruksi (beda dari `is_aktif=false` yang memang disembunyikan, tidak diubah).
+  - **⚠️ TIDAK BISA DIVERIFIKASI** — tidak ada PHP/`.env`/DB di lingkungan kerja sesi ini. Sebelum deploy: jalankan migrasi, buka Filament `JastipTokoResource` (isi jam buka/tutup, cek tersimpan benar sebagai TIME), tes `GET /v1/jastip/toko`/`toko/{id}`/`produk` dekat/jauh dari jam operasional untuk lihat `sedang_buka` berubah, tes kasus lewat tengah malam.
+  - **TIDAK disentuh** (sesuai instruksi): Flutter kedua app (mitra+pelanggan), endpoint mitra (`MitraJastipOrderController`), penyembunyian toko tutup (cuma flag).
+  - **Belum di-push/dites** — kode baru ditulis, belum di-review Muzadidil, belum di-push, belum di-deploy, belum dites HP fisik.
+- **Dropdown satuan produk jastip — Flutter mitra (zasha_mitra), lanjutan dari backend satuan produk (lihat entri di bawah).** Repo `zasha_mitra` ada di folder terpisah `zasha.online/zasha-mitra` (sejajar `ZASHA/`, bukan sub-folder zasha-app).
+  - **`endpoints.dart`**: `+Endpoints.zashaSatuanProduk` (`GET /v1/zasha/satuan-produk`), sejajar `zashaProdukKategori`.
+  - **Model baru** `domain/satuan_produk.dart` (`{id, nama}`, pola sama persis `ProdukKategori` tapi tanpa `icon`).
+  - **`produk_repository.dart`**: `+getSatuanProduk()` (pola sama `getKategoriProduk()`). `create()`/`update()`/`_buildBody()` dapat parameter baru `satuanProdukId` → field `satuan_produk_id` di body request (pola sama `produkKategoriId`/`produk_kategori_id`).
+  - **`domain/jastip_produk.dart`**: `JastipProduk` dapat field `satuanProdukId` (int?) + `satuan` (String?, nama satuan buat ditampilkan).
+  - **`produk_form_screen.dart`**: dropdown satuan (`_satuanDropdown()`, pola sama `_kategoriDropdown()`) ditaruh **di bawah Kategori, di atas Row Harga/Stok** — bukan disatukan ke Row Harga supaya tidak mengubah layout 2-kolom yang sudah ada. State `_satuanProdukId`, fetch `_satuanFuture` di `initState()`. `_submit()` kirim `satuanProdukId` ke `create()`/`update()`.
+  - **`produk_list_screen.dart`**: teks harga di kartu produk jadi `"Rp 10.000 / Porsi"` kalau `produk.satuan` terisi (fallback ke harga polos kalau kosong). Text harga dibungkus `Flexible`+`maxLines:1`+ellipsis (sebelumnya `Text` polos tanpa pembatas) — antisipasi overflow kalau nama satuan panjang, konsisten dengan pola `nama`/`kategoriNama` di file yang sama.
+  - **⚠️ Gap yang ditemukan & SENGAJA TIDAK diperbaiki (instruksi: jangan sentuh backend sesi ini):** `presentProduk()` backend cuma balas field `satuan` (nama), **BUKAN** `satuan_produk_id`. Akibatnya dropdown satuan di mode **Edit** tidak ter-prefill ke pilihan yang sudah tersimpan (selalu mulai kosong) — persis bug/gap yang sama yang sudah ada duluan di dropdown **kategori** (`_kategoriId` juga tidak pernah di-prefill saat edit, karena `presentProduk()` juga tidak balas `produk_kategori_id`, cuma `kategori_nama`). Field `satuanProdukId` di model Flutter sudah disiapkan (forward-compat) — begitu backend ditambah `'satuan_produk_id' => $produk->satuan_produk_id` di `presentProduk()` (1 baris, 2 tempat: `store()` & `update()`), prefill langsung jalan tanpa ubah Flutter lagi. **Sama halnya berlaku untuk kategori** kalau mau dibenerin sekalian.
+  - **Terverifikasi**: `flutter analyze` bersih (1 info pre-existing tidak terkait, `screen_header.dart`, file yang tidak disentuh). Backend **tidak dites** (tidak ada PHP/DB di lingkungan kerja sesi ini) — asumsi endpoint `GET /v1/zasha/satuan-produk` & field `satuan_produk_id`/`satuan` di response sudah live sesuai laporan sesi backend sebelumnya.
+  - **TIDAK disentuh** (sesuai instruksi): Flutter pelanggan (`zasha_mobile`), backend (`zasha-app`), git. File lain yang sempat berubah di working tree `zasha_mitra` sebelum sesi ini (`zasha_profile.dart`, file generated plugin Linux/macOS/Windows, `pubspec.lock`) **bukan dari sesi ini** — dibiarkan apa adanya.
+  - **Belum di-push/dites** — kode baru ditulis & `flutter analyze` bersih, belum di-review Muzadidil, belum di-push, belum di-build/dites HP fisik.
 - **Satuan produk jastip (Pcs/Porsi/Lembar/dll) — backend saja (zasha-app).** Mitra sebelumnya cuma bisa isi nama+harga+foto+deskripsi+kategori produk, tanpa satuan (padahal produk jastip sering perlu, cth: "Beras 5kg" vs "Beras" + satuan "Kg").
   - **Migrasi**: tabel baru `satuan_produks` (id, nama, urutan, timestamps — sengaja tanpa slug/is_active/soft delete, beda dari `produk_kategoris`, tidak diminta). Seed 9 satuan awal (Pcs, Porsi, Lembar, Liter, Kg, Bungkus, Pack, Botol, Dus) ditaruh **langsung di `up()` migration** (bukan Seeder class terpisah) supaya pasti terisi begitu `php artisan migrate` jalan — beda dari `ProdukKategoriSeeder` yang manual-only dan gampang lupa dijalankan. File: `database/migrations/2026_07_17_120000_create_satuan_produks_table.php`. Migrasi kedua nambah kolom nullable `satuan_produk_id` (FK, `nullOnDelete`) di `jastip_produk`, pola sama persis dengan `produk_kategori_id`. File: `2026_07_17_120001_add_satuan_produk_id_to_jastip_produk_table.php`.
   - **Model baru** `App\Models\SatuanProduk` (fillable `nama`+`urutan`, scope `ordered`). `JastipProduk` dapat relasi `satuanProduk()` (belongsTo) + `satuan_produk_id` masuk `$fillable`.
@@ -392,14 +412,39 @@ Setelah refactor bottom sheet 1-peta-tunggal ala inDrive (percobaan pertama 15 J
 > endpoint pelanggan `JastipApiController`, kalkulasi ongkir/harga order
 > jastip yang sudah jalan) sebelum ubah kode, sesuai § 13-14.
 >
-> **4. Satuan produk (Pcs/Porsi/Lembar/dll) — BACKEND SELESAI DIKODE, BELUM
-> LIVE (17 Juli 2026).** Tabel `satuan_produks` + FK `satuan_produk_id` di
-> `jastip_produk`, Filament CRUD, endpoint dropdown `GET
-> /v1/zasha/satuan-produk`, `store()`/`update()`/`presentProduk()` di
-> `ProdukApiController` sudah support. Detail lengkap lihat § 9 changelog
-> 17 Juli. **Sisa kerjaan (2 tahap terpisah, BELUM DIKERJAKAN):**
-> dropdown satuan di form produk Flutter mitra (`produk_form_screen.dart`),
-> lalu tampilkan satuan di Flutter pelanggan. **Juga belum**: migrasi
+> **4. Satuan produk (Pcs/Porsi/Lembar/dll) — BACKEND + FLUTTER MITRA SELESAI
+> DIKODE, BELUM LIVE (17 Juli 2026).** Backend: tabel `satuan_produks` + FK
+> `satuan_produk_id` di `jastip_produk`, Filament CRUD, endpoint dropdown
+> `GET /v1/zasha/satuan-produk`, `store()`/`update()`/`presentProduk()` di
+> `ProdukApiController` sudah support — **termasuk `satuan_produk_id` di
+> response `presentProduk()`** (gap yang sempat tercatat di sini sudah
+> ditutup 1 baris, 17 Juli 2026 — dropdown satuan di mode Edit Flutter
+> mitra sekarang bisa ter-prefill). Flutter mitra (`zasha_mitra`, repo
+> terpisah): dropdown satuan di form tambah/edit produk + tampil di kartu
+> list produk (`"Rp 10.000 / Porsi"`). Detail lengkap lihat § 9 changelog
+> 17 Juli.
+>
+> **Sisa kerjaan:** tampilkan satuan di Flutter **pelanggan** (`zasha_mobile`,
+> belum disentuh sama sekali). **Catatan:** gap serupa (dropdown kategori
+> produk tidak ter-prefill saat edit, karena `presentProduk()` tidak balas
+> `produk_kategori_id`) **masih ada, belum diperbaiki** — beda kasus dari
+> satuan, lihat § 9 changelog. **Juga belum**: migrasi dijalankan di server,
+> verifikasi manual (tidak ada PHP/DB di lingkungan kerja sesi ini), push
+> (2 repo: zasha-app + zasha-mitra), review Muzadidil, build/tes HP fisik.
+>
+> **5. Jam operasional toko (1 jam buka + 1 jam tutup, berlaku tiap hari) —
+> BACKEND SELESAI DIKODE, BELUM LIVE (17 Juli 2026).** Kolom `jam_buka`/
+> `jam_tutup` (TIME, nullable) di `jastip_toko`, method `JastipToko::sedangBuka()`
+> (WIB hardcode, handle lewat tengah malam), Filament section "Jam
+> Operasional", dan endpoint pelanggan `JastipApiController` (4 titik:
+> `tokoList`, `tokoDetail`, sub-objek `toko` di `presentProduk`) sudah
+> balas `jam_buka`/`jam_tutup`/`sedang_buka`. Toko tutup **TETAP tampil**
+> (cuma flag `sedang_buka: false`, tidak disembunyikan). Detail lengkap
+> lihat § 9 changelog 17 Juli.
+>
+> **Sisa kerjaan (BELUM DIKERJAKAN):** dropdown/UI jam operasional di
+> Flutter mitra (form toko) + tampilkan jam/label "Tutup" di Flutter
+> pelanggan — keduanya belum disentuh sama sekali. **Juga belum**: migrasi
 > dijalankan di server, verifikasi manual (tidak ada PHP/DB di lingkungan
 > kerja sesi ini), push, review Muzadidil.
 

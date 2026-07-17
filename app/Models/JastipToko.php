@@ -24,6 +24,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property ?float  $lat
  * @property ?float  $lng
  * @property bool    $is_aktif
+ * @property ?string $jam_buka
+ * @property ?string $jam_tutup
  */
 class JastipToko extends Model
 {
@@ -42,6 +44,8 @@ class JastipToko extends Model
         'is_aktif',
         'boleh_kelola_produk',
         'tarif_per_km',
+        'jam_buka',
+        'jam_tutup',
     ];
 
     protected function casts(): array
@@ -76,5 +80,36 @@ class JastipToko extends Model
     public function scopeAktif(Builder $q): Builder
     {
         return $q->where('is_aktif', true);
+    }
+
+    /* =========================================================================
+     | Helper
+     | =======================================================================*/
+
+    /**
+     * Cek apakah toko sedang dalam jam operasional SEKARANG (WIB, hardcode
+     * Asia/Jakarta — Zasha cuma operasi di Jember). `jam_buka`/`jam_tutup`
+     * TIDAK di-cast (tetap string "HH:MM:SS" dari kolom TIME) — perbandingan
+     * string zero-padded aman untuk urutan waktu format ini.
+     *
+     * Null di salah satu/kedua kolom = toko dianggap buka 24 jam / belum
+     * diisi jadwal (default aman untuk toko lama, tidak perlu backfill).
+     *
+     * Menangani jam tutup "lewat tengah malam" (mis. buka 18:00, tutup
+     * 02:00) — jam_tutup < jam_buka berarti rentang buka menyeberang hari.
+     */
+    public function sedangBuka(): bool
+    {
+        if ($this->jam_buka === null || $this->jam_tutup === null) {
+            return true;
+        }
+
+        $sekarang = now('Asia/Jakarta')->format('H:i:s');
+
+        if ($this->jam_tutup < $this->jam_buka) {
+            return $sekarang >= $this->jam_buka || $sekarang < $this->jam_tutup;
+        }
+
+        return $sekarang >= $this->jam_buka && $sekarang < $this->jam_tutup;
     }
 }

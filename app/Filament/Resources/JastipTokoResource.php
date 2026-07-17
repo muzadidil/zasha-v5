@@ -116,6 +116,21 @@ class JastipTokoResource extends Resource
                         ->helperText('Kosongkan kalau ongkir diurus di luar app / flat rate.'),
                 ]),
 
+            Forms\Components\Section::make('Jam Operasional')
+                ->columns(2)
+                ->schema([
+                    Forms\Components\TimePicker::make('jam_buka')
+                        ->label('Jam Buka')
+                        ->seconds(false)
+                        ->nullable(),
+
+                    Forms\Components\TimePicker::make('jam_tutup')
+                        ->label('Jam Tutup')
+                        ->seconds(false)
+                        ->nullable()
+                        ->helperText('Kosongkan salah satu/keduanya kalau toko buka 24 jam atau belum ada jadwal tetap. Berlaku sama setiap hari.'),
+                ]),
+
             Forms\Components\Section::make('Lokasi')
                 ->columns(2)
                 ->schema([
