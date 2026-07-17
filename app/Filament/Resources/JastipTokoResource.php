@@ -6,6 +6,7 @@ use App\Filament\Concerns\GatesAccessByPermission;
 use App\Filament\Resources\JastipTokoResource\Pages;
 use App\Models\JastipToko;
 use App\Models\Zasha;
+use App\Services\ProdukImageService;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Notifications\Notification;
@@ -15,6 +16,7 @@ use Filament\Tables\Actions\Action;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 
 /**
  * Filament Resource: JastipToko (Fase 1 — CRUD admin).
@@ -88,9 +90,16 @@ class JastipTokoResource extends Resource
                         ->image()
                         ->imageResizeMode('cover')
                         ->imageCropAspectRatio('16:9')
-                        ->directory('jastip/toko')
-                        ->maxSize(2048)
-                        ->helperText('Max 2 MB. Rasio 16:9 disarankan.')
+                        ->maxSize(10240)
+                        // Kompresi server-side lewat ProdukImageService (600px,
+                        // WebP q70) — sama seperti upload foto produk via app
+                        // mitra, supaya path Filament admin tidak beda hasil.
+                        // Path final ditentukan closure ini (bukan directory()).
+                        ->saveUploadedFileUsing(
+                            fn (TemporaryUploadedFile $file): string => app(ProdukImageService::class)
+                                ->store($file, pathPrefix: 'jastip/toko')
+                        )
+                        ->helperText('Max 10 MB. Rasio 16:9 disarankan. Otomatis dikompres ke WebP.')
                         ->columnSpanFull(),
                 ]),
 

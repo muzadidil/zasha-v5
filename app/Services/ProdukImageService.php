@@ -34,9 +34,13 @@ class ProdukImageService
     /**
      * Kompres + simpan foto baru, hapus foto lama. Return path relatif.
      *
+     * `$pathPrefix` opsional — default foto produk (`jastip/produk`), tapi
+     * bisa dipakai reuse untuk foto lain yang butuh kompresi sama (mis.
+     * foto toko jastip di `jastip/toko`) tanpa duplikasi logic resize/WebP.
+     *
      * @throws \RuntimeException kalau gagal simpan ke disk
      */
-    public function store(UploadedFile $file, ?string $oldPath = null): string
+    public function store(UploadedFile $file, ?string $oldPath = null, ?string $pathPrefix = null): string
     {
         $manager = new ImageManager(new Driver());
         $image   = $manager->read($file->getRealPath());
@@ -46,7 +50,7 @@ class ProdukImageService
         $image->scaleDown(self::MAX_DIMENSION, self::MAX_DIMENSION);
 
         $encoded  = $image->toWebp(self::QUALITY);
-        $filename = self::PATH_PREFIX . '/' . Str::uuid()->toString() . '.webp';
+        $filename = ($pathPrefix ?? self::PATH_PREFIX) . '/' . Str::uuid()->toString() . '.webp';
 
         $ok = Storage::disk('public')->put($filename, (string) $encoded);
         if (! $ok) {

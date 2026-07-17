@@ -12,7 +12,7 @@ use Intervention\Image\ImageManager;
  * AvatarService — proses upload foto profil:
  *  1. Crop center square
  *  2. Resize 256x256
- *  3. Convert ke WebP quality 80 (~10-30 KB output)
+ *  3. Convert ke WebP quality 70 (~10-30 KB output)
  *  4. Simpan ke disk 'public' di path `avatars/{uuid}.webp`
  *  5. Hapus file lama (kalau ada) supaya tidak orphan
  *
@@ -26,8 +26,8 @@ class AvatarService
     /** Ukuran output square (px). */
     private const SIZE = 256;
 
-    /** Quality WebP 0-100. 80 = sweet spot quality vs size. */
-    private const QUALITY = 80;
+    /** Quality WebP 0-100. */
+    private const QUALITY = 70;
 
     /** Path prefix relatif disk 'public'. */
     private const PATH_PREFIX = 'avatars';

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth\Mitra;
 
 use App\Http\Controllers\Controller;
 use App\Models\Zasha;
+use App\Services\KtpImageService;
 use App\Services\MitraOtpService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -218,31 +219,33 @@ class RegisterController extends Controller
         }
 
         $validator = Validator::make($request->all(), [
-            'ktp_foto'    => 'required|image|mimes:jpeg,jpg,png,webp|max:5120',
-            'selfie_foto' => 'required|image|mimes:jpeg,jpg,png,webp|max:5120',
+            'ktp_foto'    => 'required|image|mimes:jpeg,jpg,png,webp|max:10240',
+            'selfie_foto' => 'required|image|mimes:jpeg,jpg,png,webp|max:10240',
         ], [
             'ktp_foto.required'    => 'Foto KTP wajib diupload.',
             'ktp_foto.image'       => 'Foto KTP harus berupa gambar.',
             'ktp_foto.mimes'       => 'Format KTP: JPG/PNG/WEBP.',
-            'ktp_foto.max'         => 'Foto KTP maksimal 5 MB.',
+            'ktp_foto.max'         => 'Foto KTP maksimal 10 MB.',
             'selfie_foto.required' => 'Foto selfie pegang KTP wajib diupload.',
             'selfie_foto.image'    => 'Foto selfie harus berupa gambar.',
             'selfie_foto.mimes'    => 'Format selfie: JPG/PNG/WEBP.',
-            'selfie_foto.max'      => 'Foto selfie maksimal 5 MB.',
+            'selfie_foto.max'      => 'Foto selfie maksimal 10 MB.',
         ]);
 
         if ($validator->fails()) {
             return back()->withErrors($validator);
         }
 
+        $ktpImageService = app(KtpImageService::class);
+
         $zasha->clearMediaCollection('ktp');
-        $zasha->addMediaFromRequest('ktp_foto')
-            ->usingFileName('ktp-' . $zasha->uuid . '.' . $request->file('ktp_foto')->getClientOriginalExtension())
+        $zasha->addMediaFromString($ktpImageService->compress($request->file('ktp_foto')))
+            ->usingFileName('ktp-' . $zasha->uuid . '.webp')
             ->toMediaCollection('ktp');
 
         $zasha->clearMediaCollection('selfie');
-        $zasha->addMediaFromRequest('selfie_foto')
-            ->usingFileName('selfie-' . $zasha->uuid . '.' . $request->file('selfie_foto')->getClientOriginalExtension())
+        $zasha->addMediaFromString($ktpImageService->compress($request->file('selfie_foto')))
+            ->usingFileName('selfie-' . $zasha->uuid . '.webp')
             ->toMediaCollection('selfie');
 
         // Status tetap "pending" — admin yang aktifkan via Filament.

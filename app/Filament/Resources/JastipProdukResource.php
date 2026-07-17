@@ -5,6 +5,7 @@ namespace App\Filament\Resources;
 use App\Filament\Concerns\GatesAccessByPermission;
 use App\Filament\Resources\JastipProdukResource\Pages;
 use App\Models\JastipProduk;
+use App\Services\ProdukImageService;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Resources\Resource;
@@ -12,6 +13,7 @@ use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 
 /**
  * Filament Resource: JastipProduk (Fase 1 — CRUD admin).
@@ -144,13 +146,16 @@ class JastipProdukResource extends Resource
                         ->image()
                         ->imageResizeMode('cover')
                         ->imageCropAspectRatio('1:1')
-                        // Downscale di sisi browser (FilePond) sebelum upload —
-                        // foto kamera 1-2 MB bikin etalase publik lambat.
-                        ->imageResizeTargetWidth('800')
-                        ->imageResizeTargetHeight('800')
-                        ->directory('jastip/produk')
-                        ->maxSize(2048)
-                        ->helperText('Max 2 MB. Rasio 1:1 (square) disarankan. Otomatis diperkecil ke 800px.')
+                        ->maxSize(10240)
+                        // Kompresi server-side lewat ProdukImageService (600px,
+                        // WebP q70) — service yang SAMA dipakai upload produk
+                        // via app mitra (ProdukApiController), supaya field
+                        // jastip_produk.foto konsisten dari 2 jalur upload.
+                        // Path final ditentukan closure ini (bukan directory()).
+                        ->saveUploadedFileUsing(
+                            fn (TemporaryUploadedFile $file): string => app(ProdukImageService::class)->store($file)
+                        )
+                        ->helperText('Max 10 MB. Rasio 1:1 (square) disarankan. Otomatis dikompres ke WebP 600px.')
                         ->columnSpanFull(),
 
                     Forms\Components\TextInput::make('urutan')

@@ -101,6 +101,7 @@ class ProdukApiController extends Controller
             'stok'               => ['required', 'integer', 'min:0'],
             'fotos'              => ['nullable', 'array', 'max:5'],
             'fotos.*'            => ['image', 'max:10240', 'mimes:jpg,jpeg,png,webp'],
+            'varian_fotos.*.*'   => ['nullable', 'image', 'max:10240', 'mimes:jpg,jpeg,png,webp'],
         ], [
             'nama.required'    => 'Nama produk wajib diisi.',
             'harga.required'   => 'Harga wajib diisi.',
@@ -111,6 +112,9 @@ class ProdukApiController extends Controller
             'fotos.*.image'    => 'File harus berupa gambar.',
             'fotos.*.max'      => 'Ukuran tiap foto maksimal 10 MB.',
             'fotos.*.mimes'    => 'Format foto: jpg, jpeg, png, atau webp.',
+            'varian_fotos.*.*.image' => 'Foto varian harus berupa gambar.',
+            'varian_fotos.*.*.max'   => 'Ukuran foto varian maksimal 10 MB.',
+            'varian_fotos.*.*.mimes' => 'Format foto varian: jpg, jpeg, png, atau webp.',
         ]);
 
         // Snapshot string lama tetap diisi dari nama kategori — supaya app
@@ -190,6 +194,7 @@ class ProdukApiController extends Controller
             'fotos.*'            => ['image', 'max:10240', 'mimes:jpg,jpeg,png,webp'],
             'hapus_foto_ids'     => ['nullable', 'array'],
             'hapus_foto_ids.*'   => ['integer'],
+            'varian_fotos.*.*'   => ['nullable', 'image', 'max:10240', 'mimes:jpg,jpeg,png,webp'],
         ], [
             'nama.required'  => 'Nama produk wajib diisi.',
             'harga.required' => 'Harga wajib diisi.',
@@ -199,6 +204,9 @@ class ProdukApiController extends Controller
             'fotos.max'      => 'Maksimal 5 foto per produk.',
             'fotos.*.image'  => 'File harus berupa gambar.',
             'fotos.*.max'    => 'Ukuran tiap foto maksimal 10 MB.',
+            'varian_fotos.*.*.image' => 'Foto varian harus berupa gambar.',
+            'varian_fotos.*.*.max'   => 'Ukuran foto varian maksimal 10 MB.',
+            'varian_fotos.*.*.mimes' => 'Format foto varian: jpg, jpeg, png, atau webp.',
             'fotos.*.mimes'  => 'Format foto: jpg, jpeg, png, atau webp.',
         ]);
 

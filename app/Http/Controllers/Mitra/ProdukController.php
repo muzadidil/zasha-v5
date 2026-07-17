@@ -102,7 +102,7 @@ class ProdukController extends Controller
             'produk_kategori_id'  => ['nullable', 'integer', 'exists:produk_kategoris,id'],
             'harga'               => ['required', 'numeric', 'min:0'],
             'stok'                => ['required', 'integer', 'min:0'],
-            'foto'                => ['nullable', 'image', 'max:2048', 'mimes:jpg,jpeg,png,webp'],
+            'foto'                => ['nullable', 'image', 'max:10240', 'mimes:jpg,jpeg,png,webp'],
         ], [
             'nama.required'    => 'Nama produk wajib diisi.',
             'harga.required'   => 'Harga wajib diisi.',
@@ -110,7 +110,7 @@ class ProdukController extends Controller
             'stok.required'    => 'Stok wajib diisi.',
             'stok.min'         => 'Stok tidak boleh negatif.',
             'foto.image'       => 'File harus berupa gambar.',
-            'foto.max'         => 'Ukuran foto maksimal 2 MB.',
+            'foto.max'         => 'Ukuran foto maksimal 10 MB.',
             'foto.mimes'       => 'Format foto: jpg, jpeg, png, atau webp.',
         ]);
 
@@ -184,7 +184,7 @@ class ProdukController extends Controller
             'produk_kategori_id' => ['nullable', 'integer', 'exists:produk_kategoris,id'],
             'harga'              => ['required', 'numeric', 'min:0'],
             'stok'               => ['required', 'integer', 'min:0'],
-            'foto'               => ['nullable', 'image', 'max:2048', 'mimes:jpg,jpeg,png,webp'],
+            'foto'               => ['nullable', 'image', 'max:10240', 'mimes:jpg,jpeg,png,webp'],
         ], [
             'nama.required'  => 'Nama produk wajib diisi.',
             'harga.required' => 'Harga wajib diisi.',
@@ -192,7 +192,7 @@ class ProdukController extends Controller
             'stok.required'  => 'Stok wajib diisi.',
             'stok.min'       => 'Stok tidak boleh negatif.',
             'foto.image'     => 'File harus berupa gambar.',
-            'foto.max'       => 'Ukuran foto maksimal 2 MB.',
+            'foto.max'       => 'Ukuran foto maksimal 10 MB.',
             'foto.mimes'     => 'Format foto: jpg, jpeg, png, atau webp.',
         ]);
 
