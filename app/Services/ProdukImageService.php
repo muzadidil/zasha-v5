@@ -10,9 +10,9 @@ use Intervention\Image\ImageManager;
 
 /**
  * ProdukImageService — kompresi foto produk jastip saat upload:
- *  1. scaleDown ke max 800px sisi terpanjang (foto produk tidak butuh
- *     resolusi kamera penuh — 800px tajam di grid & modal detail)
- *  2. Convert ke WebP quality 78 (output tipikal 30-80 KB, dari aslinya
+ *  1. scaleDown ke max 600px sisi terpanjang (foto produk tidak butuh
+ *     resolusi kamera penuh — 600px tajam di grid & modal detail)
+ *  2. Convert ke WebP quality 70 (output lebih kecil dari aslinya
  *     yang bisa 1-2 MB — inilah penyebab homepage lambat sebelumnya)
  *  3. Simpan ke disk 'public' di `jastip/produk/{uuid}.webp`
  *
@@ -23,10 +23,10 @@ use Intervention\Image\ImageManager;
 class ProdukImageService
 {
     /** Sisi terpanjang maksimal (px). */
-    private const MAX_DIMENSION = 800;
+    private const MAX_DIMENSION = 600;
 
     /** Quality WebP 0-100. */
-    private const QUALITY = 78;
+    private const QUALITY = 70;
 
     /** Path prefix relatif disk 'public'. */
     private const PATH_PREFIX = 'jastip/produk';

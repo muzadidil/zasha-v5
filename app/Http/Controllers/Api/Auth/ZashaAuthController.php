@@ -278,6 +278,7 @@ class ZashaAuthController extends Controller
             'total_order'  => (int) ($zasha->total_order ?? 0),
             'role'         => 'zasha',
             'punya_toko'   => $punyaToko,
+            'toko_aktif'   => (bool) ($zasha->jastipToko?->is_aktif ?? false),
             'alamat'       => $alamat?->alamat,
             'lokasi_lat'   => $alamat?->lokasi_lat !== null ? (float) $alamat->lokasi_lat : null,
             'lokasi_lng'   => $alamat?->lokasi_lng !== null ? (float) $alamat->lokasi_lng : null,

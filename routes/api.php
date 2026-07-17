@@ -251,6 +251,8 @@ Route::prefix('v1')->group(function () {
             Route::put('/zasha/produk/{id}',              [\App\Http\Controllers\Api\Mitra\ProdukApiController::class, 'update'])->whereNumber('id');
             Route::delete('/zasha/produk/{id}',           [\App\Http\Controllers\Api\Mitra\ProdukApiController::class, 'destroy'])->whereNumber('id');
             Route::patch('/zasha/produk/{id}/toggle',     [\App\Http\Controllers\Api\Mitra\ProdukApiController::class, 'toggleTersedia'])->whereNumber('id');
+            // Toggle buka/tutup toko jastip milik mitra login (guard: cukup punya jastipToko).
+            Route::patch('/zasha/toko/toggle-aktif',      [\App\Http\Controllers\Api\Mitra\TokoApiController::class, 'toggleAktif']);
         });
 
         // Laporan bug dari mitra. Auth-only (sanctum_zasha) → risiko spam rendah.

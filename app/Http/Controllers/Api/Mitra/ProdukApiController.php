@@ -100,7 +100,7 @@ class ProdukApiController extends Controller
             'harga'              => ['required', 'numeric', 'min:0'],
             'stok'               => ['required', 'integer', 'min:0'],
             'fotos'              => ['nullable', 'array', 'max:5'],
-            'fotos.*'            => ['image', 'max:2048', 'mimes:jpg,jpeg,png,webp'],
+            'fotos.*'            => ['image', 'max:10240', 'mimes:jpg,jpeg,png,webp'],
         ], [
             'nama.required'    => 'Nama produk wajib diisi.',
             'harga.required'   => 'Harga wajib diisi.',
@@ -109,7 +109,7 @@ class ProdukApiController extends Controller
             'stok.min'         => 'Stok tidak boleh negatif.',
             'fotos.max'        => 'Maksimal 5 foto per produk.',
             'fotos.*.image'    => 'File harus berupa gambar.',
-            'fotos.*.max'      => 'Ukuran tiap foto maksimal 2 MB.',
+            'fotos.*.max'      => 'Ukuran tiap foto maksimal 10 MB.',
             'fotos.*.mimes'    => 'Format foto: jpg, jpeg, png, atau webp.',
         ]);
 
@@ -187,7 +187,7 @@ class ProdukApiController extends Controller
             'harga'              => ['required', 'numeric', 'min:0'],
             'stok'               => ['required', 'integer', 'min:0'],
             'fotos'              => ['nullable', 'array', 'max:5'],
-            'fotos.*'            => ['image', 'max:2048', 'mimes:jpg,jpeg,png,webp'],
+            'fotos.*'            => ['image', 'max:10240', 'mimes:jpg,jpeg,png,webp'],
             'hapus_foto_ids'     => ['nullable', 'array'],
             'hapus_foto_ids.*'   => ['integer'],
         ], [
@@ -198,7 +198,7 @@ class ProdukApiController extends Controller
             'stok.min'       => 'Stok tidak boleh negatif.',
             'fotos.max'      => 'Maksimal 5 foto per produk.',
             'fotos.*.image'  => 'File harus berupa gambar.',
-            'fotos.*.max'    => 'Ukuran tiap foto maksimal 2 MB.',
+            'fotos.*.max'    => 'Ukuran tiap foto maksimal 10 MB.',
             'fotos.*.mimes'  => 'Format foto: jpg, jpeg, png, atau webp.',
         ]);
 
