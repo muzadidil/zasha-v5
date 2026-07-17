@@ -4,7 +4,7 @@
 >
 > **Aturan file ini:** Perbarui setiap ada perubahan penting (fitur baru, fix, perubahan struktur DB, event Pusher baru, dll). Isi ringkas — hanya informasi dasar penting, bukan dokumentasi kompleks.
 >
-> Terakhir diperbarui: **17 Juli 2026** (+ Tahap A multi-gambar produk jastip, max 5 foto)
+> Terakhir diperbarui: **17 Juli 2026** (+ Tahap B varian produk jastip, harga absolut + foto per varian)
 
 ---
 
@@ -228,6 +228,17 @@ Setelah refactor bottom sheet 1-peta-tunggal ala inDrive (percobaan pertama 15 J
 ## 9. RIWAYAT PERUBAHAN (CHANGELOG)
 
 ### 17 Juli 2026
+- **Tahap B — Varian produk jastip (harga absolut + foto per varian, upsert), backend + Flutter zasha_mitra.**
+  - **Migrasi**: kolom baru di `jastip_produk_varians` — `harga` (decimal nullable, harga ABSOLUT diisi mitra) + `foto` (string nullable, 1 foto/varian). Kolom `tambah_harga` (delta) lama **TETAP ADA**. File: `database/migrations/2026_07_17_110000_add_harga_foto_to_jastip_produk_varians_table.php`. Prasyarat: tabel `jastip_produk_varian_groups`/`jastip_produk_varians`/`order_jastip_item_varians` (migrasi lama 7 Juli, sebelumnya Pending di lokal — lihat catatan Tahap A) dijalankan dulu supaya tabel dasarnya ada.
+  - **🔑 Keputusan desain penting — sinkron harga delta otomatis.** `JastipOrderApiController.php` (endpoint **pelanggan**, checkout order jastip — TIDAK disentuh sama sekali) menghitung total harga order dari `SUM(tambah_harga varian terpilih)`, BUKAN dari `harga` absolut. Kalau Tahap B cuma nambah kolom `harga` tanpa isi `tambah_harga`, checkout pelanggan akan diam-diam tidak menghitung harga varian baru (order under-priced). **Solusi**: `ProdukApiController::upsertVarianGroups()` otomatis hitung & simpan `tambah_harga = harga_varian − harga_dasar_produk` setiap kali varian dibuat/diupdate — endpoint pelanggan tetap akurat tanpa perlu tahu soal harga absolut. Trade-off: kalau harga dasar produk diubah setelah varian dibuat, delta varian lama baru sinkron ulang saat varian itu di-edit lagi (bukan otomatis re-kalkulasi semua varian). Keputusan ini dikonfirmasi eksplisit ke Muzadidil sebelum coding (opsi lain: biarkan gap + dokumentasikan sebagai bug — ditolak, dianggap terlalu berisiko uang hilang diam-diam).
+  - **`ProdukApiController.php` (API mitra Flutter SAJA — web controller TIDAK disentuh):** method baru `parseVarianGroupsInput()` (decode field `varian_groups` yang dikirim sebagai JSON string, karena tercampur file di 1 multipart request — return `null`=tidak dikirim, `false`=JSON invalid, `array`=berhasil) dan `upsertVarianGroups()` (strategi **UPSERT**, BUKAN replace-all seperti `syncVarianGroups()` di web): match grup/varian by `id` → update existing (foto lama dipertahankan kalau tidak ada file baru), `id` null → create baru, id yang TIDAK ada di payload → **hard delete** (file foto fisik ikut dihapus dari disk). Foto per varian: file terpisah di key `varian_fotos[groupIndex][varianIndex]`, upload via `ProdukImageService::store()` yang sudah ada (reuse, 800px WebP). `store()` selalu panggil upsert (produk baru); `update()` cuma panggil kalau field `varian_groups` memang dikirim (null = biarkan varian existing apa adanya, supaya edit nama/harga produk saja tidak sengaja menghapus semua varian). `presentProduk()` sekarang balas `varian_groups: [{id, nama, wajib, maks_pilih, urutan, varians: [{id, nama, harga, foto_url, urutan}]}]`.
+  - **⚠️ Pengecekan "order aktif" sebelum hapus varian — TIDAK diimplementasi (secara teknis tidak bisa).** Instruksi awal minta cek dulu apakah varian dipakai order aktif sebelum hapus. Investigasi: `order_jastip_item_varians` (tabel snapshot order) cuma simpan `nama_group`/`nama_varian` (string), TIDAK ADA foreign key balik ke `jastip_produk_varians.id` — begitu order dibuat, hubungan ke row varian asli sengaja diputus (snapshot murni, itemnya immutable). Jadi query "varian id=X dipakai order aktif?" tidak bisa dijawab dari skema yang ada. Kolom `is_tersedia` yang diminta untuk "flag" juga tidak ada di tabel varian. **Keputusan**: varian yang tidak dikirim di payload langsung di-hard-delete tanpa cek — AMAN untuk order lama karena snapshot-nya independen (nama+harga sudah di-copy saat order dibuat, tidak rusak walau varian aslinya dihapus kemudian).
+  - **Flutter zasha_mitra**: class baru `Varian`/`VarianGroup` (baca dari API, di `jastip_produk.dart`) dan `VarianSubmit`/`VarianGroupSubmit` (DTO submit, file baru `domain/varian_group_submit.dart` — beda dari model baca karena bawa `File? fotoBaru` bukan `fotoUrl` string). `JastipProduk` dapat field `varianGroups`. `ProdukRepository`: `create`/`update` terima parameter baru `varianGroups` (`update`: nullable — `null`=jangan sentuh varian, `[]`=hapus semua, list=upsert); `_buildBody()` kirim `varian_groups` sebagai JSON string (`jsonEncode`) + foto varian sebagai `MultipartFile` terpisah dengan key `varian_fotos[groupIdx][varianIdx]` (index array, bukan id — supaya varian baru yang belum punya id tetap bisa dikirim fotonya).
+  - **`produk_form_screen.dart`**: section baru "Varian / Sub Menu" di bawah grid foto (Tahap A). State draft internal (`_VarianGroupDraft`/`_VarianDraft`, private ke file ini, punya `TextEditingController` sendiri per field — beda dari `VarianGroup`/`Varian` yang read-only). Card per grup: nama grup, toggle "wajib", list varian (nama + harga format ribuan + foto kecil 44×44 opsional + tombol hapus), tombol "+ Tambah Varian" & "+ Tambah Grup Varian". Validasi manual sebelum submit (`_validasiVarian()` — di luar jangkauan `Form.validate()` karena field dinamis): nama grup wajib, minimal 1 varian per grup, nama+harga varian wajib (harga harus > 0).
+  - **Terverifikasi jalan**: migrasi dijalankan di DB lokal + `DESCRIBE` konfirmasi kolom `harga`/`foto` ada, `tambah_harga` tetap ada. Logic upsert dites lewat reflection call langsung ke `upsertVarianGroups()` (bypass HTTP karena gate `boleh_kelola_produk` butuh migrasi lama yang belum lengkap di lokal) terhadap data produk asli — 3 skenario: (1) create grup+2 varian baru dengan delta terhitung benar, (2) update 1 varian (id tetap sama, bukan delete-recreate — foto tidak akan hilang) + hapus varian lain yang tidak dikirim + tambah varian baru dalam 1 request, (3) kirim array kosong → semua grup/varian ke-hapus bersih. Semua hasil sesuai ekspektasi. `flutter analyze` bersih (seluruh project). Data test dibersihkan setelahnya (0 sisa row).
+  - **TIDAK disentuh** (sesuai scope Tahap B): multi-gambar produk (Tahap A, sudah selesai & live), `Mitra\ProdukController.php` (web, masih pakai `syncVarianGroups()` replace-all lama), endpoint pelanggan `JastipApiController`/checkout jastip (logic delta lama tetap jalan, cuma sekarang dapat input `tambah_harga` yang benar dari sisi mitra), alur order/bidding/ongkir, git.
+  - **Belum di-push/dites** — kode ini baru selesai ditulis & diverifikasi lokal, belum di-review Muzadidil, belum di-push ke GitHub, belum di-deploy ke server produksi, belum dicoba di HP fisik.
+
 - **Tahap A — Multi-gambar produk jastip (max 5 foto/produk), backend + Flutter zasha_mitra.**
   - **Migrasi**: tabel baru `jastip_produk_fotos` (id, jastip_produk_id FK cascade, path, urutan, timestamps). Kolom `foto` lama di `jastip_produk` **TETAP ADA** — dipakai sebagai foto pertama/utama (backward compat, termasuk untuk endpoint pelanggan yang belum disentuh). File: `database/migrations/2026_07_17_100000_create_jastip_produk_fotos_table.php`.
   - **Model baru** `App\Models\JastipProdukFoto` (belongsTo `JastipProduk`, scope `ordered`). Model `JastipProduk` (`app/Models/JastipProduk.php`) dapat relasi `fotos()` (hasMany, order by urutan) + accessor `semuaFotoUrls` (gabung kolom `foto` lama + relasi `fotos`, untuk backward compat internal — belum dipakai controller manapun, disiapkan untuk endpoint pelanggan nanti).
@@ -236,6 +247,11 @@ Setelah refactor bottom sheet 1-peta-tunggal ala inDrive (percobaan pertama 15 J
   - **Terverifikasi jalan**: migrasi dijalankan di DB lokal (`php artisan migrate`, tabel terkonfirmasi via `DESCRIBE`), model+relasi dites via tinker terhadap data produk asli (backward compat 1-foto lama tetap tampil benar via `semuaFotoUrls`, tambah/hapus row `jastip_produk_fotos` bekerja). `flutter analyze` bersih (seluruh project, bukan cuma file yang diubah).
   - **TIDAK disentuh** (sesuai scope Tahap A): varian produk (tabel/model/controller/UI — itu Tahap B), `Mitra\ProdukController.php` (web), endpoint pelanggan `JastipApiController` (belum expose multi-foto ke pelanggan — PR terpisah), git.
   - **Catatan DB lokal**: ditemukan beberapa migrasi lama (`boleh_kelola_produk`, `produk_kategoris`, varian groups/varians) berstatus **Pending** di lokal (belum pernah dijalankan) — di luar scope Tahap A, TIDAK dijalankan/diubah, cuma dicatat sebagai temuan. Perlu `php artisan migrate` manual sebelum test end-to-end HTTP penuh (gate `boleh_kelola_produk` di controller butuh kolom itu).
+  - **✅ SUDAH DI-PUSH & LIVE DI PRODUKSI (17 Juli 2026, dilakukan Muzadidil manual):**
+    - `zasha_mitra` → commit `8d92a5e` (3 file Flutter, push ke `origin/main` GitHub `zasha-mitra`).
+    - `zasha-app` → commit `17e1ba9` (5 file: migration, `JastipProdukFoto.php`, `JastipProduk.php`, `ProdukApiController.php`, `DOKUMENTASI_ZASHA.md`; push ke `origin/main` GitHub `zasha-v5`).
+    - Deploy server: SSH → `git pull` → `php artisan migrate` (tabel `jastip_produk_fotos` DONE, 422ms) → `php artisan optimize:clear` → `touch` 3 file PHP yang berubah. Semua langkah sukses, tidak ada error.
+    - **Belum di-build/dites** app Flutter mitra versi baru di HP fisik — kode sudah live di backend produksi, tapi APK/build Flutter dengan UI grid multi-foto belum diverifikasi jalan nyata di device.
 - **API Kelola Produk Jastip mitra (backend, zasha-app).** File baru `app/Http/Controllers/Api/Mitra/ProdukApiController.php` — versi API dari `Mitra\ProdukController` (web/Blade), guard `auth:sanctum_zasha` menggantikan guard session. 6 endpoint baru di `routes/api.php`: `GET /v1/zasha/produk` (list), `POST /v1/zasha/produk` (tambah), `PUT /v1/zasha/produk/{id}` (edit), `DELETE /v1/zasha/produk/{id}` (hapus), `PATCH /v1/zasha/produk/{id}/toggle` (toggle tampil/sembunyi), `GET /v1/zasha/produk-kategori` (dropdown kategori aktif). Reuse `ProdukImageService` (kompresi 800px WebP) & validasi yang sama persis dengan controller web — tidak ada FormRequest baru. Gate akses: `mitra->jastipToko` harus ada + `boleh_kelola_produk=true`, kalau tidak → 403. **Varian produk (`JastipProdukVarianGroup`/`JastipProdukVarian`) SENGAJA belum didukung** — `syncVarianGroups()` dari controller web tidak direplikasi di API ini. `Mitra\ProdukController.php` (web) tidak diubah sama sekali, tetap jalan independen.
 - **UI Kelola Produk mitra (Flutter, zasha_mitra).** 2 iterasi:
   - **Fondasi**: endpoint constants (`Endpoints.zashaProduk*`), model domain `JastipProduk`/`ProdukKategori` (`lib/features/toko/domain/`), `ProdukRepository` (`lib/features/toko/data/produk_repository.dart`) dengan 6 method (`getAll`, `create`, `update`, `delete`, `toggleTersedia`, `getKategoriProduk`). Upload foto pakai `FormData`+`MultipartFile` (pola sama `uploadAvatar`); `update` dengan foto baru dikirim `POST` + `_method: PUT` (method spoofing Laravel, karena PHP tidak parse body multipart pada request `PUT` asli).
@@ -305,36 +321,44 @@ Setelah refactor bottom sheet 1-peta-tunggal ala inDrive (percobaan pertama 15 J
 
 > ## ⚠️⚠️ PENTING — RENCANA UPGRADE PRODUK JASTIP (sebagian dikerjakan)
 >
-> **1. Multi-gambar produk (max 5 foto) — ✅ TAHAP A SELESAI (17 Juli 2026).**
+> **1. Multi-gambar produk (max 5 foto) — ✅ TAHAP A SELESAI & LIVE DI PRODUKSI (17 Juli 2026).**
 > `jastip_produk` sekarang bisa punya sampai 5 foto (kolom `foto` lama +
 > tabel baru `jastip_produk_fotos`). Backend (`ProdukApiController`) &
 > Flutter mitra (`produk_form_screen.dart` grid multi-foto) sudah jalan,
-> terverifikasi via migrasi lokal + tinker + `flutter analyze`. Detail
-> lengkap lihat § 9 changelog 17 Juli. **BELUM disentuh** (PR terpisah
-> nanti): endpoint pelanggan `JastipApiController` belum expose multi-foto
-> ke app pelanggan (masih baca kolom `foto` tunggal — otomatis dapat foto
-> pertama via backward compat, tapi belum lihat foto ke-2 dst).
+> terverifikasi via migrasi lokal + tinker + `flutter analyze`, sudah
+> di-push (commit `17e1ba9` zasha-app, `8d92a5e` zasha-mitra) dan
+> di-deploy ke server produksi (migrasi + optimize:clear + touch, semua
+> sukses). Detail lengkap lihat § 9 changelog 17 Juli. **Sisa kerjaan:**
+> build/tes app Flutter mitra versi baru di HP fisik belum dilakukan.
+> **BELUM disentuh** (PR terpisah nanti): endpoint pelanggan
+> `JastipApiController` belum expose multi-foto ke app pelanggan (masih
+> baca kolom `foto` tunggal — otomatis dapat foto pertama via backward
+> compat, tapi belum lihat foto ke-2 dst).
 >
-> **2. Varian produk dengan harga absolut + foto per-varian — BELUM (Tahap B).** Contoh:
-> "Nasi Goreng Fataya" → Standard 10.000, Extra 12.000, Super Jumbo 15.000,
-> tiap varian foto sendiri. Tabel `jastip_produk_varian_groups`/`varians`
-> SUDAH ADA tapi modelnya beda (modifier `tambah_harga` delta, bukan harga
-> absolut per varian) dan TIDAK ada kolom foto di `jastip_produk_varians`.
-> `ProdukApiController` (dipakai app mitra Flutter) SENGAJA belum support
-> varian sama sekali. Butuh keputusan desain dulu (skema harga delta vs
-> absolut) sebelum mulai kode — lihat laporan analisa.
+> **2. Varian produk dengan harga absolut + foto per-varian — ✅ TAHAP B
+> SELESAI DIKODE, BELUM LIVE (17 Juli 2026).** Contoh: "Nasi Goreng Fataya"
+> → Standard 10.000, Extra 12.000, Super Jumbo 15.000, tiap varian foto
+> sendiri. Kolom `harga`+`foto` ditambah di `jastip_produk_varians` (kolom
+> `tambah_harga` lama tetap ada, dihitung otomatis sebagai delta dari harga
+> absolut — supaya checkout pelanggan `JastipOrderApiController` tetap
+> akurat tanpa disentuh). `ProdukApiController` sekarang support varian
+> penuh via strategi UPSERT (match by id, bukan replace-all — foto varian
+> tidak ikut terhapus tiap edit produk). Flutter mitra dapat section
+> "Varian / Sub Menu" di form produk. Detail lengkap + keputusan desain
+> lihat § 9 changelog 17 Juli. **Terverifikasi lokal (migrasi + reflection
+> test 3 skenario + `flutter analyze`), TAPI BELUM di-push, BELUM
+> di-review Muzadidil, BELUM di-deploy server, BELUM dites HP fisik.**
 >
 > **3. Opsi pengambilan barang saat upload produk (dari Muzadidil, 17 Juli
 > 2026):** saat mitra upload produk jastip, tambahkan pilihan cara
 > pengambilan — **diambil sendiri di tempat**, **diantar** (ongkir
 > dihitung/nego seperti sekarang), atau **gratis ongkir**. Belum
 > diinvestigasi struktur DB/backend/Flutter-nya — baru rencana kasar dari
-> percakapan, belum dianalisa.
+> percakapan, belum dianalisa. **STATUS: BELUM DIKERJAKAN.**
 >
-> **Status: BARU RENCANA, BELUM DIKERJAKAN.** Kerjakan nanti — bukan
-> prioritas saat ini. Kalau mulai dieksekusi, WAJIB analisa dulu (skema DB,
-> dampak ke endpoint pelanggan `JastipApiController`, kalkulasi ongkir/harga
-> order jastip yang sudah jalan) sebelum ubah kode, sesuai § 13-14.
+> Kalau mulai eksekusi poin 3, WAJIB analisa dulu (skema DB, dampak ke
+> endpoint pelanggan `JastipApiController`, kalkulasi ongkir/harga order
+> jastip yang sudah jalan) sebelum ubah kode, sesuai § 13-14.
 
 **Prioritas (dari laporan):**
 1. ⚠️ **Amankan kode** — fitur produk mitra live di server tapi belum merge ke main; kode Pusher zasha-mobile belum commit.

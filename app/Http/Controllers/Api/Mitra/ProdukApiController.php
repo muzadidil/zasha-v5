@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api\Mitra;
 use App\Http\Controllers\Controller;
 use App\Models\JastipProduk;
 use App\Models\JastipProdukFoto;
+use App\Models\JastipProdukVarian;
+use App\Models\JastipProdukVarianGroup;
 use App\Models\ProdukKategori;
 use App\Services\ProdukImageService;
 use Illuminate\Http\JsonResponse;
@@ -28,9 +30,15 @@ use Illuminate\Support\Facades\Storage;
  * lama (backward compat endpoint pelanggan yang masih baca `foto_url`
  * dari foto tunggal). Foto ke-2 s/d ke-5 masuk tabel `jastip_produk_fotos`.
  *
- * Varian (JastipProdukVarianGroup/JastipProdukVarian) SENGAJA belum
- * didukung di iterasi ini — syncVarianGroups() di web TIDAK direplikasi
- * di sini. Endpoint index/store/update tidak menyentuh relasi varian.
+ * Varian (Tahap B, 17 Juli 2026): field `varian_groups` (JSON string) +
+ * `varian_fotos[groupIndex][varianIndex]` (file, opsional per varian).
+ * Strategy UPSERT (match by id, BUKAN replace-all seperti syncVarianGroups
+ * di web) — supaya foto varian tidak ikut terhapus tiap kali mitra edit
+ * produk. Harga varian ABSOLUT (kolom `harga`, diisi mitra) — kolom
+ * `tambah_harga` (delta) lama tetap dihitung otomatis dari
+ * `harga - harga dasar produk` supaya `JastipOrderApiController` (checkout
+ * pelanggan, TIDAK disentuh di sini) tetap hitung total harga order benar
+ * tanpa perlu diubah. Lihat `upsertVarianGroups()`.
  */
 class ProdukApiController extends Controller
 {
@@ -63,7 +71,7 @@ class ProdukApiController extends Controller
         }
 
         $produks = $toko->produks()
-            ->with(['produkKategori:id,nama', 'fotos'])
+            ->with(['produkKategori:id,nama', 'fotos', 'varianGroups.varians'])
             ->orderBy('urutan')
             ->orderBy('nama')
             ->get();
@@ -141,7 +149,15 @@ class ProdukApiController extends Controller
             ]);
         }
 
-        $produk->load('produkKategori:id,nama', 'fotos');
+        $varianGroupsInput = $this->parseVarianGroupsInput($request);
+        if ($varianGroupsInput === false) {
+            return response()->json([
+                'message' => 'Format varian_groups tidak valid (harus JSON array).',
+            ], 422);
+        }
+        $this->upsertVarianGroups($produk, $varianGroupsInput, $request);
+
+        $produk->load('produkKategori:id,nama', 'fotos', 'varianGroups.varians');
 
         return response()->json([
             'message' => 'Produk berhasil ditambahkan.',
@@ -289,7 +305,19 @@ class ProdukApiController extends Controller
             'stok'               => (int) $validated['stok'],
         ]);
 
-        $produk->load('produkKategori:id,nama', 'fotos');
+        // Upsert varian SETELAH harga produk ter-update — tambah_harga
+        // (delta) dihitung dari harga dasar produk yang BARU.
+        $varianGroupsInput = $this->parseVarianGroupsInput($request);
+        if ($varianGroupsInput === false) {
+            return response()->json([
+                'message' => 'Format varian_groups tidak valid (harus JSON array).',
+            ], 422);
+        }
+        if ($varianGroupsInput !== null) {
+            $this->upsertVarianGroups($produk, $varianGroupsInput, $request);
+        }
+
+        $produk->load('produkKategori:id,nama', 'fotos', 'varianGroups.varians');
 
         return response()->json([
             'message' => 'Produk berhasil diperbarui.',
@@ -345,6 +373,174 @@ class ProdukApiController extends Controller
     }
 
     /* =========================================================================
+     | Helper — varian (Tahap B, UPSERT — bukan replace-all)
+     | =======================================================================*/
+
+    /**
+     * Decode field `varian_groups` (JSON string, dikirim lewat FormData
+     * multipart karena ada file `varian_fotos` di request yang sama).
+     *
+     * @return array<int, array<string, mixed>>|false|null
+     *   null  = field tidak dikirim sama sekali (caller: biarkan varian
+     *           existing apa adanya, khusus update()).
+     *   false = dikirim tapi bukan JSON array valid → caller balas 422.
+     *   array = berhasil di-decode.
+     */
+    private function parseVarianGroupsInput(Request $request): array|false|null
+    {
+        if (! $request->has('varian_groups')) {
+            return null;
+        }
+
+        $raw = $request->input('varian_groups');
+        if (! is_string($raw) || trim($raw) === '') {
+            return [];
+        }
+
+        $decoded = json_decode($raw, true);
+        if (! is_array($decoded)) {
+            return false;
+        }
+
+        return $decoded;
+    }
+
+    /**
+     * UPSERT grup varian + varian dari payload `varian_groups` (JSON,
+     * sudah di-decode) + file `varian_fotos[groupIndex][varianIndex]`.
+     *
+     * Beda dengan syncVarianGroups() di web (replace-all): di sini match
+     * by `id` → update existing (foto lama dipertahankan kalau tidak ada
+     * file baru), `id` null/tidak ada → create baru. Group/varian existing
+     * yang id-nya TIDAK muncul di payload → dihapus (hard delete — foto
+     * fisiknya juga dihapus dari disk). Snapshot order jastip
+     * (`order_jastip_item_varians`) sudah independen dari row ini (nama+
+     * harga di-copy saat order dibuat), jadi order lama tidak terpengaruh
+     * walau variannya dihapus di sini kemudian.
+     *
+     * `tambah_harga` (delta) dihitung otomatis dari `harga - $produk->harga`
+     * setiap kali varian dibuat/diupdate — supaya JastipOrderApiController
+     * (checkout pelanggan, endpoint TERPISAH, TIDAK disentuh) tetap hitung
+     * total harga order dengan benar tanpa perlu tahu soal harga absolut.
+     */
+    private function upsertVarianGroups(JastipProduk $produk, array $groupsInput, Request $request): void
+    {
+        $hargaDasarProduk = (float) $produk->harga;
+        $imageService = app(ProdukImageService::class);
+
+        DB::transaction(function () use ($produk, $groupsInput, $request, $hargaDasarProduk, $imageService) {
+            $groupIdsDipakai = [];
+
+            foreach (array_values($groupsInput) as $groupIdx => $groupData) {
+                if (! is_array($groupData)) {
+                    continue;
+                }
+
+                $namaGroup = trim((string) ($groupData['nama'] ?? ''));
+                $variansInput = is_array($groupData['varians'] ?? null) ? $groupData['varians'] : [];
+
+                if ($namaGroup === '' || empty($variansInput)) {
+                    // Grup tanpa nama atau tanpa varian di-skip (sama
+                    // seperti syncVarianGroups web) — bukan error keras,
+                    // biar mitra bisa nyicil isi form tanpa gagal submit.
+                    continue;
+                }
+
+                $groupId = isset($groupData['id']) ? (int) $groupData['id'] : null;
+                $existingGroup = $groupId
+                    ? $produk->varianGroups()->whereKey($groupId)->first()
+                    : null;
+
+                $groupAttrs = [
+                    'jastip_produk_id' => $produk->id,
+                    'nama'             => $namaGroup,
+                    'wajib'            => ! empty($groupData['wajib']),
+                    'maks_pilih'       => max(1, (int) ($groupData['maks_pilih'] ?? 1)),
+                    'urutan'           => $groupIdx,
+                ];
+
+                if ($existingGroup) {
+                    $existingGroup->update($groupAttrs);
+                    $group = $existingGroup;
+                } else {
+                    $group = JastipProdukVarianGroup::create($groupAttrs);
+                }
+
+                $groupIdsDipakai[] = $group->id;
+                $varianIdsDipakai = [];
+
+                foreach (array_values($variansInput) as $varianIdx => $varianData) {
+                    if (! is_array($varianData)) {
+                        continue;
+                    }
+
+                    $namaVarian = trim((string) ($varianData['nama'] ?? ''));
+                    if ($namaVarian === '' || ! isset($varianData['harga'])) {
+                        continue;
+                    }
+
+                    $hargaVarian = (float) $varianData['harga'];
+                    $tambahHarga = $hargaVarian - $hargaDasarProduk;
+
+                    $varianId = isset($varianData['id']) ? (int) $varianData['id'] : null;
+                    $existingVarian = $varianId
+                        ? $group->varians()->whereKey($varianId)->first()
+                        : null;
+
+                    // Foto varian: file baru di request (key
+                    // varian_fotos[groupIdx][varianIdx]) → upload + hapus
+                    // foto lama. Tidak ada file baru → pertahankan foto lama.
+                    $fotoFile = $request->file("varian_fotos.$groupIdx.$varianIdx");
+                    $fotoPath = $existingVarian?->foto;
+                    if ($fotoFile) {
+                        $fotoPath = $imageService->store($fotoFile, $existingVarian?->foto);
+                    }
+
+                    $varianAttrs = [
+                        'group_id'     => $group->id,
+                        'nama'         => $namaVarian,
+                        'harga'        => $hargaVarian,
+                        'tambah_harga' => $tambahHarga,
+                        'foto'         => $fotoPath,
+                        'urutan'       => $varianIdx,
+                    ];
+
+                    if ($existingVarian) {
+                        $existingVarian->update($varianAttrs);
+                        $varian = $existingVarian;
+                    } else {
+                        $varian = JastipProdukVarian::create($varianAttrs);
+                    }
+
+                    $varianIdsDipakai[] = $varian->id;
+                }
+
+                // Varian existing grup ini yang TIDAK ada di payload → hapus
+                // (file foto fisik ikut dihapus).
+                $variansToDelete = $group->varians()->whereNotIn('id', $varianIdsDipakai)->get();
+                foreach ($variansToDelete as $v) {
+                    if ($v->foto) {
+                        Storage::disk('public')->delete($v->foto);
+                    }
+                    $v->delete();
+                }
+            }
+
+            // Grup produk ini yang TIDAK ada di payload → hapus (cascade
+            // varians di dalamnya, termasuk foto fisiknya).
+            $groupsToDelete = $produk->varianGroups()->whereNotIn('id', $groupIdsDipakai)->get();
+            foreach ($groupsToDelete as $g) {
+                foreach ($g->varians as $v) {
+                    if ($v->foto) {
+                        Storage::disk('public')->delete($v->foto);
+                    }
+                }
+                $g->delete();
+            }
+        });
+    }
+
+    /* =========================================================================
      | Helper — shape response produk konsisten
      | =======================================================================*/
     private function presentProduk(JastipProduk $produk): array
@@ -367,6 +563,21 @@ class ProdukApiController extends Controller
             ];
         }
 
+        $varianGroups = $produk->varianGroups->map(fn (JastipProdukVarianGroup $g) => [
+            'id'         => $g->id,
+            'nama'       => $g->nama,
+            'wajib'      => $g->wajib,
+            'maks_pilih' => $g->maks_pilih,
+            'urutan'     => $g->urutan,
+            'varians'    => $g->varians->map(fn (JastipProdukVarian $v) => [
+                'id'       => $v->id,
+                'nama'     => $v->nama,
+                'harga'    => $v->harga !== null ? (float) $v->harga : null,
+                'foto_url' => $v->foto ? Storage::disk('public')->url($v->foto) : null,
+                'urutan'   => $v->urutan,
+            ])->all(),
+        ])->all();
+
         return [
             'id'             => $produk->id,
             'nama'           => $produk->nama,
@@ -377,6 +588,7 @@ class ProdukApiController extends Controller
             'urutan'         => $produk->urutan,
             'foto_url'       => $produk->foto ? Storage::disk('public')->url($produk->foto) : null,
             'fotos'          => $fotos,
+            'varian_groups'  => $varianGroups,
             'kategori_nama'  => $produk->produkKategori?->nama ?? $produk->kategori,
             'created_at'     => $produk->created_at?->toIso8601String(),
         ];
