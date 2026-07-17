@@ -602,19 +602,20 @@ class ProdukApiController extends Controller
         ])->all();
 
         return [
-            'id'             => $produk->id,
-            'nama'           => $produk->nama,
-            'deskripsi'      => $produk->deskripsi,
-            'harga'          => (float) $produk->harga,
-            'stok'           => $produk->stok,
-            'is_tersedia'    => $produk->is_tersedia,
-            'urutan'         => $produk->urutan,
-            'foto_url'       => $produk->foto ? Storage::disk('public')->url($produk->foto) : null,
-            'fotos'          => $fotos,
-            'varian_groups'  => $varianGroups,
-            'kategori_nama'  => $produk->produkKategori?->nama ?? $produk->kategori,
-            'satuan'         => $produk->satuanProduk?->nama,
-            'created_at'     => $produk->created_at?->toIso8601String(),
+            'id'                => $produk->id,
+            'nama'              => $produk->nama,
+            'deskripsi'         => $produk->deskripsi,
+            'harga'             => (float) $produk->harga,
+            'stok'              => $produk->stok,
+            'is_tersedia'       => $produk->is_tersedia,
+            'urutan'            => $produk->urutan,
+            'foto_url'          => $produk->foto ? Storage::disk('public')->url($produk->foto) : null,
+            'fotos'             => $fotos,
+            'varian_groups'     => $varianGroups,
+            'kategori_nama'     => $produk->produkKategori?->nama ?? $produk->kategori,
+            'satuan'            => $produk->satuanProduk?->nama,
+            'satuan_produk_id'  => $produk->satuan_produk_id,
+            'created_at'        => $produk->created_at?->toIso8601String(),
         ];
     }
 }
