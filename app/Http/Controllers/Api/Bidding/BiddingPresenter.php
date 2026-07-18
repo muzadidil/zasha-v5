@@ -58,6 +58,7 @@ class BiddingPresenter
             'zasha:id,nama,hp,rating_avg,total_order',
             'pelanggan:id,nama,hp',
             'jastipItems.produk:id,nama,foto',
+            'jastipItems.varians',
             'jastipToko:id,nama_toko,lat,lng',
         ]);
 
@@ -90,6 +91,15 @@ class BiddingPresenter
                     'harga'       => (float) $item->harga,
                     'biaya_admin' => (float) ($item->biaya_admin ?? 0),
                     'subtotal'    => $item->subtotal(),
+                    // Snapshot varian terpilih — sama shape dengan yang sudah
+                    // diekspos ke mitra (MitraJastipOrderController::presentOrder),
+                    // sekadar diekspos juga ke pelanggan biar nota order bisa
+                    // tampilkan rincian varian per item.
+                    'varians'     => $item->varians->map(fn ($v) => [
+                        'nama_group'   => $v->nama_group,
+                        'nama_varian'  => $v->nama_varian,
+                        'tambah_harga' => (float) $v->tambah_harga,
+                    ])->values()->toArray(),
                 ])->all()
                 : null,
             'harga_ajuan'       => (int) ($order->harga_ajuan ?? 0),
