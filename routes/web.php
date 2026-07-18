@@ -24,6 +24,7 @@ use App\Http\Controllers\Pelanggan\BerandaController as PelangganBerandaControll
 use App\Http\Controllers\Pelanggan\DashboardController as PelangganDashboardController;
 use App\Http\Controllers\Pelanggan\NotifikasiController as PelangganNotifikasiController;
 use App\Http\Controllers\Pelanggan\PlacesController as PelangganPlacesController;
+use App\Http\Controllers\Pelanggan\ProdukShareController;
 use App\Http\Controllers\TokopayWebhookController;
 use Illuminate\Routing\RouteRegistrar;
 use Illuminate\Support\Facades\Route;
@@ -70,6 +71,12 @@ $pelangganGroup = function () use ($useMultiDomain, $mitraDomain): void {
     Route::get('/contact',  fn () => view('public.contact'))->name('contact');
     Route::get('/faq',      fn () => view('public.faq'))->name('faq');
 
+    // Share produk jastip — publik (no-auth). Path sama persis dengan route
+    // in-app Flutter '/jastip/produk/:id' supaya dipakai langsung sebagai
+    // Android App Link. Isi OG meta tag untuk preview WhatsApp/Telegram.
+    Route::get('/jastip/produk/{id}', [ProdukShareController::class, 'show'])
+        ->whereNumber('id')
+        ->name('jastip.produk.share');
 
     // Auth pelanggan — web ditutup, redirect ke halaman download
     // Controller/view tetap ada untuk rollback. Flutter pakai /api/v1/auth/*.

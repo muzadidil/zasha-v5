@@ -4,7 +4,7 @@
 >
 > **Aturan file ini:** Perbarui setiap ada perubahan penting (fitur baru, fix, perubahan struktur DB, event Pusher baru, dll). Isi ringkas — hanya informasi dasar penting, bukan dokumentasi kompleks.
 >
-> Terakhir diperbarui: **18 Juli 2026** (+ resume order aktif dikonfirmasi Muzadidil, redirect penuh Riwayat→papan selama order aktif, fix bug order ganda checkout jastip katalog — commit hash di § 9)
+> Terakhir diperbarui: **18 Juli 2026** (+ share produk jastip dengan link App Link + preview OG image/text, lihat § 9)
 
 ---
 
@@ -236,6 +236,14 @@ Setelah refactor bottom sheet 1-peta-tunggal ala inDrive (percobaan pertama 15 J
 ## 9. RIWAYAT PERUBAHAN (CHANGELOG)
 
 ### 18 Juli 2026
+- **Share produk jastip → link App Link + preview OG (gambar+teks), bukan cuma teks polos.** Permintaan Muzadidil: tombol share di `detail_produk_screen.dart` (`_ShareButton`) sebelumnya cuma `Share.share(teks)` tanpa URL sama sekali — di WhatsApp dll cuma nongol teks mentah, klik tidak ke mana-mana.
+  - **Backend (zasha-app):** route publik baru `GET /jastip/produk/{id}` (`ProdukShareController@show`, no-auth) — path SAMA PERSIS dengan route in-app Flutter `/jastip/produk/:id` supaya bisa dipakai dobel: App Link path DAN halaman fallback. View baru `resources/views/public/produk-share.blade.php` (`@extends('layouts.public')`) isi meta tag `og:title`/`og:description`/`og:image`/`og:url` dari data produk (nama, deskripsi, foto, harga, nama toko) — inilah yang bikin WhatsApp/Telegram render card preview gambar+teks (bukan dikirim sebagai file, mereka fetch URL-nya sendiri). Halaman juga punya tombol "Buka di Aplikasi Zasha" (Android, pakai `intent://` scheme + `browser_fallback_url` ke Play Store) untuk kasus app terinstall tapi App Link belum ke-verifikasi.
+  - **`.well-known/assetlinks.json` baru** (`public/.well-known/assetlinks.json`) — syarat Android App Links (verifikasi domain↔app). ⚠️ **Isinya MASIH PLACEHOLDER** (`sha256_cert_fingerprints` diisi teks `GANTI_DENGAN_SHA256_CERT_FINGERPRINT_DARI_PLAY_CONSOLE`) — **WAJIB diganti sebelum App Link bisa auto-buka app**. Nilai yang benar diambil dari **Play Console → app Pelanggan → Test and release → Setup → App integrity → App signing key certificate → SHA-256** (BUKAN dari keystore upload lokal `upload-keystore.jks` — karena app pakai Play App Signing, Google re-sign APK dengan key sendiri, jadi fingerprint lokal beda dan tidak akan cocok).
+  - **Flutter (zasha_mobile):** dependency baru `app_links: ^7.0.0` (`flutter pub add app_links`). Service baru `lib/core/deeplink/deep_link_service.dart` (`DeepLinkService`, pola singleton sama `FcmService`) — listen `AppLinks().uriLinkStream` untuk **warm-start** (app sudah jalan di background, user tap link lagi) lalu push ke `/jastip/produk/{id}`. **Cold start (app dibuka LANGSUNG dari link) sengaja TIDAK butuh package ini** — `go_router` (`overridePlatformDefaultLocation` default `false`, dicek di source `go_router-14.8.1`) sudah otomatis baca initial route dari platform dan override `initialLocation` bawaan `/`. Diinisialisasi di `main.dart` post-frame callback (bareng `PollingConfig.fetch()`).
+  - **`AndroidManifest.xml`**: intent-filter baru `android:autoVerify="true"` di `MainActivity` — `action.VIEW` + `category.BROWSABLE`, `data` scheme `https` host `zasha.online` `pathPrefix /jastip/produk`. Verifikasi otomatis oleh Android baru jalan setelah `assetlinks.json` di atas diisi fingerprint asli DAN APK baru di-build+publish.
+  - **`_ShareButton._share()`** (`detail_produk_screen.dart`) sekarang sertakan `https://zasha.online/jastip/produk/{id}` di akhir teks share (bukan cuma nama produk+harga+toko).
+  - `flutter analyze` bersih (4 info pre-existing tidak terkait). `php -l` bersih.
+  - **⚠️ BELUM live**: assetlinks.json masih placeholder (App Link belum bisa auto-verify/auto-buka app sampai diisi fingerprint asli dari Play Console), belum di-build APK baru, belum dites di HP fisik, belum di-deploy ke server produksi. iOS Universal Links **sengaja tidak dikerjakan** (belum ada rencana rilis iOS, di luar scope).
 - **Fix: kategori produk tidak tersimpan saat edit (prefill dropdown).** Root cause: `presentProduk()` tidak pernah balas `produk_kategori_id` (cuma `kategori_nama` string) → Flutter tidak bisa prefill dropdown saat edit → `_kategoriId` null → submit kirim null → kategori ke-reset. Fix 3 lapis meniru pola `satuan_produk_id` yang sudah benar: backend +field `produk_kategori_id` di `presentProduk()`; model `JastipProduk` Flutter +`kategoriId`; form `initState()` prefill `_kategoriId = p?.kategoriId`. Sekalian ikut: field `tokoAktif` di `ZashaProfile` (fix compile error `_TokoAktifCard` — backend sudah kirim `toko_aktif` tapi model Flutter belum baca). Commit: `5dbcaa2` (zasha-app), `6f211a9` (zasha-mitra).
 - **Hapus teks "inDrive" terakhir** — subtitle "Atur tawaranmu ala inDrive" di `order_form_content.dart` (host BARU — pembersihan 17 Juli cuma di `form_order_screen.dart` lama, yang host baru kelewat). Commit: `3f8fbb9` (zasha-mobile). `pelanggan.apk` di-build ulang setelahnya (65MB, sudah di folder zasha.online/).
 - **Animasi marker mitra di peta tracking pelanggan (matched/PIN).** Keluhan: marker mitra "loncat-loncat kasar tiap 5 detik" — pipeline GPS→Pusher→marker terbukti sudah jalan end-to-end (bukan bug wiring), murni visual: marker teleport tiap update tanpa animasi. Fix: posisi yang DITAMPILKAN di-tween (posisi tampil sekarang → target baru, 1,5 detik easeInOut, restart mulus kalau update baru datang di tengah animasi) — pola ride-hailing. Diterapkan di DUA host: `OrderFlowMap` (flow baru, animasi internal via `didUpdateWidget` + `SingleTickerProviderStateMixin`) dan `MatchedScreen` lama (dari Riwayat; sync dideteksi di `_buildTrackingMap`, `forward()` via `addPostFrameCallback` karena notify sinkron saat build). Rute OSRM & auto-fit tetap baca posisi asli (bukan posisi animasi). `flutter analyze` bersih. Commit: `708c453` (zasha-mobile).
@@ -415,10 +423,45 @@ Setelah refactor bottom sheet 1-peta-tunggal ala inDrive (percobaan pertama 15 J
 > belum diverifikasi manual.
 >
 > **5. Jam operasional toko (1 jam buka + 1 jam tutup, tiap hari sama) —
-> BACKEND SELESAI, commit `97d998d` (17 Juli 2026).** Detail lengkap § 9
-> changelog. **Sisa kerjaan:** UI jam operasional di Flutter mitra (form
-> toko) + label "Tutup" di Flutter pelanggan, keduanya belum disentuh.
-> Migrasi & deploy server belum diverifikasi manual.
+> BACKEND + FLUTTER MITRA SELESAI (18 Juli 2026, belum di-push).** Mitra
+> sekarang bisa atur sendiri jam bukanya lewat app (dulu cuma bisa admin
+> via Filament) — endpoint baru `GET`/`PUT /v1/zasha/toko*`
+> (`TokoApiController`), UI bottom sheet ringkas di `pesanan_toko_screen.dart`
+> (`_JamOperasionalBar`). Detail lengkap lihat § 9 changelog 18 Juli.
+> **Sisa kerjaan:** label "Tutup" di Flutter pelanggan (`zasha_mobile`)
+> masih belum disentuh (backend `JastipApiController` sudah kirim
+> `sedang_buka`, tinggal dipakai UI). Migrasi & deploy server belum
+> diverifikasi manual.
+>
+> **6. Toko tutup: produk sekarang HILANG TOTAL dari app pelanggan (bukan
+> tampil abu-abu) — DITUNDA, tunggu Muzadidil ada waktu luang (18 Juli
+> 2026).** Temuan saat cek behavior toggle "Toko Buka/Tutup" (poin 5): 5
+> query backend beda (`produkList`, `produkPromo`, `tokoList`, `tokoDetail`,
+> `produkDetail` — semua di `JastipApiController`) filter `is_aktif=true`,
+> jadi begitu mitra tutup toko, SEMUA produknya langsung tidak ke-query
+> sama sekali di app pelanggan — bukan cuma disembunyikan visual.
+>
+> **Permintaan Muzadidil:** produk TETAP tampil di app pelanggan saat toko
+> tutup, tapi berwarna abu-abu + ada stempel/badge "Toko Tutup" (tidak bisa
+> di-order), bukan hilang. Sempat ditawari 3 opsi (semua titik sekaligus /
+> cuma halaman detail produk / tunda) — **Muzadidil pilih TUNDA** karena
+> dirasa scope-nya berat untuk dikerjakan saat itu juga.
+>
+> **STATUS: BELUM DIANALISA DETAIL, BELUM DIKERJAKAN SAMA SEKALI.** Baru
+> temuan + keputusan tunda. Kalau mulai dikerjakan nanti, WAJIB analisa
+> dulu sesuai § 13-14 sebelum ubah kode — minimal cakupannya:
+> - Backend: ubah 5 query di atas dari `WHERE is_aktif=true` (exclude) jadi
+>   field info tambahan di response (mis. `toko_tutup: true` / pakai
+>   `sedang_buka` yang sudah ada dari fitur jam operasional di atas —
+>   perlu diputuskan apakah "toko tutup" di konteks ini = `is_aktif=false`
+>   atau juga mencakup `sedang_buka=false` dari jam operasional, DUA
+>   konsep beda yang kebetulan sama-sama nyambung ke "toko tutup").
+> - Flutter pelanggan: card produk di grid/list jadi abu-abu + badge kecil,
+>   halaman detail produk tampil banner "Toko Tutup", tombol beli/checkout
+>   di-disable. Beberapa titik UI, bukan 1 file.
+> - Perlu diputuskan juga: order yang SUDAH terlanjur jalan (status
+>   sepakat/berjalan) saat toko tiba-tiba tutup di tengah proses — apakah
+>   tetap boleh lanjut sampai selesai, atau ada perlakuan khusus.
 
 **Prioritas (dari laporan):**
 1. ⚠️ **Amankan kode** — fitur produk mitra live di server tapi belum merge ke main; kode Pusher zasha-mobile belum commit.
