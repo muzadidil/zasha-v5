@@ -4,7 +4,7 @@
 >
 > **Aturan file ini:** Perbarui setiap ada perubahan penting (fitur baru, fix, perubahan struktur DB, event Pusher baru, dll). Isi ringkas — hanya informasi dasar penting, bukan dokumentasi kompleks.
 >
-> Terakhir diperbarui: **17 Juli 2026** (+ hapus teks inDrive, toggle buka/tutup toko, kompresi foto global, satuan produk, jam operasional toko — commit hash di § 9)
+> Terakhir diperbarui: **18 Juli 2026** (+ resume order aktif dikonfirmasi Muzadidil, redirect penuh Riwayat→papan selama order aktif, fix bug order ganda checkout jastip katalog — commit hash di § 9)
 
 ---
 
@@ -226,7 +226,9 @@ Setelah refactor bottom sheet 1-peta-tunggal ala inDrive (percobaan pertama 15 J
 - **`OrderFlowMap`** (`widgets/order_flow_map.dart`) — widget peta shared, 3 mode: `radar` (form/searching/offers), `tracking` (matched/pin), `static` (rating/closed).
 - **Konten sheet berganti per step** (widget terpisah, dipasang bergantian oleh host): `OrderFormContent` → `OrderBiddingContent` → `OrderMatchedContent` (yang terakhir ini mencakup PIN, rating, closed, thanks — semua sub-state pasca-matching).
 - **File lama TETAP ADA sebagai fallback**: `FormOrderScreen`, `_BiddingScreen`, `MatchedScreen` tidak dihapus. Rollback ke arsitektur lama cukup ganti 1 baris builder route `/form` di `app_router.dart` balik ke `FormOrderScreen`.
-- Route `/orders/matched` (dibuka dari Riwayat) **masih pakai `MatchedScreen` lama** — belum dialihkan ke `OrderFlowScreen`. Dua jalur berbeda untuk "lihat order matched" sekarang: flow baru (dari form) vs riwayat (lama).
+- **Route `/orders/matched` HANYA untuk order berstatus `selesai`** (dibuka dari Riwayat, tap kartu order selesai — untuk lihat rating). Order AKTIF (`mencari`/`nego`/`sepakat`/`berjalan`) TIDAK lagi ke sini — sejak 18 Juli 2026, Riwayat redirect semua order aktif ke `/form` (`OrderFlowScreen`, resume otomatis di step yang sesuai). Split `selesai` → `MatchedScreen` lama ini SEKARANG DISENGAJA (dikonfirmasi Muzadidil), bukan technical debt — order selesai state tertutup, tidak ada risiko "nyasar back" seperti order aktif dulu. Lihat § 9 changelog 18 Juli & § 10 (backlog unifikasi tracking — sekarang sebagian selesai).
+- **Resume order aktif saat `OrderFlowScreen` dibuka (sejak 18 Juli 2026, commit `708c453`):** `initState` → post-frame callback cek `GET /v1/bidding/orders` (page 1) apakah pelanggan masih punya order berstatus `mencari`/`nego`/`sepakat`/`berjalan`. Ada → `OrderFlowNotifier.resumeFromOrder()` set order + derive step dari status (skip form kosong). Order Jastip aktif → `pushReplacement` ke `JastipOrderScreen` (alur beda, tidak di-resume di `OrderFlowScreen`). Sheet step `form` tampilkan loading singkat ("Memeriksa order aktif…") selama pengecekan. Cek gagal (offline dll) → fallback form biasa, backend tetap jadi guard anti-double-order (`BiddingService::createOrder` sudah block dari dulu, lihat blokir "Selesaikan dulu order yang masih jalan").
+- **Riwayat = pintu masuk tunggal cek order aktif (sejak 18 Juli 2026, ⚠️ belum commit — lihat § 9):** `RiwayatScreen` (`lib/features/pelanggan/riwayat/riwayat_screen.dart`) cek order aktif dari data page 1 yang sama dipakai render list (`_hasActiveOrder()`, tanpa API call tambahan). Ada order aktif → **redirect penuh** via `context.go('/form')` SEBELUM list riwayat ditampilkan sama sekali (bukan cuma redirect saat tap kartu — itu jalur cadangan lama, sekarang jarang kepakai). List riwayat baru bisa dilihat kalau TIDAK ada order aktif. Latar belakang (Muzadidil): "papan" (`/form`) adalah induk tunggal — tidak boleh ada 2 halaman terpisah untuk order yang sama; "riwayat" bukan tab "order aktif" yang berdiri sendiri, cuma jalur balik kalau pelanggan tidak sengaja keluar app saat order masih jalan.
 - GPS: auto-fetch one-shot saat `OrderFlowScreen` dibuka (bukan streaming), blue dot bawaan Google Maps (`myLocationEnabled: true`, bukan marker merah custom) untuk step form/searching/offers. Step matched/pin tetap marker merah (pelanggan) + kuning (mitra) untuk tracking. Fallback koordinat kalau GPS gagal total: **Jember** (`-8.1845, 113.6681`) — bukan Gresik lagi.
 
 ---
@@ -237,7 +239,19 @@ Setelah refactor bottom sheet 1-peta-tunggal ala inDrive (percobaan pertama 15 J
 - **Fix: kategori produk tidak tersimpan saat edit (prefill dropdown).** Root cause: `presentProduk()` tidak pernah balas `produk_kategori_id` (cuma `kategori_nama` string) → Flutter tidak bisa prefill dropdown saat edit → `_kategoriId` null → submit kirim null → kategori ke-reset. Fix 3 lapis meniru pola `satuan_produk_id` yang sudah benar: backend +field `produk_kategori_id` di `presentProduk()`; model `JastipProduk` Flutter +`kategoriId`; form `initState()` prefill `_kategoriId = p?.kategoriId`. Sekalian ikut: field `tokoAktif` di `ZashaProfile` (fix compile error `_TokoAktifCard` — backend sudah kirim `toko_aktif` tapi model Flutter belum baca). Commit: `5dbcaa2` (zasha-app), `6f211a9` (zasha-mitra).
 - **Hapus teks "inDrive" terakhir** — subtitle "Atur tawaranmu ala inDrive" di `order_form_content.dart` (host BARU — pembersihan 17 Juli cuma di `form_order_screen.dart` lama, yang host baru kelewat). Commit: `3f8fbb9` (zasha-mobile). `pelanggan.apk` di-build ulang setelahnya (65MB, sudah di folder zasha.online/).
 - **Animasi marker mitra di peta tracking pelanggan (matched/PIN).** Keluhan: marker mitra "loncat-loncat kasar tiap 5 detik" — pipeline GPS→Pusher→marker terbukti sudah jalan end-to-end (bukan bug wiring), murni visual: marker teleport tiap update tanpa animasi. Fix: posisi yang DITAMPILKAN di-tween (posisi tampil sekarang → target baru, 1,5 detik easeInOut, restart mulus kalau update baru datang di tengah animasi) — pola ride-hailing. Diterapkan di DUA host: `OrderFlowMap` (flow baru, animasi internal via `didUpdateWidget` + `SingleTickerProviderStateMixin`) dan `MatchedScreen` lama (dari Riwayat; sync dideteksi di `_buildTrackingMap`, `forward()` via `addPostFrameCallback` karena notify sinkron saat build). Rute OSRM & auto-fit tetap baca posisi asli (bukan posisi animasi). `flutter analyze` bersih. Commit: `708c453` (zasha-mobile).
-  - ⚠️ **Commit `708c453` juga menyapu 3 file WIP "resume order aktif"** (`order_flow_screen.dart` +94, `order_flow_notifier.dart` +10, `riwayat_screen.dart` +25) — kerjaan sesi lain yang belum di-commit, ikut terbawa `git add -A` (pemakaian pertama aturan baru). Fiturnya: buka layar order saat masih punya order aktif → resume di step yang sesuai (jastip → `JastipOrderScreen`), bukan form kosong. Analyze bersih, TAPI status selesai/belum fitur ini **belum dikonfirmasi Muzadidil** — cek sebelum build APK pelanggan berikutnya.
+  - ⚠️ **Commit `708c453` juga menyapu 3 file WIP "resume order aktif"** (`order_flow_screen.dart` +94, `order_flow_notifier.dart` +10, `riwayat_screen.dart` +25) — kerjaan sesi lain yang belum di-commit, ikut terbawa `git add -A` (pemakaian pertama aturan baru). Fiturnya: buka layar order saat masih punya order aktif → resume di step yang sesuai (jastip → `JastipOrderScreen`), bukan form kosong. Analyze bersih, TAPI status selesai/belum fitur ini **belum dikonfirmasi Muzadidil** — cek sebelum build APK pelanggan berikutnya. **✅ UPDATE (sesi sore 18 Juli): dikonfirmasi Muzadidil, sesuai kebutuhan.** Fitur ini diperluas lagi hari yang sama — lihat bullet baru di bawah.
+- **Redirect penuh Riwayat → papan selama order aktif (DIKONFIRMASI Muzadidil, ⚠️ BELUM commit).** Lanjutan langsung dari WIP "resume order aktif" di atas (`708c453`). Root masalah (curhat Muzadidil): sudah ±1 bulan gelisah karena app punya 2 "halaman" konsep terpisah untuk order — pelanggan sempat mengira ada tab "Aktif" terpisah (ternyata salah ingat, yang dimaksud tab **Riwayat**; app pelanggan cuma punya Home/Riwayat/Notifikasi/Akun, tidak ada tab "Aktif"). Maunya: "papan" (`/form`, `OrderFlowScreen`) jadi SATU-SATUNYA halaman order, "riwayat" cuma jalur balik kalau tidak sengaja keluar app.
+  - **Perubahan:** `RiwayatScreen` (`lib/features/pelanggan/riwayat/riwayat_screen.dart`) sekarang cek order aktif dari data page 1 yang SUDAH di-fetch untuk render list (tanpa API call tambahan) — method baru `_hasActiveOrder()`. Kalau pelanggan masih punya order berstatus `mencari`/`nego`/`sepakat`/`berjalan` → **redirect level-halaman** via `context.go('/form')`, list riwayat TIDAK ditampilkan sama sekali (beda dari implementasi sebelumnya yang cuma redirect saat tap kartu order di dalam list — itu based masih ada tapi sekarang jadi jalur cadangan yang jarang kepakai, karena redirect level-halaman sudah menangkap duluan). Widget baru `_RedirectingToActiveOrder` (spinner + teks "Kamu masih punya order aktif…", tanpa `BottomNav`). Guard `_redirectedToActive` (bool) supaya redirect cuma dipicu sekali per buka layar, tidak berulang tiap provider re-emit (mis. abis pull-to-refresh).
+  - **Kalau TIDAK ada order aktif** → Riwayat tampil normal seperti biasa (list, filter, load more — semua tidak disentuh). Order `selesai` tetap ke `/orders/matched` (`MatchedScreen` lama, untuk rating) — ini disengaja, DIKONFIRMASI Muzadidil ("ketika orderan selesai pelanggan bisa lihat orderan riwayat").
+  - File: `lib/features/pelanggan/riwayat/riwayat_screen.dart` (+64 baris). `flutter analyze` bersih.
+  - Menuntaskan sebagian item backlog "RENCANA UNIFIKASI 2 JALUR TRACKING PELANGGAN" di § 10 (untuk order aktif — split `selesai` tetap ada, disengaja).
+  - **⚠️ BELUM di-commit/push, BELUM dites di HP fisik.** Skenario tes yang wajib dicoba sebelum commit: buat order → biarkan status mencari/nego → tap tab Riwayat di navbar → harus langsung ke `/form` (papan), BUKAN tampilkan list riwayat dulu.
+- **Fix bug: order ganda — checkout jastip katalog tidak dicek "1 order aktif" (ditemukan Muzadidil via test manual, sama sesi dengan 2 bullet di atas).** Root cause: `JastipOrderApiController::store()` (checkout jastip PRODUK/katalog, endpoint `POST /v1/pelanggan/orders/jastip`) TIDAK PERNAH cek blocker "1 order aktif per pelanggan" — beda dari `BiddingService::createOrder()` (jalur form `/form`, dipakai SEMUA kategori termasuk yang namanya "jastip" — sama persis, tidak ada percabangan per-kategori di blocker-nya) yang SUDAH benar. Repro Muzadidil: order lewat form (kategori apapun) → jadi order aktif → checkout jastip produk dari katalog TETAP berhasil (harusnya ditolak). Arah sebaliknya (order jastip-produk aktif → coba order form) SUDAH terblokir benar dari awal — query blocker `BiddingService` generik (`pelanggan_id`+`status`, scan tabel `orders` yang sama, tidak peduli sumbernya bidding atau katalog). Jadi bug ini SATU ARAH saja.
+  - **Fix:** tambah blocker IDENTIK (blockerActive: status `mencari`/`nego`/`sepakat`/`berjalan`; blockerUnrated: status `selesai` tapi belum dikasih rating pelanggan→mitra) ke `JastipOrderApiController::store()`, mirror persis dari `BiddingService::createOrder()` (baris 116-149), pesan error sama biar konsisten. Ditaruh tepat setelah resolve `$pelanggan`, sebelum resolve toko/produk (fail-fast, hindari query sia-sia kalau memang mau diblokir).
+  - File: `app/Http/Controllers/Api/Jastip/JastipOrderApiController.php` (+40 baris, +1 import `App\Models\Rating`).
+  - **Flutter TIDAK perlu diubah** — sudah dicek: `jastip_repository.dart::_toApiException()` generik ambil field `message` dari response manapun (tidak digate status code tertentu), `jastip_cart_screen.dart` sudah tampilkan `e.message` via SnackBar. Pesan error baru otomatis muncul ke pelanggan tanpa sentuh kode mobile.
+  - Verifikasi: `php -l` bersih, `Rating::FROM_PELANGGAN` & `Order::ratings()` dikonfirmasi ada di model.
+  - **⚠️ BELUM dites HTTP nyata** (cuma static check: syntax + referensi constant/relasi) — Muzadidil test manual sendiri setelah deploy (skenario wajib: order form dulu → coba checkout jastip produk → harus ditolak 422 "Selesaikan dulu order yang masih jalan"; dan sebaliknya, order jastip produk dulu → coba order form → harus tetap tertolak seperti sebelumnya).
 - **Aturan git §7 dirombak (permintaan eksplisit Muzadidil, demi kecepatan):** larangan Claude Code sentuh git DICABUT (boleh add/commit/push/pull); `git add -A`/`.` boleh; kode+dokumentasi boleh 1 commit; langsung ke `main` tanpa branch baru. Histori insiden 51 file tetap tercatat sebagai konteks.
 
 ### 17 Juli 2026
@@ -317,29 +331,41 @@ Setelah refactor bottom sheet 1-peta-tunggal ala inDrive (percobaan pertama 15 J
 > pas ngobrol — **letakkan di sini juga**, jangan cuma disimpan di percakapan.
 > Biar sekali baca section ini, semua kerjaan tertunda kelihatan.
 
-> ## ⚠️⚠️ PENTING — RENCANA UNIFIKASI 2 JALUR TRACKING PELANGGAN (belum dikerjakan)
+> ## ⚠️⚠️ PENTING — RENCANA UNIFIKASI 2 JALUR TRACKING PELANGGAN (SEBAGIAN SELESAI, 18 Juli 2026)
 >
-> **Masalah (dari Muzadidil, 17 Juli 2026):** Di app pelanggan ada 2 jalur berbeda
+> **Masalah asli (dari Muzadidil, 17 Juli 2026):** Di app pelanggan ada 2 jalur berbeda
 > untuk lihat tracking order yang sama-sama matched:
 > 1. Dari form order → habis ketemu mitra → masuk `OrderFlowScreen` (arsitektur baru).
-> 2. Dari nav footbar "order aktif" → route `/orders/matched` → masih pakai
->    `MatchedScreen` **lama** (belum dialihkan, lihat § 8 & backlog di bawah).
+> 2. Dari Riwayat (sempat disebut "nav footbar order aktif" — dikoreksi Muzadidil
+>    18 Juli: app pelanggan TIDAK punya tab "Aktif", yang dimaksud tab **Riwayat**,
+>    satu dari 4 tab navbar: Home/Riwayat/Notifikasi/Akun) → route `/orders/matched`
+>    → masih pakai `MatchedScreen` **lama**.
 >
 > Dua screen beda = dua stack navigasi beda → **balik (back) dari salah satu
-> jalur bisa nyasar** (harusnya ke halaman rincian order, malah kembali ke
-> halaman tracking order aktif). Ini bukan bug baru — technical debt lama
-> dari refactor 16 Juli yang sengaja belum dituntaskan (rollback safety).
+> jalur bisa nyasar**. Technical debt lama dari refactor 16 Juli yang sengaja
+> belum dituntaskan (rollback safety).
 >
-> **Rencana Muzadidil:** satukan 2 jalur ini jadi 1 (kemungkinan besar:
-> alihkan route `/orders/matched` supaya juga pakai `OrderFlowScreen`,
-> hapus ketergantungan ke `MatchedScreen` lama untuk kasus ini).
+> **✅ RESOLVED untuk order AKTIF (18 Juli 2026, lihat § 8 & § 9 changelog):**
+> `RiwayatScreen` sekarang redirect SEMUA order berstatus `mencari`/`nego`/`sepakat`/
+> `berjalan` ke `/form` (`OrderFlowScreen`, resume otomatis di step yang sesuai) —
+> list riwayat bahkan tidak ditampilkan selama ada order aktif. Cuma 1 jalur sekarang
+> untuk order yang masih jalan, tidak ada lagi risiko "nyasar back" di kasus ini.
 >
-> **Status: BARU RENCANA, BELUM DIKERJAKAN.** JANGAN mulai eksekusi sebelum
-> didiskusikan & disepakati detailnya — ini menyentuh alur navigasi order
-> matched yang dipakai 2 tempat sekaligus, berpotensi lebih besar dari
-> "bug kecil tampilan" (lihat § 7 Aturan Main poin 8-9). Kalau dieksekusi,
-> WAJIB analisa dulu (siapa saja pemanggil `/orders/matched` &
-> `MatchedScreen`, apa risiko regresi ke jalur yang sudah jalan) sebelum ubah kode.
+> **Split yang TERSISA — DISENGAJA & DIKONFIRMASI OK oleh Muzadidil (bukan lagi
+> technical debt):** Order berstatus `selesai` tetap ke `/orders/matched`
+> (`MatchedScreen` lama, untuk kasih rating), BUKAN ke `OrderFlowScreen`. Kutipan
+> konfirmasi Muzadidil: *"ketika orderan selesai pelanggan bisa lihat orderan
+> riwayat"* — order selesai MEMANG harus balik ke list riwayat, bukan diarahkan ke
+> papan. Karena order selesai = state tertutup (tidak ada order aktif yang bisa
+> "nyasar back"), 2 screen terpisah untuk kasus ini bukan masalah navigasi lagi.
+>
+> **Status: SELESAI secara fungsional per konfirmasi Muzadidil 18 Juli 2026.**
+> ⚠️ TAPI perubahan `riwayat_screen.dart` (redirect level-halaman, +64 baris) BELUM
+> di-commit/push, BELUM dites di HP fisik — jangan anggap 100% tuntas sebelum itu
+> dilakukan. Kalau ada rencana lanjutan (mis. unifikasi `selesai` juga ke
+> `OrderFlowScreen`), itu request BARU — perlu didiskusikan terpisah, belum ada
+> indikasi Muzadidil menginginkannya (justru sebaliknya, dikonfirmasi split
+> `selesai` sudah sesuai keinginan).
 
 > ## ⚠️⚠️ PENTING — RENCANA UPGRADE PRODUK JASTIP (sebagian dikerjakan)
 >

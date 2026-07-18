@@ -10,6 +10,7 @@ use App\Models\JastipToko;
 use App\Models\Order;
 use App\Models\OrderJastipItem;
 use App\Models\OrderJastipItemVarian;
+use App\Models\Rating;
 use App\Notifications\OrderStatusNotification;
 use App\Services\FcmService;
 use Illuminate\Http\JsonResponse;
@@ -62,6 +63,45 @@ class JastipOrderApiController extends Controller
         ]);
 
         $pelanggan = $request->user();
+
+        // ── 0. Anti-double-post pelanggan — SAMA PERSIS dgn
+        //    BiddingService::createOrder() (app/Services/BiddingService.php:
+        //    116-149). Controller ini standalone (lihat docblock kelas, TIDAK
+        //    sentuh BiddingService) — blocker WAJIB diduplikasi di sini, kalau
+        //    tidak pelanggan bisa checkout jastip katalog walau masih punya
+        //    order aktif dari jalur bidding (atau sebaliknya). Aturan bisnis:
+        //    1 order aktif per pelanggan, lintas SEMUA jalur (tabel `orders`
+        //    yang sama). Query generik pakai pelanggan_id + status, jadi arah
+        //    sebaliknya (order jastip aktif → coba order bidding) SUDAH
+        //    otomatis terblokir oleh BiddingService — cuma arah ini yang bolong.
+        $blockerActive = Order::query()
+            ->where('pelanggan_id', $pelanggan->id)
+            ->whereIn('status', Order::STATUSES_ACTIVE_PELANGGAN)
+            ->first(['uuid', 'title', 'kategori', 'status']);
+
+        if ($blockerActive !== null) {
+            return response()->json([
+                'message' => 'Selesaikan dulu order yang masih jalan: '
+                    . ($blockerActive->title ?: $blockerActive->kategori)
+                    . ' (status: ' . $blockerActive->status . ').',
+            ], 422);
+        }
+
+        $blockerUnrated = Order::query()
+            ->where('pelanggan_id', $pelanggan->id)
+            ->where('status', Order::STATUS_SELESAI)
+            ->whereDoesntHave('ratings', function ($q) use ($pelanggan) {
+                $q->where('from_type', Rating::FROM_PELANGGAN)
+                    ->where('from_id', $pelanggan->id);
+            })
+            ->first(['uuid', 'title', 'kategori']);
+
+        if ($blockerUnrated !== null) {
+            return response()->json([
+                'message' => 'Beri rating dulu untuk order: '
+                    . ($blockerUnrated->title ?: $blockerUnrated->kategori) . '.',
+            ], 422);
+        }
 
         // ── 1. Resolve & validasi toko ──────────────────────────────────────
         $toko = JastipToko::query()
