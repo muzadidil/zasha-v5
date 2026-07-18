@@ -194,15 +194,16 @@ Disebut di laporan lama sebagai "belum commit/dites" — audit menunjukkan inter
 
 ## 7. ATURAN MAIN (JANGAN DILANGGAR)
 
-1. **Git 100% manual** oleh developer lewat PowerShell. **Claude Code DILARANG menyentuh git** (pernah kejadian 51 file terdorong sendiri — commit b7eead2, di-revert b9d8db0).
-2. `git add` sebut nama file **satu per satu**. Haram `-A` atau `.`
-3. Sebelum deploy: cek `git log`, catat hash untuk rollback.
-4. Deploy: PowerShell push → SSH `git pull` → `php artisan optimize:clear` → `touch` file PHP yang berubah.
-5. Semua event broadcast pakai `ShouldBroadcastNow`.
-6. Tes realtime/GPS **hanya di HP fisik** (Samsung SM-A145P). Jangan pakai Chrome.
-7. **UI final** — tidak diubah tanpa perintah eksplisit.
-8. Fokus saat ini: **bug kecil tampilan/UI** — perubahan minimal & targeted, jangan rusak kode yang sudah jalan.
-9. Alur inti order (posting → bidding → sepakat → PIN → rating) **tidak boleh disentuh sembarangan.**
+1. **Claude Code BOLEH menyentuh git** (add/commit/push/pull), termasuk ke server produksi — larangan dicabut 18 Juli 2026 atas permintaan eksplisit Muzadidil, biar cepat. Histori: larangan ini awalnya dipasang setelah insiden 51 file ke-push tak sengaja (commit b7eead2, di-revert b9d8db0) — dicatat di sini sebagai konteks, BUKAN aturan aktif lagi.
+2. `git add -A` / `git add .` **BOLEH** (diubah 18 Juli 2026, biar cepat — solo dev, tidak ada kolaborator lain yang bisa kena dampak file nyasar). Kode + `DOKUMENTASI_ZASHA.md` boleh masuk **1 commit sekaligus**, tidak perlu dipisah.
+3. **Langsung ke `main`, JANGAN buat branch baru.** Semua commit & push langsung ke `main` di ketiga repo (zasha-app, zasha_mitra, zasha_mobile) — no feature branch, no PR, biar cepat (solo dev, satu-satunya konsumen kode ini).
+4. Sebelum deploy: cek `git log`, catat hash untuk rollback.
+5. Deploy: PowerShell push → SSH `git pull` → `php artisan optimize:clear` → `touch` file PHP yang berubah.
+6. Semua event broadcast pakai `ShouldBroadcastNow`.
+7. Tes realtime/GPS **hanya di HP fisik** (Samsung SM-A145P). Jangan pakai Chrome.
+8. **UI final** — tidak diubah tanpa perintah eksplisit.
+9. Fokus saat ini: **bug kecil tampilan/UI** — perubahan minimal & targeted, jangan rusak kode yang sudah jalan.
+10. Alur inti order (posting → bidding → sepakat → PIN → rating) **tidak boleh disentuh sembarangan.**
 
 ---
 
