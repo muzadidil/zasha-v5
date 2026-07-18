@@ -153,6 +153,7 @@ class BiddingPresenter
             // (Flutter sudah punya dari /profile)
         } elseif ($audience === 'mitra_active') {
             $base['pelanggan'] = $order->pelanggan ? [
+                'id'   => $order->pelanggan_id,
                 'nama' => $order->pelanggan->nama,
                 'hp'   => $order->pelanggan->hp,
             ] : null;
@@ -182,6 +183,7 @@ class BiddingPresenter
 
             if ($order->pelanggan) {
                 $base['pelanggan'] = [
+                    'id'          => $pelangganId,
                     'nama'        => $order->pelanggan->nama,
                     'avg_rating'  => $avgRating !== null ? round((float) $avgRating, 1) : null,
                     'total_order' => $totalOrder,
