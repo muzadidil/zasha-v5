@@ -22,6 +22,7 @@ use App\Models\Zasha;
 use App\Notifications\OrderStatusNotification;
 use App\Services\FcmService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 
@@ -185,7 +186,44 @@ class BiddingService
         //    Sinkron + wrapped try/catch di FcmService — tidak akan throw ke sini.
         $this->sendFcmOrderBaru($order);
 
+        // 6. Cache area (desa/kecamatan/kabupaten) dari koordinat — SEKALI di
+        //    sini, bukan di setiap fetch board (endpoint list mahal kalau
+        //    reverse-geocode live per order). BiddingPresenter (audience
+        //    mitra_board) baca kolom ini, fallback ke areaSnippet(alamat)
+        //    kalau gagal/kosong.
+        $this->cacheAlamatArea($order);
+
         return $order;
+    }
+
+    /**
+     * Reverse-geocode lokasi_lat/lokasi_lng → "Desa, Kecamatan, Kabupaten",
+     * simpan ke orders.alamat_area. Dipanggil sekali saat order dibuat.
+     *
+     * Silent-fail total: API Google down/lambat/quota habis TIDAK BOLEH
+     * menggagalkan posting order pelanggan. Kolom tetap null kalau gagal —
+     * BiddingPresenter fallback ke areaSnippet(alamat) lama.
+     */
+    private function cacheAlamatArea(Order $order): void
+    {
+        if ($order->lokasi_lat === null || $order->lokasi_lng === null) {
+            return;
+        }
+
+        try {
+            $area = app(GoogleMapsService::class)->reverseGeocode(
+                (float) $order->lokasi_lat,
+                (float) $order->lokasi_lng,
+            );
+            if ($area !== null) {
+                $order->update(['alamat_area' => $area]);
+            }
+        } catch (\Throwable $e) {
+            Log::warning('BiddingService: reverse geocode alamat_area gagal', [
+                'order_id' => $order->id,
+                'error'    => $e->getMessage(),
+            ]);
+        }
     }
 
     /* =========================================================================

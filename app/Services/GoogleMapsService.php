@@ -113,18 +113,22 @@ class GoogleMapsService
     /**
      * Konversi koordinat ke alamat singkat untuk display di app.
      *
-     * Strategi: parse `address_components` dan ambil "Desa, Kecamatan".
-     * Kenapa bukan langsung `results.0.formatted_address`? Di area pedesaan
-     * Indonesia, Google sering mengembalikan Plus Code di sana (mis.
-     * "Rj9+vf Gugut, Rambipuji") — gak useful untuk user. Kita pilih
-     * desa/kelurahan + kecamatan dari address_components karena selalu
-     * tersedia dan lebih jelas ("Gugut, Rambipuji").
+     * Strategi: parse `address_components` dan ambil "Desa, Kecamatan,
+     * Kabupaten". Kenapa bukan langsung `results.0.formatted_address`? Di
+     * area pedesaan Indonesia, Google sering mengembalikan Plus Code di sana
+     * (mis. "Rj9+vf Gugut, Rambipuji") — gak useful untuk user. Kita pilih
+     * desa/kelurahan + kecamatan + kabupaten dari address_components karena
+     * selalu tersedia dan lebih jelas ("Gugut, Rambipuji, Jember").
+     *
+     * Dipakai juga sebagai sumber "area aman" board mitra (privasi —
+     * BiddingPresenter audience mitra_board) — level desa/kecamatan/kabupaten
+     * tidak cukup presisi untuk menemukan rumah pelanggan.
      *
      * Fallback chain:
-     *  1. "Desa, Kecamatan"   (kalau dua-duanya ada)
-     *  2. "Desa" / "Kecamatan" (kalau salah satu hilang)
-     *  3. formatted_address pertama yang BUKAN plus code
-     *  4. formatted_address mentah (last resort)
+     *  1. Gabungan bagian yang tersedia ("Desa, Kecamatan, Kabupaten",
+     *     atau subset kalau ada yang hilang)
+     *  2. formatted_address pertama yang BUKAN plus code
+     *  3. formatted_address mentah (last resort)
      */
     public function reverseGeocode(float $lat, float $lng): ?string
     {
@@ -150,9 +154,11 @@ class GoogleMapsService
 
         // Scan SEMUA results — Google return banyak granularitas (street,
         // sublocality, locality, dst). Tiap result punya address_components
-        // sendiri. Kita kumpulin desa & kecamatan dari yang mana pun yg punya.
+        // sendiri. Kita kumpulin desa, kecamatan & kabupaten dari yang mana
+        // pun yg punya.
         $desa = null;
         $kecamatan = null;
+        $kabupaten = null;
         foreach ($results as $result) {
             foreach (($result['address_components'] ?? []) as $comp) {
                 $types = $comp['types'] ?? [];
@@ -173,20 +179,22 @@ class GoogleMapsService
                 if (! $kecamatan && in_array('administrative_area_level_3', $types, true)) {
                     $kecamatan = $this->stripAdminPrefix($name);
                 }
-                if ($desa && $kecamatan) {
+                // Indonesia: administrative_area_level_2 = kabupaten/kota.
+                // Sengaja TIDAK di-strip prefix "Kabupaten"/"Kota" —
+                // stripAdminPrefix() cuma cocok pola Desa/Kelurahan/Kecamatan
+                // jadi ini no-op aman, dipanggil untuk konsistensi kode saja.
+                if (! $kabupaten && in_array('administrative_area_level_2', $types, true)) {
+                    $kabupaten = $this->stripAdminPrefix($name);
+                }
+                if ($desa && $kecamatan && $kabupaten) {
                     break 2;
                 }
             }
         }
 
-        if ($desa && $kecamatan) {
-            return "{$desa}, {$kecamatan}";
-        }
-        if ($desa) {
-            return $desa;
-        }
-        if ($kecamatan) {
-            return $kecamatan;
+        $parts = array_values(array_filter([$desa, $kecamatan, $kabupaten], fn (?string $v) => $v !== null && $v !== ''));
+        if (! empty($parts)) {
+            return implode(', ', $parts);
         }
 
         // Fallback: cari formatted_address pertama yang bukan plus code.

@@ -134,6 +134,11 @@ class Order extends Model
         'lokasi_lat',
         'lokasi_lng',
         'alamat',
+        // Hasil reverse-geocode "Desa, Kecamatan, Kabupaten" dari lokasi_lat/
+        // lokasi_lng — di-cache sekali saat createOrder (BiddingService),
+        // dipakai BiddingPresenter audience mitra_board sebagai fallback
+        // areaSnippet(alamat) yang lama.
+        'alamat_area',
         'metode_bayar',
         'metode_bayar_detail',
         'timeout_type',

@@ -123,10 +123,15 @@ class BiddingPresenter
             $base['lokasi_lng'] = $order->lokasi_lng;
             $base['alamat']     = $order->alamat;
         } else {
-            // mitra_board → area saja (kelurahan/kecamatan/kota), BUKAN awal
+            // mitra_board → area saja (desa/kecamatan/kabupaten), BUKAN awal
             // alamat — segmen pertama alamat justru paling spesifik (nama
-            // jalan + nomor rumah). Lihat areaSnippet().
-            $base['alamat_area'] = self::areaSnippet($order->alamat);
+            // jalan + nomor rumah). Utamakan alamat_area (hasil reverse-
+            // geocode dari koordinat, di-cache sekali saat createOrder —
+            // lihat BiddingService::cacheAlamatArea) karena selalu konsisten
+            // terlepas dari format alamat manual pelanggan (bisa saja tanpa
+            // koma sama sekali). Fallback ke areaSnippet(alamat) lama untuk
+            // order lama / kalau geocode gagal saat create.
+            $base['alamat_area'] = $order->alamat_area ?? self::areaSnippet($order->alamat);
             // Tidak tampilkan lokasi_lat/lng → cegah mitra "ngintai" lokasi
             // sebelum offer diterima.
             // jarak_km dihitung SERVER-SIDE dari koordinat order (tidak dikirim)
