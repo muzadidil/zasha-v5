@@ -36,10 +36,18 @@
           Buka di Aplikasi Zasha
         </a>
         @endif
-        <a href="https://play.google.com/store/apps/details?id=online.zasha.zasha_mobile"
-           class="block w-full text-center text-sm text-navy-600 font-semibold hover:text-gold-600">
-          Belum punya aplikasinya? Download di sini
-        </a>
+        <p class="text-center text-sm text-slate-500 mb-2">Belum punya aplikasinya?</p>
+        <div class="flex items-center justify-center gap-4">
+          <a href="https://play.google.com/store/apps/details?id=online.zasha.zasha_mobile"
+             class="text-sm text-navy-600 font-semibold hover:text-gold-600">
+            Download di Play Store
+          </a>
+          <span class="text-slate-300">|</span>
+          <a href="https://zasha.online/downloads/zasha-pelanggan.apk"
+             class="text-sm text-navy-600 font-semibold hover:text-gold-600">
+            Download Langsung (APK)
+          </a>
+        </div>
       </div>
     </div>
   </div>
