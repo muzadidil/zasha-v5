@@ -43,7 +43,7 @@
             Download di Play Store
           </a>
           <span class="text-slate-300">|</span>
-          <a href="https://zasha.online/downloads/zasha-pelanggan.apk"
+          <a href="https://zasha.online/downloads/pelanggan.apk"
              class="text-sm text-navy-600 font-semibold hover:text-gold-600">
             Download Langsung (APK)
           </a>
