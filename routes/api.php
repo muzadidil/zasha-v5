@@ -222,6 +222,8 @@ Route::prefix('v1')->group(function () {
             Route::get('/zasha/produk-kategori',  [\App\Http\Controllers\Api\Mitra\ProdukApiController::class, 'kategoriProduk']);
             // Dropdown satuan produk (Pcs/Porsi/Lembar/dll) — sama pola dengan produk-kategori.
             Route::get('/zasha/satuan-produk',    [\App\Http\Controllers\Api\Mitra\ProdukApiController::class, 'satuanProduk']);
+            // Profil toko milik mitra login (termasuk jam operasional) — prefill form.
+            Route::get('/zasha/toko',             [\App\Http\Controllers\Api\Mitra\TokoApiController::class, 'show']);
         });
 
         Route::middleware('throttle:30,1,jastip_mut')->group(function () {
@@ -255,6 +257,8 @@ Route::prefix('v1')->group(function () {
             Route::patch('/zasha/produk/{id}/toggle',     [\App\Http\Controllers\Api\Mitra\ProdukApiController::class, 'toggleTersedia'])->whereNumber('id');
             // Toggle buka/tutup toko jastip milik mitra login (guard: cukup punya jastipToko).
             Route::patch('/zasha/toko/toggle-aktif',      [\App\Http\Controllers\Api\Mitra\TokoApiController::class, 'toggleAktif']);
+            // Mitra atur sendiri jam operasional tokonya (nullable = buka 24 jam).
+            Route::put('/zasha/toko/jam-operasional',     [\App\Http\Controllers\Api\Mitra\TokoApiController::class, 'updateJamOperasional']);
         });
 
         // Laporan bug dari mitra. Auth-only (sanctum_zasha) → risiko spam rendah.
