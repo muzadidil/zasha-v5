@@ -12,8 +12,8 @@ use Illuminate\Http\Request;
  * Wallet API mitra — breakdown saldo + riwayat mutasi untuk Flutter.
  *
  * Endpoint:
- *  - GET /api/v1/zasha/wallet               → { saldo_komisi, saldo_utama, total }
- *  - GET /api/v1/zasha/wallet/transactions  → paginated mutasi (15/page)
+ *  - GET /api/v1/zasha/wallet                        → { saldo_komisi, saldo_utama, total }
+ *  - GET /api/v1/zasha/wallet/transactions?wallet=X   → paginated mutasi SATU wallet (15/page)
  *
  * Komisi: welcome bonus + referral payout masuk sini.
  * Utama : topup Tokopay masuk sini.
@@ -42,53 +42,65 @@ class ZashaWalletController extends Controller
     }
 
     /**
-     * GET /api/v1/zasha/wallet/transactions
+     * GET /api/v1/zasha/wallet/transactions?wallet=komisi|utama
      *
-     * Paginated mutasi (deposit + withdraw) milik mitra auth dari bavix
-     * `transactions` table. Scoping ketat by payable_type + payable_id —
-     * gak mungkin bocor data mitra lain.
+     * Paginated mutasi SATU wallet — app Flutter tampilkan 2 tab terpisah
+     * (Bonus = komisi, Saldo Topup = utama), jadi endpoint ini TIDAK LAGI
+     * menggabungkan dua wallet dalam satu list (beda dari versi lama).
+     * `wallet` invalid/kosong → default 'komisi'.
      *
-     * Filter `wallet_id IN [komisi, utama]` — exclude default-wallet leftover
-     * (Zasha pakai HasWallet yang bikin slug='default' wallet kosong by
-     * convention, tapi sembarang `$zasha->deposit()` bisa lolos ke sana).
-     * Konsisten dgn index() yang cuma jumlahin komisi + utama.
+     * `saldo_setelah` = saldo wallet PERSIS setelah transaksi ini terjadi.
+     * Dihitung LIVE via window function SQL (cumulative sum terbalik dari
+     * saldo wallet saat ini) — BUKAN data tersimpan baru, TIDAK ada migrasi,
+     * TIDAK sentuh logika deposit/withdraw manapun (KomisiPayoutService,
+     * TopupService, dll tetap utuh). Selalu akurat karena wallets.balance
+     * adalah source of truth bavix (selalu sinkron dengan SUM(amount)
+     * seluruh transaksi confirmed wallet itu).
      *
-     * Sumber wallet di-resolve via eager-loaded `wallet` relation
-     * (definitive — slug di wallets table). Fallback ke meta['sumber']
-     * (KomisiPayoutService set, TopupService TIDAK).
-     *
-     * `confirmed=true`: cuma transaksi commit yang muncul. Saat ini SEMUA
-     * tx confirmed (no pending payout workflow); filter tetap defensif
-     * untuk fitur masa depan.
-     *
-     * Label human-friendly via deriveDescription() — override description
-     * mentah dari services supaya mobile display bersih. description asli
-     * tetap ada di DB (audit trail), cuma tidak di-expose ke client.
+     * Matematika per baris (lihat presentTransaction):
+     *   cum_desc_raw(tx) = SUM(amount) untuk tx ini + SEMUA yang lebih baru
+     *                      (window function ORDER BY created_at DESC)
+     *   saldo_setelah    = saldo_sekarang - (cum_desc_raw - amount_tx_ini)
+     *                    = saldo_sekarang dikurangi seluruh transaksi yang
+     *                      lebih baru dari tx ini.
      */
     public function transactions(Request $request): JsonResponse
     {
         /** @var Zasha $zasha */
         $zasha = $request->user();
 
-        $walletKomisiId = (int) $zasha->walletKomisi()->id;
-        $walletUtamaId  = (int) $zasha->walletUtama()->id;
+        $walletType = $request->query('wallet');
+        if (! in_array($walletType, [Zasha::WALLET_KOMISI, Zasha::WALLET_UTAMA], true)) {
+            $walletType = Zasha::WALLET_KOMISI;
+        }
+
+        $wallet = $walletType === Zasha::WALLET_UTAMA
+            ? $zasha->walletUtama()
+            : $zasha->walletKomisi();
+
+        $divisor        = 10 ** (int) $wallet->decimal_places;
+        $currentBalance = (float) $wallet->balance; // raw, skala decimal_places — BUKAN balanceFloat
 
         $paginator = Transaction::query()
             ->where('payable_type', $zasha->getMorphClass())
             ->where('payable_id', $zasha->id)
+            ->where('wallet_id', $wallet->id)
             ->where('confirmed', true)
-            ->whereIn('wallet_id', [$walletKomisiId, $walletUtamaId])
-            ->with('wallet:id,slug,name,decimal_places')
+            // amount/cum_desc_raw dialiaskan terpisah dari kolom asli supaya
+            // tidak lewat cast bavix (Transaction::amount pakai cast angka
+            // presisi-tinggi) — kita baca sebagai raw scalar dari DB driver.
+            ->selectRaw('transactions.*, amount as raw_amount, SUM(amount) OVER (ORDER BY created_at DESC, id DESC) as cum_desc_raw')
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->paginate(15);
 
         $items = collect($paginator->items())
-            ->map(fn (Transaction $tx) => $this->presentTransaction($tx))
+            ->map(fn (Transaction $tx) => $this->presentTransaction($tx, $currentBalance, $divisor))
             ->all();
 
         return response()->json([
-            'items' => $items,
+            'wallet'     => $walletType,
+            'items'      => $items,
             'pagination' => [
                 'current_page' => $paginator->currentPage(),
                 'last_page'    => $paginator->lastPage(),
@@ -105,8 +117,11 @@ class ZashaWalletController extends Controller
      *  bisa muncul dari komisi 5% × harga ganjil, mis. 12345 → 617.25).
      *  abs() — withdraw stored negative di bavix.
      * `is_debit`: true = saldo masuk (deposit), false = saldo keluar (withdraw).
-     *  Lebih explicit dibanding raw `type` string untuk Flutter conditional render.
-     * `sumber`: prefer wallets.slug (definitive), fallback meta['sumber'].
+     *  Konvensi akuntansi asset-account (debit = nambah saldo) — Flutter
+     *  WAJIB pakai konvensi yang SAMA (hijau/plus utk true) saat render,
+     *  JANGAN diasumsikan "debit = keluar" gaya bahasa sehari-hari.
+     * `saldo_setelah`: lihat docblock transactions() — dihitung dari
+     *  raw_amount + cum_desc_raw (window function), dibulatkan ke Rupiah.
      * `keterangan`: label human-friendly via deriveDescription() — override
      *  description mentah dari service supaya mobile display bersih.
      *  description raw tetap ada di DB (audit trail), cuma tidak di-expose.
@@ -116,26 +131,24 @@ class ZashaWalletController extends Controller
      *  kalau bocor bikin mitra reverse-engineer upline graph + struktur
      *  komisi internal. provider_ref Tokopay juga rahasia.
      */
-    private function presentTransaction(Transaction $tx): array
+    private function presentTransaction(Transaction $tx, float $currentBalanceRaw, int $divisor): array
     {
-        $meta   = $tx->meta ?? [];
-        $sumber = $tx->wallet?->slug ?? ($meta['sumber'] ?? null);
+        $meta = $tx->meta ?? [];
+
+        $rawAmount  = (float) $tx->raw_amount;
+        $cumDescRaw = (float) $tx->cum_desc_raw;
+        $saldoSetelahRaw = $currentBalanceRaw - ($cumDescRaw - $rawAmount);
 
         return [
-            'id'           => (int) $tx->id,
-            'type'         => $tx->type,
-            'is_debit'     => $tx->type === Transaction::TYPE_DEPOSIT,
-            'amount'       => (int) round(abs((float) $tx->amountFloat)),
-            'sumber'       => $sumber,
-            'sumber_label' => match ($sumber) {
-                Zasha::WALLET_KOMISI => 'Saldo Komisi',
-                Zasha::WALLET_UTAMA  => 'Saldo Utama',
-                default              => '-',
-            },
-            'keterangan'   => $this->deriveDescription($tx),
-            'type_code'    => $meta['type'] ?? null,
-            'created_at'   => $tx->created_at?->toIso8601String(),
-            'meta_safe'    => [
+            'id'            => (int) $tx->id,
+            'type'          => $tx->type,
+            'is_debit'      => $tx->type === Transaction::TYPE_DEPOSIT,
+            'amount'        => (int) round(abs($rawAmount) / $divisor),
+            'saldo_setelah' => (int) round($saldoSetelahRaw / $divisor),
+            'keterangan'    => $this->deriveDescription($tx),
+            'type_code'     => $meta['type'] ?? null,
+            'created_at'    => $tx->created_at?->toIso8601String(),
+            'meta_safe'     => [
                 'order_uuid'   => $meta['order_uuid']   ?? null,
                 'reference_id' => $meta['reference_id'] ?? null,
             ],
