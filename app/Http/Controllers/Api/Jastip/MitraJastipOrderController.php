@@ -81,6 +81,7 @@ class MitraJastipOrderController extends Controller
             ->with([
                 'pelanggan:id,nama,hp',
                 'jastipItems.produk:id,nama,foto',
+                'jastipItems.varians',
                 // Koordinat toko — dipakai app mitra untuk render 3-waypoint
                 // tracking map (mitra → toko → pelanggan) di status sepakat/berjalan.
                 'jastipToko:id,lat,lng',
@@ -571,6 +572,11 @@ class MitraJastipOrderController extends Controller
                 'harga'       => (float) $item->harga,
                 'biaya_admin' => (float) ($item->biaya_admin ?? 0),
                 'subtotal'    => $item->subtotal(),
+                'varians'     => $item->varians->map(fn ($v) => [
+                    'nama_group'   => $v->nama_group,
+                    'nama_varian'  => $v->nama_varian,
+                    'tambah_harga' => (float) $v->tambah_harga,
+                ])->values()->toArray(),
             ];
         })->all();
 
