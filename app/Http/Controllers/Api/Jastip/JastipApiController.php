@@ -174,6 +174,7 @@ class JastipApiController extends Controller
             ->with(['varianGroups' => fn ($q) => $q->ordered()->with([
                 'varians' => fn ($vq) => $vq->ordered(),
             ])])
+            ->with('fotos')
             ->first();
 
         if ($produk === null) {
@@ -181,6 +182,14 @@ class JastipApiController extends Controller
         }
 
         $data = $this->presentProduk($produk);
+        // Galeri foto (Tahap A multi-gambar, di-expose ke pelanggan mulai
+        // 18 Juli 2026): foto pertama (kolom `foto` lama) + relasi `fotos`
+        // (urutan 1..N). `fotos` di `presentProduk()` cuma 1 string —
+        // field baru ini array lengkap, khusus produkDetail (list/promo
+        // TIDAK diubah, cukup 1 thumbnail).
+        $data['fotos'] = $data['foto'] !== null
+            ? [$data['foto'], ...$produk->fotos->map(fn ($f) => $this->fotoUrl($f->path))->all()]
+            : $produk->fotos->map(fn ($f) => $this->fotoUrl($f->path))->all();
         $data['varianGroups'] = $produk->varianGroups->map(fn ($g) => [
             'nama'       => $g->nama,
             'wajib'      => (bool) $g->wajib,
