@@ -101,6 +101,8 @@ class ProdukApiController extends Controller
             'satuan_produk_id'   => ['nullable', 'integer', 'exists:satuan_produks,id'],
             'harga'              => ['required', 'numeric', 'min:0'],
             'stok'               => ['required', 'integer', 'min:0'],
+            'is_promo'           => ['nullable', 'boolean'],
+            'harga_promo'        => ['nullable', 'numeric', 'min:0', 'lt:harga'],
             'fotos'              => ['nullable', 'array', 'max:5'],
             'fotos.*'            => ['image', 'max:10240', 'mimes:jpg,jpeg,png,webp'],
             'varian_fotos.*.*'   => ['nullable', 'image', 'max:10240', 'mimes:jpg,jpeg,png,webp'],
@@ -110,6 +112,8 @@ class ProdukApiController extends Controller
             'harga.min'        => 'Harga tidak boleh negatif.',
             'stok.required'    => 'Stok wajib diisi.',
             'stok.min'         => 'Stok tidak boleh negatif.',
+            'harga_promo.lt'   => 'Harga promo harus lebih murah dari harga asli.',
+            'harga_promo.min'  => 'Harga promo tidak boleh negatif.',
             'fotos.max'        => 'Maksimal 5 foto per produk.',
             'fotos.*.image'    => 'File harus berupa gambar.',
             'fotos.*.max'      => 'Ukuran tiap foto maksimal 10 MB.',
@@ -133,6 +137,8 @@ class ProdukApiController extends Controller
         // compat untuk pelanggan app yang masih baca foto tunggal.
         $fotoPathPertama = ! empty($fotoFiles) ? $imageService->store($fotoFiles[0]) : null;
 
+        $isPromo = $request->boolean('is_promo') && isset($validated['harga_promo']);
+
         $produk = $toko->produks()->create([
             'nama'               => $validated['nama'],
             'deskripsi'          => $validated['deskripsi'] ?? null,
@@ -143,7 +149,8 @@ class ProdukApiController extends Controller
             'stok'               => (int) $validated['stok'],
             'foto'               => $fotoPathPertama,
             'is_tersedia'        => true,
-            'is_promo'           => false,
+            'is_promo'           => $isPromo,
+            'harga_promo'        => $isPromo ? $validated['harga_promo'] : null,
             'urutan'             => 0,
         ]);
 
@@ -194,6 +201,8 @@ class ProdukApiController extends Controller
             'satuan_produk_id'   => ['nullable', 'integer', 'exists:satuan_produks,id'],
             'harga'              => ['required', 'numeric', 'min:0'],
             'stok'               => ['required', 'integer', 'min:0'],
+            'is_promo'           => ['nullable', 'boolean'],
+            'harga_promo'        => ['nullable', 'numeric', 'min:0', 'lt:harga'],
             'fotos'              => ['nullable', 'array', 'max:5'],
             'fotos.*'            => ['image', 'max:10240', 'mimes:jpg,jpeg,png,webp'],
             'hapus_foto_ids'     => ['nullable', 'array'],
@@ -205,6 +214,8 @@ class ProdukApiController extends Controller
             'harga.min'      => 'Harga tidak boleh negatif.',
             'stok.required'  => 'Stok wajib diisi.',
             'stok.min'       => 'Stok tidak boleh negatif.',
+            'harga_promo.lt'  => 'Harga promo harus lebih murah dari harga asli.',
+            'harga_promo.min' => 'Harga promo tidak boleh negatif.',
             'fotos.max'      => 'Maksimal 5 foto per produk.',
             'fotos.*.image'  => 'File harus berupa gambar.',
             'fotos.*.max'    => 'Ukuran tiap foto maksimal 10 MB.',
@@ -308,6 +319,8 @@ class ProdukApiController extends Controller
             ? ProdukKategori::find($kategoriId)?->nama
             : null;
 
+        $isPromo = $request->boolean('is_promo') && isset($validated['harga_promo']);
+
         $produk->update([
             'nama'               => $validated['nama'],
             'deskripsi'          => $validated['deskripsi'] ?? null,
@@ -316,6 +329,8 @@ class ProdukApiController extends Controller
             'satuan_produk_id'   => $validated['satuan_produk_id'] ?? null,
             'harga'              => $validated['harga'],
             'stok'               => (int) $validated['stok'],
+            'is_promo'           => $isPromo,
+            'harga_promo'        => $isPromo ? $validated['harga_promo'] : null,
         ]);
 
         // Upsert varian SETELAH harga produk ter-update — tambah_harga
@@ -606,6 +621,8 @@ class ProdukApiController extends Controller
             'nama'              => $produk->nama,
             'deskripsi'         => $produk->deskripsi,
             'harga'             => (float) $produk->harga,
+            'is_promo'          => (bool) $produk->is_promo,
+            'harga_promo'       => $produk->harga_promo !== null ? (float) $produk->harga_promo : null,
             'stok'              => $produk->stok,
             'is_tersedia'       => $produk->is_tersedia,
             'urutan'            => $produk->urutan,
