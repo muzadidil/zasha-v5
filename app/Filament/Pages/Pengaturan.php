@@ -89,6 +89,11 @@ class Pengaturan extends Page implements HasForms
                             ->icon('heroicon-o-arrow-path')
                             ->badge('Realtime Fallback')
                             ->schema($this->buildGroupFields('polling')),
+
+                        Tabs\Tab::make('App Version')
+                            ->icon('heroicon-o-device-phone-mobile')
+                            ->badge('Force Update')
+                            ->schema($this->buildGroupFields('app_version')),
                     ])
                     ->persistTabInQueryString(),
             ])

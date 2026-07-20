@@ -57,6 +57,18 @@ Menyimpan alamat + koordinat mitra (sumber lokasi sebenarnya).
 - `jastip_produk`: +`satuan_produk_id` (FK nullable → `satuan_produks`, `nullOnDelete`).
 - **Tabel baru `satuan_produks`** (id, nama, urutan, timestamps) — master satuan (Pcs/Porsi/Lembar/dll), CRUD via Filament `SatuanProdukResource`.
 
+### Tabel `legal_pages` — baru 20 Juli 2026
+Konten halaman legal (TOS, Privacy Policy, FAQ, Tentang, Hubungi Kami) untuk app pelanggan & mitra, dikelola admin via Filament (`LegalPageResource`, grup navigasi "Konten") tanpa perlu rebuild APK.
+- Kolom: `slug` (unique, dibaca app), `judul`, `konten` (longtext, markdown), timestamps.
+- Slug baku (di-seed `LegalPageSeeder` dari file `Legal & Company Pages/*.md` yang sudah ada di repo): `tos-pelanggan`, `tos-mitra`, `privacy-pelanggan`, `privacy-mitra`, `faq-pelanggan`, `faq-mitra`, `tentang` (shared pelanggan+mitra, kontennya identik), `hubungi-kami-pelanggan`, `hubungi-kami-mitra`.
+- API public (no-auth): `GET /v1/legal` (list slug+judul+updated_at) dan `GET /v1/legal/{slug}` (detail + konten).
+- Permission Filament: `manage_legal_pages` (dimiliki `super_admin` & `admin`).
+
+### `settings` group `app_version` — baru 20 Juli 2026
+Reuse tabel `settings` existing (bukan tabel baru) — 4 key baru: `app_version.current_pelanggan`, `app_version.min_pelanggan`, `app_version.current_mitra`, `app_version.min_mitra`, default `"1.0.0"` (via `SettingSeeder`). Dikelola di Filament Page **Pengaturan** (`/muzadidil/pengaturan`) → tab baru "App Version". Dibaca app via `GET /v1/app-version` (public, no-auth) → `{ pelanggan: {current, min}, mitra: {current, min} }` untuk cek force-update.
+- ⚠️ Beda dengan `AppReleaseResource` (grup "Master Data") — itu untuk link download APK/Play Store/App Store per platform (web/playstore/ios), TIDAK ada konsep "versi minimum". Dua sistem ini independen, jangan disatukan tanpa diskusi dulu.
+- App Flutter (pelanggan & mitra) **BELUM diubah** untuk konsumsi endpoint ini — backend saja yang sudah siap, integrasi client (banner force-update dsb) masih backlog.
+
 > TODO: lengkapi tabel lain (users, tawaran/bids, chat, referral, saldo/mutasi) saat ada waktu — jalankan prompt audit DB.
 
 ---
@@ -236,6 +248,23 @@ Setelah refactor bottom sheet 1-peta-tunggal ala inDrive (percobaan pertama 15 J
 ---
 
 ## 9. RIWAYAT PERUBAHAN (CHANGELOG)
+
+### 20 Juli 2026
+- **Sistem halaman legal dinamis (TOS, Privacy, FAQ, Tentang, Hubungi Kami) via Filament + versi aplikasi dinamis** — permintaan Muzadidil supaya konten legal & gate force-update bisa diupdate tanpa rebuild APK.
+  - **Tabel baru `legal_pages`** (migration `2026_07_20_120000_create_legal_pages_table.php`) + model `LegalPage.php` + Filament Resource `LegalPageResource` (grup "Konten", permission `manage_legal_pages`) — slug readonly setelah dibuat, konten pakai `MarkdownEditor`.
+  - **Seeder `LegalPageSeeder`** baca langsung 9 file markdown yang sudah ada di repo (`Legal & Company Pages/pelanggan/*.md` + `mitra/*.md`) — bukan hardcode isi di PHP. Slug `tentang` dipakai bersama pelanggan+mitra (kontennya identik, dicek `diff`).
+  - **Endpoint public baru:** `GET /v1/legal` (list) dan `GET /v1/legal/{slug}` (detail) — `LegalPageApiController.php`.
+  - **App version:** REUSE tabel `settings` existing (bukan tabel baru) — 4 key baru group `app_version` (`current_pelanggan`, `min_pelanggan`, `current_mitra`, `min_mitra`, default `1.0.0`) ditambah ke `SettingSeeder`. Tab baru "App Version" di Filament Page `Pengaturan.php` (reuse `buildGroupFields()` yang sudah ada, tidak ada page/resource baru). Endpoint public `GET /v1/app-version` — `AppVersionApiController.php`.
+  - Permission baru `manage_legal_pages` ditambah ke `RoleSeeder.php` (dimiliki `super_admin` & `admin`, pola sama `manage_kategoris`).
+  - **⚠️ App Flutter (pelanggan & mitra) BELUM diubah** — backend & Filament saja yang selesai sesi ini. Integrasi client (fetch `/v1/legal/{slug}` ganti halaman TOS/FAQ hardcode, cek `/v1/app-version` untuk banner force-update) masih backlog, lihat § 10.
+  - **Command yang PERLU dijalankan manual di server (SSH)** — belum dijalankan sesi ini (tidak ada PHP lokal):
+    ```
+    php artisan migrate --force
+    php artisan db:seed --class=RoleSeeder --force
+    php artisan db:seed --class=SettingSeeder --force
+    php artisan db:seed --class=LegalPageSeeder --force
+    ```
+  - Verifikasi: `php -l` tidak bisa dijalankan (tidak ada PHP lokal) — dicek manual baca ulang tiap file yang diubah. **Belum dites end-to-end** (belum migrate, belum lihat resource di Filament asli, belum hit endpoint API).
 
 ### 18 Juli 2026
 - **Share produk jastip → link App Link + preview OG (gambar+teks), bukan cuma teks polos.** Permintaan Muzadidil: tombol share di `detail_produk_screen.dart` (`_ShareButton`) sebelumnya cuma `Share.share(teks)` tanpa URL sama sekali — di WhatsApp dll cuma nongol teks mentah, klik tidak ke mana-mana.

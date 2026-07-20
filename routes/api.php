@@ -81,6 +81,12 @@ Route::prefix('v1')->group(function () {
         Route::get('/home',       [HomeApiController::class, 'index']);
         // Flag remote (polling.enabled, dll) — app fetch sekali saat start.
         Route::get('/app-config', [\App\Http\Controllers\Api\AppConfigApiController::class, 'index']);
+        // Versi current/min per app — app cek force-update sekali saat start.
+        Route::get('/app-version', [\App\Http\Controllers\Api\AppVersionApiController::class, 'index']);
+        // Halaman legal (TOS, Privacy, FAQ, Tentang, Hubungi Kami) — dikelola
+        // admin via Filament, dibaca app sebelum & sesudah login.
+        Route::get('/legal',        [\App\Http\Controllers\Api\LegalPageApiController::class, 'index']);
+        Route::get('/legal/{slug}', [\App\Http\Controllers\Api\LegalPageApiController::class, 'show']);
     });
 
     // Public auth endpoints

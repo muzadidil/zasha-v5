@@ -6,9 +6,12 @@ use App\Models\Setting;
 use Illuminate\Database\Seeder;
 
 /**
- * Seed default settings untuk 3 group: Tokopay, Google Maps, Firebase.
+ * Seed default settings untuk 5 group: Tokopay, Google Maps, Firebase,
+ * Polling, App Version.
  *
- * Value sengaja kosong (null) — admin yang isi via UI.
+ * Value sengaja kosong (null) — admin yang isi via UI, KECUALI row yang
+ * punya 'default' eksplisit (mis. app_version.* → "1.0.0") — dipakai
+ * hanya saat row belum ada sama sekali (lihat foreach di run()).
  * Idempotent: updateOrCreate, aman dipanggil multiple kali.
  *
  * Urutan: lower urutan = muncul duluan di form (per group).
@@ -172,16 +175,53 @@ class SettingSeeder extends Seeder
                 'label' => 'Interval Polling Mitra (detik)',
                 'description' => 'Jeda polling fallback di app mitra (chat, detail/tracking order, pesanan toko jastip). Default 10 detik.',
             ],
+
+            // ─── Versi Aplikasi (force-update gate) ────────────────────────
+            // Dibaca app via GET /v1/app-version (public). Beda dengan
+            // AppReleaseResource (link download APK/Play Store/App Store) —
+            // ini murni nomor versi buat app pelanggan/mitra bandingkan
+            // versi terinstall vs versi minimum yang masih boleh dipakai.
+            [
+                'key' => 'app_version.current_pelanggan', 'group' => 'app_version', 'urutan' => 1,
+                'type' => 'text', 'label' => 'Versi Terbaru — Pelanggan',
+                'description' => 'Nomor versi rilis terbaru app pelanggan, mis. 1.0.0.',
+                'default' => '1.0.0',
+            ],
+            [
+                'key' => 'app_version.min_pelanggan', 'group' => 'app_version', 'urutan' => 2,
+                'type' => 'text', 'label' => 'Versi Minimum — Pelanggan',
+                'description' => 'Versi terendah yang masih boleh dipakai. App < versi ini dipaksa update.',
+                'default' => '1.0.0',
+            ],
+            [
+                'key' => 'app_version.current_mitra', 'group' => 'app_version', 'urutan' => 3,
+                'type' => 'text', 'label' => 'Versi Terbaru — Mitra',
+                'description' => 'Nomor versi rilis terbaru app mitra, mis. 1.0.0.',
+                'default' => '1.0.0',
+            ],
+            [
+                'key' => 'app_version.min_mitra', 'group' => 'app_version', 'urutan' => 4,
+                'type' => 'text', 'label' => 'Versi Minimum — Mitra',
+                'description' => 'Versi terendah yang masih boleh dipakai. App < versi ini dipaksa update.',
+                'default' => '1.0.0',
+            ],
         ];
 
         foreach ($settings as $s) {
+            // 'default' (kalau ada) dipakai HANYA saat row belum ada sama
+            // sekali — value existing (termasuk yang sengaja dikosongkan
+            // admin) tidak pernah ditimpa oleh re-run seeder ini.
+            $default = $s['default'] ?? null;
+            unset($s['default']);
+            $existing = Setting::query()->where('key', $s['key'])->value('value');
+
             Setting::updateOrCreate(
                 ['key' => $s['key']],
-                array_merge($s, ['value' => Setting::query()->where('key', $s['key'])->value('value')]),
+                array_merge($s, ['value' => $existing ?? $default]),
             );
         }
 
-        $this->command->info('✓ Seeded ' . count($settings) . ' default settings (Tokopay + Google Maps + Firebase).');
+        $this->command->info('✓ Seeded ' . count($settings) . ' default settings (Tokopay + Google Maps + Firebase + App Version).');
         $this->command->line('  Akses panel: /muzadidil/pengaturan');
     }
 }

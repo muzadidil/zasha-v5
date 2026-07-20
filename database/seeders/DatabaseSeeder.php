@@ -27,6 +27,7 @@ class DatabaseSeeder extends Seeder
             ModerationKeywordSeeder::class,
             SettingSeeder::class,
             AppReleaseSeeder::class,
+            LegalPageSeeder::class,
         ]);
     }
 }

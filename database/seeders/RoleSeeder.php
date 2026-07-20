@@ -39,6 +39,7 @@ class RoleSeeder extends Seeder
             'manage_moderation_keywords',
             'manage_ratings',
             'manage_jastip',
+            'manage_legal_pages',
 
             // Khusus super_admin
             'manage_settings',     // /muzadidil/pengaturan
