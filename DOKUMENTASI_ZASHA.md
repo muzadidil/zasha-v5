@@ -380,6 +380,25 @@ Setelah refactor bottom sheet 1-peta-tunggal ala inDrive (percobaan pertama 15 J
 > pas ngobrol — **letakkan di sini juga**, jangan cuma disimpan di percakapan.
 > Biar sekali baca section ini, semua kerjaan tertunda kelihatan.
 
+### Catatan 20 Juli 2026 — PERLU DIKERJAKAN, BELUM DIMULAI (kecuali no. 5)
+
+1. **BUG — Alamat toko masih tampil koordinat mentah** di app pelanggan (Detail Toko), bukan alamat readable (reverse geocoding). Fix sebelumnya belum resolve ini.
+2. **FITUR — Mitra belum bisa ganti foto background/cover toko sendiri** dari app. Selama ini cuma bisa diubah manual/developer.
+3. **FITUR — Mitra belum bisa ganti foto profil toko sendiri** dari app. Selama ini cuma bisa diubah manual/developer.
+4. **FITUR — Mitra belum bisa atur tarif ongkir per km sendiri.** Perlu form di halaman Pengaturan Toko (app mitra). Selama ini cuma bisa diubah manual/developer.
+5. **FITUR — Integrasi Flutter untuk Halaman Legal Dinamis (backend SUDAH SELESAI, lihat § 9 changelog 20 Juli 2026 — tinggal integrasi Flutter):**
+   - Kedua app (pelanggan + mitra): ganti halaman TOS/Privacy/FAQ/Tentang/Hubungi Kami dari hardcode asset markdown → fetch `GET /v1/legal/{slug}`.
+   - Halaman login (kedua app): tambah link "Syarat & Ketentuan" + "Kebijakan Privasi" di bawah, tap → halaman baca (fetch API).
+   - Halaman Pengaturan/Akun (kedua app): tampilkan versi app di paling bawah, format `v{versionName},{commitCount}` — `commitCount` otomatis dari `git rev-list --count HEAD` saat build, bukan manual.
+   - Tap versi app → halaman changelog/riwayat perubahan, teks kecil gaya changelog Mobile Legends.
+   - `GET /v1/app-version` dipakai cek versi minimum (force update) — belum ada UI force-update, perlu dirancang nanti.
+6. **FITUR — Info Popup Broadcast via Filament:**
+   - Filament: form baru (judul + deskripsi) untuk kirim pengumuman.
+   - Posting → kirim FCM push ke pelanggan/mitra/keduanya (perlu pilihan target).
+   - Notifikasi dibuka di app → tampil sebagai popup/dialog.
+   - Kegunaan: info maintenance, perbaikan, pengumuman penting.
+   - Perlu: tabel `broadcast_announcements` (judul, deskripsi, target, created_at), Filament resource, integrasi FCM existing, listener/handler di kedua app Flutter untuk render popup saat notif dibuka.
+
 > ## ⚠️⚠️ PENTING — RENCANA UNIFIKASI 2 JALUR TRACKING PELANGGAN (SEBAGIAN SELESAI, 18 Juli 2026)
 >
 > **Masalah asli (dari Muzadidil, 17 Juli 2026):** Di app pelanggan ada 2 jalur berbeda
