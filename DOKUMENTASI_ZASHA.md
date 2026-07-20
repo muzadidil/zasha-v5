@@ -250,6 +250,12 @@ Setelah refactor bottom sheet 1-peta-tunggal ala inDrive (percobaan pertama 15 J
 ## 9. RIWAYAT PERUBAHAN (CHANGELOG)
 
 ### 20 Juli 2026
+- **Mitra bisa atur sendiri tarif ongkir per km di halaman Pengaturan Toko** (sebelumnya admin-only via Filament).
+  - **Backend:** `TokoApiController` +endpoint `PUT /v1/zasha/toko/tarif` (validasi `nullable|numeric|min:0|max:50000`, sama batas dengan field Filament) — reuse pattern `updateJamOperasional` (bukan digabung ke situ, tetap endpoint terpisah biar jelas per-section). Dibaca **langsung tanpa cache** oleh `JastipOrderApiController::estimasiOngkir` & `MitraJastipOrderController` — perubahan langsung berlaku untuk order berikutnya, tidak perlu apa-apa lagi. `presentToko()` +`tarif_per_km`.
+  - **App mitra:** section baru "Tarif Ongkir per KM" di `pengaturan_toko_screen.dart` (dibuat sesi sebelumnya untuk foto profil/cover) — input angka + tombol simpan, prefill nilai existing, kosongkan = flat rate/luar app. Model `TokoProfil` +`tarifPerKm`; `ProdukRepository` +`updateTarif()`.
+  - `flutter analyze` bersih. `php -l` tidak bisa dijalankan (tidak ada PHP lokal) — dicek manual.
+  - **⚠️ BELUM dites end-to-end** (belum migrate ulang — tidak perlu migration baru untuk fitur ini, kolom `tarif_per_km` sudah ada; belum dites di HP fisik).
+  - Menuntaskan backlog #4 (catatan 20 Juli 2026, lihat § 10).
 - **Mitra bisa ganti sendiri foto profil & foto cover/background toko dari app** (sebelumnya admin-only via Filament).
   - **Kolom baru `jastip_toko.foto_cover`** (migration `2026_07_20_130000_add_foto_cover_to_jastip_toko_table.php`) — terpisah dari `foto` (logo/profil, dipakai thumbnail 72×72 di app pelanggan). `foto_cover` **belum dirender app pelanggan** (kolom baru, siap dipakai kalau UI pelanggan nanti nambah hero cover — lihat catatan di § 10).
   - **Backend:** `TokoApiController` +2 endpoint `POST /v1/zasha/toko/foto` & `POST /v1/zasha/toko/cover` — reuse `ProdukImageService` (600px, WebP q70, `pathPrefix: jastip/toko`) sama seperti admin Filament & foto produk. `presentToko()` sekarang balas `foto_url`/`foto_cover_url`.
@@ -398,7 +404,7 @@ Setelah refactor bottom sheet 1-peta-tunggal ala inDrive (percobaan pertama 15 J
 1. ~~**BUG — Alamat toko masih tampil koordinat mentah** di app pelanggan (Detail Toko), bukan alamat readable (reverse geocoding). Fix sebelumnya belum resolve ini.~~ **✅ FIX SELESAI 20 Juli 2026** (lihat § 9 changelog) — command `zasha:backfill-toko-alamat` dibuat + guard Filament ditambah. ⚠️ Command **belum dijalankan di server**, jangan anggap tuntas sampai dijalankan & dicek Detail Toko tampil benar.
 2. ~~**FITUR — Mitra belum bisa ganti foto background/cover toko sendiri** dari app. Selama ini cuma bisa diubah manual/developer.~~ **✅ SELESAI 20 Juli 2026** (lihat § 9 changelog) — layar `pengaturan_toko_screen.dart` (`/toko/pengaturan`). ⚠️ Belum migrate, belum dites di HP fisik.
 3. ~~**FITUR — Mitra belum bisa ganti foto profil toko sendiri** dari app. Selama ini cuma bisa diubah manual/developer.~~ **✅ SELESAI 20 Juli 2026** (satu paket dengan foto cover, lihat § 9 changelog).
-4. **FITUR — Mitra belum bisa atur tarif ongkir per km sendiri.** Perlu form di halaman Pengaturan Toko (app mitra). Selama ini cuma bisa diubah manual/developer. **Halaman Pengaturan Toko sudah ADA sekarang** (`pengaturan_toko_screen.dart`, dibuat 20 Juli 2026 untuk foto profil/cover) — tinggal tambah section tarif per km di situ, backend `TokoApiController` juga perlu endpoint baru (belum ada).
+4. ~~**FITUR — Mitra belum bisa atur tarif ongkir per km sendiri.** Perlu form di halaman Pengaturan Toko (app mitra). Selama ini cuma bisa diubah manual/developer.~~ **✅ SELESAI 20 Juli 2026** (lihat § 9 changelog) — endpoint `PUT /v1/zasha/toko/tarif` + section "Tarif Ongkir per KM" di `pengaturan_toko_screen.dart`. ⚠️ Belum dites di HP fisik.
 5. **FITUR — Integrasi Flutter untuk Halaman Legal Dinamis (backend SUDAH SELESAI, lihat § 9 changelog 20 Juli 2026 — tinggal integrasi Flutter):**
    - Kedua app (pelanggan + mitra): ganti halaman TOS/Privacy/FAQ/Tentang/Hubungi Kami dari hardcode asset markdown → fetch `GET /v1/legal/{slug}`.
    - Halaman login (kedua app): tambah link "Syarat & Ketentuan" + "Kebijakan Privasi" di bawah, tap → halaman baca (fetch API).

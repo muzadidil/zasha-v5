@@ -91,6 +91,41 @@ class TokoApiController extends Controller
     }
 
     /* =========================================================================
+     | PUT /api/v1/zasha/toko/tarif — mitra atur sendiri tarif ongkir per km.
+     | Dibaca LANGSUNG (tanpa cache) oleh JastipOrderApiController::estimasiOngkir
+     | & MitraJastipOrderController — perubahan langsung berlaku untuk order
+     | berikutnya. Null/kosong = ongkir diurus di luar app / flat rate
+     | (fallback Rp 10.000 di kalkulasi, lihat catatan di kedua controller itu).
+     | =======================================================================*/
+    public function updateTarif(Request $request): JsonResponse
+    {
+        $toko = $request->user()->jastipToko;
+
+        if ($toko === null) {
+            return response()->json([
+                'message' => 'Kamu belum punya toko.',
+            ], 404);
+        }
+
+        $validated = $request->validate([
+            'tarif_per_km' => ['nullable', 'numeric', 'min:0', 'max:50000'],
+        ], [
+            'tarif_per_km.numeric' => 'Tarif per km harus berupa angka.',
+            'tarif_per_km.min'     => 'Tarif per km tidak boleh negatif.',
+            'tarif_per_km.max'     => 'Tarif per km maksimal Rp 50.000.',
+        ]);
+
+        $toko->update([
+            'tarif_per_km' => $validated['tarif_per_km'] ?? null,
+        ]);
+
+        return response()->json([
+            'message' => 'Tarif ongkir berhasil diperbarui.',
+            'toko'    => $this->presentToko($toko),
+        ]);
+    }
+
+    /* =========================================================================
      | POST /api/v1/zasha/toko/foto — mitra ganti foto profil/logo toko
      | sendiri. Sebelumnya cuma bisa diisi admin lewat Filament.
      | =======================================================================*/
@@ -156,6 +191,7 @@ class TokoApiController extends Controller
             'is_aktif'       => (bool) $toko->is_aktif,
             'foto_url'       => $toko->foto ? Storage::disk('public')->url($toko->foto) : null,
             'foto_cover_url' => $toko->foto_cover ? Storage::disk('public')->url($toko->foto_cover) : null,
+            'tarif_per_km'   => $toko->tarif_per_km !== null ? (float) $toko->tarif_per_km : null,
             // Trim ke H:i (kolom TIME balas H:i:s) — konsisten dengan
             // format yang dikirim mitra saat update & dipakai TimePicker.
             'jam_buka'    => $toko->jam_buka !== null ? substr($toko->jam_buka, 0, 5) : null,

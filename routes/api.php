@@ -265,6 +265,8 @@ Route::prefix('v1')->group(function () {
             Route::patch('/zasha/toko/toggle-aktif',      [\App\Http\Controllers\Api\Mitra\TokoApiController::class, 'toggleAktif']);
             // Mitra atur sendiri jam operasional tokonya (nullable = buka 24 jam).
             Route::put('/zasha/toko/jam-operasional',     [\App\Http\Controllers\Api\Mitra\TokoApiController::class, 'updateJamOperasional']);
+            // Mitra atur sendiri tarif ongkir per km (nullable = flat rate/luar app).
+            Route::put('/zasha/toko/tarif',                [\App\Http\Controllers\Api\Mitra\TokoApiController::class, 'updateTarif']);
             // Mitra ganti sendiri foto profil/logo & foto cover toko (sebelumnya admin-only via Filament).
             Route::post('/zasha/toko/foto',                [\App\Http\Controllers\Api\Mitra\TokoApiController::class, 'uploadFoto']);
             Route::post('/zasha/toko/cover',                [\App\Http\Controllers\Api\Mitra\TokoApiController::class, 'uploadCover']);
