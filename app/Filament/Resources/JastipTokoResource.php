@@ -101,6 +101,19 @@ class JastipTokoResource extends Resource
                         )
                         ->helperText('Max 10 MB. Rasio 16:9 disarankan. Otomatis dikompres ke WebP.')
                         ->columnSpanFull(),
+
+                    Forms\Components\FileUpload::make('foto_cover')
+                        ->label('Foto Cover/Background Toko')
+                        ->image()
+                        ->imageResizeMode('cover')
+                        ->imageCropAspectRatio('16:9')
+                        ->maxSize(10240)
+                        ->saveUploadedFileUsing(
+                            fn (TemporaryUploadedFile $file): string => app(ProdukImageService::class)
+                                ->store($file, pathPrefix: 'jastip/toko')
+                        )
+                        ->helperText('Max 10 MB. Rasio 16:9 disarankan. Otomatis dikompres ke WebP. Mitra juga bisa ganti sendiri dari app.')
+                        ->columnSpanFull(),
                 ]),
 
             Forms\Components\Section::make('Tarif & Ongkir')

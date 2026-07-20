@@ -20,6 +20,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string  $nama_toko
  * @property ?string $deskripsi
  * @property ?string $foto
+ * @property ?string $foto_cover
  * @property ?string $alamat
  * @property ?float  $lat
  * @property ?float  $lng
@@ -38,6 +39,7 @@ class JastipToko extends Model
         'nama_toko',
         'deskripsi',
         'foto',
+        'foto_cover',
         'alamat',
         'lat',
         'lng',

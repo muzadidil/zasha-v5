@@ -3,16 +3,20 @@
 namespace App\Http\Controllers\Api\Mitra;
 
 use App\Http\Controllers\Controller;
+use App\Models\JastipToko;
+use App\Services\ProdukImageService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 
 /**
- * TokoApiController — toggle buka/tutup + jam operasional toko jastip
- * milik mitra login.
+ * TokoApiController — toggle buka/tutup + jam operasional + foto profil/
+ * cover toko jastip milik mitra login.
  *
  * Terpisah dari ProdukApiController karena guard-nya beda: di sini cukup
  * mitra punya jastipToko (tanpa syarat boleh_kelola_produk, yang itu izin
- * khusus kelola produk — bukan syarat buka/tutup toko / jam operasional).
+ * khusus kelola produk — bukan syarat buka/tutup toko / jam operasional /
+ * foto toko).
  */
 class TokoApiController extends Controller
 {
@@ -35,8 +39,9 @@ class TokoApiController extends Controller
     }
 
     /* =========================================================================
-     | GET /api/v1/zasha/toko — profil toko milik mitra login (jam operasional
-     | dkk). Dipakai app mitra buat prefill form jam operasional.
+     | GET /api/v1/zasha/toko — profil toko milik mitra login (jam operasional,
+     | foto, dkk). Dipakai app mitra buat prefill form jam operasional &
+     | halaman Pengaturan Toko.
      | =======================================================================*/
     public function show(Request $request): JsonResponse
     {
@@ -85,13 +90,72 @@ class TokoApiController extends Controller
         ]);
     }
 
-    /** Shape response toko konsisten untuk show() & updateJamOperasional(). */
-    private function presentToko(\App\Models\JastipToko $toko): array
+    /* =========================================================================
+     | POST /api/v1/zasha/toko/foto — mitra ganti foto profil/logo toko
+     | sendiri. Sebelumnya cuma bisa diisi admin lewat Filament.
+     | =======================================================================*/
+    public function uploadFoto(Request $request, ProdukImageService $imageService): JsonResponse
+    {
+        return $this->uploadFotoField($request, $imageService, 'foto');
+    }
+
+    /* =========================================================================
+     | POST /api/v1/zasha/toko/cover — mitra ganti foto background/cover
+     | toko sendiri. Sebelumnya cuma bisa diisi admin lewat Filament.
+     | =======================================================================*/
+    public function uploadCover(Request $request, ProdukImageService $imageService): JsonResponse
+    {
+        return $this->uploadFotoField($request, $imageService, 'foto_cover');
+    }
+
+    /**
+     * Handler bersama untuk upload foto profil & cover toko — validasi +
+     * kompresi (ProdukImageService, 600px WebP q70, sama seperti foto
+     * produk & foto toko via Filament) identik untuk keduanya, cuma beda
+     * kolom target & prefix path disk.
+     */
+    private function uploadFotoField(
+        Request $request,
+        ProdukImageService $imageService,
+        string $column,
+    ): JsonResponse {
+        $toko = $request->user()->jastipToko;
+
+        if ($toko === null) {
+            return response()->json([
+                'message' => 'Kamu belum punya toko.',
+            ], 404);
+        }
+
+        $request->validate([
+            'foto' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
+        ], [
+            'foto.required' => 'Pilih foto dulu.',
+            'foto.image'    => 'File harus berupa gambar.',
+            'foto.mimes'    => 'Format harus JPG, PNG, atau WebP.',
+            'foto.max'      => 'Ukuran maksimal 10 MB.',
+        ]);
+
+        $path = $imageService->store($request->file('foto'), $toko->{$column}, 'jastip/toko');
+        $toko->update([$column => $path]);
+
+        return response()->json([
+            'message' => $column === 'foto'
+                ? 'Foto profil toko berhasil diperbarui.'
+                : 'Foto cover toko berhasil diperbarui.',
+            'toko' => $this->presentToko($toko),
+        ]);
+    }
+
+    /** Shape response toko konsisten untuk show() & update*(). */
+    private function presentToko(JastipToko $toko): array
     {
         return [
-            'id'          => $toko->id,
-            'nama_toko'   => $toko->nama_toko,
-            'is_aktif'    => (bool) $toko->is_aktif,
+            'id'             => $toko->id,
+            'nama_toko'      => $toko->nama_toko,
+            'is_aktif'       => (bool) $toko->is_aktif,
+            'foto_url'       => $toko->foto ? Storage::disk('public')->url($toko->foto) : null,
+            'foto_cover_url' => $toko->foto_cover ? Storage::disk('public')->url($toko->foto_cover) : null,
             // Trim ke H:i (kolom TIME balas H:i:s) — konsisten dengan
             // format yang dikirim mitra saat update & dipakai TimePicker.
             'jam_buka'    => $toko->jam_buka !== null ? substr($toko->jam_buka, 0, 5) : null,

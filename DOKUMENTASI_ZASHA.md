@@ -250,6 +250,14 @@ Setelah refactor bottom sheet 1-peta-tunggal ala inDrive (percobaan pertama 15 J
 ## 9. RIWAYAT PERUBAHAN (CHANGELOG)
 
 ### 20 Juli 2026
+- **Mitra bisa ganti sendiri foto profil & foto cover/background toko dari app** (sebelumnya admin-only via Filament).
+  - **Kolom baru `jastip_toko.foto_cover`** (migration `2026_07_20_130000_add_foto_cover_to_jastip_toko_table.php`) — terpisah dari `foto` (logo/profil, dipakai thumbnail 72×72 di app pelanggan). `foto_cover` **belum dirender app pelanggan** (kolom baru, siap dipakai kalau UI pelanggan nanti nambah hero cover — lihat catatan di § 10).
+  - **Backend:** `TokoApiController` +2 endpoint `POST /v1/zasha/toko/foto` & `POST /v1/zasha/toko/cover` — reuse `ProdukImageService` (600px, WebP q70, `pathPrefix: jastip/toko`) sama seperti admin Filament & foto produk. `presentToko()` sekarang balas `foto_url`/`foto_cover_url`.
+  - **Filament (`JastipTokoResource`):** field baru `foto_cover` (FileUpload, crop 16:9), mirror field `foto` existing — admin tetap bisa lihat/edit sebagai cadangan.
+  - **App mitra (zasha-mitra):** layar baru `pengaturan_toko_screen.dart` (route `/toko/pengaturan`) — cover 16:9 di atas + avatar profil bulat menjorok (gaya header profil medsos), tap masing-masing → pilih galeri/kamera → upload → update UI instan (tanpa keluar-masuk app). Entry point: icon gear baru di AppBar `PesananTokoScreen` (`_PengaturanTokoButton`, di sebelah kiri "Kelola Produk"). Model `TokoProfil` +`fotoUrl`/`fotoCoverUrl`; `ProdukRepository` +`uploadFotoToko()`/`uploadCoverToko()`.
+  - `flutter analyze` bersih. `php -l` tidak bisa dijalankan (tidak ada PHP lokal) — dicek manual baca ulang.
+  - **⚠️ BELUM dijalankan migrate, BELUM dites di HP fisik/emulator.**
+  - Menuntaskan backlog #2 & #3 (catatan 20 Juli 2026 sesi sebelumnya, lihat § 10).
 - **Fix bug: alamat toko tampil koordinat mentah di Detail Toko app pelanggan.** Root cause: SAMA PERSIS dengan bug `zasha_alamats.alamat` yang sudah di-backfill sebelumnya (commit `8d4a0b1`), tapi belum pernah dibackfill untuk `jastip_toko.alamat`. Kronologi: `jastip_toko.alamat` cuma bisa di-set admin via Filament (`JastipTokoResource`) — salah satu jalurnya tombol "Ambil lokasi dari mitra" yang copy `zasha_alamats.alamat` (hanya kalau `toko.alamat` masih kosong). Sebelum backfill kemarin fix `zasha_alamats`, beberapa toko sudah kadung dapat copy string koordinat itu; guard "cuma isi yang kosong" bikin data rusak itu tidak akan pernah tertimpa otomatis lagi. `detail_toko_screen.dart` (`zasha-mobile`) render `toko.alamatToko ?? toko.alamat` apa adanya, tanpa proses — jadi koordinat mentah tampil langsung ke pelanggan.
   - **Fix:** command baru `php artisan zasha:backfill-toko-alamat` (`app/Console/Commands/BackfillJastipTokoAlamat.php`, pola sama persis `BackfillZashaAlamat.php`) — scan `jastip_toko.alamat` yang polanya "angka, angka", reverse-geocode ulang pakai `lat`/`lng` kolom toko sendiri (`GoogleMapsService`), idempotent, manual (bukan cron).
   - **Guard pencegahan:** field `alamat` di `JastipTokoResource` (Filament) sekarang tolak input yang polanya persis koordinat (`not_regex`) — supaya admin tidak sengaja isi ulang dengan teks koordinat lewat form.
@@ -388,9 +396,9 @@ Setelah refactor bottom sheet 1-peta-tunggal ala inDrive (percobaan pertama 15 J
 ### Catatan 20 Juli 2026 — PERLU DIKERJAKAN, BELUM DIMULAI (kecuali no. 5)
 
 1. ~~**BUG — Alamat toko masih tampil koordinat mentah** di app pelanggan (Detail Toko), bukan alamat readable (reverse geocoding). Fix sebelumnya belum resolve ini.~~ **✅ FIX SELESAI 20 Juli 2026** (lihat § 9 changelog) — command `zasha:backfill-toko-alamat` dibuat + guard Filament ditambah. ⚠️ Command **belum dijalankan di server**, jangan anggap tuntas sampai dijalankan & dicek Detail Toko tampil benar.
-2. **FITUR — Mitra belum bisa ganti foto background/cover toko sendiri** dari app. Selama ini cuma bisa diubah manual/developer.
-3. **FITUR — Mitra belum bisa ganti foto profil toko sendiri** dari app. Selama ini cuma bisa diubah manual/developer.
-4. **FITUR — Mitra belum bisa atur tarif ongkir per km sendiri.** Perlu form di halaman Pengaturan Toko (app mitra). Selama ini cuma bisa diubah manual/developer.
+2. ~~**FITUR — Mitra belum bisa ganti foto background/cover toko sendiri** dari app. Selama ini cuma bisa diubah manual/developer.~~ **✅ SELESAI 20 Juli 2026** (lihat § 9 changelog) — layar `pengaturan_toko_screen.dart` (`/toko/pengaturan`). ⚠️ Belum migrate, belum dites di HP fisik.
+3. ~~**FITUR — Mitra belum bisa ganti foto profil toko sendiri** dari app. Selama ini cuma bisa diubah manual/developer.~~ **✅ SELESAI 20 Juli 2026** (satu paket dengan foto cover, lihat § 9 changelog).
+4. **FITUR — Mitra belum bisa atur tarif ongkir per km sendiri.** Perlu form di halaman Pengaturan Toko (app mitra). Selama ini cuma bisa diubah manual/developer. **Halaman Pengaturan Toko sudah ADA sekarang** (`pengaturan_toko_screen.dart`, dibuat 20 Juli 2026 untuk foto profil/cover) — tinggal tambah section tarif per km di situ, backend `TokoApiController` juga perlu endpoint baru (belum ada).
 5. **FITUR — Integrasi Flutter untuk Halaman Legal Dinamis (backend SUDAH SELESAI, lihat § 9 changelog 20 Juli 2026 — tinggal integrasi Flutter):**
    - Kedua app (pelanggan + mitra): ganti halaman TOS/Privacy/FAQ/Tentang/Hubungi Kami dari hardcode asset markdown → fetch `GET /v1/legal/{slug}`.
    - Halaman login (kedua app): tambah link "Syarat & Ketentuan" + "Kebijakan Privasi" di bawah, tap → halaman baca (fetch API).
