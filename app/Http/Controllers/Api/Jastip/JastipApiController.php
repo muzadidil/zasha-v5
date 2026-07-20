@@ -198,6 +198,7 @@ class JastipApiController extends Controller
                 'id'           => $v->id,
                 'nama'         => $v->nama,
                 'tambah_harga' => (float) $v->tambah_harga,
+                'foto_url'     => $v->foto ? $this->fotoUrl($v->foto) : null,
             ])->all(),
         ])->all();
 
