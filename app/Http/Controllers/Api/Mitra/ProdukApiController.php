@@ -489,11 +489,20 @@ class ProdukApiController extends Controller
                     ? $produk->varianGroups()->whereKey($groupId)->first()
                     : null;
 
+                // 'tambahan' kalau tidak dikirim/tidak valid — default aman
+                // untuk grup baru (form mitra kirim eksplisit; klien lama yang
+                // belum update tetap dapat semantik "tambahan", BUKAN "ganti"
+                // yang jadi biang minus besar kalau harga varian kecil).
+                $tipeHarga = in_array($groupData['tipe_harga'] ?? null, ['ganti', 'tambahan'], true)
+                    ? $groupData['tipe_harga']
+                    : 'tambahan';
+
                 $groupAttrs = [
                     'jastip_produk_id' => $produk->id,
                     'nama'             => $namaGroup,
                     'wajib'            => ! empty($groupData['wajib']),
                     'maks_pilih'       => max(1, (int) ($groupData['maks_pilih'] ?? 1)),
+                    'tipe_harga'       => $tipeHarga,
                     'urutan'           => $groupIdx,
                 ];
 
@@ -518,7 +527,16 @@ class ProdukApiController extends Controller
                     }
 
                     $hargaVarian = (float) $varianData['harga'];
-                    $tambahHarga = $hargaVarian - $hargaDasarProduk;
+                    // 'ganti': harga varian MENGGANTIKAN harga dasar (grup
+                    // ukuran, mis. Standard/Extra beda harga produk).
+                    // 'tambahan': harga varian DITAMBAHKAN ke harga dasar
+                    // (grup topping/addon, boleh 0 = gratis) — sengaja
+                    // TIDAK dikurangi hargaDasarProduk, itu akar bug lama
+                    // (mitra isi harga topping kecil mis. Rp 1 → delta jadi
+                    // minus besar kalau selalu dianggap "ganti").
+                    $tambahHarga = $tipeHarga === 'ganti'
+                        ? $hargaVarian - $hargaDasarProduk
+                        : $hargaVarian;
 
                     $varianId = isset($varianData['id']) ? (int) $varianData['id'] : null;
                     $existingVarian = $varianId
@@ -606,6 +624,7 @@ class ProdukApiController extends Controller
             'nama'       => $g->nama,
             'wajib'      => $g->wajib,
             'maks_pilih' => $g->maks_pilih,
+            'tipe_harga' => $g->tipe_harga,
             'urutan'     => $g->urutan,
             'varians'    => $g->varians->map(fn (JastipProdukVarian $v) => [
                 'id'       => $v->id,

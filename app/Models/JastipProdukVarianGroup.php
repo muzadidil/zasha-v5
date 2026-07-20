@@ -11,13 +11,20 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * Model JastipProdukVarianGroup — grup pilihan varian produk jastip.
  *
- * Contoh: "Topping" (wajib=false, maks_pilih=2), "Ukuran" (wajib=true, maks_pilih=1).
+ * Contoh: "Topping" (wajib=false, maks_pilih=2, tipe_harga=tambahan),
+ * "Ukuran" (wajib=true, maks_pilih=1, tipe_harga=ganti).
+ *
+ * `tipe_harga` menentukan cara hitung `tambah_harga` tiap varian di grup
+ * ini (lihat `ProdukApiController::upsertVarianGroups()`):
+ *   - 'ganti'    : harga varian menggantikan harga dasar produk.
+ *   - 'tambahan' : harga varian ditambahkan ke harga dasar (boleh 0 = gratis).
  *
  * @property int    $id
  * @property int    $jastip_produk_id
  * @property string $nama
  * @property bool   $wajib
  * @property int    $maks_pilih
+ * @property string $tipe_harga 'ganti'|'tambahan'
  * @property int    $urutan
  */
 class JastipProdukVarianGroup extends Model
@@ -31,6 +38,7 @@ class JastipProdukVarianGroup extends Model
         'nama',
         'wajib',
         'maks_pilih',
+        'tipe_harga',
         'urutan',
     ];
 
