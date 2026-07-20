@@ -27,14 +27,20 @@
   .blob { position: absolute; border-radius: 50%; filter: blur(80px); opacity: 0.35; z-index: 0; }
   .card-hover { transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
   .card-hover:hover { transform: translateY(-4px); box-shadow: 0 12px 24px -8px rgba(31, 47, 101, 0.15); }
+  .legal h1 { color:#0f1a33; font-size:1.875rem; font-weight:800; margin-bottom:1rem; }
   .legal h2 { color:#172548; font-size:1.5rem; font-weight:800; margin-top:2rem; margin-bottom:1rem; }
   .legal h3 { color:#1f2f65; font-size:1.125rem; font-weight:700; margin-top:1.5rem; margin-bottom:0.5rem; }
   .legal p { color:#334155; line-height:1.75; margin-bottom:1rem; }
   .legal ul { margin-bottom:1rem; padding-left:1.5rem; list-style:disc; }
   .legal li { color:#334155; line-height:1.75; margin-bottom:0.5rem; }
   .legal strong { color:#172548; }
+  .legal em { color:#64748b; }
   .legal a { color:#1f2f65; text-decoration:underline; }
   .legal a:hover { color:#c9a227; }
+  .legal hr { border:none; border-top:1px solid #e2e8f0; margin:2rem 0; }
+  .legal table { width:100%; border-collapse:collapse; margin-bottom:1.5rem; font-size:0.875rem; }
+  .legal th, .legal td { border:1px solid #e2e8f0; padding:0.6rem 0.9rem; text-align:left; }
+  .legal th { background:#f0f3fa; color:#172548; font-weight:700; }
   details[open] summary svg { transform: rotate(180deg); }
   details summary { list-style: none; cursor: pointer; }
   details summary::-webkit-details-marker { display: none; }

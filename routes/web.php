@@ -6,6 +6,7 @@ use App\Http\Controllers\Auth\Mitra\ForgotPasswordController as MitraForgotPassw
 use App\Http\Controllers\Auth\Mitra\LoginController as MitraLoginController;
 use App\Http\Controllers\Auth\Mitra\RegisterController as MitraRegisterController;
 use App\Http\Controllers\Auth\RegisterController;
+use App\Http\Controllers\LegalPageController;
 use App\Http\Controllers\Mitra\AlamatController as MitraAlamatController;
 use App\Http\Controllers\Mitra\BerandaController as MitraBerandaController;
 use App\Http\Controllers\Mitra\BoardController as MitraBoardController;
@@ -65,11 +66,15 @@ $pelangganGroup = function () use ($useMultiDomain, $mitraDomain): void {
 
     // Public pages
     Route::get('/',         fn () => view('public.landing'))->name('landing');
-    Route::get('/about',    fn () => view('public.about'))->name('about');
-    Route::get('/terms',    fn () => view('public.terms'))->name('terms');
-    Route::get('/privacy',  fn () => view('public.privacy'))->name('privacy');
-    Route::get('/contact',  fn () => view('public.contact'))->name('contact');
-    Route::get('/faq',      fn () => view('public.faq'))->name('faq');
+
+    // Halaman legal — konten dari tabel legal_pages (dikelola admin via
+    // Filament), dirender lewat LegalPageController + view public.legal.
+    // Slug dibedakan lewat Route::defaults(), bukan parameter URI.
+    Route::get('/about',    [LegalPageController::class, 'show'])->defaults('slug', 'tentang')->name('about');
+    Route::get('/terms',    [LegalPageController::class, 'show'])->defaults('slug', 'tos-pelanggan')->name('terms');
+    Route::get('/privacy',  [LegalPageController::class, 'show'])->defaults('slug', 'privacy-pelanggan')->name('privacy');
+    Route::get('/contact',  [LegalPageController::class, 'show'])->defaults('slug', 'hubungi-kami-pelanggan')->name('contact');
+    Route::get('/faq',      [LegalPageController::class, 'show'])->defaults('slug', 'faq-pelanggan')->name('faq');
 
     // Share produk jastip — publik (no-auth). Path sama persis dengan route
     // in-app Flutter '/jastip/produk/:id' supaya dipakai langsung sebagai
@@ -144,6 +149,15 @@ $mitraGroup = function (): void {
 
     // Root mitra — landing info tetap aktif
     Route::get('/', fn () => view('public.mitra'))->name('home');
+
+    // Halaman legal — versi mitra (konten beda dari pelanggan, kecuali
+    // 'tentang' yang shared). Sama seperti sisi pelanggan, controller +
+    // view dipakai bersama lewat Route::defaults().
+    Route::get('/about',    [LegalPageController::class, 'show'])->defaults('slug', 'tentang')->defaults('layout', 'mitra')->name('about');
+    Route::get('/terms',    [LegalPageController::class, 'show'])->defaults('slug', 'tos-mitra')->defaults('layout', 'mitra')->name('terms');
+    Route::get('/privacy',  [LegalPageController::class, 'show'])->defaults('slug', 'privacy-mitra')->defaults('layout', 'mitra')->name('privacy');
+    Route::get('/contact',  [LegalPageController::class, 'show'])->defaults('slug', 'hubungi-kami-mitra')->defaults('layout', 'mitra')->name('contact');
+    Route::get('/faq',      [LegalPageController::class, 'show'])->defaults('slug', 'faq-mitra')->defaults('layout', 'mitra')->name('faq');
 
     // Auth mitra — login aktif kembali (kelola produk jastip via web)
     // Register tetap redirect (pendaftaran mitra hanya lewat app Flutter).
