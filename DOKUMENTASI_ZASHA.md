@@ -250,6 +250,11 @@ Setelah refactor bottom sheet 1-peta-tunggal ala inDrive (percobaan pertama 15 J
 ## 9. RIWAYAT PERUBAHAN (CHANGELOG)
 
 ### 20 Juli 2026
+- **Fix bug: alamat toko tampil koordinat mentah di Detail Toko app pelanggan.** Root cause: SAMA PERSIS dengan bug `zasha_alamats.alamat` yang sudah di-backfill sebelumnya (commit `8d4a0b1`), tapi belum pernah dibackfill untuk `jastip_toko.alamat`. Kronologi: `jastip_toko.alamat` cuma bisa di-set admin via Filament (`JastipTokoResource`) — salah satu jalurnya tombol "Ambil lokasi dari mitra" yang copy `zasha_alamats.alamat` (hanya kalau `toko.alamat` masih kosong). Sebelum backfill kemarin fix `zasha_alamats`, beberapa toko sudah kadung dapat copy string koordinat itu; guard "cuma isi yang kosong" bikin data rusak itu tidak akan pernah tertimpa otomatis lagi. `detail_toko_screen.dart` (`zasha-mobile`) render `toko.alamatToko ?? toko.alamat` apa adanya, tanpa proses — jadi koordinat mentah tampil langsung ke pelanggan.
+  - **Fix:** command baru `php artisan zasha:backfill-toko-alamat` (`app/Console/Commands/BackfillJastipTokoAlamat.php`, pola sama persis `BackfillZashaAlamat.php`) — scan `jastip_toko.alamat` yang polanya "angka, angka", reverse-geocode ulang pakai `lat`/`lng` kolom toko sendiri (`GoogleMapsService`), idempotent, manual (bukan cron).
+  - **Guard pencegahan:** field `alamat` di `JastipTokoResource` (Filament) sekarang tolak input yang polanya persis koordinat (`not_regex`) — supaya admin tidak sengaja isi ulang dengan teks koordinat lewat form.
+  - **Tidak ada perubahan Flutter** — app mitra memang tidak punya layar set lokasi toko sama sekali (beda dari `lokasi_screen.dart` yang itu alamat pribadi mitra di `zasha_alamats`, dipakai matching order — bukan lokasi toko). App pelanggan sudah benar render field-nya, cuma butuh data bersih.
+  - **⚠️ BELUM dijalankan** — perlu SSH ke server: `php artisan zasha:backfill-toko-alamat` (ulang dengan `--limit` lebih besar kalau masih ada sisa "gagal/kosong" di log).
 - **Sistem halaman legal dinamis (TOS, Privacy, FAQ, Tentang, Hubungi Kami) via Filament + versi aplikasi dinamis** — permintaan Muzadidil supaya konten legal & gate force-update bisa diupdate tanpa rebuild APK.
   - **Tabel baru `legal_pages`** (migration `2026_07_20_120000_create_legal_pages_table.php`) + model `LegalPage.php` + Filament Resource `LegalPageResource` (grup "Konten", permission `manage_legal_pages`) — slug readonly setelah dibuat, konten pakai `MarkdownEditor`.
   - **Seeder `LegalPageSeeder`** baca langsung 9 file markdown yang sudah ada di repo (`Legal & Company Pages/pelanggan/*.md` + `mitra/*.md`) — bukan hardcode isi di PHP. Slug `tentang` dipakai bersama pelanggan+mitra (kontennya identik, dicek `diff`).
@@ -382,7 +387,7 @@ Setelah refactor bottom sheet 1-peta-tunggal ala inDrive (percobaan pertama 15 J
 
 ### Catatan 20 Juli 2026 — PERLU DIKERJAKAN, BELUM DIMULAI (kecuali no. 5)
 
-1. **BUG — Alamat toko masih tampil koordinat mentah** di app pelanggan (Detail Toko), bukan alamat readable (reverse geocoding). Fix sebelumnya belum resolve ini.
+1. ~~**BUG — Alamat toko masih tampil koordinat mentah** di app pelanggan (Detail Toko), bukan alamat readable (reverse geocoding). Fix sebelumnya belum resolve ini.~~ **✅ FIX SELESAI 20 Juli 2026** (lihat § 9 changelog) — command `zasha:backfill-toko-alamat` dibuat + guard Filament ditambah. ⚠️ Command **belum dijalankan di server**, jangan anggap tuntas sampai dijalankan & dicek Detail Toko tampil benar.
 2. **FITUR — Mitra belum bisa ganti foto background/cover toko sendiri** dari app. Selama ini cuma bisa diubah manual/developer.
 3. **FITUR — Mitra belum bisa ganti foto profil toko sendiri** dari app. Selama ini cuma bisa diubah manual/developer.
 4. **FITUR — Mitra belum bisa atur tarif ongkir per km sendiri.** Perlu form di halaman Pengaturan Toko (app mitra). Selama ini cuma bisa diubah manual/developer.

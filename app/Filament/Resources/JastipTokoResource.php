@@ -137,7 +137,16 @@ class JastipTokoResource extends Resource
                     Forms\Components\TextInput::make('alamat')
                         ->label('Alamat')
                         ->maxLength(255)
-                        ->columnSpanFull(),
+                        ->columnSpanFull()
+                        // Guard riwayat bug: field ini pernah kejadian kesimpan
+                        // string koordinat mentah ("-8.16, 113.46") — sekali
+                        // masuk, tampil apa adanya ke pelanggan (Detail Toko
+                        // render `toko.alamat` tanpa proses). Tolak pola itu
+                        // di sini supaya tidak terulang lewat isi manual admin.
+                        ->rule('not_regex:/^-?\d{1,3}\.\d+,\s*-?\d{1,3}\.\d+$/')
+                        ->validationMessages([
+                            'not_regex' => 'Alamat tidak boleh berupa koordinat mentah (mis. "-8.16, 113.46") — isi alamat readable.',
+                        ]),
 
                     Forms\Components\TextInput::make('lat')
                         ->label('Latitude')
