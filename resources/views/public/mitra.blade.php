@@ -93,56 +93,6 @@
   </div>
 </section>
 
-{{-- BENEFIT --}}
-<section class="py-20 bg-white border-t border-slate-100">
-  <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-
-    <div class="text-center mb-12">
-      <p class="text-xs font-bold text-emerald-600 uppercase tracking-widest mb-2">Kenapa Zasha?</p>
-      <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900">Benefit jadi Mitra</h2>
-    </div>
-
-    <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-      <div class="p-6 rounded-2xl border border-slate-100 bg-slate-50">
-        <div class="text-2xl mb-3">💵</div>
-        <h3 class="font-bold text-slate-900 mb-1">Komisi cuma 5%</h3>
-        <p class="text-sm text-slate-500">Platform sebelah biasa 15–30%. Di Zasha kamu bawa pulang 95%.</p>
-      </div>
-
-      <div class="p-6 rounded-2xl border border-slate-100 bg-slate-50">
-        <div class="text-2xl mb-3">🎁</div>
-        <h3 class="font-bold text-slate-900 mb-1">Welcome bonus Rp 25.000</h3>
-        <p class="text-sm text-slate-500">Bisa langsung dipakai bayar komisi order-order pertama kamu.</p>
-      </div>
-
-      <div class="p-6 rounded-2xl border border-slate-100 bg-slate-50">
-        <div class="text-2xl mb-3">⏰</div>
-        <h3 class="font-bold text-slate-900 mb-1">Kerja fleksibel</h3>
-        <p class="text-sm text-slate-500">Ambil order yang kamu mau. Bisa jadi side-hustle atau penghasilan utama.</p>
-      </div>
-
-      <div class="p-6 rounded-2xl border border-slate-100 bg-slate-50">
-        <div class="text-2xl mb-3">📱</div>
-        <h3 class="font-bold text-slate-900 mb-1">Cukup HP</h3>
-        <p class="text-sm text-slate-500">Buka browser, login, langsung lihat order. Tidak perlu app khusus.</p>
-      </div>
-
-      <div class="p-6 rounded-2xl border border-slate-100 bg-slate-50">
-        <div class="text-2xl mb-3">📍</div>
-        <h3 class="font-bold text-slate-900 mb-1">Lokal Jember</h3>
-        <p class="text-sm text-slate-500">Order dari tetangga sekitarmu. Kenal jalan, hemat waktu, dekat pelanggan.</p>
-      </div>
-
-      <div class="p-6 rounded-2xl border border-slate-100 bg-slate-50">
-        <div class="text-2xl mb-3">🛡️</div>
-        <h3 class="font-bold text-slate-900 mb-1">Aman & terverifikasi</h3>
-        <p class="text-sm text-slate-500">Semua mitra wajib verifikasi KTP. Kamu kerja dengan identitas yang jelas.</p>
-      </div>
-    </div>
-
-  </div>
-</section>
-
 {{-- KATEGORI --}}
 <section class="py-20 bg-slate-50 border-t border-slate-100">
   <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
