@@ -167,6 +167,11 @@ class KategoriResource extends Resource
                         ->label('Butuh Jadwal Acara')
                         ->default(false)
                         ->helperText('Form order menampilkan field tanggal & jam pelaksanaan (travel/charter).'),
+
+                    Forms\Components\Toggle::make('boleh_tawar_bawah')
+                        ->label('Boleh Tawar di Bawah Harga Template')
+                        ->default(false)
+                        ->helperText('ON: tombol minus aktif, pelanggan boleh turun di bawah harga item (harga template = patokan pasaran, mis. charter). OFF: harga item terkunci sebagai minimum, hanya bisa naik (anti tawar ngawur, mis. kuli).'),
                 ]),
         ]);
     }

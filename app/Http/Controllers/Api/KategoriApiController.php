@@ -54,7 +54,7 @@ class KategoriApiController extends Controller
                     'rincianVarians' => fn ($q) => $q->ordered(),
                     'rincianItems'   => fn ($q) => $q->ordered(),
                 ])
-                ->get(['id', 'nama', 'slug', 'icon', 'harga_minimum', 'butuh_alamat_pickup', 'estimasi_harga_aktif', 'tarif_per_km', 'label_varian', 'butuh_jadwal'])
+                ->get(['id', 'nama', 'slug', 'icon', 'harga_minimum', 'butuh_alamat_pickup', 'estimasi_harga_aktif', 'tarif_per_km', 'label_varian', 'butuh_jadwal', 'boleh_tawar_bawah'])
                 ->map(fn (Kategori $k) => [
                     'id'                   => (int) $k->id,
                     'nama'                 => (string) $k->nama,
@@ -69,6 +69,9 @@ class KategoriApiController extends Controller
                     // Template rincian harga (admin) — form order Flutter render
                     // ceklis item + plus/minus jumlah. Kosong = form manual biasa.
                     'butuh_jadwal'         => (bool) $k->butuh_jadwal,
+                    // true = tombol minus aktif, harga item boleh turun di bawah
+                    // template (patokan pasaran). false = template = lantai harga.
+                    'boleh_tawar_bawah'    => (bool) $k->boleh_tawar_bawah,
                     'label_varian'         => $k->label_varian,
                     'rincian_varians'      => $k->rincianVarians->map(fn ($v) => [
                         'id'   => (int) $v->id,

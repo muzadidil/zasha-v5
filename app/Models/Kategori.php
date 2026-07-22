@@ -51,6 +51,7 @@ class Kategori extends Model
         // Template rincian (admin) — label dropdown varian + flag jadwal
         'label_varian',
         'butuh_jadwal',
+        'boleh_tawar_bawah',
     ];
 
     protected function casts(): array
@@ -65,6 +66,7 @@ class Kategori extends Model
             'estimasi_harga_aktif' => 'boolean',
             'tarif_per_km'         => 'integer',
             'butuh_jadwal'         => 'boolean',
+            'boleh_tawar_bawah'    => 'boolean',
         ];
     }
 
