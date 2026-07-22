@@ -50,7 +50,11 @@ class KategoriApiController extends Controller
                     // order_count: semua order di kategori ini (semua status)
                     'orders as order_count',
                 ])
-                ->get(['id', 'nama', 'slug', 'icon', 'harga_minimum', 'butuh_alamat_pickup', 'estimasi_harga_aktif', 'tarif_per_km'])
+                ->with([
+                    'rincianVarians' => fn ($q) => $q->ordered(),
+                    'rincianItems'   => fn ($q) => $q->ordered(),
+                ])
+                ->get(['id', 'nama', 'slug', 'icon', 'harga_minimum', 'butuh_alamat_pickup', 'estimasi_harga_aktif', 'tarif_per_km', 'label_varian', 'butuh_jadwal'])
                 ->map(fn (Kategori $k) => [
                     'id'                   => (int) $k->id,
                     'nama'                 => (string) $k->nama,
@@ -62,6 +66,21 @@ class KategoriApiController extends Controller
                     'tarif_per_km'         => (int) $k->tarif_per_km,
                     'mitra_count'          => (int) $k->mitra_count,
                     'order_count'          => (int) $k->order_count,
+                    // Template rincian harga (admin) — form order Flutter render
+                    // ceklis item + plus/minus jumlah. Kosong = form manual biasa.
+                    'butuh_jadwal'         => (bool) $k->butuh_jadwal,
+                    'label_varian'         => $k->label_varian,
+                    'rincian_varians'      => $k->rincianVarians->map(fn ($v) => [
+                        'id'   => (int) $v->id,
+                        'nama' => (string) $v->nama,
+                    ])->values()->all(),
+                    'rincian_items'        => $k->rincianItems->map(fn ($i) => [
+                        'id'            => (int) $i->id,
+                        'varian_id'     => $i->varian_id !== null ? (int) $i->varian_id : null,
+                        'nama'          => (string) $i->nama,
+                        'harga_minimum' => (int) $i->harga_minimum,
+                        'satuan'        => (string) $i->satuan,
+                    ])->values()->all(),
                 ])
                 ->values()
                 ->all();

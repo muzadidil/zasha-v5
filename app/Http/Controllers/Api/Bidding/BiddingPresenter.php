@@ -80,6 +80,9 @@ class BiddingPresenter
             'title'             => $order->title,
             'deskripsi'         => $order->deskripsi,
             'rincian'           => $order->rincian,
+            // Jadwal pelaksanaan (kategori butuh_jadwal) — mitra perlu tahu
+            // kapan acaranya sebelum menawar, aman untuk semua audience.
+            'jadwal_mulai'      => $order->jadwal_mulai?->toIso8601String(),
             'jastip_items'      => $order->jastipItems->isNotEmpty()
                 ? $order->jastipItems->map(fn ($item) => [
                     'produk_id'   => $item->jastip_produk_id,

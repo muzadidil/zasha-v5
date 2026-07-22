@@ -48,6 +48,9 @@ class Kategori extends Model
         'butuh_alamat_pickup',
         'estimasi_harga_aktif',
         'tarif_per_km',
+        // Template rincian (admin) — label dropdown varian + flag jadwal
+        'label_varian',
+        'butuh_jadwal',
     ];
 
     protected function casts(): array
@@ -61,6 +64,7 @@ class Kategori extends Model
             'butuh_alamat_pickup'  => 'boolean',
             'estimasi_harga_aktif' => 'boolean',
             'tarif_per_km'         => 'integer',
+            'butuh_jadwal'         => 'boolean',
         ];
     }
 
@@ -92,6 +96,22 @@ class Kategori extends Model
     public function zashas(): BelongsToMany
     {
         return $this->belongsToMany(Zasha::class, 'kategori_zasha');
+    }
+
+    /**
+     * Template rincian harga (diisi admin) — dropdown varian.
+     */
+    public function rincianVarians(): HasMany
+    {
+        return $this->hasMany(KategoriRincianVarian::class, 'kategori_id');
+    }
+
+    /**
+     * Template rincian harga (diisi admin) — item + harga minimum.
+     */
+    public function rincianItems(): HasMany
+    {
+        return $this->hasMany(KategoriRincianItem::class, 'kategori_id');
     }
 
     /* =========================================================================

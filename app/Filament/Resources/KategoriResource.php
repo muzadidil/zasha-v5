@@ -152,6 +152,22 @@ class KategoriResource extends Resource
                         ->helperText('Tarif dalam rupiah per km. Dipakai saat estimasi aktif.')
                         ->visible(fn (Get $get): bool => (bool) $get('estimasi_harga_aktif')),
                 ]),
+
+            Forms\Components\Section::make('Template Rincian Harga')
+                ->description('Isi varian & item rincian di tab bawah (setelah kategori disimpan). Kategori tanpa template → form order manual seperti biasa.')
+                ->columns(2)
+                ->schema([
+                    Forms\Components\TextInput::make('label_varian')
+                        ->label('Label Dropdown Varian')
+                        ->maxLength(50)
+                        ->placeholder('Jenis Mobil')
+                        ->helperText('Judul dropdown di form order. Kosongkan kalau kategori tidak pakai varian.'),
+
+                    Forms\Components\Toggle::make('butuh_jadwal')
+                        ->label('Butuh Jadwal Acara')
+                        ->default(false)
+                        ->helperText('Form order menampilkan field tanggal & jam pelaksanaan (travel/charter).'),
+                ]),
         ]);
     }
 
@@ -248,6 +264,14 @@ class KategoriResource extends Resource
     {
         return parent::getEloquentQuery()
             ->withoutGlobalScopes([SoftDeletingScope::class]);
+    }
+
+    public static function getRelations(): array
+    {
+        return [
+            KategoriResource\RelationManagers\RincianVariansRelationManager::class,
+            KategoriResource\RelationManagers\RincianItemsRelationManager::class,
+        ];
     }
 
     public static function getPages(): array

@@ -35,6 +35,8 @@ class StoreBiddingOrderRequest extends FormRequest
             'metode_bayar_detail' => ['nullable', 'array'],
             'timeout_seconds' => ['required', 'integer', 'min:30', 'max:2592000'],  // 30s - 30hari
             'rincian'         => ['nullable'],  // string JSON atau array
+            // Jadwal pelaksanaan (kategori butuh_jadwal=true, mis. travel).
+            'jadwal_mulai'    => ['nullable', 'date'],
             // Jastip/kurir — titik penjemputan/belanja (kategori dengan
             // butuh_alamat_pickup=true). Nullable: kategori biasa tidak kirim.
             'alamat_pickup'     => ['nullable', 'string', 'max:500'],

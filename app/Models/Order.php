@@ -143,6 +143,8 @@ class Order extends Model
         'metode_bayar_detail',
         'timeout_type',
         'timeout_at',
+        // Jadwal pelaksanaan (kategori butuh_jadwal, mis. travel/charter)
+        'jadwal_mulai',
         'status',
         'zasha_id',
         'matched_at',
@@ -183,6 +185,7 @@ class Order extends Model
             'metode_bayar_detail' => 'array',
             'rincian'             => 'array',
             'timeout_at'          => 'datetime',
+            'jadwal_mulai'        => 'datetime',
             'matched_at'          => 'datetime',
             'expired_at'          => 'datetime',
             'flagged_at'          => 'datetime',
