@@ -196,6 +196,10 @@ class JastipApiController extends Controller
             'nama'       => $g->nama,
             'wajib'      => (bool) $g->wajib,
             'maks_pilih' => (int) $g->maks_pilih,
+            // 'ganti' = pilih satu (radio, mis. Ukuran — harga menggantikan
+            // dasar); 'tambahan' = topping, boleh centang banyak. Dipakai
+            // app pelanggan untuk perilaku ceklist multi vs single-select.
+            'tipe_harga' => $g->tipe_harga,
             'varians'    => $g->varians->map(fn ($v) => [
                 'id'           => $v->id,
                 'nama'         => $v->nama,
