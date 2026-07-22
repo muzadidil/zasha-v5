@@ -26,6 +26,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property ?float  $harga
  * @property float   $tambah_harga
  * @property ?string $foto
+ * @property ?array  $subopsi  daftar pilihan dropdown setelah varian dicentang
  * @property int     $urutan
  */
 class JastipProdukVarian extends Model
@@ -40,6 +41,7 @@ class JastipProdukVarian extends Model
         'harga',
         'tambah_harga',
         'foto',
+        'subopsi',
         'urutan',
     ];
 
@@ -48,6 +50,7 @@ class JastipProdukVarian extends Model
         return [
             'harga'        => 'decimal:2',
             'tambah_harga' => 'decimal:2',
+            'subopsi'      => 'array',
             'urutan'       => 'integer',
         ];
     }

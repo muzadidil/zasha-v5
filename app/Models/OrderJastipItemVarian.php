@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int    $order_jastip_item_id
  * @property string $nama_group     snapshot nama grup ("Topping")
  * @property string $nama_varian    snapshot nama varian ("Keju")
+ * @property ?string $subopsi       snapshot sub-opsi terpilih ("2 sendok")
  * @property float  $tambah_harga   snapshot harga tambahan saat order
  */
 class OrderJastipItemVarian extends Model
@@ -28,6 +29,7 @@ class OrderJastipItemVarian extends Model
         'order_jastip_item_id',
         'nama_group',
         'nama_varian',
+        'subopsi',
         'tambah_harga',
     ];
 

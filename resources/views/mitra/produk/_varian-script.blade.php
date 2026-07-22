@@ -2,26 +2,33 @@
 (function () {
     let groupIndex = 0;
 
-    function varianRow(groupIdx, varIdx, nama, tambahHarga) {
+    function varianRow(groupIdx, varIdx, nama, tambahHarga, subopsi) {
+        const subopsiText = Array.isArray(subopsi) ? subopsi.join(', ') : '';
         const wrap = document.createElement('div');
-        wrap.className = 'flex items-center gap-2 mt-2';
+        wrap.className = 'mt-2 varian-row';
         wrap.innerHTML = `
-            <input type="text" name="varian_groups[${groupIdx}][varians][${varIdx}][nama]"
-                   value="${nama ?? ''}"
-                   placeholder="Keju"
-                   class="flex-1 px-3 py-2 rounded-lg border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition">
-            <div class="relative w-32">
-                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 font-medium pointer-events-none">+Rp</span>
-                <input type="number" name="varian_groups[${groupIdx}][varians][${varIdx}][tambah_harga]"
-                       value="${tambahHarga ?? 0}"
-                       placeholder="0"
-                       min="0"
-                       step="500"
-                       class="w-full pl-9 pr-2 py-2 rounded-lg border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition">
+            <div class="flex items-center gap-2">
+                <input type="text" name="varian_groups[${groupIdx}][varians][${varIdx}][nama]"
+                       value="${nama ?? ''}"
+                       placeholder="Keju"
+                       class="flex-1 px-3 py-2 rounded-lg border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition">
+                <div class="relative w-32">
+                    <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 font-medium pointer-events-none">+Rp</span>
+                    <input type="number" name="varian_groups[${groupIdx}][varians][${varIdx}][tambah_harga]"
+                           value="${tambahHarga ?? 0}"
+                           placeholder="0"
+                           min="0"
+                           step="500"
+                           class="w-full pl-9 pr-2 py-2 rounded-lg border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition">
+                </div>
+                <button type="button" class="text-red-500 hover:text-red-700 text-xs font-semibold px-2" onclick="this.closest('.varian-row').remove()">
+                    Hapus
+                </button>
             </div>
-            <button type="button" class="text-red-500 hover:text-red-700 text-xs font-semibold px-2" onclick="this.closest('div.flex').remove()">
-                Hapus
-            </button>
+            <input type="text" name="varian_groups[${groupIdx}][varians][${varIdx}][subopsi_text]"
+                   value="${subopsiText.replace(/"/g, '&quot;')}"
+                   placeholder="Sub-opsi (pisahkan koma), mis: 1 sendok, 2 sendok, 3 sendok"
+                   class="mt-1.5 w-full px-3 py-1.5 rounded-lg border border-dashed border-slate-200 text-xs text-slate-600 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition">
         `;
         return wrap;
     }
@@ -68,7 +75,7 @@
         const rowsContainer = box.querySelector('.varian-rows');
         let varIdx = 0;
         (data.varians || []).forEach((v) => {
-            rowsContainer.appendChild(varianRow(groupIdx, varIdx, v.nama, v.tambah_harga));
+            rowsContainer.appendChild(varianRow(groupIdx, varIdx, v.nama, v.tambah_harga, v.subopsi));
             varIdx++;
         });
         box.dataset.varIdx = varIdx;

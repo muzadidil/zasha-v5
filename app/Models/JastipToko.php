@@ -100,6 +100,30 @@ class JastipToko extends Model
      * Menangani jam tutup "lewat tengah malam" (mis. buka 18:00, tutup
      * 02:00) — jam_tutup < jam_buka berarti rentang buka menyeberang hari.
      */
+    /**
+     * Koordinat efektif toko — pakai lat/lng toko kalau ada, fallback ke
+     * lokasi operasi mitra pemilik (`zashas.lokasi_lat/lokasi_lng`).
+     * Menghindari "data lokasi toko tidak lengkap" padahal mitra sudah
+     * set lokasi operasi di pengaturan akun.
+     */
+    public function latEfektif(): ?float
+    {
+        if ($this->lat !== null) {
+            return (float) $this->lat;
+        }
+
+        return $this->zasha?->lokasi_lat !== null ? (float) $this->zasha->lokasi_lat : null;
+    }
+
+    public function lngEfektif(): ?float
+    {
+        if ($this->lng !== null) {
+            return (float) $this->lng;
+        }
+
+        return $this->zasha?->lokasi_lng !== null ? (float) $this->zasha->lokasi_lng : null;
+    }
+
     public function sedangBuka(): bool
     {
         if ($this->jam_buka === null || $this->jam_tutup === null) {

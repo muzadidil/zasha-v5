@@ -55,7 +55,11 @@ class JastipOrderApiController extends Controller
             'items.*.produk_id'    => ['required', 'integer'],
             'items.*.qty'          => ['required', 'integer', 'min:1', 'max:99'],
             'items.*.varians'      => ['nullable', 'array'],
-            'items.*.varians.*'    => ['integer'],
+            // Elemen boleh integer (klien lama) ATAU object {id, subopsi}
+            // (klien baru, subopsi = string pilihan dropdown per varian).
+            'items.*.varians.*'    => [],
+            'items.*.varians.*.id'      => ['nullable', 'integer'],
+            'items.*.varians.*.subopsi' => ['nullable', 'string', 'max:100'],
             'alamat'               => ['required', 'string', 'max:500'],
             'lat'                  => ['required', 'numeric', 'between:-90,90'],
             'lng'                  => ['required', 'numeric', 'between:-180,180'],
@@ -144,8 +148,22 @@ class JastipOrderApiController extends Controller
         }
 
         // ── 2b. Resolve varian terpilih (semua produk_varian_id lintas item) ────
+        // Normalisasi elemen varians: int (klien lama) | {id, subopsi} (baru)
+        // → array [id => subopsi|null] per item, urutan dipertahankan.
+        $normalizeVarians = function (array $raw): array {
+            $out = [];
+            foreach ($raw as $el) {
+                if (is_array($el) && isset($el['id'])) {
+                    $out[] = ['id' => (int) $el['id'], 'subopsi' => isset($el['subopsi']) && trim((string) $el['subopsi']) !== '' ? trim((string) $el['subopsi']) : null];
+                } elseif (is_numeric($el)) {
+                    $out[] = ['id' => (int) $el, 'subopsi' => null];
+                }
+            }
+            return $out;
+        };
+
         $varianIds = collect($validated['items'])
-            ->flatMap(fn ($item) => $item['varians'] ?? [])
+            ->flatMap(fn ($item) => array_column($normalizeVarians($item['varians'] ?? []), 'id'))
             ->unique()
             ->all();
 
@@ -163,15 +181,15 @@ class JastipOrderApiController extends Controller
             $produk       = $produks->get($item['produk_id']);
             $harga        = (float) ($produk->harga_promo ?? $produk->harga);
             $admin        = (float) ($produk->biaya_admin ?? 0);
-            $tambahHarga  = collect($item['varians'] ?? [])
-                ->sum(fn ($vId) => (float) ($varians->get($vId)?->tambah_harga ?? 0));
+            $tambahHarga  = collect($normalizeVarians($item['varians'] ?? []))
+                ->sum(fn ($v) => (float) ($varians->get($v['id'])?->tambah_harga ?? 0));
             $budget      += ($harga + $admin + $tambahHarga) * (int) $item['qty'];
         }
 
         // ── 4. Estimasi ongkir via Haversine ────────────────────────────────
         $hargaAjuan = $this->estimasiOngkir(
-            lat1: (float) $toko->lat,
-            lng1: (float) $toko->lng,
+            lat1: (float) ($toko->latEfektif() ?? 0),
+            lng1: (float) ($toko->lngEfektif() ?? 0),
             lat2: (float) $validated['lat'],
             lng2: (float) $validated['lng'],
             tarifPerKm: (float) ($toko->tarif_per_km ?? 0),
@@ -179,7 +197,7 @@ class JastipOrderApiController extends Controller
 
         // ── 5. Atomic: buat order + items + varian + kurangi stok ────────────
         $order = DB::transaction(function () use (
-            $toko, $pelanggan, $validated, $budget, $hargaAjuan, $produks, $varians
+            $toko, $pelanggan, $validated, $budget, $hargaAjuan, $produks, $varians, $normalizeVarians
         ) {
             $deskripsi = 'Order jastip dari toko ' . $toko->nama_toko;
             if (! empty($validated['catatan'])) {
@@ -202,8 +220,8 @@ class JastipOrderApiController extends Controller
                 'lokasi_lng'       => $validated['lng'],
                 'alamat'           => $validated['alamat'],
                 'alamat_pickup'    => $toko->alamat,
-                'alamat_pickup_lat'=> $toko->lat,
-                'alamat_pickup_lng'=> $toko->lng,
+                'alamat_pickup_lat'=> $toko->latEfektif(),
+                'alamat_pickup_lng'=> $toko->lngEfektif(),
                 'metode_bayar'     => 'cash',
                 'timeout_type'     => 'panjang',
                 'timeout_at'       => now()->addHours(24),
@@ -225,8 +243,8 @@ class JastipOrderApiController extends Controller
 
                 // Snapshot varian terpilih — nama_group/nama_varian/tambah_harga
                 // dikunci saat ini, tidak berubah walau grup/varian diedit nanti.
-                foreach ($item['varians'] ?? [] as $varianId) {
-                    $varian = $varians->get($varianId);
+                foreach ($normalizeVarians($item['varians'] ?? []) as $sel) {
+                    $varian = $varians->get($sel['id']);
                     if ($varian === null || $varian->group === null) {
                         continue;
                     }
@@ -235,6 +253,7 @@ class JastipOrderApiController extends Controller
                         'order_jastip_item_id' => $orderItem->id,
                         'nama_group'           => $varian->group->nama,
                         'nama_varian'          => $varian->nama,
+                        'subopsi'              => $sel['subopsi'],
                         'tambah_harga'         => $varian->tambah_harga,
                     ]);
                 }

@@ -575,6 +575,7 @@ class MitraJastipOrderController extends Controller
                 'varians'     => $item->varians->map(fn ($v) => [
                     'nama_group'   => $v->nama_group,
                     'nama_varian'  => $v->nama_varian,
+                    'subopsi'      => $v->subopsi,
                     'tambah_harga' => (float) $v->tambah_harga,
                 ])->values()->toArray(),
             ];
@@ -593,8 +594,8 @@ class MitraJastipOrderController extends Controller
             'alamat_antar'   => $order->alamat,
             'lokasi_lat'     => $order->lokasi_lat !== null ? (float) $order->lokasi_lat : null,
             'lokasi_lng'     => $order->lokasi_lng !== null ? (float) $order->lokasi_lng : null,
-            'toko_lat'       => $order->jastipToko?->lat !== null ? (float) $order->jastipToko->lat : null,
-            'toko_lng'       => $order->jastipToko?->lng !== null ? (float) $order->jastipToko->lng : null,
+            'toko_lat'       => $order->jastipToko?->latEfektif(),
+            'toko_lng'       => $order->jastipToko?->lngEfektif(),
             'items'          => $items,
             'total_produk'   => $totalProduk,
             'harga_ajuan'    => $order->harga_ajuan !== null ? (int) $order->harga_ajuan : null,

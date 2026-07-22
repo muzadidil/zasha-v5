@@ -186,6 +186,7 @@
         'varians'    => $g->varians->map(fn ($v) => [
             'nama'         => $v->nama,
             'tambah_harga' => (float) $v->tambah_harga,
+            'subopsi'      => $v->subopsi ?? [],
         ])->values(),
     ])->values();
 @endphp

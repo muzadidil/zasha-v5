@@ -98,6 +98,7 @@ class BiddingPresenter
                     'varians'     => $item->varians->map(fn ($v) => [
                         'nama_group'   => $v->nama_group,
                         'nama_varian'  => $v->nama_varian,
+                        'subopsi'      => $v->subopsi,
                         'tambah_harga' => (float) $v->tambah_harga,
                     ])->values()->toArray(),
                 ])->all()

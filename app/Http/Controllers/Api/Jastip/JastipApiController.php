@@ -39,7 +39,7 @@ class JastipApiController extends Controller
             ->whereHas('toko', fn ($q) => $q->where('is_aktif', true)->whereNull('deleted_at'))
             ->where('is_tersedia', true)
             ->whereNull('deleted_at')
-            ->with('toko:id,nama_toko,foto,alamat,lat,lng,tarif_per_km,jam_buka,jam_tutup');
+            ->with('toko:id,zasha_id,nama_toko,foto,alamat,lat,lng,tarif_per_km,jam_buka,jam_tutup');
 
         // Filter kategori opsional — dual-mode untuk backward-compat:
         //  - produk_kategori_id (FK baru, prioritas kalau dikirim)
@@ -79,7 +79,7 @@ class JastipApiController extends Controller
             // Eager-load lat/lng/tarif_per_km + alamat — konsisten dgn
             // produkList. Promo card di beranda → tap → detail produk →
             // add cart. Tanpa field ini, ongkir gak ke-hitung.
-            ->with('toko:id,nama_toko,foto,alamat,lat,lng,tarif_per_km,jam_buka,jam_tutup')
+            ->with('toko:id,zasha_id,nama_toko,foto,alamat,lat,lng,tarif_per_km,jam_buka,jam_tutup')
             ->orderBy('urutan')
             ->limit(10)
             ->get();
@@ -143,9 +143,11 @@ class JastipApiController extends Controller
                 'nama_toko'    => $toko->nama_toko,
                 'deskripsi'    => $toko->deskripsi,
                 'foto'         => $this->fotoUrl($toko->foto),
+                'foto_cover'   => $this->fotoUrl($toko->foto_cover),
                 'alamat'       => $toko->alamat,
-                'lat'          => $toko->lat,
-                'lng'          => $toko->lng,
+                // Fallback ke lokasi operasi mitra kalau toko belum set koordinat
+                'lat'          => $toko->latEfektif(),
+                'lng'          => $toko->lngEfektif(),
                 'tarif_per_km' => $toko->tarif_per_km !== null ? (float) $toko->tarif_per_km : null,
                 'jam_buka'     => $toko->jam_buka,
                 'jam_tutup'    => $toko->jam_tutup,
@@ -170,7 +172,7 @@ class JastipApiController extends Controller
             // dapat toko incomplete → bisaHitungOngkir=false → tampil
             // "Belum bisa dihitung" walau data sebenarnya ada di DB.
             // Konsisten dgn produkList (line ~36).
-            ->with('toko:id,nama_toko,foto,alamat,lat,lng,tarif_per_km,jam_buka,jam_tutup')
+            ->with('toko:id,zasha_id,nama_toko,foto,alamat,lat,lng,tarif_per_km,jam_buka,jam_tutup')
             ->with(['varianGroups' => fn ($q) => $q->ordered()->with([
                 'varians' => fn ($vq) => $vq->ordered(),
             ])])
@@ -199,6 +201,9 @@ class JastipApiController extends Controller
                 'nama'         => $v->nama,
                 'tambah_harga' => (float) $v->tambah_harga,
                 'foto_url'     => $v->foto ? $this->fotoUrl($v->foto) : null,
+                // Sub-opsi dropdown yang muncul setelah varian dicentang
+                // (mis. "Saos" → ["1 sendok","2 sendok"]). [] = tanpa dropdown.
+                'subopsi'      => $v->subopsi ?? [],
             ])->all(),
         ])->all();
 
@@ -257,8 +262,9 @@ class JastipApiController extends Controller
                 'nama_toko'   => $p->toko->nama_toko,
                 'foto'        => $this->fotoUrl($p->toko->foto),
                 'alamat_toko' => $p->toko->alamat,
-                'lat'         => $p->toko->lat,
-                'lng'         => $p->toko->lng,
+                // Fallback ke lokasi operasi mitra kalau toko belum set koordinat
+                'lat'         => $p->toko->latEfektif(),
+                'lng'         => $p->toko->lngEfektif(),
                 'tarif_per_km'=> $p->toko->tarif_per_km !== null ? (float) $p->toko->tarif_per_km : null,
                 'jam_buka'    => $p->toko->jam_buka,
                 'jam_tutup'   => $p->toko->jam_tutup,

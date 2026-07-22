@@ -552,12 +552,24 @@ class ProdukApiController extends Controller
                         $fotoPath = $imageService->store($fotoFile, $existingVarian?->foto);
                     }
 
+                    // Sub-opsi: array of string bebas (mis. ["1 sendok",
+                    // "2 sendok"]). Sanitasi: buang non-string/kosong,
+                    // trim, dedup, cap 100 char per opsi & 20 opsi.
+                    $subopsi = collect(is_array($varianData['subopsi'] ?? null) ? $varianData['subopsi'] : [])
+                        ->filter(fn ($s) => is_string($s) && trim($s) !== '')
+                        ->map(fn ($s) => mb_substr(trim($s), 0, 100))
+                        ->unique()
+                        ->take(20)
+                        ->values()
+                        ->all();
+
                     $varianAttrs = [
                         'group_id'     => $group->id,
                         'nama'         => $namaVarian,
                         'harga'        => $hargaVarian,
                         'tambah_harga' => $tambahHarga,
                         'foto'         => $fotoPath,
+                        'subopsi'      => $subopsi === [] ? null : $subopsi,
                         'urutan'       => $varianIdx,
                     ];
 
@@ -631,6 +643,7 @@ class ProdukApiController extends Controller
                 'nama'     => $v->nama,
                 'harga'    => $v->harga !== null ? (float) $v->harga : null,
                 'foto_url' => $v->foto ? Storage::disk('public')->url($v->foto) : null,
+                'subopsi'  => $v->subopsi ?? [],
                 'urutan'   => $v->urutan,
             ])->all(),
         ])->all();
