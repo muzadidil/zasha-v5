@@ -4,7 +4,7 @@
 >
 > **Aturan file ini:** Perbarui setiap ada perubahan penting (fitur baru, fix, perubahan struktur DB, event Pusher baru, dll). Isi ringkas — hanya informasi dasar penting, bukan dokumentasi kompleks.
 >
-> Terakhir diperbarui: **18 Juli 2026** (+ fix cart jastip varian, nota PDF mitra, 3 gap Pusher jastip, share produk App Link, dokumen legal — lihat § 9)
+> Terakhir diperbarui: **22 Juli 2026** (+ template rincian harga per kategori kini SUDAH dikonsumsi kedua app Flutter: form order pelanggan render ceklis item + jadwal acara, mitra render jadwal di detail & nota — lihat § 9)
 
 ---
 
@@ -259,6 +259,21 @@ Setelah refactor bottom sheet 1-peta-tunggal ala inDrive (percobaan pertama 15 J
 ## 9. RIWAYAT PERUBAHAN (CHANGELOG)
 
 ### 22 Juli 2026
+- **Integrasi client template rincian harga + jadwal acara (pelanggan & mitra)** — menuntaskan sisa kerja client dari bullet "Template Rincian Harga per Kategori" di bawah. Dikerjakan di form order AKTIF saja (`order_form_content.dart`, host `OrderFlowScreen`) — `form_order_screen.dart` lama SENGAJA tidak disentuh (fallback dead code, lihat § 8).
+  - **`zasha-mobile` (pelanggan):**
+    - Model `Kategori` (`dashboard/domain/kategori.dart`) +`butuhJadwal`, `bolehTawarBawah`, `labelVarian`, `rincianVarians[]`, `rincianItems[]` + getter `hasTemplateRincian`. Class baru `KategoriRincianVarian` & `KategoriRincianItem`.
+    - **Form order** (`order_form_content.dart`): kategori bertemplate render card "RINCIAN PESANAN" — ChoiceChip varian (judul dari `label_varian`, varian pertama auto-terpilih), ceklis item (default semua tercentang qty 1) + stepper jumlah `[-] 2 hari [+]` (satuan dari template, max 99), total rincian. Tiap perubahan template auto-sync `harga_ajuan` ke total. **`boleh_tawar_bawah`**: `false` → total template jadi lantai `_budgetMin` (tombol minus harga terkunci); `true` → lantai balik ke `kategori.harga_minimum`. Ganti varian: item varian baru fresh tercentang qty 1, state item umum (varian_id null) dipertahankan. Kategori bertemplate: toggle "Tabel" manual disembunyikan (rincian dari template), sisakan catatan bebas; validasi minimal 1 item tercentang.
+    - **Jadwal acara**: kategori `butuh_jadwal=true` render card "JADWAL ACARA" (date picker + time picker, wajib sebelum submit), dikirim sebagai `jadwal_mulai` ISO8601. `BiddingRepository.createOrder` +param `jadwalMulai`; model `BiddingOrder` +`jadwalMulai` (parse `jadwal_mulai`).
+    - **Rincian dikirim bentuk kanonik lama** `[{keterangan, nominal}]` — keterangan self-describing `"Sewa mobil (Avanza/Xenia) · 2 hari × Rp 250.000"`, nominal = subtotal item. Sengaja TIDAK bikin shape baru supaya SEMUA renderer existing (detail order pelanggan, nota pelanggan, detail order mitra, nota mitra) langsung jalan tanpa diubah.
+    - Render `jadwal_mulai`: section "Jadwal acara" di `order_detail_screen.dart` + baris footer nota (`nota_pdf.dart`). Formatter tanggal HAND-ROLLED (bukan `DateFormat 'id_ID'`) — lihat fix di bawah.
+    - **Fix bug laten `initializeDateFormatting`**: `main.dart` zasha-mobile TIDAK PERNAH init locale `id_ID`, padahal `nota_pdf.dart` (commit `bcef46c` pagi ini) pakai `DateFormat('d MMM yyyy, HH:mm', 'id_ID')` untuk tanggal nota → `LocaleDataException` saat download nota (kalau `createdAt` non-null). Fix: `await initializeDateFormatting('id_ID')` di `main()` (mirror `zasha_mitra/lib/main.dart` yang sudah benar dari dulu). Data statis embedded, hitungan ms, tidak menahan first frame secara berarti.
+  - **`zasha-mitra`:**
+    - Model `BiddingOrderMitra` +`jadwalMulai` (field, fromJson, copyWith).
+    - `order_detail_screen.dart` (detail board — SEBELUM menawar): blok "Jadwal acara" (icon event + `Formatters.tanggalWaktu`) antara deskripsi dan rincian, hanya tampil kalau non-null.
+    - Nota jasa umum: `NotaData` +field opsional `jadwal` (string terformat, default `''` = baris tidak dirender) di `jastip_nota_pdf_builder.dart`, diisi `buildOrderNotaData` (`order_nota_pdf.dart`). Nota jastip katalog tidak berubah.
+  - Board card mitra TIDAK ditambah jadwal (info detail cukup di layar detail — card board sudah padat, UI final).
+  - `flutter analyze` bersih di kedua app (2 info pre-existing zasha-mobile di file tak terkait).
+  - **⚠️ BELUM dites di HP fisik.** Prasyarat tes end-to-end: jalankan migrate + seeder + cache:forget di server (lihat command di bullet template bawah).
 - **Template Rincian Harga per Kategori (diisi ADMIN, bukan mitra)** — hasil diskusi kasus mitra travel (charter & travel reguler), berlaku generik untuk semua kategori (kuli, desain, dll). Latar: pelanggan butuh rincian yang sudah terisi harga saat post order (bukan deskripsi manual kosong), tapi harga rincian TIDAK bisa milik mitra karena saat post order mitranya belum ada (bidding) — solusinya harga minimum per item di level kategori, pola `kategoris.harga_minimum` dipecah per item. Commit `a1acbbf`.
   - **Tabel baru `kategori_rincian_varians`** (kategori_id, nama, urutan) — opsi dropdown jenis di form order, mis. Charter Mobil: "Avanza/Xenia" vs "Elf" (tarif beda per varian). Kategori tanpa varian → tabel kosong, item langsung tampil tanpa dropdown.
   - **Tabel baru `kategori_rincian_items`** (kategori_id, varian_id nullable, nama, harga_minimum, satuan, urutan) — item rincian + harga minimum per satuan. `varian_id` null = item selalu tampil (kuli, desain); terisi = hanya tampil saat varian itu dipilih. `satuan` bebas ("hari"/"jam"/"unit") — dipakai label stepper Flutter: "Jumlah hari: [-] 2 [+]".
@@ -270,7 +285,7 @@ Setelah refactor bottom sheet 1-peta-tunggal ala inDrive (percobaan pertama 15 J
   - **Flag `kategoris.boleh_tawar_bawah`** (migration terpisah `2026_07_22_120000`, commit `e2f20e9`) — permintaan lanjutan Muzadidil: harga template = harga pasaran, bisa terlihat mahal. `false` (default) = harga item template adalah LANTAI, tombol minus terkunci, pelanggan cuma bisa naik (anti tawar ngawur mis. kuli ditawar 5.000). `true` = tombol minus aktif, pelanggan boleh turun di bawah harga template (charter/travel). Lantai absolut `kategoris.harga_minimum` (total `harga_ajuan`) TETAP divalidasi server di `BiddingService` apapun flag-nya. Toggle di Filament section yang sama.
   - **Seeder `KategoriRincianSeeder`** (commit `01ca53d`) — contoh data: Charter Mobil (varian Avanza/Xenia 250rb/100rb/100rb per hari, Elf 450rb/150rb/200rb, label "Jenis Mobil", butuh_jadwal), Travel (kursi 250rb, butuh_jadwal), Kuli Bangunan (kerja 80rb/jam + makan 10rb), Design Logo (design 50rb + revisi 10rb/3x). Idempotent (skip kalau kategori sudah punya template) dan hanya jalan kalau kategori dengan nama persis itu ada.
   - **Model baru:** `KategoriRincianVarian.php`, `KategoriRincianItem.php` + relasi `rincianVarians()`/`rincianItems()` di `Kategori.php`.
-  - **⚠️ App Flutter (pelanggan & mitra) BELUM diubah** — backend saja. Sisa kerja client: form order render dropdown varian + ceklis item + stepper plus/minus (hormati `boleh_tawar_bawah` untuk batas bawah), hitung total → `harga_ajuan`, kirim `rincian` + `jadwal_mulai`; tampilkan `jadwal_mulai` di board mitra, detail order, dan nota (field baru, belum dirender di mana pun). Kategori tanpa template (`rincian_items` kosong) fallback otomatis ke form manual existing.
+  - **✅ App Flutter (pelanggan & mitra) SUDAH dikerjakan (sesi sore 22 Juli 2026)** — lihat bullet "Integrasi client template rincian" di bawah. Kategori tanpa template (`rincian_items` kosong) fallback otomatis ke form manual existing.
   - **Command yang PERLU dijalankan di server (SSH)** — tidak ada PHP lokal, belum migrate, belum dites end-to-end:
     ```
     php artisan migrate --force
