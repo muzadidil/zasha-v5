@@ -42,6 +42,7 @@ Brand: navy + emas, font Plus Jakarta Sans.
 - `selesai` & `expired` dipakai bersama kedua alur.
 - **Alur bidding aktual:** `mencari → nego → sepakat → berjalan → selesai` (`batal` bisa kapan saja sebelum selesai).
 - Kolom terkait Jastip: `jastip_toko_id`, `alamat_pickup*`.
+- +`jadwal_mulai` (datetime nullable, 22 Juli 2026) — tanggal & jam acara/pelaksanaan, diisi kalau kategori `butuh_jadwal=true` (travel/charter). Diekspos `BiddingPresenter` ke semua audience.
 - ⚠️ **TIDAK ADA** sub-status Jastip. Fase "belanja" dan "antar" dua-duanya = status `berjalan`. Backend tidak bisa membedakannya.
 
 ### Tabel `zashas` (data mitra)
@@ -68,6 +69,14 @@ Konten halaman legal (TOS, Privacy Policy, FAQ, Tentang, Hubungi Kami) untuk app
 Reuse tabel `settings` existing (bukan tabel baru) — 4 key baru: `app_version.current_pelanggan`, `app_version.min_pelanggan`, `app_version.current_mitra`, `app_version.min_mitra`, default `"1.0.0"` (via `SettingSeeder`). Dikelola di Filament Page **Pengaturan** (`/muzadidil/pengaturan`) → tab baru "App Version". Dibaca app via `GET /v1/app-version` (public, no-auth) → `{ pelanggan: {current, min}, mitra: {current, min} }` untuk cek force-update.
 - ⚠️ Beda dengan `AppReleaseResource` (grup "Master Data") — itu untuk link download APK/Play Store/App Store per platform (web/playstore/ios), TIDAK ada konsep "versi minimum". Dua sistem ini independen, jangan disatukan tanpa diskusi dulu.
 - App Flutter (pelanggan & mitra) **BELUM diubah** untuk konsumsi endpoint ini — backend saja yang sudah siap, integrasi client (banner force-update dsb) masih backlog.
+
+### Template Rincian Harga per Kategori — baru 22 Juli 2026
+Harga minimum per item rincian di level KATEGORI (diisi admin, BUKAN mitra — saat pelanggan post order mitranya belum ada, bidding). Form order Flutter render ceklis item + stepper plus/minus, total = `harga_ajuan`. Detail lengkap di changelog 22 Juli 2026 (§ 9).
+- **`kategori_rincian_varians`**: kategori_id, nama, urutan — opsi dropdown jenis (mis. "Avanza/Xenia" vs "Elf"). Kosong = kategori tanpa dropdown.
+- **`kategori_rincian_items`**: kategori_id, varian_id (nullable), nama, harga_minimum, satuan, urutan. `varian_id` null = item selalu tampil.
+- **`kategoris`** +3 kolom: `label_varian` (judul dropdown), `butuh_jadwal` (form order tampilkan tanggal acara), `boleh_tawar_bawah` (true = tombol minus boleh turun di bawah harga template; false = harga template jadi lantai per item).
+- Kelola via Filament `KategoriResource` (section "Template Rincian Harga" + 2 RelationManager di halaman Edit). Diekspos `GET /v1/kategoris` (cache 5 menit).
+- Rincian terpilih pelanggan tetap tersimpan di `orders.rincian` (JSON, kolom lama).
 
 > TODO: lengkapi tabel lain (users, tawaran/bids, chat, referral, saldo/mutasi) saat ada waktu — jalankan prompt audit DB.
 
@@ -248,6 +257,26 @@ Setelah refactor bottom sheet 1-peta-tunggal ala inDrive (percobaan pertama 15 J
 ---
 
 ## 9. RIWAYAT PERUBAHAN (CHANGELOG)
+
+### 22 Juli 2026
+- **Template Rincian Harga per Kategori (diisi ADMIN, bukan mitra)** — hasil diskusi kasus mitra travel (charter & travel reguler), berlaku generik untuk semua kategori (kuli, desain, dll). Latar: pelanggan butuh rincian yang sudah terisi harga saat post order (bukan deskripsi manual kosong), tapi harga rincian TIDAK bisa milik mitra karena saat post order mitranya belum ada (bidding) — solusinya harga minimum per item di level kategori, pola `kategoris.harga_minimum` dipecah per item. Commit `a1acbbf`.
+  - **Tabel baru `kategori_rincian_varians`** (kategori_id, nama, urutan) — opsi dropdown jenis di form order, mis. Charter Mobil: "Avanza/Xenia" vs "Elf" (tarif beda per varian). Kategori tanpa varian → tabel kosong, item langsung tampil tanpa dropdown.
+  - **Tabel baru `kategori_rincian_items`** (kategori_id, varian_id nullable, nama, harga_minimum, satuan, urutan) — item rincian + harga minimum per satuan. `varian_id` null = item selalu tampil (kuli, desain); terisi = hanya tampil saat varian itu dipilih. `satuan` bebas ("hari"/"jam"/"unit") — dipakai label stepper Flutter: "Jumlah hari: [-] 2 [+]".
+  - **Kolom baru `kategoris.label_varian`** (judul dropdown, mis. "Jenis Mobil") dan **`kategoris.butuh_jadwal`** (form order tampilkan field tanggal & jam acara — travel/charter perlu, desain tidak).
+  - **Kolom baru `orders.jadwal_mulai`** (datetime nullable) — kapan acara dilaksanakan. Diterima `StoreBiddingOrderRequest` (`nullable|date`), disimpan `BiddingService::createOrder`, diekspos `BiddingPresenter` ke SEMUA audience (mitra perlu tahu tanggal acara sebelum menawar; aman, bukan data sensitif).
+  - **Filament (`KategoriResource`):** section baru "Template Rincian Harga" di form (label_varian + toggle butuh_jadwal) + 2 RelationManager baru: "Varian Rincian (Dropdown)" dan "Item Rincian & Harga Minimum" (muncul di halaman Edit kategori, setelah record disimpan).
+  - **API `GET /v1/kategoris`** sekarang balas `label_varian`, `butuh_jadwal`, `boleh_tawar_bawah`, `rincian_varians[]` (id, nama), `rincian_items[]` (id, varian_id, nama, harga_minimum, satuan). Cache 5 menit tetap (`api.kategoris.active`) — edit template butuh max 5 menit muncul di app, atau `php artisan cache:forget api.kategoris.active`.
+  - **Rincian terpilih pelanggan** dikirim lewat field `orders.rincian` (JSON) yang SUDAH ada — tidak ada tabel/field baru untuk itu. Otomatis ikut tampil di detail order & nota (layar existing yang render `rincian`). State machine, komisi 5%, board: TIDAK berubah.
+  - **Flag `kategoris.boleh_tawar_bawah`** (migration terpisah `2026_07_22_120000`, commit `e2f20e9`) — permintaan lanjutan Muzadidil: harga template = harga pasaran, bisa terlihat mahal. `false` (default) = harga item template adalah LANTAI, tombol minus terkunci, pelanggan cuma bisa naik (anti tawar ngawur mis. kuli ditawar 5.000). `true` = tombol minus aktif, pelanggan boleh turun di bawah harga template (charter/travel). Lantai absolut `kategoris.harga_minimum` (total `harga_ajuan`) TETAP divalidasi server di `BiddingService` apapun flag-nya. Toggle di Filament section yang sama.
+  - **Seeder `KategoriRincianSeeder`** (commit `01ca53d`) — contoh data: Charter Mobil (varian Avanza/Xenia 250rb/100rb/100rb per hari, Elf 450rb/150rb/200rb, label "Jenis Mobil", butuh_jadwal), Travel (kursi 250rb, butuh_jadwal), Kuli Bangunan (kerja 80rb/jam + makan 10rb), Design Logo (design 50rb + revisi 10rb/3x). Idempotent (skip kalau kategori sudah punya template) dan hanya jalan kalau kategori dengan nama persis itu ada.
+  - **Model baru:** `KategoriRincianVarian.php`, `KategoriRincianItem.php` + relasi `rincianVarians()`/`rincianItems()` di `Kategori.php`.
+  - **⚠️ App Flutter (pelanggan & mitra) BELUM diubah** — backend saja. Sisa kerja client: form order render dropdown varian + ceklis item + stepper plus/minus (hormati `boleh_tawar_bawah` untuk batas bawah), hitung total → `harga_ajuan`, kirim `rincian` + `jadwal_mulai`; tampilkan `jadwal_mulai` di board mitra, detail order, dan nota (field baru, belum dirender di mana pun). Kategori tanpa template (`rincian_items` kosong) fallback otomatis ke form manual existing.
+  - **Command yang PERLU dijalankan di server (SSH)** — tidak ada PHP lokal, belum migrate, belum dites end-to-end:
+    ```
+    php artisan migrate --force
+    php artisan db:seed --class=KategoriRincianSeeder --force
+    php artisan cache:forget api.kategoris.active
+    ```
 
 ### 20 Juli 2026
 - **Fix bug: simpan produk mitra gagal — "The is promo field must be true or false."** Root cause: `ProdukRepository._buildBody()` (`produk_repository.dart`) kirim `is_promo` sebagai Dart `bool` asli ke `fields` map yang dipakai bersama jalur JSON & multipart. **SETIAP** create/update produk SELALU lewat `FormData` multipart (bukan cuma yang upload foto) — kondisi `varianGroups != null` di `update()` selalu `true` karena caller (`produk_form_screen.dart`) selalu kirim `List` (walau kosong), tidak pernah `null`; `create()` juga sama (`varianGroups` default `const []`). Dio `FormData.fromMap()` men-stringify bool via `.toString()` jadi `"true"`/`"false"` — Laravel rule `boolean` cuma terima `true/false/1/0/"1"/"0"`, BUKAN string `"true"`/`"false"`, jadi validasi selalu gagal.
