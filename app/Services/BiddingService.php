@@ -216,7 +216,16 @@ class BiddingService
                 (float) $order->lokasi_lng,
             );
             if ($area !== null) {
-                $order->update(['alamat_area' => $area]);
+                $update = ['alamat_area' => $area];
+
+                // Alamat placeholder dari app ("Lokasi saat ini (GPS)") tidak
+                // informatif di nota/detail order — ganti dengan hasil
+                // reverse-geocode "Desa, Kecamatan, Kabupaten".
+                if (str_contains(mb_strtolower((string) $order->alamat), 'lokasi saat ini')) {
+                    $update['alamat'] = $area;
+                }
+
+                $order->update($update);
             }
         } catch (\Throwable $e) {
             Log::warning('BiddingService: reverse geocode alamat_area gagal', [

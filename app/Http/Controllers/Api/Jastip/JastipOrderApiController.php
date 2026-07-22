@@ -281,6 +281,26 @@ class JastipOrderApiController extends Controller
             return $order;
         });
 
+        // ── 5b. Alamat placeholder "Lokasi saat ini (GPS)" → reverse-geocode
+        //        "Desa, Kecamatan, Kabupaten" (silent-fail, tidak boleh
+        //        gagalkan order). Konsisten dgn BiddingService::cacheAlamatArea.
+        if (str_contains(mb_strtolower((string) $order->alamat), 'lokasi saat ini')) {
+            try {
+                $area = app(\App\Services\GoogleMapsService::class)->reverseGeocode(
+                    (float) $order->lokasi_lat,
+                    (float) $order->lokasi_lng,
+                );
+                if ($area !== null) {
+                    $order->update(['alamat' => $area, 'alamat_area' => $area]);
+                }
+            } catch (\Throwable $e) {
+                Log::warning('JastipOrder: reverse geocode alamat gagal', [
+                    'order_id' => $order->id,
+                    'error'    => $e->getMessage(),
+                ]);
+            }
+        }
+
         // ── 6. Notif ke mitra pemilik toko (bukan broadcast semua mitra) ────
         $this->notifMitraToko($toko, $order);
 
