@@ -552,16 +552,12 @@ class ProdukApiController extends Controller
                         $fotoPath = $imageService->store($fotoFile, $existingVarian?->foto);
                     }
 
-                    // Sub-opsi: array of string bebas (mis. ["1 sendok",
-                    // "2 sendok"]). Sanitasi: buang non-string/kosong,
-                    // trim, dedup, cap 100 char per opsi & 20 opsi.
-                    $subopsi = collect(is_array($varianData['subopsi'] ?? null) ? $varianData['subopsi'] : [])
-                        ->filter(fn ($s) => is_string($s) && trim($s) !== '')
-                        ->map(fn ($s) => mb_substr(trim($s), 0, 100))
-                        ->unique()
-                        ->take(20)
-                        ->values()
-                        ->all();
+                    // Sub-opsi: array of string "nama" atau "nama=harga"
+                    // (harga opsional, mis. "Extra cabe=5000") atau object
+                    // {nama, harga}. Disimpan [{nama, harga}], sanitasi di
+                    // JastipProdukVarian::sanitizeSubopsi (trim, dedup,
+                    // cap 100 char & 20 opsi).
+                    $subopsi = JastipProdukVarian::sanitizeSubopsi($varianData['subopsi'] ?? null);
 
                     $varianAttrs = [
                         'group_id'     => $group->id,
@@ -569,7 +565,7 @@ class ProdukApiController extends Controller
                         'harga'        => $hargaVarian,
                         'tambah_harga' => $tambahHarga,
                         'foto'         => $fotoPath,
-                        'subopsi'      => $subopsi === [] ? null : $subopsi,
+                        'subopsi'      => $subopsi,
                         'urutan'       => $varianIdx,
                     ];
 
@@ -643,7 +639,11 @@ class ProdukApiController extends Controller
                 'nama'     => $v->nama,
                 'harga'    => $v->harga !== null ? (float) $v->harga : null,
                 'foto_url' => $v->foto ? Storage::disk('public')->url($v->foto) : null,
-                'subopsi'  => $v->subopsi ?? [],
+                // Untuk prefill kolom teks form mitra: "nama" atau
+                // "nama=harga" kalau sub-opsi punya harga tambahan.
+                'subopsi'  => collect($v->subopsiNormalized())
+                    ->map(fn ($o) => $o['harga'] > 0 ? "{$o['nama']}={$o['harga']}" : $o['nama'])
+                    ->all(),
                 'urutan'   => $v->urutan,
             ])->all(),
         ])->all();

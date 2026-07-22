@@ -27,7 +27,7 @@
             </div>
             <input type="text" name="varian_groups[${groupIdx}][varians][${varIdx}][subopsi_text]"
                    value="${subopsiText.replace(/"/g, '&quot;')}"
-                   placeholder="Sub-opsi (pisahkan koma), mis: 1 sendok, 2 sendok, 3 sendok"
+                   placeholder="Sub-opsi (pisah koma), harga opsional pakai =, mis: 1 sendok, Extra cabe=5000"
                    class="mt-1.5 w-full px-3 py-1.5 rounded-lg border border-dashed border-slate-200 text-xs text-slate-600 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition">
         `;
         return wrap;

@@ -280,21 +280,18 @@ class ProdukController extends Controller
                         continue;
                     }
 
-                    // Sub-opsi: input teks dipisah koma → array of string
-                    // (dropdown yang muncul setelah pelanggan centang varian).
-                    $subopsi = collect(explode(',', (string) ($varianData['subopsi_text'] ?? '')))
-                        ->map(fn ($s) => mb_substr(trim($s), 0, 100))
-                        ->filter(fn ($s) => $s !== '')
-                        ->unique()
-                        ->take(20)
-                        ->values()
-                        ->all();
+                    // Sub-opsi: input teks dipisah koma, harga opsional pakai
+                    // "=harga" (mis. "1 sendok, Extra cabe=5000") → disimpan
+                    // sebagai [{nama, harga}] via sanitizeSubopsi.
+                    $subopsi = JastipProdukVarian::sanitizeSubopsi(
+                        explode(',', (string) ($varianData['subopsi_text'] ?? ''))
+                    );
 
                     JastipProdukVarian::create([
                         'group_id'     => $group->id,
                         'nama'         => $namaVarian,
                         'tambah_harga' => (float) ($varianData['tambah_harga'] ?? 0),
-                        'subopsi'      => $subopsi === [] ? null : $subopsi,
+                        'subopsi'      => $subopsi,
                         'urutan'       => $vUrutan,
                     ]);
                 }

@@ -201,9 +201,12 @@ class JastipApiController extends Controller
                 'nama'         => $v->nama,
                 'tambah_harga' => (float) $v->tambah_harga,
                 'foto_url'     => $v->foto ? $this->fotoUrl($v->foto) : null,
-                // Sub-opsi dropdown yang muncul setelah varian dicentang
-                // (mis. "Saos" → ["1 sendok","2 sendok"]). [] = tanpa dropdown.
-                'subopsi'      => $v->subopsi ?? [],
+                // Sub-opsi dropdown yang muncul setelah varian dicentang.
+                // 'subopsi' = nama saja (backward-compat app lama);
+                // 'subopsi_detail' = [{nama, harga}] — harga opsional per
+                // opsi (mis. "Extra cabe" +5000), dipakai app baru.
+                'subopsi'        => array_column($v->subopsiNormalized(), 'nama'),
+                'subopsi_detail' => $v->subopsiNormalized(),
             ])->all(),
         ])->all();
 

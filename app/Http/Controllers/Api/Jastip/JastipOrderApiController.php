@@ -181,8 +181,16 @@ class JastipOrderApiController extends Controller
             $produk       = $produks->get($item['produk_id']);
             $harga        = (float) ($produk->harga_promo ?? $produk->harga);
             $admin        = (float) ($produk->biaya_admin ?? 0);
+            // tambah_harga varian + harga sub-opsi terpilih (server-side
+            // lookup by nama — harga tidak dipercaya dari klien).
             $tambahHarga  = collect($normalizeVarians($item['varians'] ?? []))
-                ->sum(fn ($v) => (float) ($varians->get($v['id'])?->tambah_harga ?? 0));
+                ->sum(function ($v) use ($varians) {
+                    $varian = $varians->get($v['id']);
+                    if ($varian === null) {
+                        return 0;
+                    }
+                    return (float) $varian->tambah_harga + $varian->subopsiHargaFor($v['subopsi']);
+                });
             $budget      += ($harga + $admin + $tambahHarga) * (int) $item['qty'];
         }
 
@@ -249,12 +257,15 @@ class JastipOrderApiController extends Controller
                         continue;
                     }
 
+                    // tambah_harga snapshot = delta varian + harga sub-opsi
+                    // terpilih — biar tampilan pesanan/nota & subtotal cukup
+                    // jumlahkan satu kolom ini.
                     OrderJastipItemVarian::create([
                         'order_jastip_item_id' => $orderItem->id,
                         'nama_group'           => $varian->group->nama,
                         'nama_varian'          => $varian->nama,
                         'subopsi'              => $sel['subopsi'],
-                        'tambah_harga'         => $varian->tambah_harga,
+                        'tambah_harga'         => (float) $varian->tambah_harga + $varian->subopsiHargaFor($sel['subopsi']),
                     ]);
                 }
 

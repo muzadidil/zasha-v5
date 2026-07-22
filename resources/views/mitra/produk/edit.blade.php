@@ -186,7 +186,10 @@
         'varians'    => $g->varians->map(fn ($v) => [
             'nama'         => $v->nama,
             'tambah_harga' => (float) $v->tambah_harga,
-            'subopsi'      => $v->subopsi ?? [],
+            // Prefill kolom teks: "nama" atau "nama=harga"
+            'subopsi'      => collect($v->subopsiNormalized())
+                ->map(fn ($o) => $o['harga'] > 0 ? "{$o['nama']}={$o['harga']}" : $o['nama'])
+                ->values(),
         ])->values(),
     ])->values();
 @endphp
