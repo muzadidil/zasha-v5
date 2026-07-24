@@ -74,6 +74,12 @@ return [
         'credentials' => env('FIREBASE_CREDENTIALS', storage_path('app/firebase/service-account.json')),
     ],
 
+    'digiflazz' => [
+        'username' => env('DIGIFLAZZ_USERNAME'),
+        'api_key'  => env('DIGIFLAZZ_API_KEY'),
+        'base_url' => env('DIGIFLAZZ_BASE_URL', 'https://api.digiflazz.com/v1'),
+    ],
+
     'zasha' => [
         // Zasha ID fallback penerima referral 1% saat mitra tidak punya upline
         // (row "Zasha System"). Dibaca via config() — BUKAN env() langsung —
