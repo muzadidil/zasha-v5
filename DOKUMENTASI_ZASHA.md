@@ -5,6 +5,8 @@
 > **Aturan file ini:** Perbarui setiap ada perubahan penting (fitur baru, fix, perubahan struktur DB, event Pusher baru, dll). Isi ringkas — hanya informasi dasar penting, bukan dokumentasi kompleks.
 >
 > Terakhir diperbarui: **22 Juli 2026** (+ template rincian harga per kategori kini SUDAH dikonsumsi kedua app Flutter: form order pelanggan render ceklis item + jadwal acara, mitra render jadwal di detail & nota — lihat § 9)
+>
+> **Sebelum bilang "tidak ada bug tersisa", intip [`BUGS.md`](BUGS.md)** — catatan bug (belum fix & sudah fix) untuk ketiga repo dicatat terpisah di sana, jangan campur ke file ini.
 
 ---
 
@@ -257,6 +259,20 @@ Setelah refactor bottom sheet 1-peta-tunggal ala inDrive (percobaan pertama 15 J
 ---
 
 ## 9. RIWAYAT PERUBAHAN (CHANGELOG)
+
+### 31 Juli 2026
+- **FITUR — Kurir talangan: order toko boleh diantar mitra lain saat pemilik toko sedang mengantar.** Dari keluhan Muzadidil: saat toko ramai dan dia sedang mengantar, pembeli berikutnya BUNTU — bukan cuma menunggu. Penyebabnya `MitraJastipOrderController::terimaOngkir` melempar `BiddingException('Mitra toko sedang mengerjakan order lain')` mentah-mentah.
+  - **Keputusan bisnis (Muzadidil):** kurir **menalangi** harga barang ke toko saat jemput, lalu menarik uang barang + ongkir dari pelanggan (cash, di luar app). **Komisi 5% dipotong dari kurir saja, toko tidak kena potongan** — "sudah beruntung produknya dijualkan". Kandidat kurir dibatasi **radius dari toko**.
+  - **Komisi TIDAK butuh perubahan kode** — `confirmPin` sudah memotong 5% dari `zasha_id` (pengantar) atas `harga_sepakat` (= ongkir saja; harga barang di `budget` tidak pernah kena komisi). Begitu `zasha_id` diisi kurir, aturannya otomatis sesuai.
+  - **Ongkir tidak dinegosiasi ulang** — dikunci di `harga_ajuan` (estimasi tarif per km toko), jadi pelanggan bayar sama saja siapa pun pengantarnya.
+  - **Backend:** migrasi `orders` + `kurir_dibuka_at`, `barang_diserahkan_at`, `talangan_kurir` + index `orders_kurir_board_idx`. `config/jastip.php` baru (`kurir.enabled`, `talangan_max` default **Rp 200.000**, `radius_km` default **3**, `wajib_punya_lokasi`). Service baru `JastipKurirService` (satu-satunya definisi kelayakan kurir). Controller baru `JastipKurirController` (`GET /v1/zasha/jastip/kurir/board`, `POST /v1/zasha/jastip/kurir/orders/{uuid}/ambil`). Endpoint baru pemilik toko `POST /v1/zasha/jastip/orders/{uuid}/serahkan-barang`. Event baru `JastipKurirDibuka` (per kandidat, channel `zasha.{id}.notifications`). `Order` +helper `diantarKurirLain()` & `menungguKurir()`.
+  - **`MitraJastipOrderController::index` sekarang mengembalikan DUA peran** — order milik toko sendiri OR order toko orang lain yang mitra ini antar sebagai kurir. Tanpa ini kurir tidak punya layar untuk memproses ordernya. Presenter +`peran` (`pemilik_toko`/`kurir`) yang menentukan tombol mana dirender.
+  - **Gate serah-terima:** kurir tidak bisa `proses-belanja` sebelum pemilik toko menekan "Serahkan Barang" (`barang_diserahkan_at` null → ditolak 422).
+  - **Pemilik toko boleh merebut kembali** ordernya yang terlanjur dilempar begitu dia bebas (`alasanTidakBoleh` sengaja meloloskan pemilik toko). Tanpa ini order nyangkut di `nego` sampai timeout 24 jam kalau tidak ada kurir yang mengambil. Board menandainya `milik_sendiri` → app melabeli "Antar sendiri", talangan disembunyikan.
+  - **`zasha-mitra`:** layar baru `kurir_board_screen.dart` (route `/toko/kurir`), model `kurir_order.dart`, card entry-point di Papan yang **hanya muncul kalau ada tawaran** (tidak di-gate `punyaToko` — semua mitra boleh jadi kurir). Tombol "Serahkan Barang ke Kurir" + banner talangan di detail pesanan. Dialog konfirmasi menyebut nominal talangan secara eksplisit di kedua sisi.
+  - **`zasha-mobile`:** `BiddingPresenter` +`menunggu_kurir`; layar jastip pelanggan dapat state baru "Mencari kurir…" menggantikan error. Tanpa flag ini pelanggan melihat lagi tombol Terima/Tolak Ongkir seolah tawarannya belum direspons (status DB tetap `nego`).
+  - ⚠️ **BELUM dijalankan/diuji:** migrasi belum di-run (PHP tidak terpasang di mesin dev ini — tidak bisa `php -l`/`migrate`/tinker lokal), belum dites di HP fisik, belum di-commit/push, belum deploy. `flutter analyze` KEDUA app bersih dari isu baru.
+  - ⚠️ **Prasyarat yang belum beres:** filter radius bergantung `zashas.lokasi_lat/lng` yang mayoritas mitra belum punya — lihat `BUGS.md`. Selama itu kosong, kandidat kurir akan sedikit/nihil.
 
 ### 22 Juli 2026
 - **Integrasi client template rincian harga + jadwal acara (pelanggan & mitra)** — menuntaskan sisa kerja client dari bullet "Template Rincian Harga per Kategori" di bawah. Dikerjakan di form order AKTIF saja (`order_form_content.dart`, host `OrderFlowScreen`) — `form_order_screen.dart` lama SENGAJA tidak disentuh (fallback dead code, lihat § 8).

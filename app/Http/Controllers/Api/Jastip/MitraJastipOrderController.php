@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\Jastip;
 
+use App\Events\JastipKurirDibuka;
 use App\Events\OngkirDitolak;
 use App\Events\OngkirSepakat;
 use App\Events\OrderBerjalan;
@@ -44,14 +45,9 @@ class MitraJastipOrderController extends Controller
     {
         $mitra = $request->user();
 
-        // Resolve toko milik mitra login. Mitra tanpa toko → list kosong.
+        // Resolve toko milik mitra login. Boleh null — mitra tanpa toko tetap
+        // bisa muncul di sini sebagai KURIR order toko orang lain.
         $toko = $mitra->jastipToko;
-        if ($toko === null) {
-            return response()->json([
-                'orders'     => [],
-                'pagination' => null,
-            ]);
-        }
 
         // Status aktif default (semua yang masih perlu action pemilik toko)
         $defaultStatuses = [
@@ -77,7 +73,22 @@ class MitraJastipOrderController extends Controller
             : $defaultStatuses;
 
         $orders = Order::query()
-            ->where('jastip_toko_id', $toko->id)
+            // Dua peran sekaligus:
+            //  1. Pemilik toko — semua order yang masuk ke tokonya.
+            //  2. Kurir — order toko ORANG LAIN yang dia ambil untuk diantar.
+            // Digabung supaya kurir memakai ulang layar detail pesanan toko
+            // yang sudah ada (endpoint proses-belanja & confirm-pin jastip),
+            // tidak perlu layar kembar.
+            ->where(function ($q) use ($toko, $mitra) {
+                if ($toko !== null) {
+                    $q->where('jastip_toko_id', $toko->id);
+                }
+
+                $q->orWhere(function ($q2) use ($mitra) {
+                    $q2->whereNotNull('jastip_toko_id')
+                        ->where('zasha_id', $mitra->id);
+                });
+            })
             ->whereIn('status', $statuses)
             ->with([
                 'pelanggan:id,nama,hp',
@@ -85,13 +96,18 @@ class MitraJastipOrderController extends Controller
                 'jastipItems.varians',
                 // Koordinat toko — dipakai app mitra untuk render 3-waypoint
                 // tracking map (mitra → toko → pelanggan) di status sepakat/berjalan.
-                'jastipToko:id,lat,lng',
+                // `zasha_id` wajib ikut: dipakai Order::diantarKurirLain().
+                'jastipToko:id,zasha_id,lat,lng',
+                // Identitas pengantar — beda dari pemilik toko kalau order
+                // dilempar ke kurir lain.
+                'zasha:id,nama,hp',
             ])
             ->latest('created_at')
             ->paginate(20);
 
         return response()->json([
-            'orders'     => $orders->getCollection()->map(fn (Order $o) => $this->presentOrder($o))->all(),
+            'orders'     => $orders->getCollection()
+                ->map(fn (Order $o) => $this->presentOrder($o, $mitra->id))->all(),
             'pagination' => [
                 'current_page' => $orders->currentPage(),
                 'last_page'    => $orders->lastPage(),
@@ -273,9 +289,20 @@ class MitraJastipOrderController extends Controller
                 $mitraToko = Zasha::find($tokoZashaId);
                 if ($mitraToko !== null
                     && app(\App\Services\BiddingService::class)->hasOrderAktif($mitraToko)) {
-                    throw new BiddingException(
-                        'Mitra toko sedang mengerjakan order lain. Coba lagi setelah order mitra selesai.'
-                    );
+                    // Pemilik toko sedang mengantar. Dulu pelanggan ditolak
+                    // mentah di sini — pesanan buntu sampai mitra pulang.
+                    // Sekarang order dilempar ke kurir lain (kalau nilai
+                    // barangnya masih di bawah batas talangan), status tetap
+                    // `nego` + `zasha_id` null sampai ada kurir yang ambil.
+                    $kurirService = app(\App\Services\JastipKurirService::class);
+
+                    if (! $kurirService->bolehDilempar($locked)) {
+                        throw new BiddingException(
+                            'Mitra toko sedang mengerjakan order lain. Coba lagi setelah order mitra selesai.'
+                        );
+                    }
+
+                    return $kurirService->bukaKeKurir($locked)->refresh();
                 }
 
                 // --- Generate PIN (pola sama BiddingService::generatePin) ---
@@ -305,6 +332,21 @@ class MitraJastipOrderController extends Controller
             return response()->json(['message' => $e->getMessage()], 422);
         }
 
+        // --- Cabang: order dilempar ke kurir lain, belum ada yang ambil ---
+        // Belum `sepakat`, jadi tidak ada PIN dan tidak boleh pakai
+        // OngkirSepakat/OrderDiambil (dua event itu berarti order sudah punya
+        // pengantar). Pelanggan menunggu di layar yang sama sampai ada kurir.
+        if ($order->menungguKurir()) {
+            $this->sebarKeKurir($order);
+
+            return response()->json([
+                'message'         => 'Toko sedang mengantar pesanan lain. '
+                    . 'Pesananmu ditawarkan ke kurir terdekat, tunggu sebentar ya.',
+                'menunggu_kurir'  => true,
+                'order'           => BiddingPresenter::order($order, 'pelanggan'),
+            ]);
+        }
+
         // --- Broadcast + FCM (post-transaction, pola acceptOffer) ---
         $this->broadcastSafely(fn () => event(new OngkirSepakat($order)));
         $this->broadcastSafely(fn () => event(new OrderDiambil($order)));   // hapus card dari board mitra lain
@@ -316,6 +358,66 @@ class MitraJastipOrderController extends Controller
             'message' => 'Ongkir diterima. Tunjukkan PIN ke mitra saat paket diantar.',
             'order'   => BiddingPresenter::orderWithPin($order),
         ]);
+    }
+
+    /**
+     * Sebar tawaran order ke kandidat kurir (FCM + Pusher per mitra).
+     *
+     * Kandidat sudah disaring JastipKurirService (aktif, bukan pemilik toko,
+     * tidak punya order aktif, dalam radius toko). Seluruhnya best-effort —
+     * tidak boleh menggagalkan response pelanggan yang sudah terlanjur sukses.
+     */
+    private function sebarKeKurir(Order $order): void
+    {
+        try {
+            // Relasi jastipToko di terimaOngkir sengaja di-load kolom terbatas
+            // (id, zasha_id) untuk gate saldo. Di sini butuh lat/lng/nama_toko:
+            // tanpa reload penuh, latEfektif() null → SEMUA kandidat kurir
+            // tertolak "belum punya lokasi" dan fitur ini mati diam-diam.
+            $order->load(['jastipToko', 'jastipToko.zasha:id,lokasi_lat,lokasi_lng']);
+
+            $kurirService = app(\App\Services\JastipKurirService::class);
+            $talangan     = $kurirService->nominalTalangan($order);
+            $kandidat     = $kurirService->kandidatKurir($order);
+
+            if ($kandidat->isEmpty()) {
+                Log::info('JastipKurir: tidak ada kandidat kurir', [
+                    'order_id' => $order->id,
+                    'toko_id'  => $order->jastip_toko_id,
+                ]);
+
+                return;
+            }
+
+            $namaToko = $order->jastipToko?->nama_toko ?? 'toko';
+            $ongkir   = (int) ($order->harga_ajuan ?? 0);
+
+            foreach ($kandidat as $kurir) {
+                if (! empty($kurir->fcm_token)) {
+                    FcmService::send(
+                        token:     $kurir->fcm_token,
+                        title:     'Order Kurir Tersedia',
+                        body:      "Antar pesanan {$namaToko}. Ongkir Rp "
+                            . number_format($ongkir, 0, ',', '.')
+                            . ', talangi Rp ' . number_format($talangan, 0, ',', '.') . '.',
+                        data:      [
+                            'type'       => 'jastip_kurir_dibuka',
+                            'order_uuid' => $order->uuid,
+                        ],
+                        channelId: 'panggilan_jastip',
+                    );
+                }
+
+                $this->broadcastSafely(
+                    fn () => event(new JastipKurirDibuka($order, $kurir->id, $talangan))
+                );
+            }
+        } catch (\Throwable $e) {
+            Log::warning('JastipKurir: sebar ke kurir gagal', [
+                'order_id' => $order->id,
+                'error'    => $e->getMessage(),
+            ]);
+        }
     }
 
     /**
@@ -455,6 +557,14 @@ class MitraJastipOrderController extends Controller
                 abort(422, 'Order harus dalam status sepakat untuk memulai proses belanja (status saat ini: ' . $locked->status . ').');
             }
 
+            // Order yang diantar kurir lain: barang masih di toko sampai
+            // pemiliknya menekan "Serahkan barang". Tanpa gate ini kurir bisa
+            // menandai jalan padahal belum menjemput & belum menalangi.
+            $locked->loadMissing('jastipToko:id,zasha_id');
+            if ($locked->diantarKurirLain() && $locked->barang_diserahkan_at === null) {
+                abort(422, 'Jemput barang ke toko dulu. Pemilik toko belum menyerahkan pesanan.');
+            }
+
             $locked->forceFill(['status' => Order::STATUS_BERJALAN])->save();
 
             return $locked->refresh();
@@ -468,6 +578,62 @@ class MitraJastipOrderController extends Controller
         return response()->json([
             'message' => 'Pesanan mulai diproses. Pelanggan sudah diinformasikan.',
             'order'   => BiddingPresenter::order($order, 'mitra_active'),
+        ]);
+    }
+
+    /**
+     * POST /api/v1/zasha/jastip/orders/{uuid}/serahkan-barang
+     *
+     * Pemilik toko menandai barang sudah diserahkan ke kurir DAN kurir sudah
+     * menalangi harga barang. Uangnya cash di luar app — endpoint ini hanya
+     * mencatat pengakuan pemilik toko, tidak memindahkan saldo apa pun.
+     *
+     * Hanya untuk order yang diantar kurir lain. Kalau pemilik toko sendiri
+     * yang mengantar, tidak ada serah-terima — dia langsung prosesBelanja.
+     */
+    public function serahkanBarang(Request $request, string $uuid): JsonResponse
+    {
+        $mitra = $request->user();
+
+        $order = DB::transaction(function () use ($mitra, $uuid) {
+            $locked = Order::query()
+                ->where('uuid', $uuid)
+                ->lockForUpdate()
+                ->first();
+
+            if ($locked === null) {
+                abort(404, 'Order tidak ditemukan.');
+            }
+
+            // Relasi penuh (bukan kolom terbatas) — presentOrder di bawah
+            // membaca latEfektif()/lngEfektif() untuk koordinat toko.
+            $locked->loadMissing('jastipToko');
+
+            // Yang berhak menyerahkan adalah PEMILIK TOKO, bukan pengantar.
+            if ($locked->jastipToko?->zasha_id !== $mitra->id) {
+                abort(403, 'Bukan order toko kamu.');
+            }
+            if (! $locked->diantarKurirLain()) {
+                abort(422, 'Order ini kamu antar sendiri, tidak ada serah-terima ke kurir.');
+            }
+            if ($locked->status !== Order::STATUS_SEPAKAT) {
+                abort(422, 'Order harus dalam status sepakat (status saat ini: ' . $locked->status . ').');
+            }
+            if ($locked->barang_diserahkan_at !== null) {
+                abort(422, 'Barang sudah ditandai diserahkan.');
+            }
+
+            $locked->forceFill(['barang_diserahkan_at' => now()])->save();
+
+            return $locked->refresh();
+        });
+
+        $this->broadcastSafely(fn () => event(new OrderStatusChanged($order)));
+
+        return response()->json([
+            'message'  => 'Barang ditandai sudah diserahkan ke kurir.',
+            'order'    => $this->presentOrder($order, $mitra->id),
+            'talangan' => (float) $order->talangan_kurir,
         ]);
     }
 
@@ -560,7 +726,7 @@ class MitraJastipOrderController extends Controller
      * Present order produk jastip untuk pemilik toko.
      * Full data — pemilik toko berhak lihat HP + alamat pelanggan.
      */
-    private function presentOrder(Order $order): array
+    private function presentOrder(Order $order, ?int $viewerId = null): array
     {
         $items = $order->jastipItems->map(function ($item) {
             return [
@@ -605,6 +771,27 @@ class MitraJastipOrderController extends Controller
             'catatan'        => $order->deskripsi,
             'timeout_at'     => $order->timeout_at?->toIso8601String(),
             'created_at'     => $order->created_at?->toIso8601String(),
+
+            // --- Kurir talangan ---
+            // Pemilik toko perlu tahu pesanannya diantar siapa, berapa yang
+            // ditalangi, dan apakah masih menunggu kurir.
+            //
+            // `peran` menentukan tombol mana yang dirender app: pemilik toko
+            // dapat "Serahkan Barang", kurir dapat "Proses Belanja". Satu order
+            // bisa tampil di daftar dua mitra sekaligus dengan peran berbeda.
+            'peran'                => $viewerId === null
+                ? null
+                : ($order->jastipToko?->zasha_id === $viewerId ? 'pemilik_toko' : 'kurir'),
+            'menunggu_kurir'       => $order->menungguKurir(),
+            'diantar_kurir_lain'   => $order->diantarKurirLain(),
+            'kurir'                => $order->diantarKurirLain() ? [
+                'nama' => $order->zasha?->nama,
+                'hp'   => $order->zasha?->hp,
+            ] : null,
+            'talangan_kurir'       => $order->talangan_kurir !== null
+                ? (float) $order->talangan_kurir
+                : null,
+            'barang_diserahkan_at' => $order->barang_diserahkan_at?->toIso8601String(),
         ];
     }
 

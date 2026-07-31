@@ -116,6 +116,11 @@ class BiddingPresenter
                 'lat'  => (float) $order->jastipToko->lat,
                 'lng'  => (float) $order->jastipToko->lng,
             ] : null,
+            // Order toko sudah dilempar ke kurir tapi belum ada yang mengambil.
+            // Status DB tetap `nego`, jadi TANPA flag ini app pelanggan
+            // menampilkan lagi tombol "Terima/Tolak Ongkir" seolah tawarannya
+            // belum direspons — padahal pelanggan sudah menekan Terima.
+            'menunggu_kurir'    => $order->menungguKurir(),
             // Titik penjemputan/belanja (kategori jastip/kurir). Tampil ke
             // SEMUA audience termasuk board pre-sepakat — ini lokasi toko/
             // tempat beli publik, BUKAN rumah pelanggan (yang tetap disensor

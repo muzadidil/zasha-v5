@@ -173,6 +173,11 @@ class Order extends Model
         'alamat_pickup',
         'alamat_pickup_lat',
         'alamat_pickup_lng',
+        // Jastip kurir-talangan — order toko diantar mitra lain saat pemilik
+        // toko sedang mengantar order lain. Lihat config/jastip.php.
+        'kurir_dibuka_at',
+        'barang_diserahkan_at',
+        'talangan_kurir',
     ];
 
     protected function casts(): array
@@ -202,7 +207,38 @@ class Order extends Model
             'lokasi_mitra_updated_at' => 'datetime',
             'alamat_pickup_lat'   => 'float',
             'alamat_pickup_lng'   => 'float',
+            'kurir_dibuka_at'     => 'datetime',
+            'barang_diserahkan_at'=> 'datetime',
+            'talangan_kurir'      => 'decimal:2',
         ];
+    }
+
+    /* =========================================================================
+     | Jastip kurir-talangan
+     | =======================================================================*/
+
+    /**
+     * Order produk toko yang pengantarnya BUKAN pemilik toko.
+     *
+     * Diturunkan, bukan kolom flag — `zasha_id` sudah menjadi satu-satunya
+     * sumber kebenaran "siapa yang mengantar". Butuh relasi `jastipToko`
+     * ter-load (atau akan lazy-load) untuk membandingkan pemiliknya.
+     */
+    public function diantarKurirLain(): bool
+    {
+        if ($this->jastip_toko_id === null || $this->zasha_id === null) {
+            return false;
+        }
+
+        return $this->jastipToko?->zasha_id !== $this->zasha_id;
+    }
+
+    /** Order toko sudah dilempar ke kurir tapi belum ada yang mengambil. */
+    public function menungguKurir(): bool
+    {
+        return $this->kurir_dibuka_at !== null
+            && $this->zasha_id === null
+            && $this->status === self::STATUS_NEGO;
     }
 
     /* =========================================================================

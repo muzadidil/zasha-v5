@@ -230,6 +230,9 @@ Route::prefix('v1')->group(function () {
             Route::get('/zasha/satuan-produk',    [\App\Http\Controllers\Api\Mitra\ProdukApiController::class, 'satuanProduk']);
             // Profil toko milik mitra login (termasuk jam operasional) — prefill form.
             Route::get('/zasha/toko',             [\App\Http\Controllers\Api\Mitra\TokoApiController::class, 'show']);
+            // Board kurir — order toko mitra LAIN yang dilempar karena pemiliknya
+            // sedang mengantar. Sudah disaring radius + kelayakan di server.
+            Route::get('/zasha/jastip/kurir/board', [\App\Http\Controllers\Api\Jastip\JastipKurirController::class, 'board']);
         });
 
         Route::middleware('throttle:30,1,jastip_mut')->group(function () {
@@ -239,6 +242,10 @@ Route::prefix('v1')->group(function () {
             Route::post('/zasha/jastip/orders/{uuid}/proses-belanja',  [\App\Http\Controllers\Api\Jastip\MitraJastipOrderController::class, 'prosesBelanja']);
             // Tolak pesanan produk (mencari/nego → batal) + notif pelanggan.
             Route::post('/zasha/jastip/orders/{uuid}/tolak',           [\App\Http\Controllers\Api\Jastip\MitraJastipOrderController::class, 'tolak']);
+            // Pemilik toko menyerahkan barang ke kurir lain (+ akui talangan).
+            Route::post('/zasha/jastip/orders/{uuid}/serahkan-barang', [\App\Http\Controllers\Api\Jastip\MitraJastipOrderController::class, 'serahkanBarang']);
+            // Kurir mengambil order toko orang lain — nego → sepakat + PIN.
+            Route::post('/zasha/jastip/kurir/orders/{uuid}/ambil',     [\App\Http\Controllers\Api\Jastip\JastipKurirController::class, 'ambil']);
         });
 
         // Konfirmasi PIN jastip (uang) — transisi berjalan → selesai + potong komisi 5%.
