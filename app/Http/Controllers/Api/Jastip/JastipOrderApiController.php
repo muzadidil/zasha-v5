@@ -12,6 +12,7 @@ use App\Models\OrderJastipItem;
 use App\Models\OrderJastipItemVarian;
 use App\Models\Rating;
 use App\Notifications\OrderStatusNotification;
+use App\Services\DistanceService;
 use App\Services\FcmService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -370,24 +371,14 @@ class JastipOrderApiController extends Controller
             return $minOngkir;
         }
 
-        $jarakKm = $this->haversineKm($lat1, $lng1, $lat2, $lng2);
-        $estimasi = (int) round($jarakKm * $tarifPerKm);
-
-        return max($minOngkir, $estimasi);
-    }
-
-    /** Haversine formula — jarak dua titik GPS dalam km. */
-    private function haversineKm(float $lat1, float $lng1, float $lat2, float $lng2): float
-    {
-        $r = 6371.0; // radius bumi km
-
-        $dLat = deg2rad($lat2 - $lat1);
-        $dLng = deg2rad($lng2 - $lng1);
-
-        $a = sin($dLat / 2) ** 2
-           + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin($dLng / 2) ** 2;
-
-        return $r * 2 * asin(sqrt($a));
+        return app(DistanceService::class)->estimasiOngkir(
+            lat1: $lat1,
+            lng1: $lng1,
+            lat2: $lat2,
+            lng2: $lng2,
+            tarifPerKm: $tarifPerKm,
+            min: $minOngkir,
+        );
     }
 
     /**

@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\Bidding\BiddingPresenter;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\Zasha;
+use App\Services\DistanceService;
 use App\Services\FcmService;
 use App\Services\KomisiPayoutService;
 use Illuminate\Http\JsonResponse;
@@ -203,7 +204,7 @@ class MitraJastipOrderController extends Controller
         }
 
         $tarifPerKm = (float) ($toko->tarif_per_km ?? 0);
-        $estimasi   = $this->hitungEstimasi(
+        $estimasi   = app(DistanceService::class)->estimasiOngkir(
             lat1: (float) $validated['lat'],
             lng1: (float) $validated['lng'],
             lat2: (float) $order->lokasi_lat,
@@ -605,28 +606,6 @@ class MitraJastipOrderController extends Controller
             'timeout_at'     => $order->timeout_at?->toIso8601String(),
             'created_at'     => $order->created_at?->toIso8601String(),
         ];
-    }
-
-    /**
-     * Estimasi ongkir Haversine dari titik mitra ke tujuan pelanggan.
-     * Min Rp 10.000. Kalau tarif_per_km = 0 → fallback Rp 10.000.
-     */
-    private function hitungEstimasi(
-        float $lat1, float $lng1,
-        float $lat2, float $lng2,
-        float $tarifPerKm,
-    ): int {
-        $min = 10_000;
-        if ($tarifPerKm <= 0) {
-            return $min;
-        }
-        $r    = 6371.0;
-        $dLat = deg2rad($lat2 - $lat1);
-        $dLng = deg2rad($lng2 - $lng1);
-        $a    = sin($dLat / 2) ** 2
-              + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin($dLng / 2) ** 2;
-        $km   = $r * 2 * asin(sqrt($a));
-        return max($min, (int) round($km * $tarifPerKm));
     }
 
     /**

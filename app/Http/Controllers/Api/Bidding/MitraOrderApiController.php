@@ -178,12 +178,13 @@ class MitraOrderApiController extends Controller
      | =======================================================================*/
 
     /**
-     * Mitra share posisi GPS realtime ke pelanggan (sebelum PIN confirm).
+     * Mitra share posisi GPS realtime ke pelanggan.
      *
      * Privacy guard:
      *  - Hanya MITRA PEMENANG (zasha_id match) yang boleh update.
-     *  - Hanya saat status=SEPAKAT (window live tracking valid). Setelah PIN
-     *    confirm → status=selesai, mitra sudah ketemu pelanggan → tracking
+     *  - Hanya saat status=SEPAKAT atau BERJALAN (window live tracking
+     *    valid — mencakup fase menuju pelanggan/PIN confirm DAN fase
+     *    pengantaran/belanja setelahnya). Setelah order selesai, tracking
      *    tidak perlu (dan tidak boleh, untuk privacy mitra).
      *  - Tidak ada throttle di service; route-level pakai throttle:12,1 (max
      *    update per ~5 detik, cegah abuse battery / bandwidth).
@@ -215,9 +216,9 @@ class MitraOrderApiController extends Controller
         if ($order->zasha_id !== $zasha->id) {
             return response()->json(['message' => 'Bukan order kamu.'], 403);
         }
-        if ($order->status !== Order::STATUS_SEPAKAT) {
+        if (! in_array($order->status, [Order::STATUS_SEPAKAT, Order::STATUS_BERJALAN], true)) {
             return response()->json([
-                'message' => 'Live tracking cuma aktif saat status sepakat. Status saat ini: ' . $order->status . '.',
+                'message' => 'Live tracking cuma aktif saat status sepakat/berjalan. Status saat ini: ' . $order->status . '.',
             ], 422);
         }
 
