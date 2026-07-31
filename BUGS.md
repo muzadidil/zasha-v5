@@ -46,3 +46,7 @@
 - **Order ganda — checkout jastip katalog tidak dicek "1 order aktif"**
   Root cause: `JastipOrderApiController::store()` tidak pernah cek blocker "1 order aktif per pelanggan", beda dari `BiddingService::createOrder()` yang sudah benar. Bug satu arah (form → jastip katalog tembus; arah sebaliknya sudah terblokir).
   Status: **FIXED** (lihat `zasha-app/DOKUMENTASI_ZASHA.md` sekitar baris 395).
+
+- **Pesanan toko buntu saat pemilik toko sedang mengantar order lain**
+  Keluhan Muzadidil: pembeli kedua tidak bisa checkout sama sekali (bukan cuma menunggu) — `MitraJastipOrderController::terimaOngkir` menolak mentah dengan pesan "Mitra toko sedang mengerjakan order lain". Fix: fitur kurir-talangan — order dilempar ke mitra lain sebagai kurir (radius dari toko, kurir menalangi harga barang, komisi tetap dari kurir). Detail lengkap di `zasha-app/DOKUMENTASI_ZASHA.md` § 9, 31 Juli 2026.
+  Status: **FIXED (parsial)** — deploy server sukses (migrate + cache clear, 31 Juli 2026 malam), smoke test via Chrome dari kantor mengonfirmasi error lama sudah hilang. **BELUM divalidasi di HP fisik**: kandidat kurir muncul di board, notifikasi FCM, alur ambil→serahkan→antar→PIN, potongan komisi. Jangan anggap tuntas sampai dicoba end-to-end di device Samsung SM-A145P sesuai aturan main § 7 no. 7.

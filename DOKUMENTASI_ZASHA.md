@@ -271,7 +271,13 @@ Setelah refactor bottom sheet 1-peta-tunggal ala inDrive (percobaan pertama 15 J
   - **Pemilik toko boleh merebut kembali** ordernya yang terlanjur dilempar begitu dia bebas (`alasanTidakBoleh` sengaja meloloskan pemilik toko). Tanpa ini order nyangkut di `nego` sampai timeout 24 jam kalau tidak ada kurir yang mengambil. Board menandainya `milik_sendiri` → app melabeli "Antar sendiri", talangan disembunyikan.
   - **`zasha-mitra`:** layar baru `kurir_board_screen.dart` (route `/toko/kurir`), model `kurir_order.dart`, card entry-point di Papan yang **hanya muncul kalau ada tawaran** (tidak di-gate `punyaToko` — semua mitra boleh jadi kurir). Tombol "Serahkan Barang ke Kurir" + banner talangan di detail pesanan. Dialog konfirmasi menyebut nominal talangan secara eksplisit di kedua sisi.
   - **`zasha-mobile`:** `BiddingPresenter` +`menunggu_kurir`; layar jastip pelanggan dapat state baru "Mencari kurir…" menggantikan error. Tanpa flag ini pelanggan melihat lagi tombol Terima/Tolak Ongkir seolah tawarannya belum direspons (status DB tetap `nego`).
-  - ⚠️ **BELUM dijalankan/diuji:** migrasi belum di-run (PHP tidak terpasang di mesin dev ini — tidak bisa `php -l`/`migrate`/tinker lokal), belum dites di HP fisik, belum di-commit/push, belum deploy. `flutter analyze` KEDUA app bersih dari isu baru.
+  - ✅ **Deploy server SELESAI (31 Juli 2026, malam)**: `git pull` (`f323c7f..df1f7ce`), `php artisan migrate` (kolom baru masuk, 54ms), `optimize:clear`, `touch` 8 file PHP yang berubah — semua sukses tanpa error.
+  - ✅ **Smoke test via Chrome (Muzadidil, dari kantor — HP fisik tidak tersedia saat itu):** skenario "toko sedang punya order aktif → pelanggan terima ongkir" **TIDAK lagi menampilkan error** "Mitra toko sedang mengerjakan order lain" — pelanggan masuk state baru sesuai desain.
+  - ⚠️ **BELUM tervalidasi (butuh HP fisik, bukan Chrome — lihat § 7 aturan main no. 7):**
+    - Kandidat kurir benar-benar muncul di board mitra lain (`GET /zasha/jastip/kurir/board`) — bergantung `zashas.lokasi_lat/lng` real device, Chrome browser geolocation tidak representatif.
+    - Notifikasi FCM ke kurir (`JastipKurirDibuka`) — push tidak jalan reliable di browser.
+    - Peta jarak toko↔kurir di app mitra.
+    - Alur penuh: kurir ambil → serahkan barang → proses belanja → confirm PIN → komisi terpotong benar.
   - ⚠️ **Prasyarat yang belum beres:** filter radius bergantung `zashas.lokasi_lat/lng` yang mayoritas mitra belum punya — lihat `BUGS.md`. Selama itu kosong, kandidat kurir akan sedikit/nihil.
 
 ### 22 Juli 2026
