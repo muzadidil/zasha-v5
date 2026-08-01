@@ -230,6 +230,12 @@ class MitraOrderApiController extends Controller
         $lat = (float) $request->input('lat');
         $lng = (float) $request->input('lng');
 
+        // Layer Firebase (Item 1) — tulis SEMUA order aktif kurir ke RTDB
+        // setiap request (murah, memang untuk ini RTDB dipakai). MySQL
+        // di bawah tetap ditulis tapi di-throttle per order kalau fitur
+        // ini aktif — lihat LiveTrackingService::shouldWriteMysql().
+        $liveTracking = app(\App\Services\Firebase\LiveTrackingService::class);
+
         // Multi-order satu toko (keputusan 1 Agustus 2026): kurir bisa membawa
         // beberapa pesanan sekaligus dari toko yang sama. Satu titik GPS milik
         // satu kurir, jadi app CUKUP kirim 1 request — backend yang menyebar ke
@@ -246,24 +252,36 @@ class MitraOrderApiController extends Controller
             ->get();
 
         foreach ($orders as $aktif) {
-            $aktif->forceFill([
-                'lokasi_mitra_lat'        => $lat,
-                'lokasi_mitra_lng'        => $lng,
-                'lokasi_mitra_updated_at' => $now,
-            ])->save();
+            // RTDB dulu — murah, ditulis setiap kali tanpa throttle.
+            $liveTracking->push($aktif, $lat, $lng);
+
+            // MySQL: throttled kalau fitur RTDB aktif, kalau tidak persis
+            // perilaku lama (ditulis tiap request).
+            if ($liveTracking->shouldWriteMysql($aktif)) {
+                $aktif->forceFill([
+                    'lokasi_mitra_lat'        => $lat,
+                    'lokasi_mitra_lng'        => $lng,
+                    'lokasi_mitra_updated_at' => $now,
+                ])->save();
+            }
 
             // Tiap order punya channel sendiri (order.{uuid}) — pelanggan yang
             // menunggu di antrean tetap melihat kurirnya bergerak realtime,
             // bukan diam sampai gilirannya tiba. Broadcast dibungkus try/catch
             // supaya satu channel bermasalah tidak menggagalkan sisanya
             // maupun response ke kurir.
-            try {
-                broadcast(new MitraLocationUpdated($aktif))->toOthers();
-            } catch (\Throwable $e) {
-                Log::warning('updateLocation: broadcast gagal', [
-                    'order_id' => $aktif->id,
-                    'error'    => $e->getMessage(),
-                ]);
+            //
+            // Bisa dimatikan (config firebase.lokasi.broadcast_pusher=false)
+            // setelah rollout Flutter baca RTDB selesai, untuk hemat kuota.
+            if (config('firebase.lokasi.broadcast_pusher', true)) {
+                try {
+                    broadcast(new MitraLocationUpdated($aktif))->toOthers();
+                } catch (\Throwable $e) {
+                    Log::warning('updateLocation: broadcast gagal', [
+                        'order_id' => $aktif->id,
+                        'error'    => $e->getMessage(),
+                    ]);
+                }
             }
         }
 

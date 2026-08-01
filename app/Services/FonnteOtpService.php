@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Pelanggan;
+use App\Services\Firebase\OtpVaultService;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -28,10 +29,17 @@ class FonnteOtpService
     {
         $otp = str_pad((string) random_int(0, 999999), self::OTP_LENGTH, '0', STR_PAD_LEFT);
 
-        $pelanggan->update([
-            'otp_code' => $otp,
-            'otp_expired_at' => now()->addMinutes(self::OTP_TTL_MINUTES),
-        ]);
+        // Item 4 — simpan ke RTDB (kalau fitur aktif). Kolom MySQL tetap
+        // diisi selalu (config firebase.otp.mysql_write default true) —
+        // rollback flag tidak pernah bikin OTP yang baru terkirim hilang.
+        app(OtpVaultService::class)->store('pelanggan', $pelanggan->id, $otp, self::OTP_TTL_MINUTES);
+
+        if (config('firebase.otp.mysql_write', true)) {
+            $pelanggan->update([
+                'otp_code' => $otp,
+                'otp_expired_at' => now()->addMinutes(self::OTP_TTL_MINUTES),
+            ]);
+        }
 
         return $otp;
     }
@@ -86,6 +94,25 @@ class FonnteOtpService
 
     public function verifyOtp(Pelanggan $pelanggan, string $inputOtp): array
     {
+        // Item 4 — coba RTDB dulu. null = RTDB nonaktif/tidak punya data,
+        // fallback ke kolom MySQL (perilaku lama, persis).
+        $rtdbResult = app(OtpVaultService::class)->verify('pelanggan', $pelanggan->id, $inputOtp);
+
+        if ($rtdbResult !== null) {
+            if ($rtdbResult === false) {
+                return ['success' => false, 'message' => 'Kode OTP salah atau sudah kadaluarsa. Minta OTP baru.'];
+            }
+
+            app(OtpVaultService::class)->clear('pelanggan', $pelanggan->id);
+            $pelanggan->update([
+                'otp_code' => null,
+                'otp_expired_at' => null,
+                'hp_verified_at' => now(),
+            ]);
+
+            return ['success' => true, 'message' => 'Nomor HP berhasil diverifikasi.'];
+        }
+
         if (empty($pelanggan->otp_code)) {
             return ['success' => false, 'message' => 'Kode OTP tidak ditemukan. Minta OTP baru.'];
         }
@@ -109,8 +136,16 @@ class FonnteOtpService
 
     public function resendOtp(Pelanggan $pelanggan): array
     {
-        if ($pelanggan->otp_expired_at) {
-            $secondsSinceLastSend = now()->diffInSeconds($pelanggan->otp_expired_at->subMinutes(self::OTP_TTL_MINUTES));
+        // Item 4 — cooldown dicek dari RTDB kalau ada datanya, fallback ke
+        // kolom MySQL (perilaku lama).
+        $lastSentAt = app(OtpVaultService::class)->lastSentAt('pelanggan', $pelanggan->id);
+
+        if ($lastSentAt === null && $pelanggan->otp_expired_at) {
+            $lastSentAt = $pelanggan->otp_expired_at->copy()->subMinutes(self::OTP_TTL_MINUTES);
+        }
+
+        if ($lastSentAt !== null) {
+            $secondsSinceLastSend = now()->diffInSeconds($lastSentAt);
             $cooldown = self::OTP_RESEND_COOLDOWN_SECONDS;
 
             if ($secondsSinceLastSend < $cooldown) {

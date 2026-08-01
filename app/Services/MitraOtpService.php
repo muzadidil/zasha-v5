@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Zasha;
+use App\Services\Firebase\OtpVaultService;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -35,10 +36,16 @@ class MitraOtpService
     {
         $otp = str_pad((string) random_int(0, 999999), self::OTP_LENGTH, '0', STR_PAD_LEFT);
 
-        $zasha->update([
-            'otp_code' => $otp,
-            'otp_expired_at' => now()->addMinutes(self::OTP_TTL_MINUTES),
-        ]);
+        // Item 4 — simpan ke RTDB (kalau fitur aktif). Kolom MySQL tetap
+        // diisi selalu (config firebase.otp.mysql_write default true).
+        app(OtpVaultService::class)->store('mitra', $zasha->id, $otp, self::OTP_TTL_MINUTES);
+
+        if (config('firebase.otp.mysql_write', true)) {
+            $zasha->update([
+                'otp_code' => $otp,
+                'otp_expired_at' => now()->addMinutes(self::OTP_TTL_MINUTES),
+            ]);
+        }
 
         return $otp;
     }
@@ -87,6 +94,25 @@ class MitraOtpService
 
     public function verifyOtp(Zasha $zasha, string $inputOtp): array
     {
+        // Item 4 — coba RTDB dulu, fallback ke kolom MySQL kalau RTDB
+        // nonaktif/tidak punya data.
+        $rtdbResult = app(OtpVaultService::class)->verify('mitra', $zasha->id, $inputOtp);
+
+        if ($rtdbResult !== null) {
+            if ($rtdbResult === false) {
+                return ['success' => false, 'message' => 'Kode OTP salah atau sudah kadaluarsa. Minta OTP baru.'];
+            }
+
+            app(OtpVaultService::class)->clear('mitra', $zasha->id);
+            $zasha->update([
+                'otp_code' => null,
+                'otp_expired_at' => null,
+                'hp_verified_at' => now(),
+            ]);
+
+            return ['success' => true, 'message' => 'Nomor HP berhasil diverifikasi.'];
+        }
+
         if (empty($zasha->otp_code)) {
             return ['success' => false, 'message' => 'Kode OTP tidak ditemukan. Minta OTP baru.'];
         }
@@ -110,8 +136,14 @@ class MitraOtpService
 
     public function resendOtp(Zasha $zasha): array
     {
-        if ($zasha->otp_expired_at) {
-            $secondsSinceLastSend = now()->diffInSeconds($zasha->otp_expired_at->subMinutes(self::OTP_TTL_MINUTES));
+        $lastSentAt = app(OtpVaultService::class)->lastSentAt('mitra', $zasha->id);
+
+        if ($lastSentAt === null && $zasha->otp_expired_at) {
+            $lastSentAt = $zasha->otp_expired_at->copy()->subMinutes(self::OTP_TTL_MINUTES);
+        }
+
+        if ($lastSentAt !== null) {
+            $secondsSinceLastSend = now()->diffInSeconds($lastSentAt);
             $cooldown = self::OTP_RESEND_COOLDOWN_SECONDS;
 
             if ($secondsSinceLastSend < $cooldown) {

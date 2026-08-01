@@ -56,6 +56,16 @@ class NotificationApiController extends Controller
 
         if ($notification->read_at === null) {
             $notification->markAsRead();
+
+            // Item 3 — catatan: tabel `notifications` (LAYER 1, controller
+            // ini) BEDA dari tabel `notifikasis` yang dipush ke RTDB lewat
+            // event NotifikasiBaru (LAYER 2, lihat AppServiceProvider &
+            // docblock kelas ini). Dua sistem notif ini belum disatukan di
+            // level MySQL — panggilan berikut aman (fail-soft, no-op kalau
+            // id tidak ketemu di RTDB) tapi baru benar-benar efektif setelah
+            // LAYER 1 & LAYER 2 disatukan.
+            app(\App\Services\Firebase\LiveNotifikasiService::class)
+                ->markOneRead('pelanggan', $pelanggan->id, (string) $notification->getKey());
         }
 
         return response()->json([
@@ -72,6 +82,10 @@ class NotificationApiController extends Controller
         $pelanggan = $request->user();
 
         $count = $pelanggan->unreadNotifications()->update(['read_at' => now()]);
+
+        // Item 3 — reset badge unread RTDB.
+        app(\App\Services\Firebase\LiveNotifikasiService::class)
+            ->resetUnread('pelanggan', $pelanggan->id);
 
         return response()->json([
             'message' => 'Semua notifikasi ditandai sudah dibaca.',

@@ -192,6 +192,12 @@ Route::prefix('v1')->group(function () {
             Route::delete('/pelanggan/fcm-token', [FcmTokenController::class, 'destroy']);
         });
 
+        // Firebase custom token (layer RTDB) — dipanggil Flutter setelah
+        // login & tiap kali token Firebase mendekati kedaluwarsa (±1 jam).
+        // Throttle sama dgn fcm-token: idempotent, jarang dipanggil.
+        Route::middleware('throttle:30,1,pel_mut')
+            ->get('/pelanggan/firebase/token', [\App\Http\Controllers\Api\FirebaseAuthController::class, 'token']);
+
         // Lapor Pelanggan (abuse + bug, satu pintu via kolom kategori).
         // Storage reuse tabel existing `bug_reports`. Throttle ketat 5/jam
         // per user — anti-spam laporan.
@@ -261,6 +267,8 @@ Route::prefix('v1')->group(function () {
             Route::post('/zasha/topup',              [ZashaTopupController::class, 'store']);
             Route::put('/zasha/fcm-token',           [FcmTokenController::class, 'store']);
             Route::delete('/zasha/fcm-token',        [FcmTokenController::class, 'destroy']);
+            // Firebase custom token (layer RTDB) — mirror endpoint pelanggan di atas.
+            Route::get('/zasha/firebase/token',      [\App\Http\Controllers\Api\FirebaseAuthController::class, 'token']);
             Route::post('/zasha/avatar',             [ZashaAuthController::class, 'uploadAvatar']);
             Route::put('/zasha/referral/code',       [ZashaReferralController::class, 'updateCode']);
             // CRUD produk toko jastip (varian ditunda — lihat ProdukApiController).

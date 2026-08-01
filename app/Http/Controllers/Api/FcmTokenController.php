@@ -42,7 +42,19 @@ class FcmTokenController extends Controller
             ], 422);
         }
 
-        $request->user()->update(['fcm_token' => $request->input('token')]);
+        $user = $request->user();
+        $token = $request->input('token');
+
+        $request->user()->update(['fcm_token' => $token]);
+
+        // Item 5 — daftarkan sebagai salah satu device aktif user (RTDB).
+        // Fail-soft, tidak mengganggu penyimpanan kolom fcm_token di atas.
+        app(\App\Services\Firebase\PresenceService::class)->registerDevice(
+            $user instanceof \App\Models\Zasha ? 'mitra' : 'pelanggan',
+            $user->id,
+            $token,
+            $request->input('platform'),
+        );
 
         return response()->json(['message' => 'FCM token tersimpan.']);
     }
@@ -55,7 +67,19 @@ class FcmTokenController extends Controller
      */
     public function destroy(Request $request): JsonResponse
     {
-        $request->user()->update(['fcm_token' => null]);
+        $user = $request->user();
+        $oldToken = $user->fcm_token;
+
+        $user->update(['fcm_token' => null]);
+
+        // Item 5 — hapus device dari RTDB juga (kalau sempat terdaftar).
+        if (! empty($oldToken)) {
+            app(\App\Services\Firebase\PresenceService::class)->removeDevice(
+                $user instanceof \App\Models\Zasha ? 'mitra' : 'pelanggan',
+                $user->id,
+                $oldToken,
+            );
+        }
 
         return response()->json(['message' => 'FCM token dihapus.']);
     }

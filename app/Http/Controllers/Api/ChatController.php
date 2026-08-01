@@ -57,14 +57,19 @@ class ChatController extends Controller
         ]);
 
         // Broadcast Pusher — toleransi error: kalau gagal, pesan tetap valid.
-        try {
-            event(new ChatMessageSent($chatMessage->load('order')));
-        } catch (\Throwable $e) {
-            Log::warning('ChatMessageSent broadcast gagal (Pusher down/limit): ' . $e->getMessage(), [
-                'chat_message_id' => $chatMessage->id,
-                'order_id'        => $order->id,
-            ]);
+        if (config('firebase.chat.broadcast_pusher', true)) {
+            try {
+                event(new ChatMessageSent($chatMessage->load('order')));
+            } catch (\Throwable $e) {
+                Log::warning('ChatMessageSent broadcast gagal (Pusher down/limit): ' . $e->getMessage(), [
+                    'chat_message_id' => $chatMessage->id,
+                    'order_id'        => $order->id,
+                ]);
+            }
         }
+
+        // Mirror ke Firebase RTDB (Item 2) — fail-soft, no-op kalau nonaktif.
+        app(\App\Services\Firebase\LiveChatService::class)->mirrorMessage($order, $chatMessage);
 
         // Kirim FCM push notifikasi ke penerima (lawan dari pengirim).
         $this->sendChatNotification($senderType, $chatMessage->load('order'));
@@ -133,15 +138,20 @@ class ChatController extends Controller
         if (! empty($ids)) {
             ChatMessage::whereIn('id', $ids)->update(['read_at' => now()]);
 
-            try {
-                event(new ChatRead($order->id, $ids, $readerType));
-            } catch (\Throwable $e) {
-                Log::warning('ChatRead broadcast gagal (Pusher down/limit): ' . $e->getMessage(), [
-                    'order_id'    => $order->id,
-                    'reader_type' => $readerType,
-                    'ids_count'   => count($ids),
-                ]);
+            if (config('firebase.chat.broadcast_pusher', true)) {
+                try {
+                    event(new ChatRead($order->id, $ids, $readerType));
+                } catch (\Throwable $e) {
+                    Log::warning('ChatRead broadcast gagal (Pusher down/limit): ' . $e->getMessage(), [
+                        'order_id'    => $order->id,
+                        'reader_type' => $readerType,
+                        'ids_count'   => count($ids),
+                    ]);
+                }
             }
+
+            // Mirror read status ke RTDB (Item 2) — fail-soft.
+            app(\App\Services\Firebase\LiveChatService::class)->markRead($order, $ids, $readerType);
         }
 
         return response()->json([

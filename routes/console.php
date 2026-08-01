@@ -36,3 +36,14 @@ Schedule::call(fn () => app(\App\Services\TopupService::class)->sweepExpired())
 Schedule::command('jastip:reminder-pin')
     ->hourly()
     ->withoutOverlapping();
+
+/**
+ * Sapu node Firebase RTDB basi (chat order tutup + lokasi yatim). No-op
+ * total kalau FIREBASE_RTDB_ENABLED=false — aman berjalan tiap 15 menit
+ * tanpa perlu dimatikan manual saat layer Firebase belum dinyalakan.
+ * Interval lebih longgar dari `order:expire` karena non-kritis & non-uang.
+ */
+Schedule::command('firebase:purge')
+    ->everyFifteenMinutes()
+    ->withoutOverlapping()
+    ->runInBackground();

@@ -39,6 +39,11 @@ class AppServiceProvider extends ServiceProvider
         $this->registerPublicLayoutComposer();
         $this->registerAuthRouteDirective();
 
+        // Layer Firebase RTDB (Item 1) — bersihkan node lokasi RTDB saat
+        // order tutup. Observer sendiri fail-soft (no-op kalau flag mati),
+        // jadi aman didaftarkan tanpa syarat.
+        Order::observe(\App\Observers\OrderFirebaseObserver::class);
+
         // Closure listener dengan debug log (class reference tidak ke-trigger di L12 minimal)
         Event::listen(NotifikasiBaru::class, function (NotifikasiBaru $event) {
             \Illuminate\Support\Facades\Log::info('[NotifikasiBaru] listener fired', [
@@ -62,6 +67,16 @@ class AppServiceProvider extends ServiceProvider
                     'error'        => $e->getMessage(),
                 ]);
             }
+
+            // Item 3 — mirror ke Firebase RTDB (badge realtime). Fail-soft,
+            // no-op kalau flag firebase.features.notifikasi mati.
+            app(\App\Services\Firebase\LiveNotifikasiService::class)->pushForPelanggan(
+                $event->pelangganId,
+                $event->title,
+                $event->body,
+                $event->url ?? null,
+                $event->type ?? 'order',
+            );
         });
 
         // Listener mirror untuk mitra/zasha — persist ke `notifikasi_zashas`.
@@ -87,6 +102,16 @@ class AppServiceProvider extends ServiceProvider
                     'error'    => $e->getMessage(),
                 ]);
             }
+
+            // Item 3 — mirror ke Firebase RTDB (badge realtime). Fail-soft,
+            // no-op kalau flag firebase.features.notifikasi mati.
+            app(\App\Services\Firebase\LiveNotifikasiService::class)->pushForZasha(
+                $event->zashaId,
+                $event->title,
+                $event->body,
+                $event->url ?? null,
+                $event->type ?? 'order',
+            );
         });
 
     }

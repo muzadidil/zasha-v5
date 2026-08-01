@@ -1,0 +1,53 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "zasha": {
+      "lokasi": {
+        "$orderUuid": {
+          "//": "Backend (Admin SDK) yang menulis node ini — mitra Flutter TETAP POST GPS ke endpoint Laravel /orders/{uuid}/location seperti sekarang, bukan menulis RTDB langsung (validasi kepemilikan order & status tetap di server, tidak dipindah ke client). Client cuma BACA: mitra baca lokasinya sendiri (untuk konfirmasi), pelanggan baca lokasi mitra order miliknya.",
+          ".read": "auth != null && ((auth.token.role == 'mitra' && data.child('zasha_id').val() == auth.token.id + 0) || (auth.token.role == 'pelanggan' && data.child('pelanggan_id').val() == auth.token.id + 0))",
+          ".write": false
+        }
+      },
+
+      "chat": {
+        "$orderId": {
+          "//": "Backend (Admin SDK service account) yang menulis semua data chat — lihat LiveChatService. Admin SDK selalu bypass rules ini, jadi cukup batasi BACA untuk client: hanya pelanggan/mitra yang tercatat sebagai peserta order (meta/pelanggan_id, meta/zasha_id) yang boleh subscribe.",
+          ".read": "auth != null && ((auth.token.role == 'pelanggan' && data.child('meta/pelanggan_id').val() == auth.token.id + 0) || (auth.token.role == 'mitra' && data.child('meta/zasha_id').val() == auth.token.id + 0))",
+          ".write": false
+        }
+      },
+
+      "notifikasi": {
+        "pelanggan": {
+          "$userId": {
+            ".read": "auth != null && auth.token.role == 'pelanggan' && auth.token.id + 0 == $userId + 0",
+            ".write": false
+          }
+        },
+        "mitra": {
+          "$userId": {
+            ".read": "auth != null && auth.token.role == 'mitra' && auth.token.id + 0 == $userId + 0",
+            ".write": false
+          }
+        }
+      },
+
+      "otp": {
+        ".read": false,
+        ".write": false
+      },
+
+      "presence": {
+        "$role": {
+          "$userId": {
+            ".read": "auth != null && auth.token.role == $role && auth.token.id + 0 == $userId + 0",
+            ".write": false
+          }
+        }
+      }
+    }
+  }
+}
