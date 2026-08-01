@@ -24,18 +24,83 @@ class LiveNotifikasiService
 
     /**
      * Tambah notifikasi baru untuk pelanggan.
+     *
+     * $mysqlId dulu tidak pernah dikirim ke sini — akibatnya markOneRead()
+     * di bawah tidak pernah menemukan match apa pun (dibiarkan begitu saja
+     * sebagai no-op yang tidak kelihatan). Sejak 2 Agustus 2026 WAJIB diisi
+     * dengan id baris sumber (tabel `notifications` ATAU `notifikasis`,
+     * tergantung siapa pemanggilnya) supaya delete/markRead bisa dicocokkan
+     * balik ke RTDB.
      */
-    public function pushForPelanggan(int $pelangganId, string $title, string $body, ?string $url, string $type): void
+    public function pushForPelanggan(int $pelangganId, string $title, string $body, ?string $url, string $type, string $mysqlId): void
     {
-        $this->push('pelanggan', $pelangganId, $title, $body, $url, $type);
+        $this->push('pelanggan', $pelangganId, $title, $body, $url, $type, $mysqlId);
     }
 
     /**
-     * Tambah notifikasi baru untuk mitra (zasha).
+     * Tambah notifikasi baru untuk mitra (zasha). Lihat catatan $mysqlId di pushForPelanggan().
      */
-    public function pushForZasha(int $zashaId, string $title, string $body, ?string $url, string $type): void
+    public function pushForZasha(int $zashaId, string $title, string $body, ?string $url, string $type, string $mysqlId): void
     {
-        $this->push('mitra', $zashaId, $title, $body, $url, $type);
+        $this->push('mitra', $zashaId, $title, $body, $url, $type, $mysqlId);
+    }
+
+    /**
+     * Hapus satu entri (dipanggil saat user hapus 1 notifikasi dari app —
+     * lihat NotificationApiController::destroy()). Fail-soft & idempotent
+     * seperti operasi RTDB lain di project ini.
+     */
+    public function removeOne(string $role, int $userId, string $mysqlId): void
+    {
+        if (! $this->rtdb->featureEnabled('notifikasi')) {
+            return;
+        }
+
+        $items = $this->rtdb->get($this->basePath($role, $userId) . '/items');
+        if (! is_array($items)) {
+            return;
+        }
+
+        foreach ($items as $key => $item) {
+            if (($item['mysql_id'] ?? null) == $mysqlId) {
+                $wasUnread = empty($item['read_at']);
+
+                $this->rtdb->remove($this->basePath($role, $userId) . "/items/{$key}");
+
+                if ($wasUnread) {
+                    $this->rtdb->update($this->basePath($role, $userId), [
+                        'unread_count' => max(0, $this->currentUnread($role, $userId) - 1),
+                    ]);
+                }
+
+                return;
+            }
+        }
+    }
+
+    /**
+     * Hapus SEMUA entri (dipanggil saat "hapus semua yang sudah dibaca" —
+     * NotificationApiController::destroyRead()). Cuma menghapus item yang
+     * sudah read_at terisi, konsisten dengan scope endpoint aslinya di MySQL
+     * — item unread tetap ada di RTDB supaya badge tidak mendadak nol tanpa
+     * user benar-benar membaca.
+     */
+    public function removeAllRead(string $role, int $userId): void
+    {
+        if (! $this->rtdb->featureEnabled('notifikasi')) {
+            return;
+        }
+
+        $items = $this->rtdb->get($this->basePath($role, $userId) . '/items');
+        if (! is_array($items)) {
+            return;
+        }
+
+        foreach ($items as $key => $item) {
+            if (! empty($item['read_at'])) {
+                $this->rtdb->remove($this->basePath($role, $userId) . "/items/{$key}");
+            }
+        }
     }
 
     /**
@@ -83,7 +148,7 @@ class LiveNotifikasiService
         }
     }
 
-    private function push(string $role, int $userId, string $title, string $body, ?string $url, string $type): void
+    private function push(string $role, int $userId, string $title, string $body, ?string $url, string $type, string $mysqlId): void
     {
         if (! $this->rtdb->featureEnabled('notifikasi')) {
             return;
@@ -94,6 +159,7 @@ class LiveNotifikasiService
             'body'       => $body,
             'url'        => $url,
             'type'       => $type,
+            'mysql_id'   => $mysqlId,
             'read_at'    => null,
             'created_at' => now()->toIso8601String(),
         ]);

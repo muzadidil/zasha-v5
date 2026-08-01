@@ -102,6 +102,11 @@ class NotificationApiController extends Controller
 
         $count = $pelanggan->readNotifications()->delete();
 
+        // Cascade ke RTDB — biar "hapus semua yang sudah dibaca" beneran
+        // hapus di kedua tempat, bukan cuma MySQL sementara RTDB masih ada.
+        app(\App\Services\Firebase\LiveNotifikasiService::class)
+            ->removeAllRead('pelanggan', $pelanggan->id);
+
         return response()->json([
             'message' => 'Notifikasi yang sudah dibaca berhasil dihapus.',
             'count'   => (int) $count,
@@ -122,6 +127,10 @@ class NotificationApiController extends Controller
         }
 
         $notification->delete();
+
+        // Cascade ke RTDB — lihat catatan yang sama di destroyRead().
+        app(\App\Services\Firebase\LiveNotifikasiService::class)
+            ->removeOne('pelanggan', $pelanggan->id, (string) $id);
 
         return response()->json(['message' => 'Notifikasi berhasil dihapus.']);
     }

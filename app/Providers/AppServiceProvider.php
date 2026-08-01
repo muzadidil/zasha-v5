@@ -4,7 +4,6 @@ namespace App\Providers;
 
 use App\Events\NotifikasiBaru;
 use App\Events\NotifikasiBaruZasha;
-use App\Listeners\PersistNotifikasiToDatabase;
 use App\Models\Order;
 use App\Models\User;
 use App\Policies\OrderPolicy;
@@ -52,7 +51,7 @@ class AppServiceProvider extends ServiceProvider
             ]);
 
             try {
-                \App\Models\Notifikasi::create([
+                $notifikasi = \App\Models\Notifikasi::create([
                     'pelanggan_id' => $event->pelangganId,
                     'type'         => $event->type ?? 'order',
                     'title'        => $event->title,
@@ -61,22 +60,26 @@ class AppServiceProvider extends ServiceProvider
                 ]);
 
                 \Illuminate\Support\Facades\Log::info('[NotifikasiBaru] persisted to DB');
+
+                // Item 3 — mirror ke Firebase RTDB (badge realtime). Fail-soft,
+                // no-op kalau flag firebase.features.notifikasi mati. mysql_id
+                // WAJIB id baris yang barusan dibuat (dulu tidak dikirim sama
+                // sekali — markOneRead/delete cascade jadi tidak pernah nemu
+                // match apa pun, no-op diam-diam).
+                app(\App\Services\Firebase\LiveNotifikasiService::class)->pushForPelanggan(
+                    $event->pelangganId,
+                    $event->title,
+                    $event->body,
+                    $event->url ?? null,
+                    $event->type ?? 'order',
+                    (string) $notifikasi->getKey(),
+                );
             } catch (\Throwable $e) {
                 \Illuminate\Support\Facades\Log::error('[NotifikasiBaru] persist failed', [
                     'pelanggan_id' => $event->pelangganId,
                     'error'        => $e->getMessage(),
                 ]);
             }
-
-            // Item 3 — mirror ke Firebase RTDB (badge realtime). Fail-soft,
-            // no-op kalau flag firebase.features.notifikasi mati.
-            app(\App\Services\Firebase\LiveNotifikasiService::class)->pushForPelanggan(
-                $event->pelangganId,
-                $event->title,
-                $event->body,
-                $event->url ?? null,
-                $event->type ?? 'order',
-            );
         });
 
         // Listener mirror untuk mitra/zasha — persist ke `notifikasi_zashas`.
@@ -87,7 +90,7 @@ class AppServiceProvider extends ServiceProvider
             ]);
 
             try {
-                \App\Models\NotifikasiZasha::create([
+                $notifikasiZasha = \App\Models\NotifikasiZasha::create([
                     'zasha_id' => $event->zashaId,
                     'type'     => $event->type ?? 'order',
                     'title'    => $event->title,
@@ -96,24 +99,74 @@ class AppServiceProvider extends ServiceProvider
                 ]);
 
                 \Illuminate\Support\Facades\Log::info('[NotifikasiBaruZasha] persisted to DB');
+
+                // Item 3 — mirror ke Firebase RTDB (badge realtime). Fail-soft,
+                // no-op kalau flag firebase.features.notifikasi mati.
+                app(\App\Services\Firebase\LiveNotifikasiService::class)->pushForZasha(
+                    $event->zashaId,
+                    $event->title,
+                    $event->body,
+                    $event->url ?? null,
+                    $event->type ?? 'order',
+                    (string) $notifikasiZasha->getKey(),
+                );
             } catch (\Throwable $e) {
                 \Illuminate\Support\Facades\Log::error('[NotifikasiBaruZasha] persist failed', [
                     'zasha_id' => $event->zashaId,
                     'error'    => $e->getMessage(),
                 ]);
             }
-
-            // Item 3 — mirror ke Firebase RTDB (badge realtime). Fail-soft,
-            // no-op kalau flag firebase.features.notifikasi mati.
-            app(\App\Services\Firebase\LiveNotifikasiService::class)->pushForZasha(
-                $event->zashaId,
-                $event->title,
-                $event->body,
-                $event->url ?? null,
-                $event->type ?? 'order',
-            );
         });
 
+        // Layer 1 (App\Notifications\OrderStatusNotification, dipicu dari
+        // BiddingService/JastipKurirController/JastipOrderApiController via
+        // Notification::send()) — TIDAK disentuh kode pemanggilnya sama
+        // sekali. Listener global ini nempel di event bawaan Laravel yang
+        // fire SETELAH channel 'database' selesai nulis, supaya notifikasi
+        // yang dikirim dari jalur bidding/jastip JUGA masuk RTDB — sebelum
+        // ini jalur itu sama sekali tidak nyampai RTDB, jadi badge Flutter
+        // tidak pernah realtime untuk notifikasi order bidding/jastip.
+        Event::listen(\Illuminate\Notifications\Events\NotificationSent::class, function ($event) {
+            if (! $event->notification instanceof \App\Notifications\OrderStatusNotification) {
+                return;
+            }
+            if ($event->channel !== 'database') {
+                return;
+            }
+
+            $notifiable = $event->notifiable;
+            $mysqlId = $event->response?->id ?? null;
+            if ($mysqlId === null) {
+                return;
+            }
+
+            $data = $event->notification->toDatabase($notifiable);
+            $liveNotifikasi = app(\App\Services\Firebase\LiveNotifikasiService::class);
+
+            // OrderStatusNotification::toDatabase() tidak punya field 'url'
+            // literal (beda dari NotifikasiBaru/NotifikasiBaruZasha) — cuma
+            // 'data.order_uuid' + 'data.status'. Kirim null, bukan order_uuid,
+            // supaya field 'url' RTDB tidak salah isi jadi UUID mentah.
+            if ($notifiable instanceof \App\Models\Pelanggan) {
+                $liveNotifikasi->pushForPelanggan(
+                    $notifiable->id,
+                    $data['title'],
+                    $data['body'],
+                    null,
+                    $data['data']['type'] ?? 'order',
+                    (string) $mysqlId,
+                );
+            } elseif ($notifiable instanceof \App\Models\Zasha) {
+                $liveNotifikasi->pushForZasha(
+                    $notifiable->id,
+                    $data['title'],
+                    $data['body'],
+                    null,
+                    $data['data']['type'] ?? 'order',
+                    (string) $mysqlId,
+                );
+            }
+        });
     }
 
     protected function registerPolicies(): void
