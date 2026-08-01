@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Models\ChatMessage;
 use App\Models\Order;
 use App\Services\Firebase\FirebaseRtdbService;
 use App\Services\Firebase\LiveChatService;
@@ -11,9 +12,16 @@ use Illuminate\Console\Command;
 /**
  * `php artisan firebase:purge` — sapu node RTDB yang basi.
  *
- * Non-destruktif terhadap MySQL — command ini SAMA SEKALI TIDAK menyentuh
- * database MySQL, cuma menghapus node di Realtime Database. Aman dijalankan
- * berkali-kali (idempotent — remove() pada node yang sudah tidak ada = no-op).
+ * Cuma menyentuh MySQL untuk SATU kasus spesifik: chat_messages, dan HANYA
+ * kalau `FIREBASE_CHAT_MYSQL_WRITE=false` (lihat purgeStaleChat) — keputusan
+ * sadar (2 Agustus 2026) supaya chat beneran non-permanen sesuai filosofi
+ * "data di RTDB tidak boleh dipaksa permanen", bukan cuma di-mirror ke RTDB
+ * doang sementara MySQL tetap jadi arsip abadi. Default (`mysql_write=true`,
+ * kalau memang mau diarsipkan sebagai bukti dispute) tidak menyentuh MySQL
+ * sama sekali — hanya RTDB. Selain kasus ini, command TIDAK menyentuh MySQL.
+ *
+ * Aman dijalankan berkali-kali (idempotent — remove()/delete() pada data yang
+ * sudah tidak ada = no-op).
  *
  * Tiga kelompok yang disapu:
  *  1. Chat order yang sudah tutup lebih lama dari purge_delay_minutes.
@@ -86,6 +94,15 @@ class PurgeFirebaseCommand extends Command
                     }
 
                     $liveChat->purge($order);
+
+                    // Chat sengaja tidak dibuat permanen (keputusan 2 Agustus
+                    // 2026) — kalau mysql_write dimatikan, hapus arsip MySQL-nya
+                    // juga di titik yang sama dengan purge RTDB, bukan cuma
+                    // mirror-nya. Default (mysql_write=true, arsip bukti
+                    // dispute) tetap tidak disentuh sama sekali.
+                    if (! config('firebase.chat.mysql_write', true)) {
+                        ChatMessage::where('order_id', $order->id)->delete();
+                    }
                 }
             });
 

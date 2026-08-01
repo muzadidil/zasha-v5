@@ -127,9 +127,15 @@ return [
     | Chat cuma hidup saat status sepakat/berjalan, lalu tidak pernah dibuka
     | lagi. Kandidat paling murni "numpang lewat".
     |
-    | `mysql_write` sengaja default TRUE: chat tetap ditulis ke tabel
-    | chat_messages sebagai arsip bukti kalau ada dispute. Matikan hanya
-    | kalau memang rela kehilangan riwayat chat setelah order tutup.
+    | `mysql_write` TIDAK mengontrol apakah ChatController::send() menulis ke
+    | chat_messages — itu SELALU ditulis (dibutuhkan endpoint GET
+    | /chat/{order}/history selama order masih aktif, RTDB bukan pengganti
+    | riwayat baca). Yang dikontrol flag ini adalah RETENSI: default TRUE =
+    | baris chat_messages jadi arsip permanen bukti dispute. FALSE = command
+    | `firebase:purge` (lihat PurgeFirebaseCommand::purgeStaleChat) ikut
+    | menghapus chat_messages MySQL di titik yang sama dengan purge RTDB
+    | (purge_delay_minutes setelah order tutup) — chat beneran "numpang
+    | lewat", bukan cuma di RTDB tapi juga di MySQL.
     |
     | `purge_on_finish` menghapus node RTDB saat order selesai/batal — ini
     | inti penghematannya: RTDB tidak menumpuk pesan mati.

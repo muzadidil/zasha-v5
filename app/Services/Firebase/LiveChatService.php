@@ -9,9 +9,11 @@ use App\Models\Order;
  * LiveChatService — chat order realtime (Item 2).
  *
  * MySQL (`chat_messages`) TETAP sumber kebenaran tulis pertama — lihat
- * ChatController::send(). RTDB cuma MIRROR untuk baca realtime + arsip
- * sementara; kalau `firebase.chat.mysql_write` dibiarkan default true,
- * kehilangan RTDB tidak menghilangkan histori (masih ada di MySQL).
+ * ChatController::send(). RTDB cuma MIRROR untuk baca realtime; kehilangan
+ * RTDB tidak menghilangkan histori (masih ada di MySQL). Retensi MySQL-nya
+ * sendiri diatur `firebase.chat.mysql_write` TAPI bukan di titik tulis ini —
+ * lihat PurgeFirebaseCommand::purgeStaleChat untuk kapan baris MySQL ikut
+ * dihapus kalau flag itu false.
  *
  * Node RTDB dihapus otomatis begitu order selesai/batal (lihat
  * App\Observers\OrderFirebaseObserver + config firebase.chat.purge_delay_minutes)
