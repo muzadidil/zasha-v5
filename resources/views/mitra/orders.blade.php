@@ -140,7 +140,7 @@
               {{-- Icon --}}
               <div class="flex-shrink-0">
                 <div class="w-12 h-12 rounded-xl bg-emerald-50 flex items-center justify-center flex-shrink-0">
-                  <x-cat-icon :icon="$order->kategoriRef->icon ?? null" class="w-6 h-6 text-emerald-700"/>
+                  <x-cat-icon :icon="$order->kategoriRef->icon ?? null" :image="$order->kategoriRef->icon_image_url ?? null" class="w-6 h-6 text-emerald-700"/>
                 </div>
               </div>
 

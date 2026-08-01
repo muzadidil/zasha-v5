@@ -165,7 +165,7 @@
           <div>
             <p class="text-xs text-slate-500 mb-0.5">Kategori</p>
             <p class="font-semibold text-navy-800 flex items-center gap-1.5">
-              <x-cat-icon :icon="$order->kategoriRef->icon ?? null" class="w-4 h-4 text-navy-700 flex-shrink-0"/>
+              <x-cat-icon :icon="$order->kategoriRef->icon ?? null" :image="$order->kategoriRef->icon_image_url ?? null" class="w-4 h-4 text-navy-700 flex-shrink-0"/>
               {{ $order->kategori }}
             </p>
           </div>

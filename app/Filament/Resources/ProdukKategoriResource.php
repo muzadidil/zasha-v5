@@ -6,6 +6,7 @@ use App\Filament\Concerns\GatesAccessByPermission;
 use App\Filament\Resources\ProdukKategoriResource\Pages;
 use App\Models\ProdukKategori;
 use Filament\Forms;
+use Filament\Forms\Components\SpatieMediaLibraryFileUpload;
 use Filament\Forms\Form;
 use Filament\Resources\Resource;
 use Filament\Tables;
@@ -63,10 +64,20 @@ class ProdukKategoriResource extends Resource
                         ->rule('regex:/^[a-z0-9_]+$/')
                         ->helperText('Huruf kecil, angka, underscore. Auto-fill dari nama, bisa diedit manual.'),
 
+                    SpatieMediaLibraryFileUpload::make('icon_image')
+                        ->label('Icon Gambar')
+                        ->collection('icon')
+                        ->image()
+                        ->imageEditor()
+                        ->imageEditorAspectRatios(['1:1'])
+                        ->maxSize(2048)
+                        ->helperText('Opsional. Kalau diupload, gambar ini dipakai (otomatis dikonversi ke WebP 128×128). Kosong = fallback ke Heroicon/emoji di bawah.')
+                        ->columnSpanFull(),
+
                     Forms\Components\TextInput::make('icon')
                         ->maxLength(80)
                         ->placeholder('heroicon-o-shopping-bag')
-                        ->helperText('Heroicons name (e.g. heroicon-o-shopping-bag) atau emoji. Kosong = fallback default.'),
+                        ->helperText('Fallback kalau tidak ada gambar. Heroicons name (e.g. heroicon-o-shopping-bag) atau emoji. Kosong = fallback default.'),
 
                     Forms\Components\TextInput::make('urutan')
                         ->numeric()
@@ -92,8 +103,15 @@ class ProdukKategoriResource extends Resource
                     ->sortable()
                     ->toggleable(),
 
-                Tables\Columns\TextColumn::make('icon')
+                Tables\Columns\SpatieMediaLibraryImageColumn::make('icon_image')
+                    ->collection('icon')
+                    ->conversion('icon')
                     ->label('Icon')
+                    ->circular()
+                    ->toggleable(),
+
+                Tables\Columns\TextColumn::make('icon')
+                    ->label('Fallback')
                     ->formatStateUsing(function (?string $state): string {
                         if (empty($state)) {
                             return '📦';
@@ -108,7 +126,7 @@ class ProdukKategoriResource extends Resource
                         return e($state);
                     })
                     ->html()
-                    ->toggleable(),
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 Tables\Columns\TextColumn::make('nama')
                     ->searchable()

@@ -12,7 +12,7 @@
   <div class="flex items-start justify-between gap-3 mb-3">
     <div class="flex items-center gap-2 min-w-0">
       <div class="w-9 h-9 rounded-xl bg-navy-50 flex items-center justify-center flex-shrink-0">
-        <x-cat-icon :icon="$order->kategoriRef?->icon" class="w-5 h-5 text-navy-700"/>
+        <x-cat-icon :icon="$order->kategoriRef?->icon" :image="$order->kategoriRef?->icon_image_url" class="w-5 h-5 text-navy-700"/>
       </div>
       <p class="text-xs font-bold text-navy-600 uppercase tracking-wide truncate">{{ $kategoriNama }}</p>
     </div>

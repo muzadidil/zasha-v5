@@ -163,7 +163,7 @@
         <a href="{{ route('order.create', ['kategori_id' => $kat->id]) }}"
            class="group bg-white rounded-2xl shadow-sm border border-slate-100 p-3 sm:p-4 text-center hover:border-navy-200 hover:shadow-md transition">
           <div class="w-10 h-10 sm:w-12 sm:h-12 mx-auto mb-2 rounded-2xl bg-navy-50 flex items-center justify-center group-hover:bg-navy-100 group-hover:scale-110 transition">
-            <x-cat-icon :icon="$kat->icon" class="w-5 h-5 sm:w-6 sm:h-6 text-navy-700"/>
+            <x-cat-icon :icon="$kat->icon" :image="$kat->icon_image_url" class="w-5 h-5 sm:w-6 sm:h-6 text-navy-700"/>
           </div>
           <p class="text-xs font-bold text-navy-800 leading-tight line-clamp-2">{{ $kat->nama }}</p>
         </a>

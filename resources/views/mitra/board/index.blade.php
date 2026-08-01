@@ -63,7 +63,7 @@
           <a href="{{ route('mitra.board', ['kategori' => $k->id]) }}"
              class="px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap transition inline-flex items-center gap-1.5
                     {{ $kategoriId === $k->id ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-600 hover:bg-slate-50' }}">
-            <x-cat-icon :icon="$k->icon ?? null" class="w-4 h-4"/>
+            <x-cat-icon :icon="$k->icon ?? null" :image="$k->icon_image_url ?? null" class="w-4 h-4"/>
             {{ $k->nama }}
           </a>
         @endforeach
@@ -111,7 +111,7 @@
               {{-- Icon kategori --}}
               <div class="flex-shrink-0">
                 <div class="w-12 h-12 rounded-xl bg-emerald-50 flex items-center justify-center flex-shrink-0">
-                  <x-cat-icon :icon="$order->kategoriRef->icon ?? null" class="w-6 h-6 text-emerald-700"/>
+                  <x-cat-icon :icon="$order->kategoriRef->icon ?? null" :image="$order->kategoriRef->icon_image_url ?? null" class="w-6 h-6 text-emerald-700"/>
                 </div>
               </div>
 

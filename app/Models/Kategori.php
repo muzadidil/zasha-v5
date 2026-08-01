@@ -9,6 +9,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
+use Spatie\Image\Enums\Fit;
+use Spatie\MediaLibrary\HasMedia;
+use Spatie\MediaLibrary\InteractsWithMedia;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 /**
  * Model Kategori — master kategori order.
@@ -26,9 +30,10 @@ use Illuminate\Support\Str;
  * @property bool    $is_active
  * @property int     $urutan
  */
-class Kategori extends Model
+class Kategori extends Model implements HasMedia
 {
     use HasFactory;
+    use InteractsWithMedia;
     use SoftDeletes;
 
     protected $table = 'kategoris';
@@ -133,5 +138,33 @@ class Kategori extends Model
     public function scopeOrdered(Builder $q): Builder
     {
         return $q->orderBy('urutan')->orderBy('nama');
+    }
+
+    /* =========================================================================
+     | Media (icon gambar — dinamis via admin, mirip foto produk)
+     | =======================================================================*/
+
+    public function registerMediaCollections(): void
+    {
+        $this->addMediaCollection('icon')
+            ->singleFile()
+            ->acceptsMimeTypes(['image/jpeg', 'image/png', 'image/webp']);
+    }
+
+    public function registerMediaConversions(?Media $media = null): void
+    {
+        $this->addMediaConversion('icon')
+            ->fit(Fit::Contain, 128, 128)
+            ->format('webp')
+            ->nonQueued();
+    }
+
+    /**
+     * URL icon gambar (konversi webp 128x128). Null kalau belum di-upload
+     * (fallback ke heroicon/emoji kolom `icon` di sisi tampilan).
+     */
+    public function getIconImageUrlAttribute(): ?string
+    {
+        return $this->getFirstMedia('icon')?->getUrl('icon');
     }
 }
