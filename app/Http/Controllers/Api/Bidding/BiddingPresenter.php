@@ -136,29 +136,33 @@ class BiddingPresenter
             'created_at'        => $order->created_at?->toIso8601String(),
         ];
 
-        // Lokasi: lat/lng tampil ke audience yang sudah deal (untuk peta navigasi)
+        // Koordinat lokasi pelanggan — DULU cuma tampil ke audience yang
+        // sudah deal (pelanggan/mitra_active), disensor buat mitra_board
+        // biar tidak "ngintai" lokasi sebelum offer diterima. Keputusan sadar
+        // 2 Agustus 2026: sensor itu dihapus — PIN per order (unik tiap
+        // transaksi, lihat BiddingService) sudah jadi pengaman utamanya, dan
+        // satu titik koordinat di tengah kerumunan calon pelanggan tidak
+        // signifikan membocorkan identitas dibanding alamat teks lengkap
+        // (yang tetap disensor di bawah — nama jalan + nomor rumah baru
+        // tampil setelah deal).
+        $base['lokasi_lat'] = $order->lokasi_lat;
+        $base['lokasi_lng'] = $order->lokasi_lng;
+
         if ($audience === 'pelanggan' || $audience === 'mitra_active') {
-            $base['lokasi_lat'] = $order->lokasi_lat;
-            $base['lokasi_lng'] = $order->lokasi_lng;
-            $base['alamat']     = $order->alamat;
+            $base['alamat'] = $order->alamat;
         } else {
-            // mitra_board → area saja (desa/kecamatan/kabupaten), BUKAN awal
-            // alamat — segmen pertama alamat justru paling spesifik (nama
-            // jalan + nomor rumah). Utamakan alamat_area (hasil reverse-
-            // geocode dari koordinat, di-cache sekali saat createOrder —
-            // lihat BiddingService::cacheAlamatArea) karena selalu konsisten
-            // terlepas dari format alamat manual pelanggan (bisa saja tanpa
-            // koma sama sekali). Fallback ke areaSnippet(alamat) lama untuk
-            // order lama / kalau geocode gagal saat create.
+            // mitra_board → alamat TEKS tetap area saja (desa/kecamatan/
+            // kabupaten), BUKAN awal alamat — segmen pertama alamat justru
+            // paling spesifik (nama jalan + nomor rumah). Utamakan
+            // alamat_area (hasil reverse-geocode dari koordinat, di-cache
+            // sekali saat createOrder — lihat BiddingService::cacheAlamatArea)
+            // karena selalu konsisten terlepas dari format alamat manual
+            // pelanggan (bisa saja tanpa koma sama sekali). Fallback ke
+            // areaSnippet(alamat) lama untuk order lama / kalau geocode
+            // gagal saat create. Koordinat sudah tampil di atas — jarak_km
+            // di bawah ini tetap dihitung sebagai info tambahan yang lebih
+            // gampang dibaca sekilas daripada mitra hitung sendiri dari lat/lng.
             $base['alamat_area'] = $order->alamat_area ?? self::areaSnippet($order->alamat);
-            // Tidak tampilkan lokasi_lat/lng → cegah mitra "ngintai" lokasi
-            // sebelum offer diterima.
-            // jarak_km dihitung SERVER-SIDE dari koordinat order (tidak dikirim)
-            // vs alamat default mitra — aman untuk privasi pelanggan.
-            // Resolusi sengaja dikasarkan ke 1 km (bukan 0.1 km): mitra bisa
-            // ganti alamat default berulang lalu trilaterasi posisi pelanggan
-            // dari beberapa sampel jarak presisi. 1 km cukup untuk keputusan
-            // ambil/skip, terlalu kasar untuk menebak titik rumah.
             if ($viewer !== null) {
                 $viewer->loadMissing('alamatDefault:id,zasha_id,lokasi_lat,lokasi_lng');
                 $jarak = self::jarakKm(
