@@ -235,13 +235,26 @@ class BiddingPresenter
         }
 
         // Live tracking lokasi mitra (Step 4a).
-        // Privacy: HANYA expose ke pelanggan owner + saat status=sepakat
-        // (window live tracking aktif). Setelah PIN confirm (status=selesai),
+        // Privacy: HANYA expose ke pelanggan owner + selama window tracking
+        // aktif (sepakat/berjalan). Setelah PIN confirm (status=selesai),
         // mitra sudah ketemu pelanggan → tracking tidak perlu dan tidak
         // boleh di-expose lagi (privacy mitra).
+        //
+        // `berjalan` ikut dibuka (1 Agustus 2026): order jastip BENAR-BENAR
+        // transit lewat status ini (mitra klik "Proses Belanja"/"Mulai Antar"),
+        // dan justru DI SITULAH kurir sedang di jalan menuju pelanggan. Tanpa
+        // ini peta pelanggan membeku persis saat paling dibutuhkan. Order
+        // bidding biasa praktis tidak terpengaruh — confirmPin melompat dari
+        // `sepakat` langsung ke `selesai`, jadi `berjalan` tidak pernah kena.
+        $windowTracking = in_array(
+            $order->status,
+            [Order::STATUS_SEPAKAT, Order::STATUS_BERJALAN],
+            true,
+        );
+
         if (
             $audience === 'pelanggan'
-            && $order->status === Order::STATUS_SEPAKAT
+            && $windowTracking
             && $order->lokasi_mitra_lat !== null
             && $order->lokasi_mitra_lng !== null
         ) {
@@ -250,6 +263,25 @@ class BiddingPresenter
                 'lng'        => (float) $order->lokasi_mitra_lng,
                 'updated_at' => $order->lokasi_mitra_updated_at?->toIso8601String(),
             ];
+        }
+
+        // Berapa pesanan yang sedang dibawa kurir sekaligus (multi-order satu
+        // toko). Dipakai app pelanggan untuk label "Kurir membawa N pesanan"
+        // — tanpa itu pelanggan yang diantar belakangan melihat kurirnya
+        // menjauh di peta dan mengira dia diabaikan/nyasar.
+        //
+        // SENGAJA tanpa nomor antrean: kurir bebas memilih urutan antar sesuai
+        // kondisi jalan, jadi nomor apa pun yang dijanjikan di sini pasti
+        // sering meleset dan justru memicu komplain.
+        //
+        // Query hanya jalan untuk order yang sedang aktif — pelanggan cuma
+        // boleh punya 1 order aktif (anti-double-post), jadi walau presenter
+        // ini dipakai untuk daftar riwayat, tambahan query-nya tetap 0-1.
+        if ($audience === 'pelanggan' && $windowTracking && $order->zasha_id !== null) {
+            $base['pesanan_dibawa'] = Order::query()
+                ->where('zasha_id', $order->zasha_id)
+                ->whereIn('status', Order::STATUSES_LOCK_MITRA)
+                ->count();
         }
 
         return $base;

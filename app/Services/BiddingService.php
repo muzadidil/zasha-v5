@@ -769,6 +769,39 @@ class BiddingService
     }
 
     /**
+     * Varian [hasOrderAktif] untuk multi-order jastip SATU TOKO.
+     *
+     * Aturan inti "1 mitra 1 order aktif" TETAP berlaku, dengan satu
+     * pengecualian sempit (keputusan Muzadidil, 1 Agustus 2026): kurir yang
+     * sedang menunggu pesanan dibuat di sebuah toko boleh menerima pesanan
+     * TAMBAHAN dari TOKO YANG SAMA, lalu mengantarnya satu per satu ala kurir
+     * JNT. Alasan lapangan: kurir menganggur menunggu jajanan matang, dan
+     * pelanggan berikutnya harus menunggu order sebelumnya tuntas padahal
+     * titik jemputnya persis sama.
+     *
+     * Return true = TERKUNCI (tidak boleh ambil order dari toko $tokoId).
+     * Terkunci kalau mitra punya order aktif yang BUKAN dari toko itu:
+     *  - order bidding biasa (`jastip_toko_id` NULL) → selalu mengunci,
+     *    sehingga kelonggaran ini TIDAK PERNAH bocor ke jalur bidding;
+     *  - order jastip dari toko LAIN → mengunci, karena titik jemputnya
+     *    beda (yang kita hindari: kurir keliling multi-pickup).
+     *
+     * Sengaja TIDAK ada batas jumlah — kurir sendiri yang paling tahu
+     * kapasitas motornya. App menampilkan peringatan lunak, bukan blokir.
+     */
+    public function terkunciOrderLuarToko(Zasha $zasha, int $tokoId): bool
+    {
+        return Order::query()
+            ->where('zasha_id', $zasha->id)
+            ->whereIn('status', Order::STATUSES_LOCK_MITRA)
+            ->where(function ($q) use ($tokoId) {
+                $q->whereNull('jastip_toko_id')
+                    ->orWhere('jastip_toko_id', '!=', $tokoId);
+            })
+            ->exists();
+    }
+
+    /**
      * Lazy-expire defense — kalau order biddable (mencari/nego) tapi
      * timeout_at sudah lewat, flip status DB ke expired + broadcast.
      *

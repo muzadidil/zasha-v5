@@ -189,10 +189,14 @@ class MitraOrderApiController extends Controller
      *  - Tidak ada throttle di service; route-level pakai throttle:12,1 (max
      *    update per ~5 detik, cegah abuse battery / bandwidth).
      *
-     * Broadcast Pusher MitraLocationUpdated ke channel order.{uuid} setelah
-     * save sukses — pelanggan owner terima push langsung, no polling.
-     * ->toOthers() supaya mitra yang trigger update tidak terima echo
-     * balik (kalau kebetulan subscribe channel sama).
+     * Broadcast Pusher MitraLocationUpdated ke channel order.{uuid} setiap
+     * order aktif mitra setelah save sukses — pelanggan owner terima push
+     * langsung, no polling. ->toOthers() supaya mitra yang trigger update
+     * tidak terima echo balik (kalau kebetulan subscribe channel sama).
+     *
+     * {uuid} di URL berperan sebagai TIKET OTORISASI (order mana yang mitra
+     * klaim sedang dikerjakan), bukan satu-satunya sasaran update — lihat
+     * catatan multi-order di badan method.
      */
     public function updateLocation(Request $request, string $uuid): JsonResponse
     {
@@ -223,17 +227,52 @@ class MitraOrderApiController extends Controller
         }
 
         $now = now();
-        $order->forceFill([
-            'lokasi_mitra_lat'        => (float) $request->input('lat'),
-            'lokasi_mitra_lng'        => (float) $request->input('lng'),
-            'lokasi_mitra_updated_at' => $now,
-        ])->save();
+        $lat = (float) $request->input('lat');
+        $lng = (float) $request->input('lng');
 
-        broadcast(new MitraLocationUpdated($order))->toOthers();
+        // Multi-order satu toko (keputusan 1 Agustus 2026): kurir bisa membawa
+        // beberapa pesanan sekaligus dari toko yang sama. Satu titik GPS milik
+        // satu kurir, jadi app CUKUP kirim 1 request — backend yang menyebar ke
+        // seluruh order aktifnya. Kalau app yang loop per order, kurir yang
+        // bawa 5 pesanan mengirim 5 request tiap 5 detik: boros baterai &
+        // kuota padahal dia seharian di jalan.
+        //
+        // $order sudah divalidasi (milik kurir + status sepakat/berjalan) —
+        // query di bawah memakai filter yang sama, jadi dia pasti ikut
+        // terambil. Untuk kurir single-order hasilnya persis seperti dulu.
+        $orders = Order::query()
+            ->where('zasha_id', $zasha->id)
+            ->whereIn('status', [Order::STATUS_SEPAKAT, Order::STATUS_BERJALAN])
+            ->get();
+
+        foreach ($orders as $aktif) {
+            $aktif->forceFill([
+                'lokasi_mitra_lat'        => $lat,
+                'lokasi_mitra_lng'        => $lng,
+                'lokasi_mitra_updated_at' => $now,
+            ])->save();
+
+            // Tiap order punya channel sendiri (order.{uuid}) — pelanggan yang
+            // menunggu di antrean tetap melihat kurirnya bergerak realtime,
+            // bukan diam sampai gilirannya tiba. Broadcast dibungkus try/catch
+            // supaya satu channel bermasalah tidak menggagalkan sisanya
+            // maupun response ke kurir.
+            try {
+                broadcast(new MitraLocationUpdated($aktif))->toOthers();
+            } catch (\Throwable $e) {
+                Log::warning('updateLocation: broadcast gagal', [
+                    'order_id' => $aktif->id,
+                    'error'    => $e->getMessage(),
+                ]);
+            }
+        }
 
         return response()->json([
             'message'    => 'Lokasi diperbarui.',
             'updated_at' => $now->toIso8601String(),
+            // Berapa order yang ikut ter-update — app mitra memakainya untuk
+            // peringatan lunak "kamu sedang membawa N pesanan".
+            'orders'     => $orders->count(),
         ]);
     }
 

@@ -143,10 +143,12 @@ class MitraJastipOrderController extends Controller
             return response()->json(['message' => 'Anda tidak memiliki toko jastip.'], 403);
         }
 
-        // GATE order aktif — SAMA dengan submitOffer bidding biasa
-        // (BiddingService line ~243). Mitra yang masih punya order
-        // sepakat/berjalan TIDAK BOLEH terima order jastip baru.
-        if (app(\App\Services\BiddingService::class)->hasOrderAktif($mitra)) {
+        // GATE order aktif — pola sama submitOffer bidding biasa, TAPI
+        // dilonggarkan untuk multi-order satu toko: pemilik toko yang sedang
+        // mengantar pesanan dari TOKONYA SENDIRI boleh menawar ongkir pesanan
+        // baru di toko yang sama (sekali jalan, antar satu per satu). Order
+        // aktif dari toko lain / bidding biasa tetap mengunci.
+        if (app(\App\Services\BiddingService::class)->terkunciOrderLuarToko($mitra, $toko->id)) {
             return response()->json([
                 'message' => 'Kamu masih punya order aktif. Selesaikan dulu sebelum terima order baru.',
             ], 422);
@@ -285,10 +287,14 @@ class MitraJastipOrderController extends Controller
 
                 // GATE order aktif mitra — tutup race: mitra tawar saat bebas,
                 // lalu ambil order lain di board, baru pelanggan accept ongkir.
-                // Tanpa cek ini mitra bisa punya 2 order aktif sekaligus.
+                // Tanpa cek ini mitra bisa punya order aktif dari toko lain /
+                // bidding biasa sekaligus. Order aktif dari toko YANG SAMA
+                // sengaja tidak mengunci (multi-order satu toko) — pemilik
+                // toko mengantar beberapa pesanan tokonya sekali jalan.
                 $mitraToko = Zasha::find($tokoZashaId);
                 if ($mitraToko !== null
-                    && app(\App\Services\BiddingService::class)->hasOrderAktif($mitraToko)) {
+                    && app(\App\Services\BiddingService::class)
+                        ->terkunciOrderLuarToko($mitraToko, (int) $locked->jastip_toko_id)) {
                     // Pemilik toko sedang mengantar. Dulu pelanggan ditolak
                     // mentah di sini — pesanan buntu sampai mitra pulang.
                     // Sekarang order dilempar ke kurir lain (kalau nilai
@@ -792,6 +798,21 @@ class MitraJastipOrderController extends Controller
                 ? (float) $order->talangan_kurir
                 : null,
             'barang_diserahkan_at' => $order->barang_diserahkan_at?->toIso8601String(),
+
+            // Berapa pesanan yang sedang dibawa PENGANTAR order ini sekaligus
+            // (multi-order satu toko). App mitra memakainya untuk peringatan
+            // lunak "kamu sedang membawa N pesanan" — sengaja INFORMASI saja,
+            // bukan blokir: kurir yang paling tahu kapasitas motornya.
+            //
+            // Dihitung hanya untuk order yang sudah punya pengantar dan masih
+            // aktif, jadi daftar riwayat (selesai/batal) tidak menambah query.
+            'pesanan_dibawa'       => $order->zasha_id !== null
+                && in_array($order->status, Order::STATUSES_LOCK_MITRA, true)
+                ? Order::query()
+                    ->where('zasha_id', $order->zasha_id)
+                    ->whereIn('status', Order::STATUSES_LOCK_MITRA)
+                    ->count()
+                : 1,
         ];
     }
 

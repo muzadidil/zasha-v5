@@ -119,7 +119,12 @@ class JastipKurirService
             return 'Akun kamu belum aktif.';
         }
 
-        if ($this->bidding->hasOrderAktif($kurir)) {
+        // Multi-order satu toko: kurir yang sedang menunggu pesanan dibuat di
+        // toko INI boleh menerima pesanan tambahan dari toko yang sama (satu
+        // titik jemput, antar satu per satu). Order aktif dari toko lain atau
+        // dari bidding biasa tetap mengunci — lihat
+        // BiddingService::terkunciOrderLuarToko.
+        if ($this->bidding->terkunciOrderLuarToko($kurir, $toko->id)) {
             return 'Selesaikan dulu order kamu yang sedang berjalan.';
         }
 
