@@ -190,6 +190,11 @@ $mitraGroup = function (): void {
         Route::get('/produk/{id}/edit',    [MitraProdukController::class, 'edit'])->name('produk.edit')->whereNumber('id');
         Route::put('/produk/{id}',         [MitraProdukController::class, 'update'])->name('produk.update')->whereNumber('id');
         Route::delete('/produk/{id}',      [MitraProdukController::class, 'destroy'])->name('produk.destroy')->whereNumber('id');
+
+        // Bulk upload produk via Excel — /tambah/... HARUS sebelum /{id} juga.
+        Route::get('/produk/import',          [MitraProdukController::class, 'importForm'])->name('produk.import.form');
+        Route::get('/produk/import/template', [MitraProdukController::class, 'importTemplate'])->name('produk.import.template');
+        Route::post('/produk/import',         [MitraProdukController::class, 'importStore'])->name('produk.import.store');
     });
 
     Route::get('/dashboard',             fn () => redirect('/#download'))->name('dashboard');

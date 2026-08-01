@@ -944,3 +944,77 @@
   color: var(--muted);
   text-decoration: underline;
 }
+
+/* =====================================================================
+   BOTTOM TAB BAR — nuansa "aplikasi" di HP
+   ---------------------------------------------------------------------
+   Hanya tampil <900px. Di layar lebar disembunyikan karena navbar atas
+   sudah cukup dan tab bar melayang justru terasa asing di desktop.
+
+   Tanpa JS: seluruhnya anchor ke section yang sudah ada di halaman.
+   ===================================================================== */
+.home-tabbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 60;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-top: 1px solid var(--border);
+  box-shadow: 0 -4px 20px rgba(15, 26, 51, 0.07);
+  /* Ruang aman iPhone (home indicator) — tanpa ini tab bar ketimpa gesture bar */
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.home-tabbar__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 9px 4px 8px;
+  text-decoration: none;
+  color: var(--muted);
+  /* Target sentuh >=48px sesuai panduan aksesibilitas jempol */
+  min-height: 52px;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.home-tabbar__item svg {
+  width: 21px;
+  height: 21px;
+  display: block;
+}
+
+.home-tabbar__item span {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+}
+
+.home-tabbar__item:active { color: var(--navy); }
+
+/* Item terakhir = ajakan download, satu-satunya aksi nyata di halaman ini.
+   Diberi warna brand supaya menonjol dari tiga item navigasi biasa. */
+.home-tabbar__item--cta { color: var(--gold-dark); }
+.home-tabbar__item--cta span { font-weight: 800; }
+
+/* Footer perlu ruang ekstra supaya baris copyright tidak tertutup tab bar. */
+.home-page .home-footer {
+  padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+}
+
+/* Anchor (#produk, #toko) tidak boleh berhenti tepat di bawah navbar
+   sticky — beri offset supaya judul section tetap kelihatan. */
+.home-page :target {
+  scroll-margin-top: 76px;
+}
+
+@media (min-width: 900px) {
+  .home-tabbar { display: none; }
+  .home-page .home-footer { padding-bottom: 28px; }
+}

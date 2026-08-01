@@ -1,91 +1,422 @@
-@extends('layouts.mitra')
+{{--
+| Login Mitra — halaman MANDIRI (full HTML sendiri), TIDAK extends
+| layouts.mitra.
+|
+| Alasan: layout mitra untuk guest merender <x-nav.mitra> + <x-footer>, yang
+| menabrak layout full-bleed hero di sini (navbar fixed bikin hero kepotong,
+| footer bikin halaman scroll padahal harus pas 1 layar). Pola "halaman
+| mandiri" ini sudah dipakai resources/views/home.blade.php untuk alasan yang
+| sama — lihat catatan di public/landing.blade.php.
+|
+| PHOTO-READY: background sekarang gradient brand karena repo belum punya
+| foto suasana (public/images/ cuma berisi logo.png). Untuk memasang foto
+| nanti, taruh file di public/images/hero/ lalu ganti isi tiap
+| <div class="hero-slide"> dengan background-image — animasi crossfade,
+| scrim, dan seluruh layout TIDAK perlu diubah.
+|
+| Form, nama field, route, dan penanganan error SENGAJA dipertahankan persis
+| seperti versi sebelumnya — ini perubahan tampilan saja.
+--}}
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Masuk Mitra — Zasha.online</title>
+<meta name="description" content="Masuk ke akun Mitra Zasha.online.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="csrf-token" content="{{ csrf_token() }}">
+<meta name="theme-color" content="#0f1a33">
+<link rel="icon" type="image/png" href="{{ asset('favicon.png') }}">
+<link rel="apple-touch-icon" href="{{ asset('favicon.png') }}">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
 
-@section('title', 'Masuk Mitra — Zasha.online')
-@section('description', 'Masuk ke akun Mitra Zasha.online.')
+<style>
+  /* CSS ditulis tangan (bukan Tailwind CDN) — halaman ini cuma butuh sedikit
+     aturan, jadi tidak perlu menarik ~3 MB runtime Tailwind hanya untuk 1
+     layar login. */
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
 
-@section('content')
+  :root {
+    --navy-900: #0f1a33;
+    --navy-800: #172548;
+    --navy-700: #1f2f65;
+    --navy-500: #3a4f9d;
+    --gold-300: #f0c453;
+    --gold-500: #c9a227;
+    --slate-200: #e2e8f0;
+    --slate-400: #94a3b8;
+    --slate-600: #475569;
+  }
 
-{{-- INTENTIONALLY narrower than standard (max-w-2xl di /akun): focused
-     single-form auth layout. --}}
-<section class="min-h-screen pt-24 pb-12 bg-slate-50 flex items-center">
-  <div class="max-w-md mx-auto w-full px-4 sm:px-6">
+  body {
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    color: var(--navy-800);
+    min-height: 100vh;
+    /* dvh: hindari card kepotong saat address bar browser HP muncul/hilang */
+    min-height: 100dvh;
+    display: flex;
+    background: var(--navy-900);
+  }
 
-    <div class="bg-white rounded-3xl shadow-sm border border-slate-100 p-6 sm:p-10">
+  /* ── Background hero ────────────────────────────────────────────────── */
+  .hero {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    z-index: 0;
+  }
 
-      <div class="text-center mb-7">
-        <img src="{{ asset('images/logo.png') }}" alt="Zasha.Online" class="h-16 w-auto mx-auto mb-4" />
-        <div class="inline-flex items-center gap-2 bg-emerald-50 text-emerald-700 px-3 py-1 rounded-full text-xs font-semibold mb-3 border border-emerald-200">
-          <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z"/></svg>
-          Area Mitra
+  /* Tiap slide crossfade bergantian. Murni CSS — tanpa JS, tanpa timer,
+     tidak ada kerja di main thread selain compositing opacity. */
+  .hero-slide {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    animation: heroFade 32s infinite;
+    background-size: cover;
+    background-position: center;
+  }
+  .hero-slide:nth-child(1) { animation-delay:  0s; background: linear-gradient(135deg, #0f1a33 0%, #1f2f65 55%, #3a4f9d 100%); }
+  .hero-slide:nth-child(2) { animation-delay:  8s; background: linear-gradient(135deg, #172548 0%, #2a3d80 50%, #c9a227 160%); }
+  .hero-slide:nth-child(3) { animation-delay: 16s; background: linear-gradient(200deg, #0f1a33 0%, #1f2f65 45%, #85661c 130%); }
+  .hero-slide:nth-child(4) { animation-delay: 24s; background: linear-gradient(160deg, #1f2f65 0%, #172548 60%, #3a4f9d 120%); }
+
+  @keyframes heroFade {
+    0%, 22%   { opacity: 1; }
+    28%, 94%  { opacity: 0; }
+    100%      { opacity: 1; }
+  }
+
+  /* Blob emas — memberi kesan "bergerak" tanpa butuh foto. */
+  .hero-blob {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(90px);
+    opacity: 0.30;
+    animation: blobDrift 26s ease-in-out infinite alternate;
+  }
+  .hero-blob--gold  { width: 46vmax; height: 46vmax; top: -14vmax; right: -12vmax; background: var(--gold-500); }
+  .hero-blob--blue  { width: 40vmax; height: 40vmax; bottom: -16vmax; left: -12vmax; background: var(--navy-500); animation-delay: -13s; }
+
+  @keyframes blobDrift {
+    from { transform: translate3d(0, 0, 0) scale(1); }
+    to   { transform: translate3d(4vmax, 5vmax, 0) scale(1.18); }
+  }
+
+  /* Scrim: WAJIB. Tanpa ini teks/kartu tenggelam saat nanti background
+     diganti foto terang. */
+  .hero-scrim {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(15,26,51,0.55) 0%, rgba(15,26,51,0.30) 40%, rgba(15,26,51,0.75) 100%);
+  }
+
+  /* ── Shell ──────────────────────────────────────────────────────────── */
+  .shell {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    width: 100%;
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+
+  /* Panel kiri: hanya tampil di layar lebar. Di HP disembunyikan supaya
+     kartu login dapat seluruh layar (justru inilah yang gagal di contoh
+     MyPos — kartunya lebar tetap sehingga hero cuma kepotong). */
+  .brand-panel { display: none; }
+
+  .form-panel {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 18px;
+  }
+
+  /* ── Kartu login ────────────────────────────────────────────────────── */
+  .card {
+    width: 100%;
+    max-width: 420px;
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border-radius: 26px;
+    border: 1px solid rgba(255, 255, 255, 0.55);
+    box-shadow: 0 24px 60px -18px rgba(0, 0, 0, 0.55);
+    padding: 26px 22px 24px;
+    overflow: hidden;
+    position: relative;
+  }
+  /* Aksen emas di bibir atas kartu — padanan garis merah di contoh MyPos. */
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 4px;
+    background: linear-gradient(90deg, var(--gold-500), var(--gold-300), var(--gold-500));
+  }
+
+  .brand-row { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+  /* logo.png adalah WORDMARK persegi (monogram + teks "ZaSha.Online") di atas
+     latar PUTIH SOLID — bukan ikon transparan. Karena itu:
+       - jangan ditaruh di atas tile gradient (latar putihnya akan terlihat
+         sebagai kotak putih yang janggal),
+       - jangan dikecilkan ke ukuran ikon (teksnya jadi tidak terbaca).
+     Ditampilkan apa adanya, cukup besar untuk dibaca. */
+  .brand-logo {
+    width: 82px; height: 82px; flex: none;
+    display: block;
+    object-fit: contain;
+    border-radius: 16px;
+  }
+  .brand-pill {
+    margin-left: auto;
+    font-size: 10.5px; font-weight: 800; letter-spacing: .8px;
+    color: var(--gold-500);
+    background: #fdf9ed;
+    border: 1px solid #f6dc8e;
+    padding: 4px 9px; border-radius: 999px;
+  }
+
+  .card h1 { font-size: 25px; font-weight: 800; margin: 0 0 4px; color: var(--navy-900); letter-spacing: -0.4px; }
+  .card .lede { margin: 0 0 18px; font-size: 13px; color: var(--slate-600); }
+
+  /* Chip fitur — padanan 3 chip USER/MITRA/Multi di contoh MyPos. Statis
+     (bukan tab), murni penanda apa yang didapat setelah masuk. */
+  .chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 18px; }
+  .chip {
+    border: 1px solid var(--slate-200);
+    border-radius: 13px;
+    padding: 9px 4px;
+    text-align: center;
+    background: #fff;
+  }
+  .chip b { display: block; font-size: 11.5px; font-weight: 800; color: var(--navy-700); letter-spacing: .3px; }
+  .chip span { display: block; font-size: 9.5px; color: var(--slate-400); font-weight: 600; margin-top: 1px; }
+
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 12.5px; font-weight: 700; color: var(--navy-800); margin-bottom: 6px; }
+  .field-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+  .field-head label { margin: 0; }
+  .field-head a { font-size: 11.5px; font-weight: 700; color: var(--navy-500); text-decoration: none; }
+  .field-head a:hover { color: var(--navy-700); }
+
+  .input {
+    width: 100%;
+    padding: 13px 14px;
+    font: inherit;
+    /* 16px, bukan lebih kecil: Safari iOS otomatis zoom saat fokus ke input
+       ber-font <16px. Menambah maximum-scale di viewport juga "menyelesaikan"
+       ini tapi sekaligus mematikan pinch-zoom — merugikan aksesibilitas. */
+    font-size: 16px;
+    border: 1.5px solid var(--slate-200);
+    border-radius: 14px;
+    background: #fff;
+    outline: none;
+    transition: border-color .18s, box-shadow .18s;
+  }
+  .input:focus { border-color: var(--navy-500); box-shadow: 0 0 0 3px rgba(58, 79, 157, 0.14); }
+  .input--error { border-color: #fca5a5; }
+  .err { margin: 5px 0 0; font-size: 11.5px; color: #dc2626; font-weight: 600; }
+
+  .remember { display: flex; align-items: center; gap: 8px; margin: 14px 0 18px; }
+  .remember input { width: 17px; height: 17px; accent-color: var(--navy-700); }
+  .remember label { font-size: 12.5px; color: var(--slate-600); }
+
+  .btn-submit {
+    width: 100%;
+    padding: 15px;
+    font: inherit;
+    font-size: 15px; font-weight: 800; letter-spacing: .4px;
+    color: #fff;
+    background: linear-gradient(135deg, var(--navy-700), var(--navy-500));
+    border: none; border-radius: 15px;
+    cursor: pointer;
+    box-shadow: 0 12px 24px -10px rgba(31, 47, 101, 0.7);
+    transition: transform .12s, box-shadow .18s;
+  }
+  .btn-submit:hover { box-shadow: 0 16px 28px -10px rgba(31, 47, 101, 0.8); }
+  .btn-submit:active { transform: translateY(1px); }
+
+  .flash { padding: 12px 14px; border-radius: 13px; font-size: 12.5px; margin-bottom: 16px; font-weight: 600; }
+  .flash--ok  { background: #ecfdf5; color: #065f46; border-left: 4px solid #10b981; }
+  .flash--bad { background: #fef2f2; color: #991b1b; border-left: 4px solid #ef4444; }
+
+  .divider { display: flex; align-items: center; gap: 10px; margin: 18px 0 14px; }
+  .divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--slate-200); }
+  .divider span { font-size: 11px; color: var(--slate-400); font-weight: 600; }
+
+  .foot { text-align: center; font-size: 12.5px; color: var(--slate-600); margin: 0; }
+  .foot a { color: var(--navy-700); font-weight: 800; text-decoration: none; }
+  .foot a:hover { color: var(--navy-500); }
+
+  .below { text-align: center; margin-top: 18px; }
+  .below a { color: rgba(255,255,255,0.92); font-size: 12.5px; text-decoration: none; font-weight: 600; }
+  .below a:hover { color: #fff; }
+  .below p { margin: 7px 0 0; font-size: 11.5px; color: rgba(255,255,255,0.62); }
+  .below p a { font-weight: 800; }
+
+  /* ── Layar lebar: split hero kiri + kartu kanan ─────────────────────── */
+  @media (min-width: 900px) {
+    .brand-panel {
+      display: flex;
+      flex: 1.1;
+      flex-direction: column;
+      justify-content: center;
+      padding: 48px 56px;
+      color: #fff;
+    }
+    .brand-panel h2 {
+      font-size: clamp(30px, 3.4vw, 46px);
+      font-weight: 800; line-height: 1.12; margin: 0 0 16px;
+      letter-spacing: -1px;
+      max-width: 15ch;
+    }
+    .brand-panel p { font-size: 15.5px; line-height: 1.65; color: rgba(255,255,255,0.82); margin: 0 0 30px; max-width: 46ch; }
+    .points { list-style: none; padding: 0; margin: 0; display: grid; gap: 13px; }
+    .points li { display: flex; align-items: center; gap: 11px; font-size: 14px; color: rgba(255,255,255,0.92); font-weight: 600; }
+    .points .dot {
+      width: 26px; height: 26px; flex: none; border-radius: 9px;
+      background: rgba(255,255,255,0.14);
+      border: 1px solid rgba(255,255,255,0.22);
+      display: grid; place-items: center;
+    }
+    .points .dot svg { width: 14px; height: 14px; stroke: var(--gold-300); }
+    .form-panel { flex: 0 0 clamp(420px, 38%, 520px); padding: 40px; }
+    .below a { color: rgba(255,255,255,0.92); }
+  }
+
+  /* Hormati preferensi sistem: matikan animasi kalau user minta. */
+  @media (prefers-reduced-motion: reduce) {
+    .hero-slide, .hero-blob { animation: none; }
+    .hero-slide:nth-child(1) { opacity: 1; }
+  }
+</style>
+</head>
+<body>
+
+{{-- Background: 4 lapis crossfade + 2 blob. Ganti isi .hero-slide dengan
+     background-image kalau foto sudah tersedia. --}}
+<div class="hero" aria-hidden="true">
+  <div class="hero-slide"></div>
+  <div class="hero-slide"></div>
+  <div class="hero-slide"></div>
+  <div class="hero-slide"></div>
+  <div class="hero-blob hero-blob--gold"></div>
+  <div class="hero-blob hero-blob--blue"></div>
+  <div class="hero-scrim"></div>
+</div>
+
+<div class="shell">
+
+  {{-- Panel kiri — hanya layar lebar. Di HP disembunyikan total. --}}
+  <div class="brand-panel">
+    <h2>Ambil order, atur toko, cairkan hasilnya.</h2>
+    <p>Portal mitra Zasha.online — pantau board order, kelola produk jastip, dan awasi saldo komisi dari satu tempat.</p>
+    <ul class="points">
+      <li>
+        <span class="dot"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg></span>
+        Board order realtime, ambil yang kamu sanggup
+      </li>
+      <li>
+        <span class="dot"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg></span>
+        Toko jastip sendiri, produk kamu yang atur
+      </li>
+      <li>
+        <span class="dot"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg></span>
+        Komisi transparan, cuma 5% per order
+      </li>
+    </ul>
+  </div>
+
+  {{-- Panel kanan / kartu utama di HP --}}
+  <div class="form-panel">
+    <div style="width:100%; max-width:420px;">
+
+      <div class="card">
+
+        <div class="brand-row">
+          <img class="brand-logo" src="{{ asset('images/logo.png') }}"
+               alt="Zasha.online" width="82" height="82">
+          <span class="brand-pill">PORTAL MITRA</span>
         </div>
-        <h1 class="text-2xl sm:text-3xl font-extrabold text-navy-800 mb-1">Masuk Sebagai Mitra</h1>
-        <p class="text-sm text-slate-600">Akses board order & saldo komisi kamu</p>
-      </div>
 
-      @if (session('success'))
-        <div class="bg-emerald-50 border-l-4 border-emerald-500 text-emerald-800 p-4 rounded-r-lg mb-5 text-sm">
-          {{ session('success') }}
-        </div>
-      @endif
-      @if (session('error'))
-        <div class="bg-red-50 border-l-4 border-red-500 text-red-800 p-4 rounded-r-lg mb-5 text-sm">
-          {{ session('error') }}
-        </div>
-      @endif
+        <h1>Selamat Datang</h1>
+        <p class="lede">Masuk untuk mengakses board order &amp; saldo komisi.</p>
 
-      <form action="{{ route('mitra.login') }}" method="POST" class="space-y-5">
-        @csrf
-
-        <div>
-          <label class="block text-sm font-semibold text-navy-800 mb-2">Nomor HP</label>
-          <input type="tel" name="hp" value="{{ old('hp') }}" required autofocus
-            class="w-full px-4 py-3 border @error('hp') border-red-300 @else border-slate-200 @enderror rounded-xl focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition"
-            placeholder="08xxxxxxxxxx">
-          @error('hp') <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
+        <div class="chips">
+          <div class="chip"><b>ORDER</b><span>Board</span></div>
+          <div class="chip"><b>TOKO</b><span>Jastip</span></div>
+          <div class="chip"><b>SALDO</b><span>Komisi</span></div>
         </div>
 
-        <div>
-          <div class="flex items-center justify-between mb-2">
-            <label class="text-sm font-semibold text-navy-800">Password</label>
-            <a href="{{ route('mitra.password.forgot') }}" class="text-xs text-emerald-700 font-semibold hover:text-emerald-800 transition">Lupa password?</a>
+        @if (session('success'))
+          <div class="flash flash--ok">{{ session('success') }}</div>
+        @endif
+        @if (session('error'))
+          <div class="flash flash--bad">{{ session('error') }}</div>
+        @endif
+
+        <form action="{{ route('mitra.login') }}" method="POST">
+          @csrf
+
+          <div class="field">
+            <label for="hp">Nomor HP</label>
+            <input id="hp" type="tel" name="hp" value="{{ old('hp') }}" required autofocus
+                   inputmode="numeric" autocomplete="tel"
+                   class="input @error('hp') input--error @enderror"
+                   placeholder="08xxxxxxxxxx">
+            @error('hp') <p class="err">{{ $message }}</p> @enderror
           </div>
-          <input type="password" name="password" required
-            class="w-full px-4 py-3 border @error('password') border-red-300 @else border-slate-200 @enderror rounded-xl focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition"
-            placeholder="••••••••">
-          @error('password') <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
-        </div>
 
-        <div class="flex items-center gap-2">
-          <input type="checkbox" name="remember" id="remember" value="1"
-            class="w-4 h-4 text-emerald-600 border-slate-300 rounded focus:ring-emerald-500">
-          <label for="remember" class="text-sm text-slate-600">Ingat saya di perangkat ini</label>
-        </div>
+          <div class="field">
+            <div class="field-head">
+              <label for="password">Password</label>
+              <a href="{{ route('mitra.password.forgot') }}">Lupa password?</a>
+            </div>
+            <input id="password" type="password" name="password" required
+                   autocomplete="current-password"
+                   class="input @error('password') input--error @enderror"
+                   placeholder="••••••••">
+            @error('password') <p class="err">{{ $message }}</p> @enderror
+          </div>
 
-        <button type="submit" class="w-full bg-emerald-600 text-white font-bold py-3.5 rounded-xl hover:bg-emerald-700 transition">
-          Masuk
-        </button>
-      </form>
+          <div class="remember">
+            <input type="checkbox" name="remember" id="remember" value="1">
+            <label for="remember">Ingat saya di perangkat ini</label>
+          </div>
 
-      <div class="my-6 flex items-center gap-3">
-        <div class="flex-1 h-px bg-slate-200"></div>
-        <span class="text-xs text-slate-400">atau</span>
-        <div class="flex-1 h-px bg-slate-200"></div>
+          <button type="submit" class="btn-submit">MASUK</button>
+        </form>
+
+        <div class="divider"><span>atau</span></div>
+
+        {{-- Teks disesuaikan dengan tujuan sebenarnya: route mitra.register
+             dan login (pelanggan) DUA-DUANYA redirect ke /#download —
+             pendaftaran mitra hanya lewat app Flutter, dan pelanggan memang
+             tidak bisa login lewat web. Label lama ("Daftar di sini",
+             "Masuk sebagai pelanggan") menjanjikan halaman yang tidak ada. --}}
+        <p class="foot">
+          Belum jadi mitra?
+          <a href="{{ route('mitra.register') }}">Daftar lewat aplikasi</a>
+        </p>
       </div>
 
-      <p class="text-center text-sm text-slate-600">
-        Belum jadi mitra?
-        <a href="{{ route('mitra.register') }}" class="text-emerald-700 font-bold hover:text-emerald-800 transition">Daftar di sini</a>
-      </p>
-    </div>
+      <div class="below">
+        <a href="{{ route('mitra.home') }}">&larr; Kembali ke Info Mitra</a>
+        <p>Kamu pelanggan? <a href="{{ route('login') }}">Download aplikasi Zasha</a></p>
+      </div>
 
-    <div class="text-center mt-6 space-y-2">
-      <a href="{{ route('mitra.home') }}" class="text-sm text-slate-500 hover:text-navy-700 transition inline-flex items-center gap-1">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
-        Kembali ke Info Mitra
-      </a>
-      <p class="text-xs text-slate-400">Kamu pelanggan? <a href="{{ route('login') }}" class="text-navy-700 font-semibold hover:text-emerald-700">Masuk sebagai pelanggan</a></p>
     </div>
   </div>
-</section>
 
-@endsection
+</div>
+
+</body>
+</html>

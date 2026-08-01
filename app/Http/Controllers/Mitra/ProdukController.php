@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers\Mitra;
 
+use App\Exports\JastipProdukTemplateExport;
 use App\Http\Controllers\Controller;
+use App\Imports\JastipProdukImport;
 use App\Models\JastipProduk;
 use App\Models\JastipProdukVarian;
 use App\Models\JastipProdukVarianGroup;
@@ -12,6 +14,7 @@ use App\Services\ProdukImageService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Maatwebsite\Excel\Facades\Excel;
 
 /**
  * ProdukController — kelola produk jastip milik mitra via web.
@@ -242,6 +245,69 @@ class ProdukController extends Controller
 
         return redirect()->route('mitra.produk.index')
             ->with('success', 'Produk berhasil dihapus.');
+    }
+
+    /* =========================================================================
+     | GET /mitra/produk/import — form bulk upload Excel
+     | =======================================================================*/
+    public function importForm()
+    {
+        $toko = $this->resolveTokoOrRedirect();
+        if ($toko instanceof \Illuminate\Http\RedirectResponse) {
+            return $toko;
+        }
+
+        return view('mitra.produk.import', compact('toko'));
+    }
+
+    /* =========================================================================
+     | GET /mitra/produk/import/template — unduh template Excel
+     | =======================================================================*/
+    public function importTemplate()
+    {
+        $toko = $this->resolveTokoOrRedirect();
+        if ($toko instanceof \Illuminate\Http\RedirectResponse) {
+            return $toko;
+        }
+
+        return Excel::download(new JastipProdukTemplateExport, 'template-produk-jastip.xlsx');
+    }
+
+    /* =========================================================================
+     | POST /mitra/produk/import — proses bulk upload Excel
+     | =======================================================================*/
+    public function importStore(Request $request)
+    {
+        $toko = $this->resolveTokoOrRedirect();
+        if ($toko instanceof \Illuminate\Http\RedirectResponse) {
+            return $toko;
+        }
+
+        $request->validate([
+            'file' => ['required', 'file', 'mimes:xlsx,xls,csv', 'max:5120'],
+        ], [
+            'file.required' => 'Pilih file Excel terlebih dahulu.',
+            'file.mimes'    => 'Format file harus xlsx, xls, atau csv.',
+            'file.max'      => 'Ukuran file maksimal 5 MB.',
+        ]);
+
+        $import = new JastipProdukImport($toko);
+        Excel::import($import, $request->file('file'));
+
+        if ($import->jumlahBerhasil === 0 && ! empty($import->errors)) {
+            return redirect()->route('mitra.produk.import.form')
+                ->with('warning', 'Tidak ada produk yang berhasil diimpor. Periksa kembali file Anda.')
+                ->with('import_errors', $import->errors);
+        }
+
+        $pesan = "{$import->jumlahBerhasil} produk berhasil diimpor.";
+        if (! empty($import->errors)) {
+            $pesan .= ' '.count($import->errors).' baris dilewati karena tidak valid.';
+        }
+
+        return redirect()->route('mitra.produk.index')
+            ->with('success', $pesan)
+            ->with('import_errors', $import->errors);
     }
 
     /* =========================================================================

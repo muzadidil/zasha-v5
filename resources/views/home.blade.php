@@ -10,15 +10,27 @@
 <link rel="apple-touch-icon" href="{{ asset('favicon.png') }}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ asset('css/home.css') }}">
+{{-- Bobot 500 dibuang: home.css cuma memakai 400 (default body), 600, 700,
+     800. Tiap bobot = 1 unduhan file font terpisah, jadi meminta bobot yang
+     tidak dipakai murni beban. --}}
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+{{-- Cache-buster otomatis dari mtime file (lihat DOKUMENTASI_ZASHA.md § 3:
+     "CSS pakai ?v=X biar tidak nyangkut cache"). Sebelumnya tanpa versi sama
+     sekali, sehingga perubahan CSS tidak pernah sampai ke browser yang sudah
+     pernah membuka situs. Pakai mtime, bukan angka manual, supaya tidak ada
+     lagi langkah yang bisa lupa dinaikkan. --}}
+@php
+    $homeCssPath = public_path('css/home.css');
+    $homeCssVer  = is_file($homeCssPath) ? filemtime($homeCssPath) : null;
+@endphp
+<link rel="stylesheet" href="{{ asset('css/home.css') }}{{ $homeCssVer ? '?v=' . $homeCssVer : '' }}">
 </head>
 <body class="home-page">
 
 {{-- =====================================================================
      NAVBAR — logo + search bar dummy (non-fungsi, read-only etalase)
      ===================================================================== --}}
-<header class="home-navbar">
+<header id="top" class="home-navbar">
   <div class="home-navbar__inner">
     <a href="{{ url('/') }}" class="home-navbar__logo">
       <img src="{{ asset('images/logo.png') }}" alt="Zasha">
@@ -110,7 +122,7 @@
   {{-- ===================================================================
        TOKO AKTIF — panel putih, avatar bulat scroll horizontal
        =================================================================== --}}
-  <section class="home-panel">
+  <section id="toko" class="home-panel">
     <div class="home-panel__header">
       <h2 class="home-panel__title">Toko Aktif</h2>
       <a href="#download" class="home-panel__link">Lihat semua ›</a>
@@ -226,6 +238,34 @@
 <footer class="home-footer">
   <p>© {{ date('Y') }} Zasha.online — Jastip lokal Jember</p>
 </footer>
+
+{{-- =====================================================================
+     BOTTOM NAV — hanya di HP (disembunyikan >=900px lewat CSS).
+     Ini pemicu rasa "aplikasi" paling kuat: jempol tidak perlu naik ke
+     atas layar untuk berpindah bagian.
+
+     Murni anchor ke section yang sudah ada — TANPA JS, tanpa state.
+     Highlight section aktif sengaja tidak dibuat: butuh scroll-spy JS,
+     sementara halaman ini seluruhnya server-rendered tanpa framework.
+     ===================================================================== --}}
+<nav class="home-tabbar" aria-label="Navigasi cepat">
+  <a href="#top" class="home-tabbar__item">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l9-9 9 9M5 10v10h14V10"/></svg>
+    <span>Etalase</span>
+  </a>
+  <a href="#produk" class="home-tabbar__item">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4h16v4H4zM4 12h7v8H4zM15 12h5v8h-5z"/></svg>
+    <span>Produk</span>
+  </a>
+  <a href="#toko" class="home-tabbar__item">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 9h16l-1 11H5L4 9zM4 9l1.5-5h13L20 9M9 13h6"/></svg>
+    <span>Toko</span>
+  </a>
+  <a href="#download" class="home-tabbar__item home-tabbar__item--cta">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v12m0 0l-4-4m4 4l4-4M4 20h16"/></svg>
+    <span>Aplikasi</span>
+  </a>
+</nav>
 
 {{-- =====================================================================
      MODAL RINCIAN PRODUK — diisi via JS dari data-* kartu yang diklik.
