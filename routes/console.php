@@ -47,3 +47,16 @@ Schedule::command('firebase:purge')
     ->everyFifteenMinutes()
     ->withoutOverlapping()
     ->runInBackground();
+
+/**
+ * Reminder FCM ke pelanggan yang sudah 7+ hari tidak order (docs: diskusi
+ * fitur "logo FCM ala inDrive" 2 Agustus 2026). Tiap 3 hari jam 9 pagi.
+ *
+ * Catatan: step "kelipatan 3" di field hari-bulan cron itu artinya tanggal
+ * 1,4,7,10,... (reset tiap awal bulan) — bukan rolling "3 hari dari kirim
+ * terakhir". Untuk reminder marketing non-kritis ini cukup akurat, beda
+ * plus-minus 1-2 hari di sekitar pergantian bulan bukan masalah besar.
+ */
+Schedule::command('pelanggan:remind-inactive')
+    ->cron('0 9 */3 * *')
+    ->withoutOverlapping();
