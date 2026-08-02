@@ -14,6 +14,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 
 /**
  * ProdukApiController — kelola produk jastip milik mitra via app Flutter.
@@ -72,7 +73,7 @@ class ProdukApiController extends Controller
         }
 
         $produks = $toko->produks()
-            ->with(['produkKategori:id,nama', 'satuanProduk:id,nama', 'fotos', 'varianGroups.varians'])
+            ->with(['produkKategori:id,nama', 'satuanProduk:id,nama', 'warung:id,nama', 'fotos', 'varianGroups.varians'])
             ->orderBy('urutan')
             ->orderBy('nama')
             ->get();
@@ -99,6 +100,10 @@ class ProdukApiController extends Controller
             'deskripsi'          => ['nullable', 'string', 'max:1000'],
             'produk_kategori_id' => ['nullable', 'integer', 'exists:produk_kategoris,id'],
             'satuan_produk_id'   => ['nullable', 'integer', 'exists:satuan_produks,id'],
+            // Warung asal produk — kosong = pakai lokasi/jam toko langsung.
+            // Rule::exists ikut where jastip_toko_id supaya mitra tidak bisa
+            // assign warung milik toko lain.
+            'warung_id'          => ['nullable', 'integer', Rule::exists('jastip_warung', 'id')->where('jastip_toko_id', $toko->id)],
             'harga'              => ['required', 'numeric', 'min:0'],
             'stok'               => ['required', 'integer', 'min:0'],
             'is_promo'           => ['nullable', 'boolean'],
@@ -112,6 +117,7 @@ class ProdukApiController extends Controller
             'harga.min'        => 'Harga tidak boleh negatif.',
             'stok.required'    => 'Stok wajib diisi.',
             'stok.min'         => 'Stok tidak boleh negatif.',
+            'warung_id.exists' => 'Warung tidak ditemukan.',
             'harga_promo.lt'   => 'Harga promo harus lebih murah dari harga asli.',
             'harga_promo.min'  => 'Harga promo tidak boleh negatif.',
             'fotos.max'        => 'Maksimal 5 foto per produk.',
@@ -145,6 +151,7 @@ class ProdukApiController extends Controller
             'kategori'           => $kategoriNama,
             'produk_kategori_id' => $kategoriId,
             'satuan_produk_id'   => $validated['satuan_produk_id'] ?? null,
+            'warung_id'          => $validated['warung_id'] ?? null,
             'harga'              => $validated['harga'],
             'stok'               => (int) $validated['stok'],
             'foto'               => $fotoPathPertama,
@@ -199,6 +206,7 @@ class ProdukApiController extends Controller
             'deskripsi'          => ['nullable', 'string', 'max:1000'],
             'produk_kategori_id' => ['nullable', 'integer', 'exists:produk_kategoris,id'],
             'satuan_produk_id'   => ['nullable', 'integer', 'exists:satuan_produks,id'],
+            'warung_id'          => ['nullable', 'integer', Rule::exists('jastip_warung', 'id')->where('jastip_toko_id', $toko->id)],
             'harga'              => ['required', 'numeric', 'min:0'],
             'stok'               => ['required', 'integer', 'min:0'],
             'is_promo'           => ['nullable', 'boolean'],
@@ -214,6 +222,7 @@ class ProdukApiController extends Controller
             'harga.min'      => 'Harga tidak boleh negatif.',
             'stok.required'  => 'Stok wajib diisi.',
             'stok.min'       => 'Stok tidak boleh negatif.',
+            'warung_id.exists' => 'Warung tidak ditemukan.',
             'harga_promo.lt'  => 'Harga promo harus lebih murah dari harga asli.',
             'harga_promo.min' => 'Harga promo tidak boleh negatif.',
             'fotos.max'      => 'Maksimal 5 foto per produk.',
@@ -327,6 +336,7 @@ class ProdukApiController extends Controller
             'kategori'           => $kategoriNama,
             'produk_kategori_id' => $kategoriId,
             'satuan_produk_id'   => $validated['satuan_produk_id'] ?? null,
+            'warung_id'          => $validated['warung_id'] ?? null,
             'harga'              => $validated['harga'],
             'stok'               => (int) $validated['stok'],
             'is_promo'           => $isPromo,
@@ -665,6 +675,8 @@ class ProdukApiController extends Controller
             'produk_kategori_id' => $produk->produk_kategori_id,
             'satuan'            => $produk->satuanProduk?->nama,
             'satuan_produk_id'  => $produk->satuan_produk_id,
+            'warung_id'         => $produk->warung_id,
+            'warung_nama'       => $produk->warung?->nama,
             'created_at'        => $produk->created_at?->toIso8601String(),
         ];
     }

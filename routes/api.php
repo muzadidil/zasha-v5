@@ -290,6 +290,17 @@ Route::prefix('v1')->group(function () {
         // Laporan bug dari mitra. Auth-only (sanctum_zasha) → risiko spam rendah.
         Route::middleware('throttle:20,1,bug')->post('/zasha/laporan-bug', [LaporanBugApiController::class, 'store']);
 
+        // CRUD warung (sub-toko fisik) milik toko jastip mitra — lihat
+        // docs/fitur/warung-per-produk.md. Mirror pola AlamatApiController.
+        Route::middleware('throttle:60,1,zasha_warung')->group(function () {
+            Route::prefix('zasha/toko/warungs')->group(function () {
+                Route::get('/',        [\App\Http\Controllers\Api\Mitra\WarungApiController::class, 'index']);
+                Route::post('/',       [\App\Http\Controllers\Api\Mitra\WarungApiController::class, 'store']);
+                Route::put('/{id}',    [\App\Http\Controllers\Api\Mitra\WarungApiController::class, 'update'])->whereNumber('id');
+                Route::delete('/{id}', [\App\Http\Controllers\Api\Mitra\WarungApiController::class, 'destroy'])->whereNumber('id');
+            });
+        });
+
         // CRUD alamat tersimpan mitra + proxy Google Places. Mirror pola
         // pelanggan (AlamatApiController + PlacesController — cache & response
         // sama). Throttle 60/min cukup untuk UI CRUD + autocomplete search

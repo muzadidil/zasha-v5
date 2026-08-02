@@ -12,8 +12,8 @@ use App\Models\OrderJastipItem;
 use App\Models\OrderJastipItemVarian;
 use App\Models\Rating;
 use App\Notifications\OrderStatusNotification;
-use App\Services\DistanceService;
 use App\Services\FcmService;
+use App\Services\JastipMultiWarungOngkirService;
 use App\Services\JastipOngkirRuleService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -129,6 +129,7 @@ class JastipOrderApiController extends Controller
             ->where('toko_id', $toko->id)
             ->where('is_tersedia', true)
             ->whereNull('deleted_at')
+            ->with('warung')
             ->get()
             ->keyBy('id');
 
@@ -138,6 +139,14 @@ class JastipOrderApiController extends Controller
             if ($produk === null) {
                 return response()->json([
                     'message' => "Produk ID {$item['produk_id']} tidak tersedia atau bukan milik toko ini.",
+                ], 422);
+            }
+
+            // Warung asal produk sedang tutup — tolak di sini (bukan cuma
+            // disable tombol di app, defense-in-depth kalau state UI basi).
+            if (! $produk->sedangBuka()) {
+                return response()->json([
+                    'message' => "\"{$produk->nama}\" sedang tutup, belum bisa dipesan.",
                 ], 422);
             }
 
@@ -196,12 +205,36 @@ class JastipOrderApiController extends Controller
             $budget      += ($harga + $admin + $tambahHarga) * (int) $item['qty'];
         }
 
-        // ── 4. Estimasi ongkir via Haversine ────────────────────────────────
-        $ongkirNormal = $this->estimasiOngkir(
-            lat1: (float) ($toko->latEfektif() ?? 0),
-            lng1: (float) ($toko->lngEfektif() ?? 0),
-            lat2: (float) $validated['lat'],
-            lng2: (float) $validated['lng'],
+        // ── 4. Estimasi ongkir via Haversine — sadar multi-warung ───────────
+        // Kumpulkan titik lokasi UNIK (warung asal, atau toko langsung kalau
+        // produk tidak di-assign warung) yang direpresentasikan di keranjang.
+        // 1 titik = jalur lama (langsung ke pelanggan). 2+ titik = ongkir
+        // dihitung dari warung TERJAUH + biaya mampir ke warung lain — lihat
+        // JastipMultiWarungOngkirService & docs/fitur/warung-per-produk.md.
+        $titikLokasi = [];
+        $seenKeys = [];
+        foreach ($produkIds as $pid) {
+            $p = $produks->get($pid);
+            if ($p === null) {
+                continue;
+            }
+            $lat = $p->lokasiLatEfektif();
+            $lng = $p->lokasiLngEfektif();
+            if ($lat === null || $lng === null) {
+                continue;
+            }
+            $key = $p->warung_id !== null ? 'w' . $p->warung_id : 'toko';
+            if (isset($seenKeys[$key])) {
+                continue;
+            }
+            $seenKeys[$key] = true;
+            $titikLokasi[] = ['lat' => $lat, 'lng' => $lng];
+        }
+
+        $ongkirNormal = app(JastipMultiWarungOngkirService::class)->hitung(
+            titikLokasi: $titikLokasi,
+            latPelanggan: (float) $validated['lat'],
+            lngPelanggan: (float) $validated['lng'],
             tarifPerKm: (float) ($toko->tarif_per_km ?? 0),
         );
 
@@ -369,32 +402,6 @@ class JastipOrderApiController extends Controller
     /* =========================================================================
      | Helpers
      | =======================================================================*/
-
-    /**
-     * Estimasi ongkir berdasarkan Haversine (jarak toko → pelanggan).
-     * Min Rp 10.000. Kalau tarif_per_km = 0 atau toko tidak punya koordinat
-     * → fallback Rp 10.000.
-     */
-    private function estimasiOngkir(
-        float $lat1, float $lng1,
-        float $lat2, float $lng2,
-        float $tarifPerKm,
-    ): int {
-        $minOngkir = 10_000;
-
-        if ($tarifPerKm <= 0 || ($lat1 === 0.0 && $lng1 === 0.0)) {
-            return $minOngkir;
-        }
-
-        return app(DistanceService::class)->estimasiOngkir(
-            lat1: $lat1,
-            lng1: $lng1,
-            lat2: $lat2,
-            lng2: $lng2,
-            tarifPerKm: $tarifPerKm,
-            min: $minOngkir,
-        );
-    }
 
     /**
      * Notif FCM + in-app ke mitra pemilik toko.

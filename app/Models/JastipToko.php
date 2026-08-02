@@ -75,6 +75,14 @@ class JastipToko extends Model
         return $this->hasMany(JastipProduk::class, 'toko_id');
     }
 
+    /**
+     * Warung fisik di bawah toko ini — lihat App\Models\JastipWarung.
+     */
+    public function warungs(): HasMany
+    {
+        return $this->hasMany(JastipWarung::class, 'jastip_toko_id');
+    }
+
     /* =========================================================================
      | Scopes
      | =======================================================================*/

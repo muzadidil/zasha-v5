@@ -49,6 +49,7 @@ class JastipProduk extends Model
         'urutan',
         'ongkir_mode',
         'ongkir_potongan_persen',
+        'warung_id',
     ];
 
     /** Opsi kategori produk — single source of truth untuk form + API. */
@@ -93,6 +94,15 @@ class JastipProduk extends Model
     public function toko(): BelongsTo
     {
         return $this->belongsTo(JastipToko::class, 'toko_id');
+    }
+
+    /**
+     * Warung fisik asal produk (nullable). Kosong = pakai lokasi/jam toko
+     * langsung (mitra simple 1-warung) — lihat warungEfektif().
+     */
+    public function warung(): BelongsTo
+    {
+        return $this->belongsTo(JastipWarung::class, 'warung_id');
     }
 
     public function produkKategori(): BelongsTo
@@ -145,6 +155,26 @@ class JastipProduk extends Model
         }
 
         return $urls;
+    }
+
+    /**
+     * Lokasi & jam operasional EFEKTIF produk — pakai warung asal kalau
+     * di-set, fallback ke toko induk langsung (mitra simple 1-warung, atau
+     * produk belum di-assign ke warung tertentu).
+     */
+    public function lokasiLatEfektif(): ?float
+    {
+        return $this->warung?->latEfektif() ?? $this->toko?->latEfektif();
+    }
+
+    public function lokasiLngEfektif(): ?float
+    {
+        return $this->warung?->lngEfektif() ?? $this->toko?->lngEfektif();
+    }
+
+    public function sedangBuka(): bool
+    {
+        return $this->warung?->sedangBuka() ?? $this->toko?->sedangBuka() ?? true;
     }
 
     /**
