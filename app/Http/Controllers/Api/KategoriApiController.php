@@ -60,6 +60,7 @@ class KategoriApiController extends Controller
                     'nama'                 => (string) $k->nama,
                     'slug'                 => (string) $k->slug,
                     'icon'                 => $k->icon,
+                    'icon_image_url'       => $k->icon_image_url,
                     'harga_minimum'        => (int) $k->harga_minimum,
                     'butuh_alamat_pickup'  => (bool) $k->butuh_alamat_pickup,
                     'estimasi_harga_aktif' => (bool) $k->estimasi_harga_aktif,
