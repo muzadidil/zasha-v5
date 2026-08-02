@@ -160,6 +160,9 @@ class Order extends Model
         // Bidding (Tahap A)
         'harga_ajuan',
         'harga_sepakat',
+        // Ongkir gratis/potongan per produk (jastip) — docs/fitur/ongkir-per-produk.md
+        'ongkir_locked',
+        'ongkir_lock_label',
         'pin',
         'pin_confirmed_at',
         'batal_at',
@@ -200,6 +203,7 @@ class Order extends Model
             'is_kategori_sensitif'=> 'boolean',
             'harga_ajuan'         => 'integer',
             'harga_sepakat'       => 'integer',
+            'ongkir_locked'       => 'boolean',
             'pin_confirmed_at'    => 'datetime',
             'batal_at'            => 'datetime',
             'lokasi_mitra_lat'    => 'float',

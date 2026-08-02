@@ -47,6 +47,8 @@ class JastipProduk extends Model
         'is_tersedia',
         'is_promo',
         'urutan',
+        'ongkir_mode',
+        'ongkir_potongan_persen',
     ];
 
     /** Opsi kategori produk — single source of truth untuk form + API. */
@@ -58,17 +60,29 @@ class JastipProduk extends Model
         'Lainnya'  => 'Lainnya',
     ];
 
+    /** Mode ongkir per produk — lihat docs/fitur/ongkir-per-produk.md. */
+    public const ONGKIR_NORMAL   = 'normal';
+    public const ONGKIR_GRATIS   = 'gratis';
+    public const ONGKIR_POTONGAN = 'potongan';
+
+    public const ONGKIR_MODE_OPTIONS = [
+        self::ONGKIR_NORMAL   => 'Ongkir Normal',
+        self::ONGKIR_GRATIS   => 'Gratis Ongkir',
+        self::ONGKIR_POTONGAN => 'Potongan Ongkir',
+    ];
+
     protected function casts(): array
     {
         return [
-            'harga'       => 'decimal:2',
-            'harga_promo' => 'decimal:2',
-            'stok'        => 'integer',
-            'terjual'     => 'integer',
-            'biaya_admin' => 'decimal:2',
-            'is_tersedia' => 'boolean',
-            'is_promo'    => 'boolean',
-            'urutan'      => 'integer',
+            'harga'                  => 'decimal:2',
+            'harga_promo'            => 'decimal:2',
+            'stok'                   => 'integer',
+            'terjual'                => 'integer',
+            'biaya_admin'            => 'decimal:2',
+            'is_tersedia'            => 'boolean',
+            'is_promo'               => 'boolean',
+            'urutan'                 => 'integer',
+            'ongkir_potongan_persen' => 'integer',
         ];
     }
 
@@ -131,6 +145,21 @@ class JastipProduk extends Model
         }
 
         return $urls;
+    }
+
+    /**
+     * Label selempang promo ongkir untuk foto produk (pelanggan). Null kalau
+     * mode normal — sisi tampilan tidak render selempang.
+     */
+    public function getOngkirBadgeLabelAttribute(): ?string
+    {
+        return match ($this->ongkir_mode) {
+            self::ONGKIR_GRATIS   => 'GRATIS ONGKIR',
+            self::ONGKIR_POTONGAN => $this->ongkir_potongan_persen !== null
+                ? 'ONGKIR -' . $this->ongkir_potongan_persen . '%'
+                : null,
+            default => null,
+        };
     }
 
     /* =========================================================================

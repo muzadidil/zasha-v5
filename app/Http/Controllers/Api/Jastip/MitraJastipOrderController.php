@@ -170,6 +170,28 @@ class MitraJastipOrderController extends Controller
             ], 422);
         }
 
+        // Ongkir terkunci (produk gratis/potongan ongkir seragam di keranjang,
+        // lihat docs/fitur/ongkir-per-produk.md) — abaikan tawaran mitra,
+        // paksa pakai angka yang sudah di-set saat order dibuat. Mitra tidak
+        // bisa (sengaja atau lupa) menimpa jadi ongkir normal manual.
+        if ($order->ongkir_locked) {
+            if ($order->status === Order::STATUS_MENCARI) {
+                $order->status = Order::STATUS_NEGO;
+                $order->save();
+            }
+
+            $this->notifPelangganTawar($order, (int) $order->harga_ajuan);
+
+            return response()->json([
+                'message'           => 'Ongkir order ini otomatis: ' . $order->ongkir_lock_label . '.',
+                'uuid'              => $order->uuid,
+                'status'            => $order->status,
+                'harga_ajuan'       => (int) $order->harga_ajuan,
+                'ongkir_locked'     => true,
+                'ongkir_lock_label' => $order->ongkir_lock_label,
+            ]);
+        }
+
         // Update harga ajuan + status → nego + catat GPS mitra (opsional)
         $order->harga_ajuan = $validated['harga_tawar'];
         if ($order->status === Order::STATUS_MENCARI) {
@@ -773,6 +795,8 @@ class MitraJastipOrderController extends Controller
             'total_produk'   => $totalProduk,
             'harga_ajuan'    => $order->harga_ajuan !== null ? (int) $order->harga_ajuan : null,
             'harga_sepakat'  => $order->harga_sepakat !== null ? (int) $order->harga_sepakat : null,
+            'ongkir_locked'     => (bool) $order->ongkir_locked,
+            'ongkir_lock_label' => $order->ongkir_lock_label,
             'metode_bayar'   => $order->metode_bayar,
             'catatan'        => $order->deskripsi,
             'timeout_at'     => $order->timeout_at?->toIso8601String(),

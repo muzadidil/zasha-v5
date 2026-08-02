@@ -166,6 +166,28 @@ class JastipProdukResource extends Resource
                         ->maxValue(9999)
                         ->helperText('Angka kecil tampil lebih atas dalam toko.'),
                 ]),
+
+            Forms\Components\Section::make('Ongkir')
+                ->description('Pilih salah satu — tidak bisa gabung. Kalau keranjang pelanggan campur produk mode beda-beda, sistem otomatis fallback ke ongkir normal. Detail: docs/fitur/ongkir-per-produk.md')
+                ->schema([
+                    Forms\Components\Radio::make('ongkir_mode')
+                        ->label('Tarif Ongkir Produk Ini')
+                        ->options(JastipProduk::ONGKIR_MODE_OPTIONS)
+                        ->default(JastipProduk::ONGKIR_NORMAL)
+                        ->required()
+                        ->live()
+                        ->helperText('Gratis/Potongan cuma berlaku kalau SEMUA produk di keranjang pelanggan sama-sama pakai mode itu (persentase harus identik untuk Potongan).'),
+
+                    Forms\Components\TextInput::make('ongkir_potongan_persen')
+                        ->label('Potongan (%)')
+                        ->numeric()
+                        ->suffix('%')
+                        ->minValue(1)
+                        ->maxValue(99)
+                        ->required()
+                        ->visible(fn (Forms\Get $get): bool => $get('ongkir_mode') === JastipProduk::ONGKIR_POTONGAN)
+                        ->helperText('1–99. Dipotong dari estimasi ongkir normal (jarak × tarif/km toko).'),
+                ]),
         ]);
     }
 
@@ -210,6 +232,21 @@ class JastipProdukResource extends Resource
                     ->color('info')
                     ->placeholder('-')
                     ->sortable(),
+
+                Tables\Columns\TextColumn::make('ongkir_mode')
+                    ->label('Ongkir')
+                    ->badge()
+                    ->color(fn (string $state): string => match ($state) {
+                        JastipProduk::ONGKIR_GRATIS   => 'success',
+                        JastipProduk::ONGKIR_POTONGAN => 'warning',
+                        default                        => 'gray',
+                    })
+                    ->formatStateUsing(fn (JastipProduk $record): string => match ($record->ongkir_mode) {
+                        JastipProduk::ONGKIR_GRATIS   => 'Gratis',
+                        JastipProduk::ONGKIR_POTONGAN => 'Potongan ' . $record->ongkir_potongan_persen . '%',
+                        default                        => 'Normal',
+                    })
+                    ->toggleable(),
 
                 Tables\Columns\IconColumn::make('is_tersedia')
                     ->label('Tersedia')

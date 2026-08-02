@@ -14,6 +14,7 @@ use App\Models\Rating;
 use App\Notifications\OrderStatusNotification;
 use App\Services\DistanceService;
 use App\Services\FcmService;
+use App\Services\JastipOngkirRuleService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -196,7 +197,7 @@ class JastipOrderApiController extends Controller
         }
 
         // ── 4. Estimasi ongkir via Haversine ────────────────────────────────
-        $hargaAjuan = $this->estimasiOngkir(
+        $ongkirNormal = $this->estimasiOngkir(
             lat1: (float) ($toko->latEfektif() ?? 0),
             lng1: (float) ($toko->lngEfektif() ?? 0),
             lat2: (float) $validated['lat'],
@@ -204,9 +205,19 @@ class JastipOrderApiController extends Controller
             tarifPerKm: (float) ($toko->tarif_per_km ?? 0),
         );
 
+        // ── 4b. Terapkan aturan gratis/potongan ongkir per produk (seragam
+        //       di seluruh keranjang) — lihat docs/fitur/ongkir-per-produk.md
+        $ongkirRule = app(JastipOngkirRuleService::class)->resolve(
+            produks: $produks->only($produkIds)->values(),
+            ongkirNormal: $ongkirNormal,
+        );
+        $hargaAjuan      = $ongkirRule['ongkir'];
+        $ongkirLocked    = $ongkirRule['locked'];
+        $ongkirLockLabel = $ongkirRule['label'];
+
         // ── 5. Atomic: buat order + items + varian + kurangi stok ────────────
         $order = DB::transaction(function () use (
-            $toko, $pelanggan, $validated, $budget, $hargaAjuan, $produks, $varians, $normalizeVarians
+            $toko, $pelanggan, $validated, $budget, $hargaAjuan, $ongkirLocked, $ongkirLockLabel, $produks, $varians, $normalizeVarians
         ) {
             $deskripsi = 'Order jastip dari toko ' . $toko->nama_toko;
             if (! empty($validated['catatan'])) {
@@ -223,6 +234,8 @@ class JastipOrderApiController extends Controller
                 'deskripsi'        => $deskripsi,
                 'budget'           => $budget,
                 'harga_ajuan'      => $hargaAjuan,
+                'ongkir_locked'    => $ongkirLocked,
+                'ongkir_lock_label'=> $ongkirLockLabel,
                 'status'           => Order::STATUS_MENCARI,
                 'moderation_status'=> 'clean',
                 'lokasi_lat'       => $validated['lat'],
@@ -330,8 +343,10 @@ class JastipOrderApiController extends Controller
                 'status'        => $order->status,
                 'kategori'      => $order->kategori,
                 'title'         => $order->title,
-                'budget'        => (float) $order->budget,
-                'harga_ajuan'   => (int) $order->harga_ajuan,
+                'budget'            => (float) $order->budget,
+                'harga_ajuan'       => (int) $order->harga_ajuan,
+                'ongkir_locked'     => (bool) $order->ongkir_locked,
+                'ongkir_lock_label' => $order->ongkir_lock_label,
                 'alamat'        => $order->alamat,
                 'alamat_pickup' => $order->alamat_pickup,
                 'toko'          => [

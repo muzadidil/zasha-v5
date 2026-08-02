@@ -261,6 +261,11 @@ class JastipApiController extends Controller
             'is_promo'    => (bool) $p->is_promo,
             'is_tersedia' => (bool) $p->is_tersedia,
             'urutan'      => (int) $p->urutan,
+            // Ongkir gratis/potongan per produk — docs/fitur/ongkir-per-produk.md
+            // Dipakai Flutter render selempang di foto produk.
+            'ongkir_mode'             => $p->ongkir_mode,
+            'ongkir_potongan_persen'  => $p->ongkir_potongan_persen,
+            'ongkir_badge_label'      => $p->ongkir_badge_label,
         ];
 
         if ($includeToko && $p->relationLoaded('toko') && $p->toko !== null) {
