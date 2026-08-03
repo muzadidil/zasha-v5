@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\JastipProduk;
 use App\Models\JastipToko;
 use App\Models\Order;
 use App\Models\Zasha;
@@ -48,6 +49,15 @@ class JastipKurirService
      * Barang di atas `talangan_max` sengaja TIDAK dilempar — talangan terlalu
      * besar untuk kurir dan risiko toko kalau kurir kabur juga naik. Untuk
      * order semacam ini pelanggan tetap menunggu pemilik toko.
+     *
+     * Gerbang produk (`boleh_kurir_lain`, keputusan Muzadidil 3 Agustus 2026):
+     * mitra bisa menandai produk tertentu "cuma boleh diantar aku sendiri"
+     * (mis. barang titipan khusus/mahal). Pola sama dengan cart-mixing ongkir
+     * (JastipOngkirRuleService) — SATU SAJA produk di order dengan
+     * boleh_kurir_lain=false mengunci SELURUH order ke pemilik toko, aman
+     * secara default. Produk lama yang belum pernah di-set mitra defaultnya
+     * FALSE (migration 2026_08_03), jadi order dengan produk semacam itu
+     * TIDAK bisa dilempar sampai mitra sengaja menyalakan toggle-nya.
      */
     public function bolehDilempar(Order $order): bool
     {
@@ -61,6 +71,15 @@ class JastipKurirService
 
         $max = config('jastip.kurir.talangan_max');
         if ($max !== null && (float) $order->budget > (float) $max) {
+            return false;
+        }
+
+        $semuaProdukMengizinkan = $order->jastipItems
+            ->pluck('produk')
+            ->filter()
+            ->every(fn (JastipProduk $p) => $p->boleh_kurir_lain === true);
+
+        if (! $semuaProdukMengizinkan) {
             return false;
         }
 

@@ -108,6 +108,13 @@ class ProdukApiController extends Controller
             'stok'               => ['required', 'integer', 'min:0'],
             'is_promo'           => ['nullable', 'boolean'],
             'harga_promo'        => ['nullable', 'numeric', 'min:0', 'lt:harga'],
+            // Ongkir per produk — sama aturan dgn form Filament, lihat
+            // docs/fitur/ongkir-per-produk.md. required_if: field persen
+            // wajib diisi kalau mode = potongan.
+            'ongkir_mode'              => ['nullable', Rule::in(array_keys(JastipProduk::ONGKIR_MODE_OPTIONS))],
+            'ongkir_potongan_persen'   => ['nullable', 'integer', 'min:1', 'max:99', 'required_if:ongkir_mode,' . JastipProduk::ONGKIR_POTONGAN],
+            // Gerbang kurir-relay per produk — lihat JastipKurirService::bolehDilempar().
+            'boleh_kurir_lain'         => ['nullable', 'boolean'],
             'fotos'              => ['nullable', 'array', 'max:5'],
             'fotos.*'            => ['image', 'max:10240', 'mimes:jpg,jpeg,png,webp'],
             'varian_fotos.*.*'   => ['nullable', 'image', 'max:10240', 'mimes:jpg,jpeg,png,webp'],
@@ -120,6 +127,9 @@ class ProdukApiController extends Controller
             'warung_id.exists' => 'Warung tidak ditemukan.',
             'harga_promo.lt'   => 'Harga promo harus lebih murah dari harga asli.',
             'harga_promo.min'  => 'Harga promo tidak boleh negatif.',
+            'ongkir_potongan_persen.required_if' => 'Isi persentase potongan ongkir.',
+            'ongkir_potongan_persen.min'         => 'Minimal 1%.',
+            'ongkir_potongan_persen.max'         => 'Maksimal 99%.',
             'fotos.max'        => 'Maksimal 5 foto per produk.',
             'fotos.*.image'    => 'File harus berupa gambar.',
             'fotos.*.max'      => 'Ukuran tiap foto maksimal 10 MB.',
@@ -144,6 +154,7 @@ class ProdukApiController extends Controller
         $fotoPathPertama = ! empty($fotoFiles) ? $imageService->store($fotoFiles[0]) : null;
 
         $isPromo = $request->boolean('is_promo') && isset($validated['harga_promo']);
+        $ongkirMode = $validated['ongkir_mode'] ?? JastipProduk::ONGKIR_NORMAL;
 
         $produk = $toko->produks()->create([
             'nama'               => $validated['nama'],
@@ -159,6 +170,9 @@ class ProdukApiController extends Controller
             'is_promo'           => $isPromo,
             'harga_promo'        => $isPromo ? $validated['harga_promo'] : null,
             'urutan'             => 0,
+            'ongkir_mode'             => $ongkirMode,
+            'ongkir_potongan_persen'  => $ongkirMode === JastipProduk::ONGKIR_POTONGAN ? $validated['ongkir_potongan_persen'] : null,
+            'boleh_kurir_lain'        => $request->boolean('boleh_kurir_lain'),
         ]);
 
         // Foto ke-2 s/d ke-5 masuk tabel jastip_produk_fotos, urutan 1..N.
@@ -211,6 +225,9 @@ class ProdukApiController extends Controller
             'stok'               => ['required', 'integer', 'min:0'],
             'is_promo'           => ['nullable', 'boolean'],
             'harga_promo'        => ['nullable', 'numeric', 'min:0', 'lt:harga'],
+            'ongkir_mode'              => ['nullable', Rule::in(array_keys(JastipProduk::ONGKIR_MODE_OPTIONS))],
+            'ongkir_potongan_persen'   => ['nullable', 'integer', 'min:1', 'max:99', 'required_if:ongkir_mode,' . JastipProduk::ONGKIR_POTONGAN],
+            'boleh_kurir_lain'         => ['nullable', 'boolean'],
             'fotos'              => ['nullable', 'array', 'max:5'],
             'fotos.*'            => ['image', 'max:10240', 'mimes:jpg,jpeg,png,webp'],
             'hapus_foto_ids'     => ['nullable', 'array'],
@@ -225,6 +242,9 @@ class ProdukApiController extends Controller
             'warung_id.exists' => 'Warung tidak ditemukan.',
             'harga_promo.lt'  => 'Harga promo harus lebih murah dari harga asli.',
             'harga_promo.min' => 'Harga promo tidak boleh negatif.',
+            'ongkir_potongan_persen.required_if' => 'Isi persentase potongan ongkir.',
+            'ongkir_potongan_persen.min'         => 'Minimal 1%.',
+            'ongkir_potongan_persen.max'         => 'Maksimal 99%.',
             'fotos.max'      => 'Maksimal 5 foto per produk.',
             'fotos.*.image'  => 'File harus berupa gambar.',
             'fotos.*.max'    => 'Ukuran tiap foto maksimal 10 MB.',
@@ -329,6 +349,7 @@ class ProdukApiController extends Controller
             : null;
 
         $isPromo = $request->boolean('is_promo') && isset($validated['harga_promo']);
+        $ongkirMode = $validated['ongkir_mode'] ?? JastipProduk::ONGKIR_NORMAL;
 
         $produk->update([
             'nama'               => $validated['nama'],
@@ -341,6 +362,9 @@ class ProdukApiController extends Controller
             'stok'               => (int) $validated['stok'],
             'is_promo'           => $isPromo,
             'harga_promo'        => $isPromo ? $validated['harga_promo'] : null,
+            'ongkir_mode'             => $ongkirMode,
+            'ongkir_potongan_persen'  => $ongkirMode === JastipProduk::ONGKIR_POTONGAN ? $validated['ongkir_potongan_persen'] : null,
+            'boleh_kurir_lain'        => $request->boolean('boleh_kurir_lain'),
         ]);
 
         // Upsert varian SETELAH harga produk ter-update — tambah_harga
@@ -677,6 +701,9 @@ class ProdukApiController extends Controller
             'satuan_produk_id'  => $produk->satuan_produk_id,
             'warung_id'         => $produk->warung_id,
             'warung_nama'       => $produk->warung?->nama,
+            'ongkir_mode'             => $produk->ongkir_mode,
+            'ongkir_potongan_persen'  => $produk->ongkir_potongan_persen,
+            'boleh_kurir_lain'        => (bool) $produk->boleh_kurir_lain,
             'created_at'        => $produk->created_at?->toIso8601String(),
         ];
     }

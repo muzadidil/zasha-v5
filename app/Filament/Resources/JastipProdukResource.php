@@ -188,6 +188,15 @@ class JastipProdukResource extends Resource
                         ->visible(fn (Forms\Get $get): bool => $get('ongkir_mode') === JastipProduk::ONGKIR_POTONGAN)
                         ->helperText('1–99. Dipotong dari estimasi ongkir normal (jarak × tarif/km toko).'),
                 ]),
+
+            Forms\Components\Section::make('Kurir Lain')
+                ->description('Mengatur siapa yang boleh mengantar order produk ini kalau pemilik toko sedang sibuk. Lihat JastipKurirService::bolehDilempar().')
+                ->schema([
+                    Forms\Components\Toggle::make('boleh_kurir_lain')
+                        ->label('Boleh diantar kurir lain')
+                        ->default(false)
+                        ->helperText('Mati (default) = order produk ini terkunci ke pemilik toko sendiri, kurir lain tidak boleh ambil sama sekali walau toko sibuk. Nyala = kurir lain boleh ambil (tetap lewat aturan jarak/radius biasa). Kalau order berisi campuran produk dan SATU SAJA produknya mati, seluruh order ikut terkunci ke pemilik toko.'),
+                ]),
         ]);
     }
 

@@ -323,6 +323,7 @@ class MitraJastipOrderController extends Controller
                     // barangnya masih di bawah batas talangan), status tetap
                     // `nego` + `zasha_id` null sampai ada kurir yang ambil.
                     $kurirService = app(\App\Services\JastipKurirService::class);
+                    $locked->loadMissing('jastipItems.produk');
 
                     if (! $kurirService->bolehDilempar($locked)) {
                         throw new BiddingException(

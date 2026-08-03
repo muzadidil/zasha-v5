@@ -24,6 +24,9 @@ use Illuminate\Support\Facades\Storage;
  * @property ?string $foto
  * @property bool    $is_tersedia
  * @property int     $urutan
+ * @property bool    $boleh_kurir_lain  false (default) = order produk ini
+ *   terkunci ke pemilik toko sendiri, kurir lain tidak boleh ambil sama
+ *   sekali walau toko sedang sibuk. Lihat JastipKurirService::bolehDilempar().
  */
 class JastipProduk extends Model
 {
@@ -50,6 +53,7 @@ class JastipProduk extends Model
         'ongkir_mode',
         'ongkir_potongan_persen',
         'warung_id',
+        'boleh_kurir_lain',
     ];
 
     /** Opsi kategori produk — single source of truth untuk form + API. */
@@ -84,6 +88,7 @@ class JastipProduk extends Model
             'is_promo'               => 'boolean',
             'urutan'                 => 'integer',
             'ongkir_potongan_persen' => 'integer',
+            'boleh_kurir_lain'       => 'boolean',
         ];
     }
 
