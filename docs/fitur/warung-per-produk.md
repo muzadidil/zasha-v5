@@ -163,3 +163,81 @@ promo carousel (`jastip_promo_carousel.dart`) dan baris ikon toko
 (`_TokoIconItem` di `beranda_jastip_screen.dart`) — keduanya card kecil,
 belum ada indikator tutup. Tidak blocking karena tap ke situ tetap
 berujung ke `JastipProdukTile`/detail toko yang sudah benar gate-nya.
+
+---
+
+## 8. Susulan 3 Agustus 2026 — Koordinat warung WAJIB, fallback ke Zasha dihapus
+
+**Status:** Selesai (backend + app mitra).
+
+**Sumber:** Bug lapangan — mitra melaporkan ongkir jastip kadang "terlalu
+murah" (screenshot rute di app cuma beberapa puluh meter, padahal jarak
+sungguhan berkilo-kilo). Investigasi menemukan akar masalahnya di fallback
+chain §2: *"Warung → Toko → Zasha (lokasi operasi mitra)"*. Kalau
+toko/warung belum isi `lat/lng` sendiri, sistem diam-diam pakai
+`zashas.lokasi_lat/lokasi_lng` (lokasi akun mitra pemilik toko) sebagai
+pengganti — fallback ini valid di model LAMA (mitra jualan dari rumah
+sendiri, sebelum ada `JastipWarung`), tapi jadi SALAH sejak warung fisik
+punya lokasi independen dari akun mitra manapun yang reseller dari situ.
+Kalau lokasi akun mitra kebetulan dekat sekali dengan alamat pelanggan,
+ongkir (tarif per km) jadi nyaris nol.
+
+**Perubahan:**
+- `JastipToko::latEfektif()`/`lngEfektif()` — fallback ke
+  `zasha->lokasi_lat/lokasi_lng` **dihapus total**. Sekarang return `null`
+  kalau toko belum isi koordinat sendiri (dulu selalu ada nilai lewat
+  fallback, sekarang caller WAJIB menangani null).
+- `WarungApiController::validateBody()` — `lat`/`lng` diubah dari
+  `nullable` jadi **`required`** (berlaku store & update). Warung baru
+  tidak bisa disimpan tanpa lokasi.
+- `JastipOrderApiController::store()` — guard baru: kalau TIDAK ADA
+  produk di keranjang yang resolve ke koordinat manapun (`$titikLokasi`
+  kosong — toko/warung terkait belum lengkap lokasinya), order ditolak
+  (422) dengan pesan jelas, bukan diam-diam lanjut pakai koordinat yang
+  salah.
+- **Konsistensi ongkir↔peta**: `alamat_pickup_lat/lng` yang disimpan di
+  `Order` (dipakai app buat gambar rute/marker pickup) dulu selalu pakai
+  `$toko->latEfektif()` — level TOKO, mengabaikan warung spesifik produk
+  di keranjang. Sekarang pakai titik **anchor** yang SAMA PERSIS dengan
+  yang dipakai hitung ongkir (warung terjauh dari pelanggan, lihat §3.2)
+  — `JastipMultiWarungOngkirService::anchor()` (method baru, logic
+  pencarian anchor diekstrak dari `hitung()` supaya bisa dipakai ulang,
+  satu sumber kebenaran untuk kedua keperluan).
+- `MitraJastipOrderController::presentOrder` — field `toko_lat`/`toko_lng`
+  yang dikirim ke app mitra sekarang baca dari `$order->alamat_pickup_lat/lng`
+  (sudah benar per-order, dikunci saat order dibuat), bukan re-derive
+  `jastipToko->latEfektif()` yang generic per-toko.
+
+**Yang TIDAK diubah:** `JastipWarung::latEfektif()` fallback ke
+`toko?->latEfektif()` (dan `JastipProduk::lokasiLatEfektif()` fallback ke
+`warung?->latEfektif() ?? toko?->latEfektif()`) — ini fallback yang
+BERBEDA dan masih valid: "produk belum di-assign warung spesifik → pakai
+lokasi toko" adalah hierarki bisnis yang wajar (keduanya tetap lokasi
+FISIK toko/warung, bukan lokasi akun pribadi mitra). Yang dihapus HANYA
+lapisan terakhir (toko → akun mitra).
+
+**Konsekuensi untuk toko/warung lama yang belum lengkap datanya:** order
+dari toko itu sekarang GAGAL (422) sampai mitra melengkapi lokasi warung
+lewat app (`Kelola Warung` → wajib pilih di peta, tidak bisa disimpan
+kosong lagi). Tidak ada migrasi/backfill data lama — sesuai keputusan
+user, ini pre-launch/belum banyak transaksi nyata (lihat §5 dokumentasi
+utama Zasha soal status validasi lapangan Kurir Talangan yang serupa).
+
+**App mitra (`zasha_mitra`) — map picker diganti dari OSM ke Google Maps:**
+User eksplisit: *"pickernya jangan pakai OSM flutter gratisan, pakai
+google api map saja"*. `lib/features/akun/presentation/map_picker_screen.dart`
+diganti total dari `flutter_map`/OSM tile ke `google_maps_flutter`
+(`GoogleMap` widget + `darkMapStyle` biar konsisten dengan peta lain di
+app), search/autocomplete/reverse-geocode TIDAK berubah (tetap lewat
+proxy backend `/v1/zasha/places`, tidak butuh API key client-side).
+Dipakai 2 tempat: lokasi operasi akun mitra (`lokasi_screen.dart`) DAN
+lokasi warung (`warung_list_screen.dart`) — keduanya otomatis ikut
+Google Maps karena share 1 widget yang sama. `warung_list_screen.dart`
+juga dapat guard baru: kalau user back dari map picker tanpa pilih
+lokasi, form nama/jam TIDAK ditampilkan (gagal cepat dengan pesan jelas),
+bukan lanjut isi form lengkap dulu baru gagal di validasi backend.
+
+**Verifikasi:** `flutter analyze` bersih (No issues found) di app mitra,
+`php -l` bersih di semua file backend yang diubah. **Belum dicoba end-to-end
+di HP fisik** (buat warung baru → cek ongkir toko itu di app pelanggan) —
+prasyarat sebelum dianggap benar-benar tuntas.
