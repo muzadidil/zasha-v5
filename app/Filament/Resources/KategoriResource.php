@@ -145,7 +145,22 @@ class KategoriResource extends Resource
                     Forms\Components\Toggle::make('butuh_alamat_pickup')
                         ->label('Butuh Alamat Pickup')
                         ->default(false)
-                        ->helperText('Order kategori ini wajib isi alamat toko/pickup (jastip, kurir).'),
+                        ->live()
+                        ->helperText('Order kategori ini wajib isi 2 titik lokasi: alamat_pickup (jemput/beli) + alamat utama (tujuan/antar). Dipakai jastip, kurir, DAN ojek — untuk ojek: alamat_pickup = titik jemput penumpang, alamat utama = tujuan.'),
+
+                    Forms\Components\TextInput::make('label_alamat_pickup')
+                        ->label('Label Titik A (Pickup)')
+                        ->maxLength(50)
+                        ->placeholder('Alamat Pickup')
+                        ->helperText('Contoh ojek: "Jemput Saya Di". Kosongkan = pakai default jastip.')
+                        ->visible(fn (Get $get): bool => (bool) $get('butuh_alamat_pickup')),
+
+                    Forms\Components\TextInput::make('label_alamat_tujuan')
+                        ->label('Label Titik B (Tujuan)')
+                        ->maxLength(50)
+                        ->placeholder('Alamat Tujuan')
+                        ->helperText('Contoh ojek: "Antar Ke". Kosongkan = pakai default jastip.')
+                        ->visible(fn (Get $get): bool => (bool) $get('butuh_alamat_pickup')),
 
                     Forms\Components\Toggle::make('estimasi_harga_aktif')
                         ->label('Aktifkan Estimasi Harga per KM')

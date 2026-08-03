@@ -329,10 +329,51 @@ mencari ──submitOffer pertama──→ nego
    - Kategori (dropdown)
    - Deskripsi (text bebas)
    - Budget (number)
-   - Lokasi (Google Maps API + manual)
+   - Lokasi (GPS otomatis, titik utama)
+   - Alamat pickup (map picker, kondisional — lihat 7.1.1)
    - Metode bayar (cash/transfer bank/e-money) — info untuk Zasha
    - Timeout (slider 2 tipe)
 ```
+
+#### 7.1.1 Kategori 2-Titik (Jastip, Kurir, Ojek) — Data-Driven via Filament
+
+`kategoris.butuh_alamat_pickup=true` bikin form order render kartu
+alamat pickup tambahan (map picker), di luar `lokasi_lat/lng` (selalu
+GPS pelanggan saat ini, tidak bisa diganti manual). Mekanisme ini
+**sudah generic sejak awal** — dipakai apa adanya untuk 3 jenis kategori,
+cuma beda makna 2 titiknya:
+
+| Kategori | Titik GPS (`lokasi_*`) | Titik Pickup (`alamat_pickup_*`) |
+|---|---|---|
+| **Jastip** | Alamat pelanggan (kirim ke sini) | Toko/warung (beli di sini) |
+| **Kurir** | Alamat pelanggan (kirim ke sini) | Titik jemput barang |
+| **Ojek** | Titik jemput penumpang (posisi GPS saat order) | Tujuan (map picker, direname jadi "Antar Ke") |
+
+Untuk ojek, field `alamat_pickup` DIPAKAI ULANG sebagai **tujuan**
+(bukan pickup literal) — supaya tidak perlu bikin map picker baru.
+Labelnya di-set admin lewat `kategoris.label_alamat_pickup` (misal
+"Antar Ke" untuk ojek, default "Alamat Pickup" kalau kosong).
+
+```sql
+kategoris
+├── butuh_alamat_pickup (boolean, sudah ada)
+├── estimasi_harga_aktif, tarif_per_km (boolean/int, sudah ada — Haversine/OSRM)
+├── label_alamat_pickup (string, nullable)  -- cth ojek: "Antar Ke"
+├── label_alamat_tujuan (string, nullable)  -- reserved, belum dipakai UI
+```
+
+Nambah varian baru (ojek motor, ojek mobil, dst) = **cuma tambah row
+kategori di Filament** (`butuh_alamat_pickup=true` + label custom),
+tidak perlu kode/migration baru. `EstimasiHargaController` (jarak
+pickup→tujuan × `tarif_per_km`) otomatis jalan untuk kategori manapun
+yang set `estimasi_harga_aktif=true`.
+
+**Keterbatasan saat ini (sengaja, scope minimal):** Titik GPS
+(`lokasi_lat/lng`) TIDAK punya map picker — selalu posisi HP saat itu.
+Pelanggan tidak bisa pesan ojek untuk titik jemput yang beda dari
+lokasinya sekarang (mis. pesankan buat orang lain). Kalau ini
+dibutuhkan nanti, perlu map picker kedua untuk `lokasi_lat/lng` —
+didiskusikan dulu sebelum dikerjakan (bukan bagian dari perubahan ini).
 
 ### 7.2 Timeout Slider
 

@@ -29,6 +29,8 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  * @property int     $harga_minimum   Harga minimum harga_ajuan untuk kategori ini (Bidding Tahap A)
  * @property bool    $is_active
  * @property int     $urutan
+ * @property ?string $label_alamat_pickup Label kartu titik A saat butuh_alamat_pickup=true (mis. "Jemput Saya Di"). Null = fallback default jastip.
+ * @property ?string $label_alamat_tujuan Label field alamat utama saat butuh_alamat_pickup=true (mis. "Antar Ke"). Null = fallback default jastip.
  */
 class Kategori extends Model implements HasMedia
 {
@@ -49,10 +51,12 @@ class Kategori extends Model implements HasMedia
         'timeout_menit',
         'is_active',
         'urutan',
-        // Jastip / kurir — alamat pickup + estimasi harga
+        // Jastip / kurir / ojek — 2 titik lokasi + estimasi harga
         'butuh_alamat_pickup',
         'estimasi_harga_aktif',
         'tarif_per_km',
+        'label_alamat_pickup',
+        'label_alamat_tujuan',
         // Template rincian (admin) — label dropdown varian + flag jadwal
         'label_varian',
         'butuh_jadwal',

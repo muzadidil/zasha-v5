@@ -54,7 +54,7 @@ class KategoriApiController extends Controller
                     'rincianVarians' => fn ($q) => $q->ordered(),
                     'rincianItems'   => fn ($q) => $q->ordered(),
                 ])
-                ->get(['id', 'nama', 'slug', 'icon', 'harga_minimum', 'butuh_alamat_pickup', 'estimasi_harga_aktif', 'tarif_per_km', 'label_varian', 'butuh_jadwal', 'boleh_tawar_bawah'])
+                ->get(['id', 'nama', 'slug', 'icon', 'harga_minimum', 'butuh_alamat_pickup', 'estimasi_harga_aktif', 'tarif_per_km', 'label_alamat_pickup', 'label_alamat_tujuan', 'label_varian', 'butuh_jadwal', 'boleh_tawar_bawah'])
                 ->map(fn (Kategori $k) => [
                     'id'                   => (int) $k->id,
                     'nama'                 => (string) $k->nama,
@@ -65,6 +65,10 @@ class KategoriApiController extends Controller
                     'butuh_alamat_pickup'  => (bool) $k->butuh_alamat_pickup,
                     'estimasi_harga_aktif' => (bool) $k->estimasi_harga_aktif,
                     'tarif_per_km'         => (int) $k->tarif_per_km,
+                    // Label dinamis kartu 2-titik (ojek: "Jemput Saya Di" / "Antar
+                    // Ke"). Null = Flutter fallback ke copy default jastip.
+                    'label_alamat_pickup'  => $k->label_alamat_pickup,
+                    'label_alamat_tujuan'  => $k->label_alamat_tujuan,
                     'mitra_count'          => (int) $k->mitra_count,
                     'order_count'          => (int) $k->order_count,
                     // Template rincian harga (admin) — form order Flutter render
