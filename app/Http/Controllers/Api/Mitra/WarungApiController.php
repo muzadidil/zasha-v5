@@ -140,14 +140,22 @@ class WarungApiController extends Controller
 
     private function validateBody(Request $request): ?JsonResponse
     {
+        // lat/lng WAJIB (2 Agustus 2026) — dulu nullable dengan fallback ke
+        // lokasi akun mitra (JastipToko::latEfektif()), yang menyebabkan
+        // ongkir dihitung dari lokasi yang salah kalau warung belum diisi
+        // koordinatnya. Warung = lokasi fisik tempat mitra jemput barang,
+        // TIDAK boleh dianggap "lengkap" tanpa koordinat sendiri.
         $validator = Validator::make($request->all(), [
             'nama'       => ['required', 'string', 'max:150'],
             'alamat'     => ['nullable', 'string', 'max:500'],
-            'lat'        => ['nullable', 'numeric', 'between:-90,90'],
-            'lng'        => ['nullable', 'numeric', 'between:-180,180'],
+            'lat'        => ['required', 'numeric', 'between:-90,90'],
+            'lng'        => ['required', 'numeric', 'between:-180,180'],
             'jam_buka'   => ['nullable', 'date_format:H:i'],
             'jam_tutup'  => ['nullable', 'date_format:H:i'],
             'is_aktif'   => ['nullable', 'boolean'],
+        ], [
+            'lat.required' => 'Lokasi warung wajib diisi — pilih di peta dulu.',
+            'lng.required' => 'Lokasi warung wajib diisi — pilih di peta dulu.',
         ]);
 
         if ($validator->fails()) {

@@ -43,7 +43,33 @@ class JastipMultiWarungOngkirService
             return $min;
         }
 
-        // Cari titik terjauh dari pelanggan → jadi jangkar.
+        $anchor = $this->anchor($titikLokasi, $latPelanggan, $lngPelanggan);
+        $jarakAnchor = $this->distance->haversineKm($anchor['lat'], $anchor['lng'], $latPelanggan, $lngPelanggan);
+
+        // Tambah jarak "mampir" tiap titik lain ke jangkar (bukan ke pelanggan).
+        $totalKm = $jarakAnchor;
+        foreach ($titikLokasi as $titik) {
+            if ($titik['lat'] === $anchor['lat'] && $titik['lng'] === $anchor['lng']) {
+                continue;
+            }
+            $totalKm += $this->distance->haversineKm($titik['lat'], $titik['lng'], $anchor['lat'], $anchor['lng']);
+        }
+
+        return max($min, (int) round($totalKm * $tarifPerKm));
+    }
+
+    /**
+     * Titik "jangkar" = warung TERJAUH dari pelanggan (lihat aturan #1 di
+     * atas). Diekspos public supaya caller lain (mis. penentuan
+     * `alamat_pickup_lat/lng` yang disimpan di Order untuk peta/rute) pakai
+     * titik yang SAMA dengan yang dipakai hitung ongkir — jangan sampai
+     * ongkir dihitung dari 1 titik tapi peta pickup menunjuk titik lain.
+     *
+     * @param  array<int, array{lat: float, lng: float}>  $titikLokasi  Minimal 1 elemen (caller wajib cek `empty()` dulu).
+     * @return array{lat: float, lng: float}
+     */
+    public function anchor(array $titikLokasi, float $latPelanggan, float $lngPelanggan): array
+    {
         $anchorIdx = 0;
         $jarakAnchor = -1.0;
         foreach ($titikLokasi as $idx => $titik) {
@@ -53,17 +79,7 @@ class JastipMultiWarungOngkirService
                 $anchorIdx = $idx;
             }
         }
-        $anchor = $titikLokasi[$anchorIdx];
 
-        // Tambah jarak "mampir" tiap titik lain ke jangkar (bukan ke pelanggan).
-        $totalKm = $jarakAnchor;
-        foreach ($titikLokasi as $idx => $titik) {
-            if ($idx === $anchorIdx) {
-                continue;
-            }
-            $totalKm += $this->distance->haversineKm($titik['lat'], $titik['lng'], $anchor['lat'], $anchor['lng']);
-        }
-
-        return max($min, (int) round($totalKm * $tarifPerKm));
+        return $titikLokasi[$anchorIdx];
     }
 }

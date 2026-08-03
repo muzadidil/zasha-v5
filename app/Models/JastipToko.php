@@ -109,27 +109,30 @@ class JastipToko extends Model
      * 02:00) — jam_tutup < jam_buka berarti rentang buka menyeberang hari.
      */
     /**
-     * Koordinat efektif toko — pakai lat/lng toko kalau ada, fallback ke
-     * lokasi operasi mitra pemilik (`zashas.lokasi_lat/lokasi_lng`).
-     * Menghindari "data lokasi toko tidak lengkap" padahal mitra sudah
-     * set lokasi operasi di pengaturan akun.
+     * Koordinat efektif toko.
+     *
+     * DULU fallback ke lokasi operasi mitra pemilik (`zashas.lokasi_lat/
+     * lokasi_lng`) kalau toko belum isi lat/lng sendiri — dihapus 2 Agustus
+     * 2026. Fallback itu mengasumsikan "lokasi akun mitra ≈ lokasi fisik
+     * toko", yang valid di model lama (mitra jualan dari rumah sendiri)
+     * tapi SALAH sejak ada `JastipWarung` (warung fisik tempat UMKM
+     * berkumpul, lokasinya independen dari akun mitra manapun yang
+     * kebetulan reseller dari situ). Bug nyata: ongkir dihitung dari lokasi
+     * akun mitra (bisa kebetulan sangat dekat pelanggan) alih-alih lokasi
+     * warung sungguhan, membuat ongkir salah/terlalu murah.
+     *
+     * Sekarang null kalau toko belum isi lat/lng — caller WAJIB menangani
+     * null ini (lihat guard di `JastipOrderApiController::store`, order
+     * tidak boleh dibuat kalau pickup tidak resolve ke koordinat manapun).
      */
     public function latEfektif(): ?float
     {
-        if ($this->lat !== null) {
-            return (float) $this->lat;
-        }
-
-        return $this->zasha?->lokasi_lat !== null ? (float) $this->zasha->lokasi_lat : null;
+        return $this->lat !== null ? (float) $this->lat : null;
     }
 
     public function lngEfektif(): ?float
     {
-        if ($this->lng !== null) {
-            return (float) $this->lng;
-        }
-
-        return $this->zasha?->lokasi_lng !== null ? (float) $this->zasha->lokasi_lng : null;
+        return $this->lng !== null ? (float) $this->lng : null;
     }
 
     public function sedangBuka(): bool

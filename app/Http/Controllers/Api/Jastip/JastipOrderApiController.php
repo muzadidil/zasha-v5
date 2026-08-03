@@ -231,11 +231,37 @@ class JastipOrderApiController extends Controller
             $titikLokasi[] = ['lat' => $lat, 'lng' => $lng];
         }
 
-        $ongkirNormal = app(JastipMultiWarungOngkirService::class)->hitung(
+        // Guard (2 Agustus 2026): TIDAK ADA produk di keranjang yang resolve
+        // ke koordinat manapun — berarti toko/warung terkait belum lengkap
+        // isi lokasinya (lat/lng warung kini wajib, tapi data lama/toko
+        // simpel-tanpa-warung bisa saja belum diisi). Order jastip TIDAK
+        // BOLEH dibuat tanpa titik pickup yang jelas — dulu ini diam-diam
+        // fallback ke lokasi akun mitra (JastipToko::latEfektif()), yang
+        // menyebabkan ongkir dihitung dari titik yang salah (lihat catatan
+        // di JastipToko::latEfektif()). Sekarang gagal eksplisit & jelas.
+        if (empty($titikLokasi)) {
+            return response()->json([
+                'message' => 'Toko ini belum melengkapi lokasi warung/tokonya, jadi ongkir tidak bisa dihitung. Coba toko lain atau hubungi penjualnya.',
+            ], 422);
+        }
+
+        $ongkirService = app(JastipMultiWarungOngkirService::class);
+        $ongkirNormal = $ongkirService->hitung(
             titikLokasi: $titikLokasi,
             latPelanggan: (float) $validated['lat'],
             lngPelanggan: (float) $validated['lng'],
             tarifPerKm: (float) ($toko->tarif_per_km ?? 0),
+        );
+
+        // Titik pickup yang DISIMPAN (alamat_pickup_lat/lng, dipakai peta/rute
+        // di app) HARUS titik yang SAMA dengan yang dipakai hitung ongkir di
+        // atas (anchor = warung terjauh dari pelanggan) — bukan toko->latEfektif()
+        // yang dulu dipakai buta (ignore warung spesifik produk, dan sebelum
+        // fix 2 Agustus 2026 bisa fallback ke lokasi akun mitra).
+        $anchorPickup = $ongkirService->anchor(
+            $titikLokasi,
+            (float) $validated['lat'],
+            (float) $validated['lng'],
         );
 
         // ── 4b. Terapkan aturan gratis/potongan ongkir per produk (seragam
@@ -250,7 +276,7 @@ class JastipOrderApiController extends Controller
 
         // ── 5. Atomic: buat order + items + varian + kurangi stok ────────────
         $order = DB::transaction(function () use (
-            $toko, $pelanggan, $validated, $budget, $hargaAjuan, $ongkirLocked, $ongkirLockLabel, $produks, $varians, $normalizeVarians
+            $toko, $pelanggan, $validated, $budget, $hargaAjuan, $ongkirLocked, $ongkirLockLabel, $produks, $varians, $normalizeVarians, $anchorPickup
         ) {
             $deskripsi = 'Order jastip dari toko ' . $toko->nama_toko;
             if (! empty($validated['catatan'])) {
@@ -275,8 +301,8 @@ class JastipOrderApiController extends Controller
                 'lokasi_lng'       => $validated['lng'],
                 'alamat'           => $validated['alamat'],
                 'alamat_pickup'    => $toko->alamat,
-                'alamat_pickup_lat'=> $toko->latEfektif(),
-                'alamat_pickup_lng'=> $toko->lngEfektif(),
+                'alamat_pickup_lat'=> $anchorPickup['lat'],
+                'alamat_pickup_lng'=> $anchorPickup['lng'],
                 'metode_bayar'     => 'cash',
                 'timeout_type'     => 'panjang',
                 'timeout_at'       => now()->addHours(24),

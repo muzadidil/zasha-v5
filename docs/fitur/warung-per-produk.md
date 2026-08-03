@@ -2,6 +2,9 @@
 
 > Status: SELESAI (backend + app mitra + app pelanggan).
 > Didiskusikan & dikerjakan dengan Muzadidil 2 Agustus 2026.
+> **Susulan 3 Agustus 2026: lihat §8** — fallback chain di §2 (baris di
+> bawah) SUDAH TIDAK AKURAT, dipertahankan apa adanya untuk konteks
+> historis, jangan jadi acuan perilaku saat ini.
 
 ---
 

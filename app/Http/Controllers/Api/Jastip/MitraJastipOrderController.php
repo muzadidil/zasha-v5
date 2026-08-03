@@ -789,8 +789,14 @@ class MitraJastipOrderController extends Controller
             'alamat_antar'   => $order->alamat,
             'lokasi_lat'     => $order->lokasi_lat !== null ? (float) $order->lokasi_lat : null,
             'lokasi_lng'     => $order->lokasi_lng !== null ? (float) $order->lokasi_lng : null,
-            'toko_lat'       => $order->jastipToko?->latEfektif(),
-            'toko_lng'       => $order->jastipToko?->lngEfektif(),
+            // Titik pickup dari `alamat_pickup_lat/lng` (di-set saat order
+            // dibuat, dari titik "anchor" JastipMultiWarungOngkirService —
+            // sama persis dengan yang dipakai hitung ongkir), BUKAN
+            // re-derive `jastipToko->latEfektif()` di sini. Toko bisa punya
+            // banyak warung; titik yang benar untuk order INI sudah dikunci
+            // saat create, jangan dihitung ulang dengan basis berbeda.
+            'toko_lat'       => $order->alamat_pickup_lat !== null ? (float) $order->alamat_pickup_lat : null,
+            'toko_lng'       => $order->alamat_pickup_lng !== null ? (float) $order->alamat_pickup_lng : null,
             'items'          => $items,
             'total_produk'   => $totalProduk,
             'harga_ajuan'    => $order->harga_ajuan !== null ? (int) $order->harga_ajuan : null,
