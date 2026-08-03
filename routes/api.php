@@ -270,6 +270,8 @@ Route::prefix('v1')->group(function () {
             // Firebase custom token (layer RTDB) — mirror endpoint pelanggan di atas.
             Route::get('/zasha/firebase/token',      [\App\Http\Controllers\Api\FirebaseAuthController::class, 'token']);
             Route::post('/zasha/avatar',             [ZashaAuthController::class, 'uploadAvatar']);
+            // Toggle online/istirahat mitra. Saat off, mitra dikecualikan dari FCM order baru.
+            Route::patch('/zasha/status-online',     [ZashaAuthController::class, 'toggleOnline']);
             Route::put('/zasha/referral/code',       [ZashaReferralController::class, 'updateCode']);
             // CRUD produk toko jastip (varian ditunda — lihat ProdukApiController).
             Route::post('/zasha/produk',                 [\App\Http\Controllers\Api\Mitra\ProdukApiController::class, 'store']);

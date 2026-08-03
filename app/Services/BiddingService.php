@@ -877,9 +877,10 @@ class BiddingService
      *
      * Kriteria:
      *  1. Status active
-     *  2. Punya fcm_token (tidak null/kosong)
-     *  3. Terdaftar di kategori order (via pivot kategori_zasha)
-     *  4. Filter jarak (Haversine):
+     *  2. is_online (mitra sedang tidak istirahat)
+     *  3. Punya fcm_token (tidak null/kosong)
+     *  4. Terdaftar di kategori order (via pivot kategori_zasha)
+     *  5. Filter jarak (Haversine):
      *     - Jika kategori.radius_notifikasi_km = NULL → semua mitra lolos
      *     - Jika ada radius → hitung jarak PHP-side:
      *       a. Mitra tanpa lokasi_lat/lokasi_lng → tetap include (no location = anggap dalam radius)
@@ -896,6 +897,7 @@ class BiddingService
         // baru melihat order di board tapi tidak pernah dapat push notif.
         $mitras = Zasha::query()
             ->where('status', 'active')
+            ->where('is_online', true)
             ->whereNotNull('fcm_token')
             ->where(function ($q) use ($order) {
                 $q->whereHas('kategoris', function ($k) use ($order) {

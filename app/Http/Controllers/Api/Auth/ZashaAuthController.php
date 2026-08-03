@@ -235,6 +235,20 @@ class ZashaAuthController extends Controller
         ]);
     }
 
+    /**
+     * PATCH /v1/zasha/status-online — toggle online/istirahat mitra.
+     * Saat is_online=false, mitra dikecualikan dari FCM order baru
+     * (lihat BiddingService::getMitraUntukNotifOrder).
+     */
+    public function toggleOnline(Request $request): JsonResponse
+    {
+        /** @var Zasha $zasha */
+        $zasha = $request->user();
+        $zasha->update(['is_online' => ! $zasha->is_online]);
+
+        return response()->json(['is_online' => $zasha->is_online]);
+    }
+
     public function logout(Request $request): JsonResponse
     {
         $request->user()->currentAccessToken()->delete();

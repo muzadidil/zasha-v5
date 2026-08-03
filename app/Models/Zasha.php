@@ -104,6 +104,7 @@ class Zasha extends Authenticatable implements HasMedia, Wallet
         'bonus_matured_at',
         'bonus_matured_by',
         'status',
+        'is_online',
         'suspended_reason',
         'suspended_at',
         'verified_at',
@@ -121,6 +122,7 @@ class Zasha extends Authenticatable implements HasMedia, Wallet
     {
         return [
             'bonus_aktif'           => 'boolean',
+            'is_online'             => 'boolean',
             'bonus_expired_at'      => 'datetime',
             'bonus_matured_at'      => 'datetime',
             'suspended_at'          => 'datetime',

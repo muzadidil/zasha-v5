@@ -17,9 +17,11 @@ use Illuminate\Queue\SerializesModels;
  *  1. order.{uuid} → pelanggan (update UI: status sepakat, tampilkan PIN)
  *  2. zasha.{winner_id}.notifications → mitra terpilih (notif + PIN dikirim)
  *
- * Mitra yang KALAH tidak dapat event ini langsung — frontend mereka akan
- * lihat offer status berubah jadi 'rejected' lewat polling /me/offers atau
- * lewat event OrderStatusChanged kalau mereka masih subscribe channel order.
+ * Mitra lain di papan (channel kategori.{id}) TIDAK subscribe event ini —
+ * payload di sini bawa PIN + harga_sepakat, dan kategori.{id} terbuka untuk
+ * semua mitra aktif (lihat routes/channels.php), jadi tidak aman di-fan-out
+ * ke situ. Mitra lain dikabari lewat OrderDiambil (dispatch bareng di
+ * BiddingService::acceptOffer) yang cuma bawa order_uuid + status.
  */
 class OrderSepakat implements ShouldBroadcastNow
 {
