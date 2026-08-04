@@ -291,6 +291,11 @@ class ZashaAuthController extends Controller
             'rating_avg'   => (float) ($zasha->rating_avg ?? 0),
             'total_order'  => (int) ($zasha->total_order ?? 0),
             'role'         => 'zasha',
+            // Golongan mitra (umum|jastip) — app zasha_mitra pakai ini SEKALI
+            // saat login untuk pilih root nav mana yang dipakai (papan+tab
+            // beda total per golongan, lihat Zasha::GOLONGAN_OPTIONS).
+            // Ditentukan admin, BUKAN toggle di app.
+            'golongan'     => $zasha->golongan,
             'punya_toko'   => $punyaToko,
             'toko_aktif'   => (bool) ($zasha->jastipToko?->is_aktif ?? false),
             'alamat'       => $alamat?->alamat,

@@ -49,6 +49,7 @@ use Spatie\MediaLibrary\InteractsWithMedia;
  * @property ?\Illuminate\Support\Carbon $bonus_matured_at  NGANGGUR (drop Batch 5)
  * @property ?string  $bonus_matured_by  NGANGGUR (drop Batch 5)
  * @property string   $status         pending|active|suspended|blacklisted
+ * @property string   $golongan       umum|jastip (nav app mitra, lihat GOLONGAN_OPTIONS)
  * @property ?string  $suspended_reason
  * @property ?\Illuminate\Support\Carbon $suspended_at
  * @property ?\Illuminate\Support\Carbon $verified_at
@@ -79,6 +80,19 @@ class Zasha extends Authenticatable implements HasMedia, Wallet
     /** Panjang referral code (alphanumeric uppercase). */
     public const REFERRAL_CODE_LENGTH = 8;
 
+    /**
+     * Golongan mitra — menentukan "dunia" nav mana yang dipakai app
+     * zasha_mitra (papan+tab terpisah per golongan). 1 akun = 1 golongan,
+     * di-set admin saat approve (Filament), BUKAN toggle runtime.
+     */
+    public const GOLONGAN_UMUM   = 'umum';
+    public const GOLONGAN_JASTIP = 'jastip';
+
+    public const GOLONGAN_OPTIONS = [
+        self::GOLONGAN_UMUM   => 'Umum',
+        self::GOLONGAN_JASTIP => 'Jastip (Ojek/Travel/Charter/Toko)',
+    ];
+
     protected $fillable = [
         'uuid',
         'referral_code',
@@ -104,6 +118,7 @@ class Zasha extends Authenticatable implements HasMedia, Wallet
         'bonus_matured_at',
         'bonus_matured_by',
         'status',
+        'golongan',
         'is_online',
         'suspended_reason',
         'suspended_at',
@@ -335,6 +350,16 @@ class Zasha extends Authenticatable implements HasMedia, Wallet
     public function isBlacklisted(): bool
     {
         return $this->status === 'blacklisted';
+    }
+
+    public function isGolonganJastip(): bool
+    {
+        return $this->golongan === self::GOLONGAN_JASTIP;
+    }
+
+    public function isGolonganUmum(): bool
+    {
+        return $this->golongan !== self::GOLONGAN_JASTIP;
     }
 
     /* =========================================================================

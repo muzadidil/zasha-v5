@@ -123,6 +123,13 @@ class ZashaResource extends Resource
             /* Section 3: Kategori yang Dikuasai ---------------------------------*/
             Forms\Components\Section::make('Kategori yang Dikuasai')
                 ->schema([
+                    Forms\Components\Select::make('golongan')
+                        ->label('Golongan Mitra')
+                        ->options(Zasha::GOLONGAN_OPTIONS)
+                        ->default(Zasha::GOLONGAN_UMUM)
+                        ->required()
+                        ->helperText('Menentukan nav/papan di app mitra — Umum (kategori 1-titik seperti Tukang Bangunan) atau Jastip (Ojek/Travel/Charter/Toko, kategori 2-titik). 1 mitra = 1 golongan, ubah di sini kalau perlu pindah.'),
+
                     CheckboxList::make('kategoris')
                         ->label('Kategori yang Dikuasai')
                         ->relationship('kategoris', 'nama')
@@ -255,6 +262,16 @@ class ZashaResource extends Resource
                     ])
                     ->sortable(),
 
+                Tables\Columns\TextColumn::make('golongan')
+                    ->label('Golongan')
+                    ->badge()
+                    ->formatStateUsing(fn (string $state): string => Zasha::GOLONGAN_OPTIONS[$state] ?? $state)
+                    ->colors([
+                        'gray' => 'umum',
+                        'info' => 'jastip',
+                    ])
+                    ->sortable(),
+
                 Tables\Columns\IconColumn::make('bonus_aktif')
                     ->label('Bonus')
                     ->boolean()
@@ -275,6 +292,9 @@ class ZashaResource extends Resource
                         'suspended'   => 'Suspended',
                         'blacklisted' => 'Blacklisted',
                     ]),
+
+                Tables\Filters\SelectFilter::make('golongan')
+                    ->options(Zasha::GOLONGAN_OPTIONS),
 
                 Tables\Filters\TernaryFilter::make('bonus_aktif')
                     ->label('Bonus Aktif'),
