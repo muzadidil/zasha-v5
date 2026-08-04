@@ -14,6 +14,27 @@ class EditZasha extends EditRecord
 {
     protected static string $resource = ZashaResource::class;
 
+    /**
+     * Field `kategoris` BUKAN kolom fisik `zashas` (relasi many-to-many) —
+     * dulu diurus otomatis via CheckboxList::relationship(). Sejak field itu
+     * diganti ->options() custom (opsi dibatasi per golongan, lihat
+     * ZashaResource::form()), sync pivot harus manual di sini. Lihat
+     * CreateZasha untuk pola yang sama di form create.
+     */
+    protected array $pendingKategoriIds = [];
+
+    protected function mutateFormDataBeforeSave(array $data): array
+    {
+        $this->pendingKategoriIds = $data['kategoris'] ?? [];
+        unset($data['kategoris']);
+        return $data;
+    }
+
+    protected function afterSave(): void
+    {
+        $this->record->kategoris()->sync($this->pendingKategoriIds);
+    }
+
     protected function getHeaderActions(): array
     {
         return [

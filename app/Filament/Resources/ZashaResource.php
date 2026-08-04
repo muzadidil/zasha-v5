@@ -128,14 +128,50 @@ class ZashaResource extends Resource
                         ->options(Zasha::GOLONGAN_OPTIONS)
                         ->default(Zasha::GOLONGAN_UMUM)
                         ->required()
-                        ->helperText('Menentukan nav/papan di app mitra — Umum (kategori 1-titik seperti Tukang Bangunan) atau Jastip (Ojek/Travel/Charter/Toko, kategori 2-titik). 1 mitra = 1 golongan, ubah di sini kalau perlu pindah.'),
+                        ->live()
+                        ->afterStateUpdated(function (Forms\Set $set) {
+                            // Ganti golongan → checklist kategori direset. Opsi
+                            // untuk golongan lama (mis. kategori jastip saat
+                            // baru pindah ke umum) tidak lagi muncul di bawah,
+                            // jadi centangannya WAJIB dikosongkan — kalau
+                            // dibiarkan, pivot kategori_zasha tetap simpan ID
+                            // kategori yang sudah tidak sesuai golongan
+                            // (checklist-nya sendiri tidak menampilkannya lagi,
+                            // tapi data lama tetap nyangkut kalau tidak direset).
+                            $set('kategoris', []);
+                        })
+                        ->helperText('Menentukan nav/papan di app mitra DAN kategori mana yang boleh dipilih di bawah — Umum (kategori 1-titik seperti Tukang Bangunan) atau Jastip (Ojek/Travel/Charter/Toko, kategori 2-titik). 1 mitra = 1 golongan, tidak bisa campur.'),
 
                     CheckboxList::make('kategoris')
                         ->label('Kategori yang Dikuasai')
-                        ->relationship('kategoris', 'nama')
+                        // BUKAN ->relationship() lagi — opsi HARUS terbatas
+                        // sesuai golongan (butuh_alamat_pickup = penanda
+                        // kategori jastip/2-titik, disepakati sebelumnya
+                        // sebagai satu-satunya sumber kebenaran). relationship()
+                        // bawaan Filament selalu tampilkan SEMUA kategori tanpa
+                        // filter, itu penyebab celah "mitra jastip masih bisa
+                        // dicentang kategori umum" yang mau ditutup di sini.
+                        ->options(function (Forms\Get $get) {
+                            $isJastip = $get('golongan') === Zasha::GOLONGAN_JASTIP;
+                            return \App\Models\Kategori::query()
+                                ->where('butuh_alamat_pickup', $isJastip)
+                                ->orderBy('nama')
+                                ->pluck('nama', 'id');
+                        })
                         ->columns(2)
-                        ->helperText('Centang kategori yang bisa dikerjakan mitra ini')
-                        ->searchable(),
+                        ->helperText('Cuma menampilkan kategori yang sesuai Golongan Mitra di atas — ganti golongan dulu kalau kategori yang dicari tidak muncul.')
+                        ->searchable()
+                        ->dehydrated()
+                        // afterStateHydrated: saat form dibuka (edit record),
+                        // Filament isi state awal dari relasi kategoris() —
+                        // WAJIB manual karena field ini bukan ->relationship()
+                        // lagi (yang biasanya auto-load sendiri). Save (sync
+                        // pivot) juga manual — lihat CreateZasha/EditZasha
+                        // afterCreate()/afterSave().
+                        ->afterStateHydrated(function (Forms\Components\CheckboxList $component, $record) {
+                            if ($record === null) return;
+                            $component->state($record->kategoris()->pluck('kategoris.id')->all());
+                        }),
                 ]),
 
             /* Section 4: Status & Bonus --------------------------------------*/
