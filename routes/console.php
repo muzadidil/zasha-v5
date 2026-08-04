@@ -29,15 +29,6 @@ Schedule::call(fn () => app(\App\Services\TopupService::class)->sweepExpired())
     ->withoutOverlapping();
 
 /**
- * Reminder FCM ke pelanggan & mitra untuk order jastip yang nyangkut di
- * status 'berjalan' lebih dari 1 jam (belum confirm PIN). Murni notif —
- * TIDAK ada auto-batal/auto-sukses.
- */
-Schedule::command('jastip:reminder-pin')
-    ->hourly()
-    ->withoutOverlapping();
-
-/**
  * Sapu node Firebase RTDB basi (chat order tutup + lokasi yatim). No-op
  * total kalau FIREBASE_RTDB_ENABLED=false — aman berjalan tiap 15 menit
  * tanpa perlu dimatikan manual saat layer Firebase belum dinyalakan.

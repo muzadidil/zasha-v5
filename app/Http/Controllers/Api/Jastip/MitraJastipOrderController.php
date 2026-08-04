@@ -265,7 +265,7 @@ class MitraJastipOrderController extends Controller
      *  2. Validasi: order milik pelanggan ini, status nego, harga_ajuan > 0.
      *  3. Resolve zasha_id dari relasi order → toko.
      *  4. Set: harga_sepakat = harga_ajuan, komisi = 5% × harga_ajuan (field saja,
-     *     TIDAK potong saldo), zasha_id, matched_at, PIN, status = sepakat.
+     *     TIDAK potong saldo), zasha_id, matched_at, status = sepakat. TANPA PIN.
      *
      * Komisi dipotong SAAT confirmPin (sama persis order biasa) — bukan di sini.
      * acceptOffer (order biasa) juga tidak cek/potong saldo saat accept.
@@ -334,24 +334,18 @@ class MitraJastipOrderController extends Controller
                     return $kurirService->bukaKeKurir($locked)->refresh();
                 }
 
-                // --- Generate PIN (pola sama BiddingService::generatePin) ---
-                $pin = str_pad(
-                    (string) random_int(0, 10 ** 6 - 1),
-                    6,
-                    '0',
-                    STR_PAD_LEFT
-                );
-
                 // komisi = preview 5% — pemotongan saldo aktual di confirmPin.
                 $komisiPreview = round($hargaAjuan * Order::KOMISI_PERCENT / 100, 2);
 
                 // --- Update order (pola acceptOffer: set sepakat tanpa potong saldo) ---
+                // TANPA PIN (dihapus 4 Agustus 2026) — kolom `pin` sengaja
+                // dibiarkan null, kolom itu masih dipakai generic bidding
+                // (BiddingService), tidak dihapus dari skema.
                 $locked->forceFill([
                     'status'        => Order::STATUS_SEPAKAT,
                     'zasha_id'      => $tokoZashaId,
                     'harga_sepakat' => $hargaAjuan,
                     'komisi'        => $komisiPreview,
-                    'pin'           => $pin,
                     'matched_at'    => now(),
                 ])->save();
 
@@ -384,8 +378,8 @@ class MitraJastipOrderController extends Controller
         $this->notifMitraSepakat($order);
 
         return response()->json([
-            'message' => 'Ongkir diterima. Tunjukkan PIN ke mitra saat paket diantar.',
-            'order'   => BiddingPresenter::orderWithPin($order),
+            'message' => 'Ongkir diterima. Mitra akan segera belanja dan mengantar pesananmu.',
+            'order'   => BiddingPresenter::order($order, 'pelanggan'),
         ]);
     }
 
@@ -669,26 +663,30 @@ class MitraJastipOrderController extends Controller
     /**
      * POST /api/v1/zasha/jastip/orders/{uuid}/confirm-pin
      *
-     * Mitra masukkan PIN dari pelanggan saat serah barang. Status
-     * berjalan → selesai. Komisi 5% dipotong dari harga_sepakat (= ongkir
-     * untuk jastip) lewat KomisiPayoutService — pola SAMA dengan
-     * BiddingService::confirmPin (bidding biasa), supaya konsisten.
+     * Mitra tap konfirmasi "pesanan selesai" saat barang diserahkan ke
+     * pelanggan. Status berjalan → selesai. Komisi 5% dipotong dari
+     * harga_sepakat (= ongkir untuk jastip) lewat KomisiPayoutService —
+     * pola SAMA dengan BiddingService::confirmPin (bidding biasa), supaya
+     * konsisten.
      *
      * BEDA dengan confirmPin bidding biasa: guard status di sini wajib
      * 'berjalan' (BUKAN 'sepakat') — jastip punya tahap "Proses Belanja"
-     * (sepakat → berjalan) sebelum PIN, bidding biasa tidak.
+     * (sepakat → berjalan) sebelum konfirmasi selesai, bidding biasa tidak.
      *
-     * Validasi: order milik mitra ini, status = berjalan, PIN cocok.
+     * TANPA PIN (dihapus 4 Agustus 2026, keputusan Muzadidil — disamakan
+     * Gojek: cukup tap konfirmasi manual, tidak ada kode). Endpoint & nama
+     * method sengaja TETAP `confirm-pin`/`confirmPin` supaya route +
+     * Flutter endpoint constant tidak perlu ikut berubah, cuma perilakunya
+     * yang berubah.
      * Guard anti-dobel-potong: kalau order sudah 'selesai', tolak (idempotent,
      * TIDAK potong komisi lagi).
      */
     public function confirmPin(Request $request, string $uuid): JsonResponse
     {
         $mitra = $request->user();
-        $inputPin = (string) $request->input('pin');
 
         try {
-            $order = DB::transaction(function () use ($mitra, $uuid, $inputPin) {
+            $order = DB::transaction(function () use ($mitra, $uuid) {
                 $locked = Order::query()
                     ->where('uuid', $uuid)
                     ->lockForUpdate()
@@ -705,9 +703,6 @@ class MitraJastipOrderController extends Controller
                     // 'selesai' (sukses sebelumnya) atau status lain → tolak,
                     // TIDAK potong komisi lagi.
                     throw BiddingException::statusBukanBerjalanUntukPin($locked->status);
-                }
-                if (! hash_equals((string) $locked->pin, trim($inputPin))) {
-                    throw BiddingException::pinSalah();
                 }
 
                 $hargaSepakat = (int) $locked->harga_sepakat;
@@ -744,7 +739,7 @@ class MitraJastipOrderController extends Controller
         $this->notifPelangganJastipSelesai($order);
 
         return response()->json([
-            'message'         => 'PIN berhasil! Komisi sudah dipotong. Pesanan selesai.',
+            'message'         => 'Pesanan selesai! Komisi sudah dipotong.',
             'order'           => BiddingPresenter::order($order, 'mitra_active'),
             'komisi_dipotong' => (float) $order->komisi,
             'saldo'           => $mitra->fresh()->saldoTotal(),
@@ -904,7 +899,7 @@ class MitraJastipOrderController extends Controller
     }
 
     /**
-     * FCM ke pelanggan saat mitra konfirmasi PIN — pesanan jastip selesai.
+     * FCM ke pelanggan saat mitra konfirmasi selesai — pesanan jastip selesai.
      */
     private function notifPelangganJastipSelesai(Order $order): void
     {

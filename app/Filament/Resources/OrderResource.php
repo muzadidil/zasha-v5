@@ -179,8 +179,11 @@ class OrderResource extends Resource
                             // Bidding (Tahap A)
                             'mencari'   => 'Mencari — Cari mitra (bidding)',
                             'nego'      => 'Nego — Ada offer masuk',
-                            'sepakat'   => 'Sepakat — Mitra dipilih, tunggu PIN',
-                            'berjalan'  => 'Berjalan — PIN dikonfirmasi',
+                            // Jastip TIDAK pakai PIN lagi (dihapus 4 Agustus 2026) —
+                            // label generik biar akurat untuk kedua jalur (bidding
+                            // biasa masih pakai PIN, jastip cukup tap konfirmasi).
+                            'sepakat'   => 'Sepakat — Mitra dipilih, tunggu konfirmasi mulai',
+                            'berjalan'  => 'Berjalan — Sedang dikerjakan/diantar',
                             'selesai'   => 'Selesai',
                             'batal'     => 'Batal',
                             // FCFS legacy
