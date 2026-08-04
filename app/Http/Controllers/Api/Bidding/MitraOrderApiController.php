@@ -174,6 +174,61 @@ class MitraOrderApiController extends Controller
     }
 
     /* =========================================================================
+     | GET /bidding/orders/{uuid}/audit-harga (mitra verifikasi rincian ongkir)
+     | =======================================================================*/
+
+    /**
+     * Rincian perhitungan harga_ajuan (ongkir) untuk order kategori
+     * tipe_lokasi (ojek/jastip/kurir) — supaya mitra bisa audit nominal
+     * yang mereka terima, bukan cuma angka akhir. Lihat
+     * docs/rencana/refactor-3-titik-jastip-ojek.md §5.
+     *
+     * Read-only, tidak mutasi apa pun — boleh dipanggil order manapun milik
+     * mitra (tidak dibatasi status), termasuk yang sudah selesai (audit
+     * histori).
+     */
+    public function auditHarga(Request $request, string $uuid): JsonResponse
+    {
+        $zasha = $request->user();
+
+        $order = Order::query()->where('uuid', $uuid)->with('kategoriRef')->first();
+        if ($order === null) {
+            return response()->json(['message' => 'Order tidak ditemukan.'], 404);
+        }
+        if ($order->zasha_id !== $zasha->id) {
+            return response()->json(['message' => 'Bukan order kamu.'], 403);
+        }
+
+        $detail = $order->ojekDetail ?? $order->jastipDetail ?? $order->kurirDetail;
+        if ($detail === null) {
+            return response()->json([
+                'message' => 'Order ini bukan kategori Ojek/Jastip/Kurir — tidak ada rincian ongkir per-titik.',
+            ], 422);
+        }
+
+        $jemputLat = $detail->jemput_lat;
+        $jemputLng = $detail->jemput_lng;
+        $titikKeduaLat = $detail->tujuan_lat ?? $detail->antar_lat;
+        $titikKeduaLng = $detail->tujuan_lng ?? $detail->antar_lng;
+
+        $distance = app(\App\Services\DistanceService::class);
+        $jarakKm  = $distance->haversineKm($jemputLat, $jemputLng, $titikKeduaLat, $titikKeduaLng);
+        $tarifPerKm = (int) ($order->kategoriRef->tarif_per_km ?? 0);
+
+        return response()->json([
+            'data' => [
+                'jemput_alamat' => $detail->jemput_alamat,
+                'titik_kedua_alamat' => $detail->tujuan_alamat ?? $detail->antar_alamat,
+                'jarak_km'      => round($jarakKm, 2),
+                'tarif_per_km'  => $tarifPerKm,
+                'harga_ajuan'   => (int) $order->harga_ajuan,
+                'harga_sepakat' => $order->harga_sepakat !== null ? (int) $order->harga_sepakat : null,
+                'catatan'       => 'harga_ajuan = jarak_km × tarif_per_km (dibulatkan). harga_sepakat = hasil nego, bisa beda dari harga_ajuan.',
+            ],
+        ]);
+    }
+
+    /* =========================================================================
      | POST /bidding/orders/{uuid}/location (Step 4a — live tracking mitra)
      | =======================================================================*/
 

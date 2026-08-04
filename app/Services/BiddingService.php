@@ -149,8 +149,27 @@ class BiddingService
             );
         }
 
+        // 3b. Kategori tipe_lokasi (ojek/jastip/kurir) wajib kirim 3-titik
+        //     lengkap — validasi di sini (butuh lookup kategori, tidak bisa
+        //     di FormRequest). Kategori tanpa tipe_lokasi (null) skip blok ini.
+        if ($kategori->tipe_lokasi !== null) {
+            $jemputOk = ! empty($data['jemput_alamat']) && isset($data['jemput_lat'], $data['jemput_lng']);
+
+            $titikKedua = $kategori->tipe_lokasi === Kategori::TIPE_LOKASI_OJEK
+                ? (! empty($data['tujuan_alamat']) && isset($data['tujuan_lat'], $data['tujuan_lng']))
+                : (! empty($data['antar_alamat']) && isset($data['antar_lat'], $data['antar_lng']));
+
+            if (! $jemputOk || ! $titikKedua) {
+                throw new BiddingException(
+                    "Kategori \"{$kategori->nama}\" butuh titik jemput dan "
+                    . ($kategori->tipe_lokasi === Kategori::TIPE_LOKASI_OJEK ? 'tujuan' : 'antar')
+                    . ' lengkap (alamat + koordinat).'
+                );
+            }
+        }
+
         $order = DB::transaction(function () use ($data, $pelanggan, $kategori, $hargaAjuan, $title, $deskripsi, $timeoutAt) {
-            return Order::create([
+            $order = Order::create([
                 'pelanggan_id'         => $pelanggan->id,
                 'kategori_id'          => $kategori->id,
                 'kategori'             => $kategori->nama,
@@ -161,9 +180,8 @@ class BiddingService
                 'lokasi_lat'           => $data['lokasi_lat']  ?? null,
                 'lokasi_lng'           => $data['lokasi_lng']  ?? null,
                 'alamat'               => $data['alamat']      ?? '',
-                // Titik penjemputan/belanja (kategori jastip/kurir) — null
-                // untuk kategori biasa. Dipakai mitra untuk peta 3 titik
-                // (mitra → penjemputan → pelanggan).
+                // Titik penjemputan/belanja (kategori jastip/kurir LEGACY,
+                // tipe_lokasi null) — null untuk kategori biasa.
                 'alamat_pickup'        => $data['alamat_pickup']     ?? null,
                 'alamat_pickup_lat'    => $data['alamat_pickup_lat'] ?? null,
                 'alamat_pickup_lng'    => $data['alamat_pickup_lng'] ?? null,
@@ -178,6 +196,43 @@ class BiddingService
                 'moderation_status'    => 'clean',
                 'status'               => Order::STATUS_MENCARI,
             ]);
+
+            // Kategori tipe_lokasi (ojek/jastip/kurir) — simpan 3-titik ke
+            // tabel detail terpisah (docs/rencana/refactor-3-titik-jastip-ojek.md
+            // §3). Validasi kelengkapan sudah dilakukan SEBELUM transaction ini.
+            if ($kategori->tipe_lokasi === Kategori::TIPE_LOKASI_OJEK) {
+                \App\Models\OrderOjekDetail::create([
+                    'order_id'      => $order->id,
+                    'jemput_alamat' => $data['jemput_alamat'],
+                    'jemput_lat'    => $data['jemput_lat'],
+                    'jemput_lng'    => $data['jemput_lng'],
+                    'tujuan_alamat' => $data['tujuan_alamat'],
+                    'tujuan_lat'    => $data['tujuan_lat'],
+                    'tujuan_lng'    => $data['tujuan_lng'],
+                ]);
+            } elseif ($kategori->tipe_lokasi === Kategori::TIPE_LOKASI_JASTIP) {
+                \App\Models\OrderJastipDetail::create([
+                    'order_id'      => $order->id,
+                    'jemput_alamat' => $data['jemput_alamat'],
+                    'jemput_lat'    => $data['jemput_lat'],
+                    'jemput_lng'    => $data['jemput_lng'],
+                    'antar_alamat'  => $data['antar_alamat'],
+                    'antar_lat'     => $data['antar_lat'],
+                    'antar_lng'     => $data['antar_lng'],
+                ]);
+            } elseif ($kategori->tipe_lokasi === Kategori::TIPE_LOKASI_KURIR) {
+                \App\Models\OrderKurirDetail::create([
+                    'order_id'      => $order->id,
+                    'jemput_alamat' => $data['jemput_alamat'],
+                    'jemput_lat'    => $data['jemput_lat'],
+                    'jemput_lng'    => $data['jemput_lng'],
+                    'antar_alamat'  => $data['antar_alamat'],
+                    'antar_lat'     => $data['antar_lat'],
+                    'antar_lng'     => $data['antar_lng'],
+                ]);
+            }
+
+            return $order;
         });
 
         // 4. Broadcast OrderBaru ke channel kategori (semua mitra aktif kategori)

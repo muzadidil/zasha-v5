@@ -38,10 +38,29 @@ class StoreBiddingOrderRequest extends FormRequest
             // Jadwal pelaksanaan (kategori butuh_jadwal=true, mis. travel).
             'jadwal_mulai'    => ['nullable', 'date'],
             // Jastip/kurir — titik penjemputan/belanja (kategori dengan
-            // butuh_alamat_pickup=true). Nullable: kategori biasa tidak kirim.
+            // butuh_alamat_pickup=true, data LAMA/legacy — kategori baru
+            // pakai tipe_lokasi + field jemput_*/tujuan_*/antar_* di bawah).
+            // Nullable: kategori biasa tidak kirim.
             'alamat_pickup'     => ['nullable', 'string', 'max:500'],
             'alamat_pickup_lat' => ['nullable', 'numeric', 'between:-90,90'],
             'alamat_pickup_lng' => ['nullable', 'numeric', 'between:-180,180'],
+
+            // Kategori tipe_lokasi='ojek'/'jastip'/'kurir' (3-titik terpisah
+            // — lihat docs/rencana/refactor-3-titik-jastip-ojek.md §3).
+            // Wajib kalau kategori.tipe_lokasi terisi (dicek di service,
+            // bukan di sini — butuh lookup kategori dulu).
+            'jemput_alamat'   => ['nullable', 'string', 'max:500'],
+            'jemput_lat'      => ['nullable', 'numeric', 'between:-90,90'],
+            'jemput_lng'      => ['nullable', 'numeric', 'between:-180,180'],
+            // 'tujuan_*' dipakai Ojek, 'antar_*' dipakai Jastip/Kurir — beda
+            // nama supaya label form Flutter jelas beda konteks, tapi
+            // makna teknis sama (titik ke-2 setelah jemput).
+            'tujuan_alamat'   => ['nullable', 'string', 'max:500'],
+            'tujuan_lat'      => ['nullable', 'numeric', 'between:-90,90'],
+            'tujuan_lng'      => ['nullable', 'numeric', 'between:-180,180'],
+            'antar_alamat'    => ['nullable', 'string', 'max:500'],
+            'antar_lat'       => ['nullable', 'numeric', 'between:-90,90'],
+            'antar_lng'       => ['nullable', 'numeric', 'between:-180,180'],
         ];
     }
 

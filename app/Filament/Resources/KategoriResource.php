@@ -139,11 +139,24 @@ class KategoriResource extends Resource
                         ->helperText('Order kategori ini masuk admin review (moderation_status=review).'),
                 ]),
 
-            Forms\Components\Section::make('Pengiriman & Estimasi')
+            Forms\Components\Section::make('Tipe Lokasi 3-Titik (Ojek/Jastip/Kurir)')
+                ->description('Kategori BARU pakai ini (bukan "Butuh Alamat Pickup" legacy di bawah). Tiap tipe punya tabel detail sendiri di database — lihat docs/rencana/refactor-3-titik-jastip-ojek.md.')
+                ->columns(2)
+                ->schema([
+                    Forms\Components\Select::make('tipe_lokasi')
+                        ->label('Tipe Lokasi')
+                        ->options(\App\Models\Kategori::TIPE_LOKASI_OPTIONS)
+                        ->native(false)
+                        ->placeholder('Kategori biasa (1 titik / legacy)')
+                        ->helperText('Ojek: jemput penumpang + tujuan. Jastip: jemput barang (toko) + antar pelanggan. Kurir: jemput barang (pengirim) + antar (penerima). Semua 3 tipe = driver live tracking otomatis.'),
+                ]),
+
+            Forms\Components\Section::make('Pengiriman & Estimasi (Legacy 2-Titik)')
+                ->description('HANYA untuk kategori lama yang belum dimigrasi ke Tipe Lokasi di atas. Kategori baru: JANGAN pakai toggle ini, pakai Tipe Lokasi.')
                 ->columns(2)
                 ->schema([
                     Forms\Components\Toggle::make('butuh_alamat_pickup')
-                        ->label('Butuh Alamat Pickup')
+                        ->label('Butuh Alamat Pickup (Legacy)')
                         ->default(false)
                         ->live()
                         ->helperText('Order kategori ini wajib isi 2 titik lokasi: alamat_pickup (jemput/beli) + alamat utama (tujuan/antar). Dipakai jastip, kurir, DAN ojek — untuk ojek: alamat_pickup = titik jemput penumpang, alamat utama = tujuan.'),

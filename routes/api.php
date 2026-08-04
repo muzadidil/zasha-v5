@@ -121,6 +121,13 @@ Route::prefix('v1')->group(function () {
         Route::middleware('throttle:30,1,order_create')
              ->post('/pelanggan/orders/jastip', [\App\Http\Controllers\Api\Jastip\JastipOrderApiController::class, 'store']);
 
+        // Order Jastip Custom — belanja bebas TANPA katalog produk, pelanggan
+        // input sendiri 1+ alamat toko/tempat belanja. Masuk jalur bidding
+        // generik (semua mitra aktif kategori bisa nego), beda dari Jastip
+        // Katalog yang terikat 1 toko. Throttle sama dgn order_create.
+        Route::middleware('throttle:30,1,order_create')
+             ->post('/pelanggan/orders/jastip-custom', [\App\Http\Controllers\Api\Jastip\JastipCustomOrderApiController::class, 'store']);
+
         // Terima / tolak ongkir jastip — pelanggan merespons tawaran mitra toko.
         // Throttle 30/min sama dengan accept-offer (mutasi + potong komisi + FCM).
         Route::middleware('throttle:30,1,jastip_respon')->group(function () {
@@ -417,6 +424,9 @@ Route::prefix('v1')->group(function () {
                 Route::get('/board/{uuid}',                           [BoardApiController::class, 'show']);
                 Route::get('/orders/{uuid}/my-offer-status',          [BoardApiController::class, 'myOfferStatus']);
                 Route::get('/my-orders',                              [MitraOrderApiController::class, 'index']);
+                // Audit rincian ongkir (jarak × tarif) utk order Ojek/Jastip/Kurir
+                // — lihat docs/rencana/refactor-3-titik-jastip-ojek.md §5.
+                Route::get('/orders/{uuid}/audit-harga',              [MitraOrderApiController::class, 'auditHarga']);
             });
         });
     });

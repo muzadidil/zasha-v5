@@ -217,6 +217,43 @@ class OrderResource extends Resource
                 ]),
 
             /* Section 5: Bidding Detail (read-only) ----------------------------*/
+            Forms\Components\Section::make('Detail 3-Titik & Audit Ongkir (Ojek/Jastip/Kurir)')
+                ->columns(2)
+                ->collapsible()
+                ->collapsed(fn (string $operation): bool => $operation === 'create')
+                ->visible(fn (?Order $record): bool => $record !== null && (
+                    $record->ojekDetail !== null || $record->jastipDetail !== null || $record->kurirDetail !== null
+                ))
+                ->schema([
+                    Forms\Components\Placeholder::make('titik_jemput')
+                        ->label('Titik Jemput')
+                        ->content(function (?Order $record): string {
+                            $detail = $record?->ojekDetail ?? $record?->jastipDetail ?? $record?->kurirDetail;
+                            if ($detail === null) {
+                                return '-';
+                            }
+                            return "{$detail->jemput_alamat} ({$detail->jemput_lat}, {$detail->jemput_lng})";
+                        }),
+
+                    Forms\Components\Placeholder::make('titik_kedua')
+                        ->label(fn (?Order $record): string => $record?->ojekDetail !== null ? 'Titik Tujuan' : 'Titik Antar')
+                        ->content(function (?Order $record): string {
+                            $detail = $record?->ojekDetail ?? $record?->jastipDetail ?? $record?->kurirDetail;
+                            if ($detail === null) {
+                                return '-';
+                            }
+                            $alamat = $detail->tujuan_alamat ?? $detail->antar_alamat;
+                            $lat    = $detail->tujuan_lat ?? $detail->antar_lat;
+                            $lng    = $detail->tujuan_lng ?? $detail->antar_lng;
+                            return "{$alamat} ({$lat}, {$lng})";
+                        }),
+
+                    Forms\Components\Placeholder::make('audit_harga_ajuan')
+                        ->label('Harga Ajuan (Ongkir Terhitung)')
+                        ->content(fn (?Order $record): string => $record?->harga_ajuan !== null ? 'Rp ' . number_format((float) $record->harga_ajuan, 0, ',', '.') : '-')
+                        ->helperText('Dihitung otomatis dari jarak titik jemput→titik kedua × tarif_per_km kategori. Mitra bisa lihat rincian yang sama via endpoint audit harga di app.'),
+                ]),
+
             Forms\Components\Section::make('Bidding Detail (Tahap A)')
                 ->columns(2)
                 ->collapsible()

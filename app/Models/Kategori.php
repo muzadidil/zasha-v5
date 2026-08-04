@@ -38,6 +38,22 @@ class Kategori extends Model implements HasMedia
     use InteractsWithMedia;
     use SoftDeletes;
 
+    /**
+     * Tipe lokasi 3-titik (menggantikan mekanisme generic
+     * `butuh_alamat_pickup` untuk kategori baru — lihat
+     * docs/rencana/refactor-3-titik-jastip-ojek.md §3). null = kategori
+     * 1-titik biasa.
+     */
+    public const TIPE_LOKASI_OJEK   = 'ojek';
+    public const TIPE_LOKASI_JASTIP = 'jastip';
+    public const TIPE_LOKASI_KURIR  = 'kurir';
+
+    public const TIPE_LOKASI_OPTIONS = [
+        self::TIPE_LOKASI_OJEK   => 'Ojek (jemput penumpang + tujuan)',
+        self::TIPE_LOKASI_JASTIP => 'Jastip (jemput barang + antar pelanggan)',
+        self::TIPE_LOKASI_KURIR  => 'Kurir (jemput barang + antar penerima)',
+    ];
+
     protected $table = 'kategoris';
 
     protected $fillable = [
@@ -51,12 +67,14 @@ class Kategori extends Model implements HasMedia
         'timeout_menit',
         'is_active',
         'urutan',
-        // Jastip / kurir / ojek — 2 titik lokasi + estimasi harga
+        // Jastip / kurir / ojek — 2 titik lokasi + estimasi harga (LEGACY)
         'butuh_alamat_pickup',
         'estimasi_harga_aktif',
         'tarif_per_km',
         'label_alamat_pickup',
         'label_alamat_tujuan',
+        // Tipe lokasi 3-titik (ojek/jastip/kurir) — menggantikan legacy di atas utk kategori baru
+        'tipe_lokasi',
         // Template rincian (admin) — label dropdown varian + flag jadwal
         'label_varian',
         'butuh_jadwal',

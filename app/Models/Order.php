@@ -323,6 +323,30 @@ class Order extends Model
         return $this->hasMany(OrderJastipItem::class);
     }
 
+    /** Titik-titik pickup Jastip Custom (belanja bebas, tanpa katalog). */
+    public function jastipPickups(): HasMany
+    {
+        return $this->hasMany(OrderJastipPickup::class)->orderBy('urutan');
+    }
+
+    /** Detail 3-titik Ojek (kategori tipe_lokasi='ojek') — lihat OrderOjekDetail. */
+    public function ojekDetail(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(OrderOjekDetail::class);
+    }
+
+    /** Detail 3-titik Jastip generik (kategori tipe_lokasi='jastip') — lihat OrderJastipDetail. */
+    public function jastipDetail(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(OrderJastipDetail::class);
+    }
+
+    /** Detail 3-titik Kurir (kategori tipe_lokasi='kurir') — lihat OrderKurirDetail. */
+    public function kurirDetail(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(OrderKurirDetail::class);
+    }
+
     /* =========================================================================
      | Helper status
      | =======================================================================*/
