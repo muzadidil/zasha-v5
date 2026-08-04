@@ -41,6 +41,7 @@ class RoleSeeder extends Seeder
             'manage_jastip',
             'manage_legal_pages',
             'manage_announcements',
+            'manage_banners',
 
             // Khusus super_admin
             'manage_settings',     // /muzadidil/pengaturan

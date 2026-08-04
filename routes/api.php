@@ -87,6 +87,8 @@ Route::prefix('v1')->group(function () {
         // admin via Filament, dibaca app sebelum & sesudah login.
         Route::get('/legal',        [\App\Http\Controllers\Api\LegalPageApiController::class, 'index']);
         Route::get('/legal/{slug}', [\App\Http\Controllers\Api\LegalPageApiController::class, 'show']);
+        // Banner carousel beranda pelanggan — dikelola admin via Filament.
+        Route::get('/banners', [\App\Http\Controllers\Api\BannerApiController::class, 'index']);
     });
 
     // Public auth endpoints
