@@ -27,6 +27,7 @@ class PlacesController extends Controller
     private const CACHE_AUTOCOMPLETE_TTL = 3600;
     private const CACHE_DETAILS_TTL      = 86400;
     private const CACHE_REVERSE_TTL      = 86400;
+    private const CACHE_DIRECTIONS_TTL   = 3600;
 
     public function __construct(private GoogleMapsService $maps)
     {
@@ -88,5 +89,38 @@ class PlacesController extends Controller
         );
 
         return response()->json(['address' => $address]);
+    }
+
+    /**
+     * Rute jalan (polyline biru) antara 2 titik — dipakai form order
+     * Ojek/Jastip/Kurir supaya peta langsung gambar rute jemput→tujuan
+     * saat kedua titik terisi (lihat
+     * docs/rencana/refactor-3-titik-jastip-ojek.md).
+     */
+    public function directions(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'origin_lat' => ['required', 'numeric', 'between:-90,90'],
+            'origin_lng' => ['required', 'numeric', 'between:-180,180'],
+            'dest_lat'   => ['required', 'numeric', 'between:-90,90'],
+            'dest_lng'   => ['required', 'numeric', 'between:-180,180'],
+        ]);
+
+        $cacheKey = sprintf(
+            'places.directions.%.5f.%.5f.%.5f.%.5f',
+            (float) $data['origin_lat'], (float) $data['origin_lng'],
+            (float) $data['dest_lat'], (float) $data['dest_lng'],
+        );
+
+        $result = Cache::remember(
+            $cacheKey,
+            self::CACHE_DIRECTIONS_TTL,
+            fn () => $this->maps->directions(
+                (float) $data['origin_lat'], (float) $data['origin_lng'],
+                (float) $data['dest_lat'], (float) $data['dest_lng'],
+            ),
+        );
+
+        return response()->json($result);
     }
 }

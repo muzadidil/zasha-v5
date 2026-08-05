@@ -60,6 +60,9 @@ class BiddingPresenter
             'jastipItems.produk:id,nama,foto',
             'jastipItems.varians',
             'jastipToko:id,nama_toko,lat,lng',
+            'ojekDetail',
+            'jastipDetail',
+            'kurirDetail',
         ]);
 
         $base = [
@@ -128,6 +131,13 @@ class BiddingPresenter
             'alamat_pickup'     => $order->alamat_pickup,
             'alamat_pickup_lat' => $order->alamat_pickup_lat !== null ? (float) $order->alamat_pickup_lat : null,
             'alamat_pickup_lng' => $order->alamat_pickup_lng !== null ? (float) $order->alamat_pickup_lng : null,
+            // Detail 3-titik (kategori tipe_lokasi: ojek/jastip/kurir) — sama
+            // alasan dgn alamat_pickup di atas, tampil ke SEMUA audience
+            // (titik jemput/tujuan/antar bukan rumah pelanggan, kecuali utk
+            // jastip/kurir dimana titik "antar" MEMANG rumah pelanggan —
+            // tapi itu sudah diverifikasi via PIN unik per order, sama
+            // seperti alasan lokasi_lat/lng di atas tidak lagi disensor).
+            'titik_lokasi'      => self::titikLokasi($order),
             'timeout_at'        => $order->timeout_at?->toIso8601String(),
             'matched_at'        => $order->matched_at?->toIso8601String(),
             'pin_confirmed_at'  => $order->pin_confirmed_at?->toIso8601String(),
@@ -289,6 +299,41 @@ class BiddingPresenter
         }
 
         return $base;
+    }
+
+    /**
+     * Detail 3-titik (ojek/jastip/kurir) — null kalau order bukan kategori
+     * tipe_lokasi (kategori biasa / legacy alamat_pickup). Bentuk seragam
+     * {jemput: {...}, kedua: {...}} — field `kedua` label-nya beda makna
+     * per tipe (tujuan utk ojek, antar utk jastip/kurir) tapi disatukan di
+     * sini supaya Flutter cukup 1 parsing path, bukan percabangan 3 model.
+     *
+     * @return array{tipe: string, jemput: array, kedua: array}|null
+     */
+    private static function titikLokasi(Order $order): ?array
+    {
+        $detail = $order->ojekDetail ?? $order->jastipDetail ?? $order->kurirDetail;
+        if ($detail === null) {
+            return null;
+        }
+
+        $tipe = $order->ojekDetail !== null
+            ? 'ojek'
+            : ($order->jastipDetail !== null ? 'jastip' : 'kurir');
+
+        return [
+            'tipe'   => $tipe,
+            'jemput' => [
+                'alamat' => $detail->jemput_alamat,
+                'lat'    => (float) $detail->jemput_lat,
+                'lng'    => (float) $detail->jemput_lng,
+            ],
+            'kedua'  => [
+                'alamat' => $detail->tujuan_alamat ?? $detail->antar_alamat,
+                'lat'    => (float) ($detail->tujuan_lat ?? $detail->antar_lat),
+                'lng'    => (float) ($detail->tujuan_lng ?? $detail->antar_lng),
+            ],
+        ];
     }
 
     /**

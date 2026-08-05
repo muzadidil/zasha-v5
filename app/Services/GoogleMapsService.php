@@ -22,6 +22,7 @@ class GoogleMapsService
     private const AUTOCOMPLETE_URL = 'https://maps.googleapis.com/maps/api/place/autocomplete/json';
     private const DETAILS_URL      = 'https://maps.googleapis.com/maps/api/place/details/json';
     private const GEOCODE_URL      = 'https://maps.googleapis.com/maps/api/geocode/json';
+    private const DIRECTIONS_URL   = 'https://maps.googleapis.com/maps/api/directions/json';
 
     /** Timeout per request — Places kadang lambat di Indo, 5s cukup forgiving. */
     private const TIMEOUT_SECONDS = 5;
@@ -211,6 +212,52 @@ class GoogleMapsService
         }
 
         return $results[0]['formatted_address'] ?? null;
+    }
+
+    /**
+     * Rute jalan (bukan garis lurus) antara 2 titik — dipakai render polyline
+     * biru di peta form order (Ojek/Jastip/Kurir, lihat
+     * docs/rencana/refactor-3-titik-jastip-ojek.md). Cuma leg pertama yang
+     * dipakai (origin→destination langsung, tanpa waypoint).
+     *
+     * @return array{polyline: ?string, jarak_km: ?float, durasi_menit: ?int}
+     *         polyline = encoded string (Google polyline algorithm) — decode
+     *         di client (Flutter: package `flutter_polyline_points` atau
+     *         decode manual, decode di sini akan sia-sia karena tetap perlu
+     *         di-render sebagai List<LatLng> di sisi Flutter).
+     */
+    public function directions(float $originLat, float $originLng, float $destLat, float $destLng): array
+    {
+        if ($this->key === '') {
+            return ['polyline' => null, 'jarak_km' => null, 'durasi_menit' => null];
+        }
+
+        $r = Http::timeout(self::TIMEOUT_SECONDS)->get(self::DIRECTIONS_URL, [
+            'origin'      => "{$originLat},{$originLng}",
+            'destination' => "{$destLat},{$destLng}",
+            'mode'        => 'driving',
+            'key'         => $this->key,
+            'language'    => $this->language,
+            'region'      => $this->region,
+        ]);
+
+        if ($r->failed()) {
+            Log::warning('Directions request failed', ['status' => $r->status()]);
+            return ['polyline' => null, 'jarak_km' => null, 'durasi_menit' => null];
+        }
+
+        $route = $r->json('routes.0');
+        if ($route === null) {
+            return ['polyline' => null, 'jarak_km' => null, 'durasi_menit' => null];
+        }
+
+        $leg = $route['legs'][0] ?? null;
+
+        return [
+            'polyline'     => $route['overview_polyline']['points'] ?? null,
+            'jarak_km'     => isset($leg['distance']['value']) ? round($leg['distance']['value'] / 1000, 2) : null,
+            'durasi_menit' => isset($leg['duration']['value']) ? (int) round($leg['duration']['value'] / 60) : null,
+        ];
     }
 
     /**

@@ -152,6 +152,7 @@ Route::prefix('v1')->group(function () {
             Route::get('/autocomplete', [PlacesController::class, 'autocomplete']);
             Route::get('/details',      [PlacesController::class, 'details']);
             Route::get('/reverse',      [PlacesController::class, 'reverse']);
+            Route::get('/directions',   [PlacesController::class, 'directions']);
         });
 
         // Estimasi harga order berdasarkan jarak pickup → tujuan (OSRM, fallback Haversine).
