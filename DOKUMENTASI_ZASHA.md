@@ -260,6 +260,19 @@ Setelah refactor bottom sheet 1-peta-tunggal ala inDrive (percobaan pertama 15 J
 
 ## 9. RIWAYAT PERUBAHAN (CHANGELOG)
 
+### 6 Agustus 2026 (2)
+- **FITUR — Auto-fill titik jemput dari GPS untuk kategori ojek (`zasha-mobile`).** Keputusan produk: titik jemput ojek = posisi penumpang saat order, jadi seharusnya otomatis dari GPS device, bukan wajib pilih manual di map picker seperti jastip/kurir (titik jemput jastip/kurir = lokasi toko/barang, TETAP manual, tidak disentuh).
+  - `lib/features/pelanggan/order/widgets/order_form_content.dart`: method baru `_maybeAutoFillJemputOjek()` — jalan kalau `tipeLokasi == 'ojek'` DAN `_jemputLat/Lng` masih null, ambil koordinat dari sumber yang sama dengan `_displayLat/Lng` (`_resolveLatLng()`, termasuk fallback Gresik kalau GPS/permission gagal — konsisten dengan `_refreshDisplayCoord`), reverse-geocode via `PlacesRepository.reverse()` untuk teks alamat (fallback ke label statis kalau reverse gagal), lalu trigger `_maybeUpdateRoutePolyline()`. Dipanggil dari `_refreshDisplayCoord()` (initState), `_ensureSelectedCategory()` (kategori awal ke-resolve dari list), dan `_pickCategory()` (ganti kategori manual).
+  - User tetap bisa override manual lewat `_pickJemputLocation()` (tidak diubah) — auto-fill hanya mengisi kalau titik masih kosong, tidak pernah menimpa pilihan manual (guard `_jemputLat != null` dicek ulang setelah `await` reverse-geocode untuk hindari race).
+  - `_pickCategory()`: tambah guard clear titik jemput/tujuan saat pindah dari ojek ke jastip/kurir (sebelumnya cuma clear kalau pindah ke kategori non-2-titik sama sekali) — cegah koordinat GPS auto-fill ojek terbawa salah jadi titik toko jastip/kurir.
+  - GPS belum ready/permission ditolak: `_jemputLat/Lng` tetap null (sama seperti behavior lama), tidak crash.
+
+### 6 Agustus 2026
+- **FIX — Bulk upload produk (jastip) gagal parsing kalau harga/stok diketik ulang pakai format currency.** Root cause: `JastipProdukImport` validasi `is_numeric()` mentah tanpa sanitasi — nilai seperti `"Rp 15.000"` atau `"15,000"` (wajar diketik ulang manual oleh mitra di kolom harga) gagal validasi dan baris di-skip diam-diam dengan pesan generik. Nama/urutan kolom template vs import sendiri sudah cocok (bukan itu akar masalahnya).
+  - `app/Imports/JastipProdukImport.php`: tambah method `sanitizeNumeric()` — strip `"Rp"`/spasi, titik dianggap pemisah ribuan (dibuang), koma dianggap desimal (jadi titik), dipanggil sebelum validasi `harga`/`stok`. Pesan error sekarang menyertakan nilai asli (`"Harga tidak valid: '{nilai}'"`) supaya mitra tahu persis kolom mana yang salah.
+  - `app/Http/Controllers/Mitra/ProdukController.php` (`importStore`): upload `.csv` ditolak (`mimes:xlsx,xls` saja) — template hanya pernah di-generate sebagai `.xlsx`, `.csv` re-save dari Excel locale ID berisiko delimiter `;` yang bikin parsing berantakan total.
+  - `resources/views/mitra/produk/import.blade.php`: `accept` input file diperbarui ke `.xlsx,.xls`, teks instruksi step 1 & 2 diperjelas soal format angka polos untuk kolom harga/stok.
+
 ### 31 Juli 2026
 - **FITUR — Kurir talangan: order toko boleh diantar mitra lain saat pemilik toko sedang mengantar.** Dari keluhan Muzadidil: saat toko ramai dan dia sedang mengantar, pembeli berikutnya BUNTU — bukan cuma menunggu. Penyebabnya `MitraJastipOrderController::terimaOngkir` melempar `BiddingException('Mitra toko sedang mengerjakan order lain')` mentah-mentah.
   - **Keputusan bisnis (Muzadidil):** kurir **menalangi** harga barang ke toko saat jemput, lalu menarik uang barang + ongkir dari pelanggan (cash, di luar app). **Komisi 5% dipotong dari kurir saja, toko tidak kena potongan** — "sudah beruntung produknya dijualkan". Kandidat kurir dibatasi **radius dari toko**.

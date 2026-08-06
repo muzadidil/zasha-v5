@@ -55,6 +55,8 @@
                     <p class="text-xs text-slate-500 mb-3">
                         Isi kolom <strong>nama_produk, deskripsi, kategori, satuan, harga, stok</strong>.
                         Kolom kategori &amp; satuan bebas diisi teks (dicocokkan otomatis).
+                        Kolom <strong>harga</strong> dan <strong>stok</strong> harus diisi angka polos tanpa
+                        "Rp", titik, atau koma (contoh: <strong>15000</strong>, bukan Rp 15.000).
                     </p>
                     <a href="{{ route('mitra.produk.import.template') }}"
                        class="inline-flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold px-4 py-2.5 rounded-lg transition">
@@ -71,11 +73,11 @@
                 <div class="w-9 h-9 rounded-full bg-emerald-50 text-emerald-700 font-bold flex items-center justify-center shrink-0">2</div>
                 <div class="flex-1">
                     <h2 class="text-sm font-bold text-slate-900 mb-1">Upload file yang sudah diisi</h2>
-                    <p class="text-xs text-slate-500 mb-4">Format .xlsx, .xls, atau .csv — maksimal 5 MB.</p>
+                    <p class="text-xs text-slate-500 mb-4">Format .xlsx atau .xls — maksimal 5 MB.</p>
 
                     <form method="POST" action="{{ route('mitra.produk.import.store') }}" enctype="multipart/form-data">
                         @csrf
-                        <input type="file" name="file" accept=".xlsx,.xls,.csv" required
+                        <input type="file" name="file" accept=".xlsx,.xls" required
                                class="block w-full text-sm text-slate-700 mb-4
                                       file:mr-4 file:py-2.5 file:px-4 file:rounded-lg file:border-0
                                       file:text-sm file:font-semibold file:bg-emerald-50 file:text-emerald-700

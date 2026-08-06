@@ -284,10 +284,10 @@ class ProdukController extends Controller
         }
 
         $request->validate([
-            'file' => ['required', 'file', 'mimes:xlsx,xls,csv', 'max:5120'],
+            'file' => ['required', 'file', 'mimes:xlsx,xls', 'max:5120'],
         ], [
             'file.required' => 'Pilih file Excel terlebih dahulu.',
-            'file.mimes'    => 'Format file harus xlsx, xls, atau csv.',
+            'file.mimes'    => 'Format CSV tidak didukung, gunakan file Excel (.xlsx/.xls) dari template yang disediakan.',
             'file.max'      => 'Ukuran file maksimal 5 MB.',
         ]);
 

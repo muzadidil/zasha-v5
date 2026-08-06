@@ -53,8 +53,10 @@ class JastipProdukImport implements ToCollection, WithHeadingRow
             $baris = $i + 2; // +1 heading row, +1 index 0-based → nomor baris asli di Excel
 
             $nama = trim((string) ($row['nama_produk'] ?? $row['nama'] ?? ''));
-            $harga = $row['harga'] ?? null;
-            $stok = $row['stok'] ?? null;
+            $hargaMentah = $row['harga'] ?? null;
+            $stokMentah = $row['stok'] ?? null;
+            $harga = $this->sanitizeNumeric($hargaMentah);
+            $stok = $this->sanitizeNumeric($stokMentah);
 
             if ($nama === '') {
                 $this->errors[$baris] = 'Nama produk kosong.';
@@ -63,13 +65,13 @@ class JastipProdukImport implements ToCollection, WithHeadingRow
             }
 
             if (! is_numeric($harga) || (float) $harga < 0) {
-                $this->errors[$baris] = 'Harga tidak valid.';
+                $this->errors[$baris] = "Harga tidak valid: '{$hargaMentah}'.";
 
                 continue;
             }
 
             if (! is_numeric($stok) || (int) $stok < 0) {
-                $this->errors[$baris] = 'Stok tidak valid.';
+                $this->errors[$baris] = "Stok tidak valid: '{$stokMentah}'.";
 
                 continue;
             }
@@ -99,5 +101,29 @@ class JastipProdukImport implements ToCollection, WithHeadingRow
 
             $this->jumlahBerhasil++;
         }
+    }
+
+    /**
+     * Bersihkan input angka dari format currency Indonesia sebelum divalidasi/di-cast.
+     * Kebiasaan input ID: titik = pemisah ribuan, koma = pemisah desimal (kebalikan en-US).
+     * "Rp 15.000" / "15.000" → "15000". "15.000,50" → "15000.50". Angka murni tidak berubah.
+     */
+    private function sanitizeNumeric(mixed $value): mixed
+    {
+        if (! is_string($value)) {
+            return $value;
+        }
+
+        $value = trim(str_ireplace(['rp', ' '], '', $value));
+
+        if ($value === '') {
+            return $value;
+        }
+
+        // Titik = ribuan (dibuang), koma = desimal (jadi titik) — locale ID.
+        $value = str_replace('.', '', $value);
+        $value = str_replace(',', '.', $value);
+
+        return $value;
     }
 }
