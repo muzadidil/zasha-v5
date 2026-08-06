@@ -56,34 +56,49 @@ class JastipKurirService
      * (JastipOngkirRuleService) — SATU SAJA produk di order dengan
      * boleh_kurir_lain=false mengunci SELURUH order ke pemilik toko, aman
      * secara default. Produk lama yang belum pernah di-set mitra defaultnya
-     * FALSE (migration 2026_08_03), jadi order dengan produk semacam itu
-     * TIDAK bisa dilempar sampai mitra sengaja menyalakan toggle-nya.
+     * FALSE (migration 2026_08_03), lalu di-backfill TRUE 6 Agustus 2026 —
+     * jadi mitra yang sengaja mematikannya lagi setelah itu tetap dihormati.
      */
     public function bolehDilempar(Order $order): bool
     {
+        return $this->alasanTidakBolehDilempar($order) === null;
+    }
+
+    /**
+     * Alasan spesifik kenapa order TIDAK boleh dilempar ke kurir lain, atau
+     * null kalau boleh. Dipakai `terimaOngkir` supaya pelanggan/mitra dapat
+     * pesan yang jelas — sebelum ini semua kegagalan (fitur mati, order
+     * bukan jastip toko, di atas talangan_max, ATAU produk boleh_kurir_lain
+     * masih false) jatuh ke satu pesan generik "Mitra toko sedang
+     * mengerjakan order lain", yang bikin debugging susah bedakan penyebab
+     * asli (lihat DOKUMENTASI_ZASHA.md § 9, 6 Agustus 2026).
+     */
+    public function alasanTidakBolehDilempar(Order $order): ?string
+    {
         if (! $this->enabled()) {
-            return false;
+            return 'Fitur kurir-talangan sedang tidak aktif.';
         }
 
         if ($order->jastip_toko_id === null) {
-            return false;
+            return 'Order ini bukan order toko jastip, tidak bisa dilempar ke kurir lain.';
         }
 
         $max = config('jastip.kurir.talangan_max');
         if ($max !== null && (float) $order->budget > (float) $max) {
-            return false;
+            return 'Nilai barang melebihi batas talangan kurir (maks Rp '
+                . number_format((float) $max, 0, ',', '.') . ').';
         }
 
-        $semuaProdukMengizinkan = $order->jastipItems
+        $produkTidakMengizinkan = $order->jastipItems
             ->pluck('produk')
             ->filter()
-            ->every(fn (JastipProduk $p) => $p->boleh_kurir_lain === true);
+            ->first(fn (JastipProduk $p) => $p->boleh_kurir_lain !== true);
 
-        if (! $semuaProdukMengizinkan) {
-            return false;
+        if ($produkTidakMengizinkan !== null) {
+            return 'Produk "' . $produkTidakMengizinkan->nama . '" hanya boleh diantar pemilik toko sendiri.';
         }
 
-        return true;
+        return null;
     }
 
     /**
@@ -161,13 +176,14 @@ class JastipKurirService
 
         if ($jarak === null) {
             return config('jastip.kurir.wajib_punya_lokasi', true)
-                ? 'Atur dulu lokasi operasi kamu di Pengaturan Akun.'
+                ? 'Atur dulu lokasi operasi kamu sebelum bisa ambil order talangan.'
                 : null;
         }
 
         $radius = (float) config('jastip.kurir.radius_km', 3);
         if ($jarak > $radius) {
-            return 'Toko terlalu jauh dari lokasi kamu (' . round($jarak, 1) . ' km).';
+            return 'Toko terlalu jauh dari lokasi kamu ('
+                . round($jarak, 1) . ' km, maksimal ' . round($radius, 1) . ' km).';
         }
 
         return null;

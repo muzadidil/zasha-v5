@@ -54,7 +54,7 @@ class KategoriApiController extends Controller
                     'rincianVarians' => fn ($q) => $q->ordered(),
                     'rincianItems'   => fn ($q) => $q->ordered(),
                 ])
-                ->get(['id', 'nama', 'slug', 'icon', 'harga_minimum', 'butuh_alamat_pickup', 'estimasi_harga_aktif', 'tarif_per_km', 'label_alamat_pickup', 'label_alamat_tujuan', 'label_varian', 'butuh_jadwal', 'boleh_tawar_bawah'])
+                ->get(['id', 'nama', 'slug', 'icon', 'harga_minimum', 'butuh_alamat_pickup', 'tipe_lokasi', 'estimasi_harga_aktif', 'tarif_per_km', 'label_alamat_pickup', 'label_alamat_tujuan', 'label_varian', 'butuh_jadwal', 'boleh_tawar_bawah'])
                 ->map(fn (Kategori $k) => [
                     'id'                   => (int) $k->id,
                     'nama'                 => (string) $k->nama,
@@ -63,6 +63,10 @@ class KategoriApiController extends Controller
                     'icon_image_url'       => $k->icon_image_url,
                     'harga_minimum'        => (int) $k->harga_minimum,
                     'butuh_alamat_pickup'  => (bool) $k->butuh_alamat_pickup,
+                    // null = kategori 1-titik biasa. 'ojek'/'jastip'/'kurir' =
+                    // 3 titik (driver live + jemput + tujuan) — lihat migration
+                    // 2026_08_04_140000_add_tipe_lokasi_to_kategoris_table.
+                    'tipe_lokasi'          => $k->tipe_lokasi,
                     'estimasi_harga_aktif' => (bool) $k->estimasi_harga_aktif,
                     'tarif_per_km'         => (int) $k->tarif_per_km,
                     // Label dinamis kartu 2-titik (ojek: "Jemput Saya Di" / "Antar

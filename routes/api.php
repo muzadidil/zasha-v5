@@ -282,6 +282,10 @@ Route::prefix('v1')->group(function () {
             Route::post('/zasha/avatar',             [ZashaAuthController::class, 'uploadAvatar']);
             // Toggle online/istirahat mitra. Saat off, mitra dikecualikan dari FCM order baru.
             Route::patch('/zasha/status-online',     [ZashaAuthController::class, 'toggleOnline']);
+            // Mitra atur sendiri lokasi operasi (zashas.lokasi_lat/lng) — independen
+            // dari order bidding aktif. Dipakai gerbang radius kurir-talangan
+            // (JastipKurirService::alasanTidakBoleh, wajib_punya_lokasi=true).
+            Route::post('/zasha/mitra/lokasi-operasi', [ZashaAuthController::class, 'updateLokasiOperasi']);
             Route::put('/zasha/referral/code',       [ZashaReferralController::class, 'updateCode']);
             // CRUD produk toko jastip (varian ditunda — lihat ProdukApiController).
             Route::post('/zasha/produk',                 [\App\Http\Controllers\Api\Mitra\ProdukApiController::class, 'store']);

@@ -2,7 +2,9 @@
 
 namespace App\Imports;
 
+use App\Models\JastipProduk;
 use App\Models\JastipToko;
+use App\Models\JastipWarung;
 use App\Models\ProdukKategori;
 use App\Models\SatuanProduk;
 use Illuminate\Support\Collection;
@@ -16,8 +18,14 @@ use Maatwebsite\Excel\Concerns\WithHeadingRow;
  *
  * Kolektif, bukan fail-all: baris valid tetap disimpan, baris invalid
  * dicatat di $errors (nomor baris + alasan) untuk ditampilkan ke mitra.
- * Kategori/satuan dicocokkan by nama (case-insensitive) — kalau tidak
- * ketemu, produk tetap disimpan tanpa kategori/satuan (bukan gagal).
+ * Kategori/satuan/warung_asal dicocokkan by nama (case-insensitive) — kalau
+ * tidak ketemu, produk tetap disimpan tanpa kategori/satuan/warung (bukan
+ * gagal). Warung di-scope ke toko pengimpor (nama warung tidak unik lintas
+ * toko).
+ *
+ * harga_promo & ongkir_mode/ongkir_potongan_persen: sama seperti
+ * kategori/satuan, nilai tidak valid diabaikan diam-diam (fallback ke
+ * "tidak promo" / "ongkir normal"), tidak menggagalkan baris.
  *
  * Sengaja TIDAK menangani varian (grup + tipe_harga ganti/tambahan +
  * sub-opsi + foto per varian, lihat VarianGroupSubmit di app Flutter
@@ -38,12 +46,19 @@ class JastipProdukImport implements ToCollection, WithHeadingRow
 
     private Collection $satuanMap;
 
+    private Collection $warungMap;
+
     public function __construct(private readonly JastipToko $toko)
     {
         $this->kategoriMap = ProdukKategori::query()->pluck('id', 'nama')
             ->mapWithKeys(fn ($id, $nama) => [mb_strtolower(trim($nama)) => $id]);
 
         $this->satuanMap = SatuanProduk::query()->pluck('id', 'nama')
+            ->mapWithKeys(fn ($id, $nama) => [mb_strtolower(trim($nama)) => $id]);
+
+        // Warung di-scope ke toko ini saja — nama warung tidak unik lintas toko.
+        $this->warungMap = JastipWarung::query()->where('jastip_toko_id', $this->toko->id)
+            ->pluck('id', 'nama')
             ->mapWithKeys(fn ($id, $nama) => [mb_strtolower(trim($nama)) => $id]);
     }
 
@@ -86,17 +101,59 @@ class JastipProdukImport implements ToCollection, WithHeadingRow
                 ? $this->satuanMap->get(mb_strtolower($satuanNama))
                 : null;
 
+            $warungNama = trim((string) ($row['warung_asal'] ?? ''));
+            $warungId = $warungNama !== ''
+                ? $this->warungMap->get(mb_strtolower($warungNama))
+                : null;
+
+            $bolehKurirLain = $this->parseBool($row['boleh_kurir_lain'] ?? null, default: true);
+
+            $hargaPromoMentah = $row['harga_promo'] ?? null;
+            $hargaPromo = $this->sanitizeNumeric($hargaPromoMentah);
+            $isPromo = false;
+            if (is_numeric($hargaPromo) && (float) $hargaPromo > 0) {
+                if ((float) $hargaPromo < (float) $harga) {
+                    $isPromo = true;
+                } else {
+                    $hargaPromo = null;
+                }
+            } else {
+                $hargaPromo = null;
+            }
+
+            $ongkirModeNama = mb_strtolower(trim((string) ($row['ongkir_mode'] ?? '')));
+            $ongkirMode = in_array($ongkirModeNama, [
+                JastipProduk::ONGKIR_NORMAL,
+                JastipProduk::ONGKIR_GRATIS,
+                JastipProduk::ONGKIR_POTONGAN,
+            ], true) ? $ongkirModeNama : JastipProduk::ONGKIR_NORMAL;
+
+            $ongkirPotonganPersen = null;
+            if ($ongkirMode === JastipProduk::ONGKIR_POTONGAN) {
+                $persenMentah = $this->sanitizeNumeric($row['ongkir_potongan_persen'] ?? null);
+                if (is_numeric($persenMentah) && (int) $persenMentah >= 1 && (int) $persenMentah <= 99) {
+                    $ongkirPotonganPersen = (int) $persenMentah;
+                } else {
+                    $ongkirMode = JastipProduk::ONGKIR_NORMAL;
+                }
+            }
+
             $this->toko->produks()->create([
-                'nama'               => $nama,
-                'deskripsi'          => trim((string) ($row['deskripsi'] ?? '')) ?: null,
-                'kategori'           => $kategoriId ? $kategoriNama : null,
-                'produk_kategori_id' => $kategoriId,
-                'satuan_produk_id'   => $satuanId,
-                'harga'              => (float) $harga,
-                'stok'               => (int) $stok,
-                'is_tersedia'        => true,
-                'is_promo'           => false,
-                'urutan'             => 0,
+                'nama'                   => $nama,
+                'deskripsi'              => trim((string) ($row['deskripsi'] ?? '')) ?: null,
+                'kategori'               => $kategoriId ? $kategoriNama : null,
+                'produk_kategori_id'     => $kategoriId,
+                'satuan_produk_id'       => $satuanId,
+                'warung_id'              => $warungId,
+                'harga'                  => (float) $harga,
+                'harga_promo'            => $hargaPromo !== null ? (float) $hargaPromo : null,
+                'stok'                   => (int) $stok,
+                'is_tersedia'            => true,
+                'is_promo'               => $isPromo,
+                'ongkir_mode'            => $ongkirMode,
+                'ongkir_potongan_persen' => $ongkirPotonganPersen,
+                'boleh_kurir_lain'       => $bolehKurirLain,
+                'urutan'                 => 0,
             ]);
 
             $this->jumlahBerhasil++;
@@ -125,5 +182,33 @@ class JastipProdukImport implements ToCollection, WithHeadingRow
         $value = str_replace(',', '.', $value);
 
         return $value;
+    }
+
+    /**
+     * Terima nilai boolean fleksibel yang umum diketik user awam Excel:
+     * "ya"/"tidak", "true"/"false", "1"/"0" (case-insensitive). Kosong/tidak
+     * dikenali → pakai $default.
+     */
+    private function parseBool(mixed $value, bool $default): bool
+    {
+        if ($value === null) {
+            return $default;
+        }
+
+        $value = mb_strtolower(trim((string) $value));
+
+        if ($value === '') {
+            return $default;
+        }
+
+        if (in_array($value, ['ya', 'true', '1', 'yes'], true)) {
+            return true;
+        }
+
+        if (in_array($value, ['tidak', 'false', '0', 'no'], true)) {
+            return false;
+        }
+
+        return $default;
     }
 }

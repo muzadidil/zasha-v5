@@ -14,9 +14,9 @@
 - **401 handling belum ada di app mitra & mobile** — token expired bikin user stuck loop, tidak auto-logout/redirect ke login.
   Lokasi: `zasha-mobile/lib/core/api/api_client.dart:44-47`, `zasha-mitra/lib/core/api/api_client.dart:32-37`.
 
-- **Filter jarak mitra dinonaktifkan** — mitra belum punya data lokasi tersimpan, jadi filter jarak di `BiddingService` di-skip sementara untuk mitra tanpa lokasi.
-  Lokasi: `zasha-app/app/Services/BiddingService.php:896`.
-  ⚠️ **Naik jadi prasyarat** sejak fitur kurir-talangan (31 Juli 2026): board kurir menyaring mitra berdasarkan radius toko. Mitra tanpa `zashas.lokasi_lat/lng` **di-skip** dari board kurir (`config/jastip.php` → `kurir.wajib_punya_lokasi`, sengaja kebalikan dari perilaku `BiddingService`). Selama mayoritas mitra belum punya lokasi, kandidat kurir akan sedikit/kosong.
+- **Filter jarak mitra dinonaktifkan (untuk notifikasi FCM order baru, BUKAN kurir-talangan)** — mitra tanpa `zashas.lokasi_lat/lng` sengaja tetap **di-include** saat menyaring penerima notif order baru (`BiddingService::getMitraUntukNotifOrder()`), supaya mitra yang belum punya lokasi tidak kehilangan notif order sama sekali.
+  Lokasi AKTUAL: `zasha-app/app/Services/BiddingService.php` method `getMitraUntukNotifOrder()` (⚠️ **BUKAN line 896** — line number itu sudah usang/salah rujuk sejak file diedit berkali-kali; jangan andalkan nomor baris statis di sini, cari via nama method).
+  ⚠️ **Filter kurir-talangan itu SERVICE LAIN, aktif by design, TIDAK dinonaktifkan** — jangan tertukar dengan filter di atas. Board kurir-talangan (`JastipKurirService::alasanTidakBoleh()`/`jarakKeToko()`) sengaja melakukan KEBALIKANNYA: mitra tanpa `zashas.lokasi_lat/lng` **di-tolak/skip** dari board kurir (`config/jastip.php` → `kurir.wajib_punya_lokasi=true`). Selama mayoritas mitra belum punya `zashas.lokasi_lat/lng` terisi, kandidat kurir akan sedikit/kosong — solusinya endpoint `POST /v1/zasha/mitra/lokasi-operasi` (6 Agustus 2026, lihat `DOKUMENTASI_ZASHA.md` § 9) supaya mitra bisa set lokasi tanpa perlu order bidding aktif dulu.
 
 - **Talangan kurir tidak dijamin sistem** — kurir menalangi harga barang ke toko secara cash di luar app; server hanya mencatat nominal (`orders.talangan_kurir`). Kalau kurir membawa kabur barang, andalannya cuma KTP terverifikasi + rating + report.
   Mitigasi yang sudah ada: batas nominal `config/jastip.php` → `kurir.talangan_max` (default Rp 200.000) dan radius jemput `kurir.radius_km` (default 3 km).

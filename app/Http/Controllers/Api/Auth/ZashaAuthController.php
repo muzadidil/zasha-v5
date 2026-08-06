@@ -249,6 +249,52 @@ class ZashaAuthController extends Controller
         return response()->json(['is_online' => $zasha->is_online]);
     }
 
+    /**
+     * POST /v1/zasha/mitra/lokasi-operasi — mitra set sendiri lokasi
+     * operasinya (`zashas.lokasi_lat/lokasi_lng`), independen dari order
+     * bidding aktif.
+     *
+     * Sebelum endpoint ini ada, kolom ini HANYA terisi sebagai efek samping
+     * `LocationTrackingController` (Flutter) saat mitra punya order bidding
+     * status `sepakat` — mitra yang belum pernah dapat order lewat jalur itu
+     * (mis. baru daftar, atau baru mau jadi kurir-talangan) selalu lolos
+     * dengan lokasi kosong. `JastipKurirService::alasanTidakBoleh()` menolak
+     * kandidat kurir tanpa lokasi (`wajib_punya_lokasi=true` default) —
+     * endpoint ini kasih cara mandiri supaya requirement itu realistis
+     * dipenuhi. TIDAK mengganti `LocationTrackingController` — itu tetap
+     * jalan seperti biasa untuk live tracking selama order aktif.
+     */
+    public function updateLokasiOperasi(Request $request): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'lokasi_lat' => ['required', 'numeric', 'between:-90,90'],
+            'lokasi_lng' => ['required', 'numeric', 'between:-180,180'],
+        ], [
+            'lokasi_lat.required' => 'Koordinat lokasi wajib diisi (latitude).',
+            'lokasi_lng.required' => 'Koordinat lokasi wajib diisi (longitude).',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'message' => 'Validasi gagal',
+                'errors'  => $validator->errors(),
+            ], 422);
+        }
+
+        /** @var Zasha $zasha */
+        $zasha = $request->user();
+        $zasha->update([
+            'lokasi_lat' => (float) $request->input('lokasi_lat'),
+            'lokasi_lng' => (float) $request->input('lokasi_lng'),
+        ]);
+
+        return response()->json([
+            'message'    => 'Lokasi operasi berhasil disimpan.',
+            'lokasi_lat' => (float) $zasha->lokasi_lat,
+            'lokasi_lng' => (float) $zasha->lokasi_lng,
+        ]);
+    }
+
     public function logout(Request $request): JsonResponse
     {
         $request->user()->currentAccessToken()->delete();

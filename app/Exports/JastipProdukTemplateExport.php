@@ -19,13 +19,16 @@ class JastipProdukTemplateExport implements FromArray, WithHeadings, WithStyles,
     public function array(): array
     {
         return [
-            ['Kopi Susu Gula Aren', 'Kopi susu kekinian, dingin/panas', 'Minuman', 'Cup', 15000, 50],
+            ['Kopi Susu Gula Aren', 'Kopi susu kekinian, dingin/panas', 'Minuman', 'Cup', 15000, 50, '', 'ya', '', 'normal', ''],
         ];
     }
 
     public function headings(): array
     {
-        return ['nama_produk', 'deskripsi', 'kategori', 'satuan', 'harga', 'stok'];
+        return [
+            'nama_produk', 'deskripsi', 'kategori', 'satuan', 'harga', 'stok',
+            'warung_asal', 'boleh_kurir_lain', 'harga_promo', 'ongkir_mode', 'ongkir_potongan_persen',
+        ];
     }
 
     public function styles(Worksheet $sheet): array

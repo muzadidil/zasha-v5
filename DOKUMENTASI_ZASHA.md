@@ -260,6 +260,61 @@ Setelah refactor bottom sheet 1-peta-tunggal ala inDrive (percobaan pertama 15 J
 
 ## 9. RIWAYAT PERUBAHAN (CHANGELOG)
 
+### 6 Agustus 2026 (8)
+- **UI — Refresh visual halaman login pelanggan, murni tampilan (tidak ada perubahan struktur field/logic autentikasi).** `zasha_mobile/lib/features/auth/presentation/login_screen.dart`.
+  - Field tetap sama persis: Nomor HP, Password, tombol "Masuk", link "Belum punya akun? Daftar" — nama controller (`_hpController`, `_passwordController`), method (`_login()`), alur `authProvider`/`context.go('/home')` TIDAK disentuh.
+  - Toggle show/hide password **sudah ada sebelumnya** (`_showPassword`) — tidak perlu ditambahkan, cuma di-restyle (icon outline + warna slate400).
+  - Link "Lupa kata sandi?" yang diminta briefing **SENGAJA TIDAK ditambahkan** — tidak ada route/fitur forgot-password di app ini; menambah link tak berfungsi melanggar batas "visual saja, jangan tambah fitur".
+  - Perubahan visual: background putih + 2 lingkaran aksen samar (opacity 0.04-0.06, dekoratif non-interaktif, `_AccentCircle` baru) di sudut; logo dalam kotak navy rounded 24px (radius naik dari 20px); field nomor HP/password dibungkus 1 card putih rounded 28px dengan border tipis + shadow halus; tiap field pakai `_fieldDecoration()` baru (background `AppColors.bgWash`, border `slate200` 1px, focus border navy) — helper dipakai bersama, bukan duplikasi styling per field; tombol "Masuk" ganti dari navy solid (warna tema global) jadi **emas solid + teks navy tebal** (override lokal, TIDAK mengubah `elevatedButtonTheme` global supaya tombol lain di app tidak ikut berubah).
+  - Semua warna pakai token `AppColors` yang sudah ada (`navy`, `navyDark`, `gold`, `bgWash`, `slate200`, `slate400`, `slate600`, `slate800`) — tidak ada hex baru di-hardcode.
+  - Build APK: commit count 230, timestamp **6 Agustus 2026 21:46**.
+
+### 6 Agustus 2026 (7)
+- **FIX UI — 2 masalah tampilan form order kategori ojek, ditemukan setelah bug utama (6) fixed dan polyline mulai muncul.** Bukan bug logic bisnis — desain 2-titik (jemput auto-GPS → tujuan manual) sudah benar dan tidak diubah.
+  - **Kartu lokasi duplikat:** `order_form_content.dart` render `_buildPickupCard()` (sistem LAMA, 1 kolom, label "Titik jemput mitra") dan `_buildTitikLokasiCard()` (sistem BARU, 2 kolom "Titik Jemput"/"Antar Ke") sebagai dua `if` independen (bukan `if/else`) — kalau `butuhAlamatPickup` masih true di data lama DAN `tipeLokasi` sudah terisi (kasus kategori ojek setelah fix (6)), KEDUANYA muncul bersamaan. Fix: `if (cat.tipeLokasi != null) [...] else if (cat.butuhAlamatPickup) [...]` — mutually exclusive, `tipeLokasi` selalu menang kalau ada.
+  - **Marker jemput/tujuan di polyline:** sebelumnya cuma garis hitam polos tanpa penanda titik ujung. `order_flow_map.dart` — tambah 2 `gmaps.Marker` (biru/`hueAzure` untuk titik jemput, oranye/`hueOrange` untuk tujuan) di-derive langsung dari `widget.polylines.first.points.first/last` (bukan props terpisah — polyline rute jemput→tujuan SELALU origin→dest untuk kasus ini). Gate: cuma mode radar (step form) + `polylines` tidak kosong — otomatis ikut hilang bersamaan saat `_maybeUpdateRoutePolyline()` clear polyline (salah satu titik kosong/reset), karena source datanya sama persis.
+  - File diubah: `zasha_mobile/lib/features/pelanggan/order/widgets/order_form_content.dart` (render kartu), `zasha_mobile/lib/features/pelanggan/order/widgets/order_flow_map.dart` (marker rute).
+  - Build APK: commit count 230, timestamp **6 Agustus 2026 21:36**.
+
+### 6 Agustus 2026 (6)
+- **FIX — Root cause SEBENARNYA dari "polyline tidak muncul di form order ojek" ditemukan: `tipe_lokasi` tidak pernah di-return API + data kategori salah slug.** Meluruskan analisa entry (5) di bawah — dugaan "APK ketinggalan versi" TERBUKTI SALAH setelah user konfirmasi test pakai APK build terbaru dan bug tetap muncul. Investigasi lanjut menemukan chain 3 masalah independen, ketemu satu-satu:
+  1. **`OrderFormContent` punya SISTEM GANDA yang tidak mutually-exclusive** (`order_form_content.dart` baris ~831-838): `if (cat.butuhAlamatPickup) [_buildPickupCard()]` (sistem LAMA, 1-kolom, label "Titik jemput mitra") dan `if (cat.tipeLokasi != null) [_buildTitikLokasiCard()]` (sistem BARU, 2-kolom "Titik Jemput"/"Antar Ke", tempat SEMUA fix auto-GPS/polyline berada) ditulis sebagai dua `if` terpisah, bukan `if/else`. Kalau `tipe_lokasi` kosong tapi `butuh_alamat_pickup` masih true (peninggalan sebelum migration `2026_08_04_140000_add_tipe_lokasi_to_kategoris_table`), yang render CUMA sistem lama — persis screenshot user ("Titik jemput mitra" + estimasi banner, bukan 2 kolom terpisah, tidak ada teks `[DEBUG]` karena cabang kode baru memang tidak pernah tereksekusi).
+  2. **`KategoriApiController::index()` tidak pernah men-select maupun me-return `tipe_lokasi` di response JSON** (`app/Http/Controllers/Api/KategoriApiController.php` — `->get([...])` baris 57 dan `.map()` baris 58-92, keduanya tidak menyertakan kolom ini). Akibatnya WALAUPUN database sudah di-`UPDATE tipe_lokasi='ojek'`, Flutter tetap terima field itu sebagai absen dari JSON (parsed jadi null) — perubahan database tidak pernah nyampe ke client sama sekali, terlepas dari APK versi mana yang dipakai. **Fix:** tambah `'tipe_lokasi'` ke kedua tempat (get + map array), 1 baris data + 1 baris komentar, field lain tidak disentuh.
+  3. **Cache 5 menit di endpoint** (`Cache::remember('api.kategoris.active', 300, ...)`) — independen dari bug #2, tetap perlu di-clear manual (`php artisan cache:forget api.kategoris.active`) setiap kali data kategori atau kode controller berubah, kalau tidak mau nunggu TTL habis.
+  4. **UPDATE database sebelumnya menyasar slug yang salah** (`ojek_motor`, yang tidak ada row-nya) — slug kategori ojek yang benar di production adalah **`ojek`** (id 29, "OJEK") dan **`ojek_ukhti`** (id 30, "OJEK Ukhti", varian layanan sejenis, label 2-titik identik). Row asli tetap `tipe_lokasi=NULL` sampai ditemukan lewat query `WHERE slug LIKE '%ojek%'` dan di-update ulang ke slug yang benar.
+  - **Deploy production:** `scp` file controller ke server (bukan `git pull` — ada perubahan uncommitted lain di server dari kerja kurir-talangan sebelumnya, hindari overwrite/konflik), `php artisan cache:forget api.kategoris.active` + `optimize:clear`, `UPDATE kategoris SET tipe_lokasi='ojek' WHERE id IN (29,30)`, clear cache lagi, verifikasi `curl https://zasha.online/api/v1/kategoris` — `"tipe_lokasi":"ojek"` konfirmasi muncul untuk kedua kategori.
+  - File diubah: `zasha-app/app/Http/Controllers/Api/KategoriApiController.php` (kode) + data `kategoris.tipe_lokasi` untuk id 29 & 30 (bukan migration — update manual via tinker, tercatat di sini untuk histori).
+  - **Untuk masa depan:** kalau kategori `tipe_lokasi` lain (jastip/kurir) juga tidak muncul di app, cek DUA hal ini dulu sebelum investigasi dari nol: (a) apakah field yang dimaksud memang ada di `->get([...])` dan `.map()` `KategoriApiController::index()` — controller ini gampang lupa di-update tiap nambah kolom baru ke `kategoris` karena select+map manual (bukan otomatis via Resource/serializer); (b) `php artisan cache:forget api.kategoris.active` setelah UPDATE data kategori apa pun — cache 5 menit sering bikin "kok belum berubah" padahal fix-nya sudah benar.
+  - **Pelajaran penting soal proses debugging:** analisa awal (entry 5 di bawah) terlalu cepat menyimpulkan "APK ketinggalan versi" dari bukti tidak langsung (timestamp file) tanpa menunggu konfirmasi test ulang — untung analisa itu eksplisit menandai diri sendiri sebagai "tidak yakin 100%" dan minta test ulang sebelum declare fixed, sehingga begitu user konfirmasi APK baru tetap bug, investigasi lanjut ke arah yang benar (data/API, bukan kode Flutter) tanpa perlu mengulang dari nol.
+
+### 6 Agustus 2026 (5)
+- **ANALISA — Polyline tidak muncul di form order (laporan lapangan) — root cause TIDAK ADA BUG di source saat ini, kemungkinan besar APK yang ditest ketinggalan versi.** User lapor: titik jemput ojek "otomatis terisi dari GPS" tapi polyline biru jemput→tujuan tidak pernah muncul, meski backend sudah dikonfirmasi sehat via SSH. Tidak ada akses adb logcat (release build, print di-strip).
+  - **Trace lengkap kode `order_form_content.dart`** (`_maybeAutoFillJemputOjek`, `_maybeUpdateRoutePolyline`, `_pickJemputLocation`, `_pickTujuanAntarLocation`) + rantai render (`OrderFlowScreen._deferredSetState` → `OrderFlowMap.build()` → `GoogleMap.polylines`) + layer network (`PlacesRepository.directions()`, `decodePolyline()`) — **semua titik sudah benar**, tidak ketemu race condition atau state stale.
+  - **Bukti kunci:** `zasha_mobile/pelanggan.apk` di repo bertimestamp **5 Agustus 07:48**, dibuild dari commit `86c92e7` (5 Agustus 07:33, "Draw blue route polyline"). Fitur auto-fill GPS jemput (`_maybeAutoFillJemputOjek`, commit `c052855`) baru ditambahkan **6 Agustus 16:14 — SEHARI SETELAH APK itu dibuild**. Artinya APK yang ditest lapangan tidak punya fitur auto-fill sama sekali; titik jemput di versi itu 100% manual pick via map picker (sama seperti titik tujuan).
+  - **Dugaan paling mungkin:** yang user amati sebagai "jemput otomatis terisi" kemungkinan besar adalah map picker yang default center ke posisi GPS device saat dibuka (bukan fitur auto-fill sungguhan, yang belum ada di binary itu) — dan kalau user tidak sempat tap konfirmasi di picker, `_jemputLat/_jemputLng` tetap null, match persis dengan gejala "polyline tidak pernah muncul".
+  - **⚠️ Ketidakyakinan yang diakui secara eksplisit:** analisa ini TIDAK bisa 100% memastikan tanpa log runtime device asli. Tidak bisa membedakan dari kode saja apakah ini murni gap versi APK vs source, picker jemput tidak ter-confirm user, atau ada bug device-spesifik lain yang cuma muncul di release build.
+  - **Pengaman tambahan diterapkan** (independen dari kesimpulan analisa, untuk cegah kelas bug sama di masa depan): refactor `_jemputLat/Lng` & `_tujuanAntarLat/Lng` — SEMUA titik mutasi single-purpose (auto-fill GPS, 2 picker manual) sekarang WAJIB lewat helper terpusat `_setJemputTitik()`/`_setTujuanAntarTitik()` yang membungkus `setState` + `_maybeUpdateRoutePolyline()` sekaligus dalam satu tempat — sumber koordinat baru di masa depan tidak bisa lagi lupa memicu re-check polyline (tidak mungkin diduplikasi manual dan lupa satu baris).
+  - File diubah: `zasha_mobile/lib/features/pelanggan/order/widgets/order_form_content.dart`.
+  - **Rekomendasi:** build APK baru (sudah termasuk fitur auto-fill + refactor pengaman ini) dan test ulang lapangan. Kalau bug masih muncul di build baru, itu bukti nyata ada bug asli yang butuh investigasi lanjut dengan adb logcat.
+
+### 6 Agustus 2026 (4)
+- **FITUR — Perluasan template & import Excel bulk upload produk (jastip): +5 kolom baru.** Analisa sebelumnya menemukan template Excel cuma cover 6 dari ~16 field yang ada di form Flutter mitra (`produk_form_screen.dart`). Foto produk & varian/sub-menu TETAP di luar scope Excel selamanya (keterbatasan by design, bukan bug — foto tidak bisa dikirim lewat cell Excel, varian struktur nested terlalu kompleks untuk 1 baris datar). 4 field flat lain ditambahkan:
+  - **warung_asal** (kolom teks, opsional) — di-match by nama ke `JastipWarung`, **di-scope ke toko pengimpor saja** (nama warung tidak unik lintas toko, beda mitra bisa punya warung dengan nama sama). Pola sama persis kategori/satuan: silent no-match kalau nama tidak ketemu, produk tetap tersimpan tanpa warung (bukan gagal). TIDAK diubah jadi strict validation, sesuai keputusan.
+  - **boleh_kurir_lain** (kolom teks, opsional) — terima "ya"/"tidak", "true"/"false", "1"/"0", "yes"/"no" (case-insensitive). Default **true** kalau kosong/tidak dikenali, konsisten dengan keputusan backfill di entry (3) di atas (`boleh_kurir_lain` defaultnya true untuk semua produk).
+  - **harga_promo** (kolom angka, opsional) — sanitasi sama seperti `harga`/`stok` (strip "Rp"/pemisah ribuan). Diisi & > 0 & < `harga` → `is_promo=true`. Kosong, ≤0, atau ≥ harga → `is_promo=false`, `harga_promo=null` (silent skip, produk tetap tersimpan tanpa promo, row TIDAK digagalkan).
+  - **ongkir_mode** + **ongkir_potongan_persen** (2 kolom) — `ongkir_mode` terima "normal"/"gratis"/"potongan" (case-insensitive), default "normal" kalau kosong/tidak dikenali. `ongkir_potongan_persen` (1-99) cuma dipakai kalau mode = "potongan" DAN nilainya valid — kalau tidak, mode di-downgrade jadi "normal" (bukan gagal baris).
+  - File diubah: `app/Exports/JastipProdukTemplateExport.php` (5 kolom baru setelah `stok`), `app/Imports/JastipProdukImport.php` (parsing + `warungMap` scoped per toko + method baru `parseBool()`), `resources/views/mitra/produk/import.blade.php` (instruksi kolom baru).
+  - Kolom lama (`nama_produk, deskripsi, kategori, satuan, harga, stok`) TIDAK diubah — behavior sanitasi angka dari fix sebelumnya tetap sama.
+
+### 6 Agustus 2026 (3)
+- **FIX — Bug handover order ke kurir lain (kurir-talangan) tidak jalan.** Root cause GANDA, ditemukan lewat analisa kode + test langsung ke production (bukan asumsi): (1) `jastip_produk.boleh_kurir_lain` default `false` sejak migration 2026_08_03 — 49 dari 64 produk existing di production terkunci ke pemilik toko, order-nya tidak pernah sampai tahap `kurir_dibuka_at` terisi; (2) `zashas.lokasi_lat/lokasi_lng` kosong untuk SEMUA (0/24) mitra di production — kolom ini cuma pernah terisi sebagai efek samping `LocationTrackingController` (Flutter) saat mitra punya order bidding status `sepakat`, jadi mitra yang belum pernah lewat jalur itu selalu ditolak gerbang radius kurir-talangan (`wajib_punya_lokasi=true`).
+  - **⚠️ Koreksi catatan lama (BUGS.md) — "filter jarak dinonaktifkan di `BiddingService.php:896`" itu SALAH RUJUK.** Baris 896 `BiddingService.php` sekarang isinya query expiry `OrderOffer`, bukan filter jarak (file sudah banyak diedit sejak catatan lama ditulis, nomor baris bergeser). Filter jarak yang BENAR relevan untuk bug ini ada di `JastipKurirService::alasanTidakBoleh()`/`jarakKeToko()` — service TERPISAH dari `BiddingService`, dan filter itu **AKTIF by design**, bukan dinonaktifkan (kebalikan dari filter `BiddingService::getMitraUntukNotifOrder()` yang memang sengaja skip mitra tanpa lokasi untuk keperluan notif FCM, beda tujuan). Detail lengkap di `BUGS.md`.
+  - **Backfill data** (migration `2026_08_06_092723_backfill_boleh_kurir_lain_true_for_existing_produk.php`, data-only, `down()` sengaja no-op): `jastip_produk.boleh_kurir_lain` false→true untuk semua produk existing yang masih false. Dijalankan di production 6 Agustus 2026 — 49 row terdampak, hasil akhir 64/64 `true`.
+  - **Fitur baru — set lokasi operasi mandiri** (independen order bidding aktif, TIDAK mengganti `LocationTrackingController` yang sudah ada): endpoint `POST /v1/zasha/mitra/lokasi-operasi` (`ZashaAuthController::updateLokasiOperasi`, body `{lokasi_lat, lokasi_lng}`) tulis langsung ke `zashas.lokasi_lat/lng`. `zasha-mitra`: card baru "Lokasi Operasi Kurir-Talangan" di `lokasi_screen.dart` (halaman Lokasi Operasional, di bawah card alamat existing) — tombol "Set Lokasi Operasi Saya" ambil GPS device + submit. Sengaja terpisah dari `zasha_alamats` (dipakai jarak order bidding biasa) — dua sistem lokasi berbeda tujuan, tidak digabung supaya tidak mengubah behavior existing.
+  - **Pesan error lebih spesifik** di `JastipKurirService`: `bolehDilempar()` (order-level, dipakai `terimaOngkir`) sekarang dibantu `alasanTidakBolehDilempar()` — bedakan pesan untuk fitur mati, bukan order jastip toko, di atas `talangan_max` (sebut limitnya), dan produk `boleh_kurir_lain=false` (sebut nama produknya). `alasanTidakBoleh()` (courier-level, board + validasi ambil): pesan lokasi kosong diperjelas ("Atur dulu lokasi operasi kamu sebelum bisa ambil order talangan."), pesan radius sekarang sebut jarak KAMU + batas maksimalnya sekaligus.
+  - File diubah: `zasha-app/database/migrations/2026_08_06_092723_backfill_boleh_kurir_lain_true_for_existing_produk.php` (baru), `zasha-app/app/Services/JastipKurirService.php`, `zasha-app/app/Http/Controllers/Api/Jastip/MitraJastipOrderController.php`, `zasha-app/app/Http/Controllers/Api/Auth/ZashaAuthController.php`, `zasha-app/routes/api.php`, `zasha-app/BUGS.md`; `zasha_mitra/lib/core/api/endpoints.dart`, `zasha_mitra/lib/features/bidding/data/bidding_mitra_repository.dart`, `zasha_mitra/lib/features/akun/presentation/lokasi_screen.dart`.
+  - ⚠️ **Belum diubah (di luar scope, sengaja tidak disentuh):** logic komisi 5% talangan; `JastipKurirService::jarakKeToko()` masih baca `zashas.lokasi_lat/lng` (bukan `zasha_alamats.alamatDefault`, yang sebenarnya sudah terisi 19/24 mitra) — endpoint baru di atas melengkapi data yang kurang, tapi TIDAK mengubah dari mana service ini baca. Kalau nanti mau unify ke `alamatDefault`, itu perubahan terpisah yang perlu didiskusikan dulu (dampak radius berbeda untuk 19 mitra yang sudah punya alamat vs yang belum).
+
 ### 6 Agustus 2026 (2)
 - **FITUR — Auto-fill titik jemput dari GPS untuk kategori ojek (`zasha-mobile`).** Keputusan produk: titik jemput ojek = posisi penumpang saat order, jadi seharusnya otomatis dari GPS device, bukan wajib pilih manual di map picker seperti jastip/kurir (titik jemput jastip/kurir = lokasi toko/barang, TETAP manual, tidak disentuh).
   - `lib/features/pelanggan/order/widgets/order_form_content.dart`: method baru `_maybeAutoFillJemputOjek()` — jalan kalau `tipeLokasi == 'ojek'` DAN `_jemputLat/Lng` masih null, ambil koordinat dari sumber yang sama dengan `_displayLat/Lng` (`_resolveLatLng()`, termasuk fallback Gresik kalau GPS/permission gagal — konsisten dengan `_refreshDisplayCoord`), reverse-geocode via `PlacesRepository.reverse()` untuk teks alamat (fallback ke label statis kalau reverse gagal), lalu trigger `_maybeUpdateRoutePolyline()`. Dipanggil dari `_refreshDisplayCoord()` (initState), `_ensureSelectedCategory()` (kategori awal ke-resolve dari list), dan `_pickCategory()` (ganti kategori manual).
@@ -520,6 +575,89 @@ Setelah refactor bottom sheet 1-peta-tunggal ala inDrive (percobaan pertama 15 J
 > Semua rencana TODO dan bug — baru kepikiran, belum dikerjakan, atau ditemukan
 > pas ngobrol — **letakkan di sini juga**, jangan cuma disimpan di percakapan.
 > Biar sekali baca section ini, semua kerjaan tertunda kelihatan.
+
+## ⚠️⚠️ RENCANA BESAR: Jastip Multi-Lokasi (belum dikerjakan)
+
+### Latar belakang
+
+Jastip adalah kategori **PALING LARIS** di Zasha, mengalahkan Ojek. Fitur
+ini adalah prioritas utama pengembangan berikutnya ("master piece").
+Disepakati dikerjakan **setelah** semua bug pelanggan (polyline, estimasi,
+bidding) selesai dan stabil.
+
+### Konsep inti
+
+Saat ini form Jastip (kategori "Jasa Titip") cuma punya 2 titik (jemput +
+tujuan). Rencana baru: **JASTIP BISA MULTI-LOKASI** — pelanggan bisa
+menambah beberapa titik belanja sekaligus dalam 1 order, karena di
+lapangan pelanggan sering belanja di beberapa toko berbeda (contoh: toko
+A beli kopi+gula+kerupuk, toko B beli rokok+cengkeh) — barang yang dibeli
+biasanya kecil/ringan jadi tidak masalah bagi driver membawa banyak
+titik.
+
+### Struktur form yang direncanakan
+
+- Form jadi **LIST DINAMIS**, bukan 2 field statis:
+  - Lokasi 1 + deskripsi (daftar barang di lokasi ini)
+  - Lokasi 2 + deskripsi
+  - Lokasi 3 + deskripsi
+  - ... dst, **TANPA BATAS** jumlah lokasi yang bisa ditambah pelanggan.
+- Label titik pertama untuk kategori Jastip: **BUKAN** "Titik Jemput" —
+  ganti jadi "Tempat Beli" / "Toko Tujuan" (lebih sesuai konteks belanja,
+  bukan jemput orang).
+
+### Perhitungan ongkir
+
+- Ongkir dihitung dari **RUTE BERURUTAN**: titik 1 → titik 2 → titik 3 →
+  ... → tujuan akhir (bukan cuma jarak lurus jemput-tujuan).
+- Setiap kali pelanggan pindah lokasi (toko baru), ada **BIAYA TAMBAHAN**
+  otomatis mengikuti jarak perpindahan riil (bukan flat per lokasi).
+- Polyline harus menggambar rute multi-waypoint (bukan cuma
+  origin-destination seperti sekarang), mengikuti urutan lokasi yang sama
+  dengan yang dipakai hitung ongkir.
+
+### Auto-complete & auto-tambah produk
+
+- Field deskripsi produk per lokasi: user mengetik nama barang (misal
+  "nas..."), sistem menampilkan **REKOMENDASI** dari database realtime
+  (misal "Nasi Goreng", "Nasi Pecel", dst yang sudah pernah ada).
+- Kalau user pilih dari rekomendasi yang sudah ada di database → harga
+  minimum produk itu **OTOMATIS terisi** (auto-fill dari data existing).
+- Kalau user mengetik nama produk yang **BELUM ADA** di database (misal
+  "Nasi Pecel" belum pernah ada) → produk tsb **OTOMATIS DITAMBAHKAN** ke
+  database, **TERMASUK harganya** (yang ditentukan/diketik SENDIRI oleh
+  pelanggan saat itu).
+- **SIAPA YANG MENENTUKAN HARGA:** pelanggan sendiri yang menentukan
+  harga produk baru saat mengetik manual. **TIDAK ADA** proses approval
+  dari admin sistem untuk harga ini.
+- **SIAPA YANG AUDIT/VALIDASI:** bukan sistem/admin — **DRIVER/MITRA**
+  yang akan mengaudit kewajaran harga secara langsung di lapangan saat
+  menjalankan order (karena merekalah yang tahu harga riil di lokasi).
+- **DATA AWAL:** Owner (Muzadidil) akan mengisi data produk awal secara
+  manual lewat Filament sebagai acuan/starting point database. Setelah
+  itu, database produk berkembang organik dari input pelanggan
+  seterusnya (crowd-sourced).
+
+### Keputusan arsitektur yang sudah disepakati
+
+- **TIDAK ADA BATAS** jumlah lokasi yang bisa ditambah dalam 1 order.
+- Ongkir dihitung berurutan (bukan flat/rata-rata), sesuai rute nyata
+  titik-per-titik.
+- **TIDAK ADA** approval flow untuk harga produk baru dari pelanggan —
+  langsung masuk database, divalidasi di lapangan oleh driver.
+- Development **DIMULAI DARI UI/FORM dulu** (state lokal, belum
+  terhubung backend), **BARU KEMUDIAN** backend/database didesain
+  menyesuaikan bentuk UI yang sudah disepakati. Ini keputusan sadar dari
+  owner (bukan rekomendasi default best-practice "backend dulu") —
+  owner memilih pendekatan ini demi progress yang terlihat cepat, dengan
+  risiko kemungkinan revisi struktur data setelah UI final disepakati.
+
+### Status
+
+**BELUM DIKERJAKAN.** Menunggu semua bug pelanggan (polyline jastip
+produk, estimasi ongkir, staging bidding) selesai stabil terlebih
+dahulu. Rencana ini dicatat supaya konteks tidak hilang dan tidak perlu
+dijelaskan ulang di sesi berikutnya.
 
 ### Catatan 20 Juli 2026 — PERLU DIKERJAKAN, BELUM DIMULAI (kecuali no. 5)
 

@@ -325,9 +325,10 @@ class MitraJastipOrderController extends Controller
                     $kurirService = app(\App\Services\JastipKurirService::class);
                     $locked->loadMissing('jastipItems.produk');
 
-                    if (! $kurirService->bolehDilempar($locked)) {
+                    $alasanTidakBolehDilempar = $kurirService->alasanTidakBolehDilempar($locked);
+                    if ($alasanTidakBolehDilempar !== null) {
                         throw new BiddingException(
-                            'Mitra toko sedang mengerjakan order lain. Coba lagi setelah order mitra selesai.'
+                            'Mitra toko sedang mengerjakan order lain. ' . $alasanTidakBolehDilempar
                         );
                     }
 
