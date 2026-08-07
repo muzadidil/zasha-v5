@@ -270,13 +270,30 @@ class BiddingService
             // persis seperti sebelum fitur ini (alamat_pickup* saja).
             if (is_array($pickups) && count($pickups) > 0) {
                 foreach ($pickups as $i => $pickup) {
-                    \App\Models\OrderJastipPickup::create([
+                    $pickupRow = \App\Models\OrderJastipPickup::create([
                         'order_id' => $order->id,
                         'alamat'   => $pickup['alamat'],
                         'lat'      => $pickup['lat'],
                         'lng'      => $pickup['lng'],
                         'urutan'   => $i,
                     ]);
+
+                    // Rincian item per titik pickup (opsional) — nama/qty/
+                    // harga satuan diinput pelanggan, bisa dikoreksi mitra
+                    // setelah sepakat/berjalan (lihat
+                    // MitraOrderApiController::updatePickupItemHarga).
+                    $items = $pickup['items'] ?? null;
+                    if (is_array($items)) {
+                        foreach ($items as $j => $item) {
+                            \App\Models\OrderJastipPickupItem::create([
+                                'order_jastip_pickup_id' => $pickupRow->id,
+                                'nama_item'              => $item['nama_item'],
+                                'qty'                    => $item['qty'],
+                                'harga_satuan'           => $item['harga_satuan'],
+                                'urutan'                 => $j,
+                            ]);
+                        }
+                    }
                 }
             }
 

@@ -63,7 +63,7 @@ class BiddingPresenter
             'ojekDetail',
             'jastipDetail',
             'kurirDetail',
-            'jastipPickups',
+            'jastipPickups.items',
         ]);
 
         $base = [
@@ -138,10 +138,28 @@ class BiddingPresenter
             // Alamat Jemput" saat posting (lihat BiddingService::createOrder).
             'pickups'           => $order->jastipPickups->isNotEmpty()
                 ? $order->jastipPickups->map(fn ($p) => [
-                    'alamat' => $p->alamat,
-                    'lat'    => (float) $p->lat,
-                    'lng'    => (float) $p->lng,
-                    'urutan' => $p->urutan,
+                    'id'          => $p->id,
+                    'alamat'      => $p->alamat,
+                    'lat'         => (float) $p->lat,
+                    'lng'         => (float) $p->lng,
+                    'urutan'      => $p->urutan,
+                    // Rincian item (nama/qty/harga satuan) khusus titik ini —
+                    // opsional, null kalau pelanggan tidak isi rincian untuk
+                    // titik ini. `harga_satuan` BISA berubah dari nilai yang
+                    // pelanggan input asalnya kalau mitra sudah koreksi
+                    // (overwrite langsung, tanpa histori — lihat
+                    // MitraOrderApiController::updatePickupItemHarga).
+                    'items'       => $p->items->isNotEmpty()
+                        ? $p->items->map(fn ($i) => [
+                            'id'           => $i->id,
+                            'nama_item'    => $i->nama_item,
+                            'qty'          => $i->qty,
+                            'harga_satuan' => $i->harga_satuan,
+                            'subtotal'     => $i->subtotal(),
+                            'urutan'       => $i->urutan,
+                        ])->all()
+                        : null,
+                    'total_items' => $p->items->sum(fn ($i) => $i->subtotal()),
                 ])->all()
                 : null,
             // Detail 3-titik (kategori tipe_lokasi: ojek/jastip/kurir) — sama

@@ -407,6 +407,9 @@ Route::prefix('v1')->group(function () {
                 Route::post('/orders/{uuid}/selesai',        [MitraOrderApiController::class, 'selesai']);
                 Route::post('/orders/{uuid}/batal',          [MitraOrderApiController::class, 'batal']);
                 Route::post('/orders/{uuid}/rate-pelanggan', [RatingApiController::class, 'rateZashaToPelanggan']);
+                // Koreksi harga satuan rincian item per titik pickup (mis.
+                // "gorengan naik") — lihat MitraOrderApiController::updatePickupItemHarga.
+                Route::patch('/orders/{uuid}/pickup-items/{itemId}/harga', [MitraOrderApiController::class, 'updatePickupItemHarga']);
             });
 
             // Prefix 'pin_bidding' — bucket rate-limit terpisah dari route lain

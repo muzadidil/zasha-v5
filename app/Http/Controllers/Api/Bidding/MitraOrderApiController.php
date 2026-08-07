@@ -7,6 +7,7 @@ use App\Exceptions\BiddingException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\Bidding\ConfirmPinRequest;
 use App\Models\Order;
+use App\Models\OrderJastipPickupItem;
 use App\Services\BiddingService;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
@@ -225,6 +226,74 @@ class MitraOrderApiController extends Controller
                 'harga_sepakat' => $order->harga_sepakat !== null ? (int) $order->harga_sepakat : null,
                 'catatan'       => 'harga_ajuan = jarak_km × tarif_per_km (dibulatkan). harga_sepakat = hasil nego, bisa beda dari harga_ajuan.',
             ],
+        ]);
+    }
+
+    /* =========================================================================
+     | PATCH /bidding/orders/{uuid}/pickup-items/{itemId}/harga
+     | (mitra koreksi harga satuan rincian item, mis. "gorengan naik")
+     | =======================================================================*/
+
+    /**
+     * Mitra koreksi `harga_satuan` satu baris rincian item milik titik
+     * pickup (OrderJastipPickupItem) — OVERWRITE LANGSUNG, tanpa histori
+     * harga asli pelanggan (keputusan Muzadidil, lihat
+     * docs/rencana/refactor-3-titik-jastip-ojek.md). Total per titik &
+     * total keseluruhan otomatis ikut berubah di response berikutnya
+     * (dihitung on-the-fly dari qty × harga_satuan, tidak disimpan redundan).
+     *
+     * Guard: hanya mitra PEMENANG order (zasha_id match) + status
+     * sepakat/berjalan (belum ketemu pelanggan sampai proses berjalan) —
+     * setelah selesai/batal terkunci, konsisten dengan window live tracking
+     * (updateLocation) di atas.
+     *
+     * Tidak ada notifikasi ke pelanggan (keputusan: update diam-diam,
+     * pelanggan lihat total terbaru saat buka detail order).
+     */
+    public function updatePickupItemHarga(Request $request, string $uuid, int $itemId): JsonResponse
+    {
+        $zasha = $request->user();
+
+        $validator = Validator::make($request->all(), [
+            'harga_satuan' => ['required', 'integer', 'min:0', 'max:100000000'],
+        ]);
+        if ($validator->fails()) {
+            return response()->json([
+                'message' => 'Validasi gagal',
+                'errors'  => $validator->errors(),
+            ], 422);
+        }
+
+        $order = Order::query()->where('uuid', $uuid)->first();
+        if ($order === null) {
+            return response()->json(['message' => 'Order tidak ditemukan.'], 404);
+        }
+        if ($order->zasha_id !== $zasha->id) {
+            return response()->json(['message' => 'Bukan order kamu.'], 403);
+        }
+        if (! in_array($order->status, [Order::STATUS_SEPAKAT, Order::STATUS_BERJALAN], true)) {
+            return response()->json([
+                'message' => 'Koreksi harga item cuma bisa saat status sepakat/berjalan. Status saat ini: ' . $order->status . '.',
+            ], 422);
+        }
+
+        // Scoped ketat: item harus milik SALAH SATU titik pickup order ini
+        // (bukan sekadar exists di tabel) — cegah mitra edit item order lain
+        // lewat tebak-tebak ID.
+        $item = OrderJastipPickupItem::query()
+            ->where('id', $itemId)
+            ->whereHas('pickup', fn ($q) => $q->where('order_id', $order->id))
+            ->first();
+
+        if ($item === null) {
+            return response()->json(['message' => 'Item rincian tidak ditemukan.'], 404);
+        }
+
+        $item->forceFill(['harga_satuan' => (int) $request->input('harga_satuan')])->save();
+
+        return response()->json([
+            'message' => 'Harga item diperbarui.',
+            'order'   => BiddingPresenter::order($order->fresh(), 'mitra_active'),
         ]);
     }
 

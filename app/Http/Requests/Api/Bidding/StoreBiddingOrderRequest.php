@@ -57,6 +57,15 @@ class StoreBiddingOrderRequest extends FormRequest
             'pickups.*.lat'      => ['required_with:pickups', 'numeric', 'between:-90,90'],
             'pickups.*.lng'      => ['required_with:pickups', 'numeric', 'between:-180,180'],
 
+            // Rincian item per titik pickup (opsional, boleh kosong per
+            // titik — pelanggan boleh cuma isi alamat tanpa rincian).
+            // 3 kolom: nama, qty, harga satuan. Total = qty × harga_satuan
+            // (dihitung backend/Flutter, tidak dikirim/disimpan terpisah).
+            'pickups.*.items'                => ['nullable', 'array', 'max:50'],
+            'pickups.*.items.*.nama_item'    => ['required_with:pickups.*.items', 'string', 'max:255'],
+            'pickups.*.items.*.qty'          => ['required_with:pickups.*.items', 'integer', 'min:1', 'max:9999'],
+            'pickups.*.items.*.harga_satuan' => ['required_with:pickups.*.items', 'integer', 'min:0', 'max:100000000'],
+
             // Kategori tipe_lokasi='ojek'/'jastip'/'kurir' (3-titik terpisah
             // — lihat docs/rencana/refactor-3-titik-jastip-ojek.md §3).
             // Wajib kalau kategori.tipe_lokasi terisi (dicek di service,

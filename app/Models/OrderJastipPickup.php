@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Model OrderJastipPickup — satu titik alamat penjemputan dalam order
@@ -45,5 +46,11 @@ class OrderJastipPickup extends Model
     public function order(): BelongsTo
     {
         return $this->belongsTo(Order::class);
+    }
+
+    /** Rincian item (nama/qty/harga satuan) untuk titik pickup ini — opsional. */
+    public function items(): HasMany
+    {
+        return $this->hasMany(OrderJastipPickupItem::class)->orderBy('urutan');
     }
 }
