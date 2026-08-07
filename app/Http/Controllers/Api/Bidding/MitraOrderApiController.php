@@ -392,13 +392,14 @@ class MitraOrderApiController extends Controller
      *
      * Trigger PIN KEDUA (handover): begitu titik pickup TERAKHIR yang
      * belum visited ini di-check-in (artinya SEMUA titik sudah
-     * dikunjungi), generate ulang PIN via
-     * BiddingService::generateHandoverPin() — pelanggan lihat PIN baru
-     * ini di app (kolom `pin` yang sama, lihat catatan di
-     * confirmHandoverPin() di atas), mitra minta disebutkan saat sampai
-     * di alamat pelanggan. Tidak ada Flutter state machine baru — tombol
-     * per-lokasi cukup render label dinamis dari titik mana yang belum
-     * `visited_at` (tidak perlu perubahan backend tambahan untuk itu).
+     * dikunjungi), generate PIN handover 4-digit via
+     * BiddingService::generateHandoverPin() — kolom TERPISAH `pin_handover`
+     * (BUKAN kolom `pin` yang dipakai PIN pertama). Pelanggan lihat PIN
+     * baru ini di app, mitra minta disebutkan saat sampai di alamat
+     * pelanggan — TAMPILAN SAJA, tidak ada validasi backend (lihat
+     * confirmHandoverPin() di atas). Tidak ada Flutter state machine baru
+     * — tombol per-lokasi cukup render label dinamis dari titik mana yang
+     * belum `visited_at` (tidak perlu perubahan backend tambahan).
      */
     public function checkInPickup(Request $request, string $uuid, int $pickupId): JsonResponse
     {
@@ -455,33 +456,32 @@ class MitraOrderApiController extends Controller
 
     /* =========================================================================
      | POST /bidding/orders/{uuid}/confirm-handover-pin
-     | (PIN KEDUA — gerbang serah terima akhir, khusus Jastip multi-lokasi)
+     | (Serah terima akhir Jastip multi-lokasi — SWIPE, TANPA validasi PIN)
      | =======================================================================*/
 
     /**
-     * ⚠️ REVISI (menggantikan `serahTerima()` versi PIN-less sebelumnya):
-     * user mengonfirmasi PIN TIDAK dihapus — user aslinya cuma keberatan
-     * dengan alur yang terasa "ribet", dan MAU pola PIN 4-digit gaya
-     * Gojek TETAP ada khusus di titik serah terima akhir ("takut salah
-     * kasih barang"). Jadi utk Jastip multi-lokasi PIN dipakai DUA KALI:
-     *  1. PIN PERTAMA (existing, generatePin()/acceptOffer() TIDAK
-     *     disentuh sama sekali) tetap gerbang sepakat→berjalan — TAPI
-     *     KHUSUS order multi-pickup, target transisi confirmPin() diubah
-     *     dari langsung `selesai` menjadi berhenti di `berjalan` (lihat
-     *     BiddingService::confirmPin() — komisi TETAP dipotong di titik
-     *     ini, tidak berubah).
-     *  2. PIN KEDUA (baru, method ini) — di-generate ULANG saat mitra
-     *     check-in titik pickup TERAKHIR yang belum dikunjungi (lihat
-     *     checkInPickup() di atas — begitu semua titik sudah visited,
-     *     BiddingService::generateHandoverPin() dipanggil, PIN baru
-     *     disimpan di kolom `pin` yang SAMA, overwrite PIN pertama yang
-     *     sudah tidak dipakai lagi). Pelanggan lihat PIN baru ini di app
-     *     (BiddingPresenter::orderWithPin, sudah otomatis ikut ter-expose
-     *     karena baca kolom `pin` yang sama — tidak ada field terpisah).
-     *     Mitra minta pelanggan sebut PIN → input di sini → gerbang
-     *     `berjalan`→`selesai`. TIDAK ADA pemotongan komisi kedua (komisi
-     *     sudah lunas di PIN pertama) — murni gerbang identitas/serah
-     *     terima, delegasi ke BiddingService::confirmHandoverPin().
+     * ⚠️ KOREKSI KE-2 (menggantikan versi "PIN kedua tervalidasi backend"
+     * sebelumnya — itu masih salah interpretasi, lihat
+     * prompts/koreksi-2-handover-pin-masih-salah.md): PIN handover
+     * (`pin_handover`, 4 digit) TETAP ADA sebagai TAMPILAN, tapi endpoint
+     * ini TIDAK menerima/mengecek input PIN apa pun. Kecocokan PIN murni
+     * urusan manusia (mitra dengar pelanggan sebut PIN, bandingkan visual
+     * dengan yang tampil di HP-nya sendiri) — backend tidak tahu/peduli
+     * apakah PIN-nya benar. Mitra tinggal swipe "Pesanan diserahkan" (body
+     * request kosong) → langsung transisi `berjalan`→`selesai`.
+     *
+     * Struktur "2 PIN / 2 tahap" TETAP DIPERTAHANKAN (solusi valid untuk
+     * bug state-machine yang ditemukan sebelumnya):
+     *  1. PIN PERTAMA (existing, `pin` 6-digit, generatePin()/acceptOffer()
+     *     TIDAK disentuh) tetap gerbang sepakat→berjalan/selesai TERVALIDASI
+     *     backend — KHUSUS order multi-pickup, target transisi confirmPin()
+     *     berhenti di `berjalan` (bukan langsung `selesai`). Komisi TETAP
+     *     dipotong di titik ini, tidak berubah.
+     *  2. PIN KEDUA (`pin_handover`, method ini) — di-generate saat mitra
+     *     check-in titik pickup TERAKHIR (lihat checkInPickup() di atas →
+     *     BiddingService::generateHandoverPin(), kolom TERPISAH dari `pin`).
+     *     Endpoint ini murni gerbang swipe, delegasi ke
+     *     BiddingService::selesaikanHandover() (TANPA parameter PIN).
      *
      * HARD GUARD tetap sama: hanya order dengan >1 titik pickup. Order
      * single-pickup/non-jastip TIDAK PERNAH mencapai status `berjalan`
@@ -492,16 +492,6 @@ class MitraOrderApiController extends Controller
     public function confirmHandoverPin(Request $request, string $uuid): JsonResponse
     {
         $zasha = $request->user();
-
-        $validator = Validator::make($request->all(), [
-            'pin' => ['required', 'string', 'size:' . BiddingService::PIN_LENGTH],
-        ]);
-        if ($validator->fails()) {
-            return response()->json([
-                'message' => 'Validasi gagal',
-                'errors'  => $validator->errors(),
-            ], 422);
-        }
 
         $order = Order::query()->where('uuid', $uuid)->first();
         if ($order === null) {
@@ -514,18 +504,18 @@ class MitraOrderApiController extends Controller
         // HARD GUARD — endpoint ini TIDAK BOLEH dipakai order single-pickup.
         if ($order->jastipPickups()->count() <= 1) {
             return response()->json([
-                'message' => 'PIN serah terima kedua cuma untuk order Jastip multi-lokasi (>1 titik jemput).',
+                'message' => 'Serah terima handover cuma untuk order Jastip multi-lokasi (>1 titik jemput).',
             ], 422);
         }
 
         try {
-            $selesai = $this->bidding->confirmHandoverPin($order, $zasha, (string) $request->input('pin'));
+            $selesai = $this->bidding->selesaikanHandover($order, $zasha);
         } catch (BiddingException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }
 
         return response()->json([
-            'message' => 'PIN benar. Pesanan diserahkan, order selesai — tunggu rating pelanggan.',
+            'message' => 'Pesanan diserahkan, order selesai — tunggu rating pelanggan.',
             'order'   => BiddingPresenter::order($selesai, 'mitra_active'),
         ]);
     }

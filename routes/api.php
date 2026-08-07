@@ -420,11 +420,13 @@ Route::prefix('v1')->group(function () {
                 Route::post('/orders/{uuid}/pickups/{pickupId}/check-in', [MitraOrderApiController::class, 'checkInPickup']);
             });
 
-            // PIN KEDUA — gerbang serah terima akhir KHUSUS Jastip
+            // Serah terima akhir (swipe) — gerbang KEDUA khusus Jastip
             // multi-lokasi (>1 titik pickup), hard guard di controller.
-            // BUKAN operasi uang (komisi sudah lunas di confirm-pin
-            // pertama) — throttle bucket sendiri, terpisah dari
-            // pin_bidding di bawah supaya tidak berebut kuota.
+            // PIN handover (pin_handover) TAMPILAN SAJA, endpoint ini TIDAK
+            // menerima/validasi PIN apa pun (lihat MitraOrderApiController
+            // ::confirmHandoverPin). BUKAN operasi uang (komisi sudah lunas
+            // di confirm-pin pertama) — throttle bucket sendiri, terpisah
+            // dari pin_bidding di bawah supaya tidak berebut kuota.
             Route::middleware('throttle:30,1,pin_handover')->post(
                 '/orders/{uuid}/confirm-handover-pin',
                 [MitraOrderApiController::class, 'confirmHandoverPin']

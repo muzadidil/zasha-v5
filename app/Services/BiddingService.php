@@ -66,8 +66,17 @@ class BiddingService
     /** Persentase komisi (mirror Order::KOMISI_PERCENT — single source of truth). */
     public const KOMISI_PERCENT = Order::KOMISI_PERCENT;
 
-    /** Panjang PIN (digit numerik). */
+    /** Panjang PIN pertama (gerbang sepakat→berjalan/selesai, TERVALIDASI backend). */
     public const PIN_LENGTH = 6;
+
+    /**
+     * Panjang PIN handover (Jastip multi-lokasi, gerbang serah terima
+     * KEDUA) — SENGAJA beda panjang dari PIN_LENGTH supaya dua mekanisme
+     * ini tidak pernah tertukar secara visual/kode. PIN ini TAMPILAN SAJA,
+     * TIDAK PERNAH divalidasi backend — lihat generateHandoverPin() dan
+     * prompts/koreksi-2-handover-pin-masih-salah.md.
+     */
+    public const PIN_HANDOVER_LENGTH = 4;
 
     /* =========================================================================
      | 1. CREATE ORDER (pelanggan post order bidding)
@@ -618,9 +627,9 @@ class BiddingService
      * SATUNYA beda: target status akhir. Order biasa → langsung `selesai`
      * (perilaku asli, TIDAK BERUBAH). Order multi-pickup → berhenti di
      * `berjalan` (mitra lanjut kunjungi tiap lokasi/check-in/koreksi
-     * harga, lalu PIN KEDUA — lihat generateHandoverPin() +
-     * confirmHandoverPin() di bawah — yang gerbang berjalan→selesai TANPA
-     * potong komisi lagi, murni identitas serah terima).
+     * harga, lalu PIN handover — lihat generateHandoverPin() +
+     * selesaikanHandover() di bawah — yang gerbang berjalan→selesai lewat
+     * SWIPE tanpa validasi PIN, murni identitas verbal/serah terima).
      *
      * @throws BiddingException
      */
@@ -705,16 +714,22 @@ class BiddingService
      | =======================================================================*/
 
     /**
-     * Generate ULANG PIN (kolom `pin` yang sama, overwrite PIN pertama yang
-     * sudah tidak dipakai lagi) saat mitra check-in titik pickup TERAKHIR
-     * yang belum dikunjungi — dipanggil dari
-     * MitraOrderApiController::checkInPickup(). Order sudah `berjalan`
-     * (dijamin caller — PIN pertama sudah confirmed, komisi sudah lunas).
+     * Generate PIN handover 4-digit BARU ke kolom `pin_handover` (TERPISAH
+     * dari `pin` — PIN pertama, 6-digit, tervalidasi, TIDAK disentuh sama
+     * sekali di sini) saat mitra check-in titik pickup TERAKHIR yang belum
+     * dikunjungi — dipanggil dari MitraOrderApiController::checkInPickup().
+     * Order sudah `berjalan` (dijamin caller — PIN pertama sudah confirmed,
+     * komisi sudah lunas).
      *
-     * TIDAK atomic/lockForUpdate — bukan operasi UANG, cuma reset kolom
-     * `pin` + broadcast biar pelanggan lihat PIN baru di app. Race kecil
-     * (2 check-in nyaris bersamaan) aman: worst case PIN di-generate 2x
-     * berturutan, yang dipakai mitra tetap PIN TERAKHIR yang tersimpan.
+     * PIN ini murni identitas visual/lisan (antisipasi nyasar kalau ada
+     * beberapa nama sama di 1 lokasi) — TIDAK PERNAH dicek server-side,
+     * lihat selesaikanHandover() di bawah (tanpa parameter PIN sama
+     * sekali). Lihat prompts/koreksi-2-handover-pin-masih-salah.md.
+     *
+     * TIDAK atomic/lockForUpdate — bukan operasi UANG, cuma set kolom
+     * `pin_handover` + broadcast biar pelanggan lihat PIN baru di app. Race
+     * kecil (2 check-in nyaris bersamaan) aman: worst case PIN di-generate
+     * 2x berturutan, yang dipakai mitra tetap PIN TERAKHIR yang tersimpan.
      *
      * @throws BiddingException kalau order bukan multi-pickup / bukan berjalan
      */
@@ -727,7 +742,7 @@ class BiddingService
             throw BiddingException::statusBukanBerjalan($order->status);
         }
 
-        $order->forceFill(['pin' => $this->generatePin()])->save();
+        $order->forceFill(['pin_handover' => $this->generateHandoverPinValue()])->save();
         $fresh = $order->refresh();
 
         // Broadcast supaya pelanggan yang app-nya foreground langsung lihat
@@ -740,21 +755,26 @@ class BiddingService
     }
 
     /**
-     * PIN KEDUA — gerbang serah terima akhir Jastip multi-lokasi
-     * (berjalan→selesai). Dipanggil dari
-     * MitraOrderApiController::confirmHandoverPin(). BUKAN operasi uang —
-     * komisi sudah lunas di confirmPin() pertama, di sini murni validasi
-     * identitas + flip status, lalu increment total_order (single source
-     * of truth, sama seperti confirmPin() asli — dicek dulu belum pernah
-     * di-increment di jalur ini, aman karena confirmPin() sudah increment
-     * SEBELUM order sempat berjalan lewat cabang multi-pickup — lihat
-     * catatan increment di bawah).
+     * Selesaikan serah terima akhir Jastip multi-lokasi (berjalan→selesai)
+     * — TANPA validasi PIN apa pun. Dipanggil dari
+     * MitraOrderApiController::confirmHandoverPin() saat mitra swipe
+     * "Pesanan diserahkan". Kecocokan `pin_handover` murni urusan manusia
+     * (mitra dengar pelanggan sebut PIN, bandingkan visual dengan yang
+     * tampil di HP-nya sendiri) — backend TIDAK tahu/peduli apakah PIN-nya
+     * benar, persis pola swipe konfirmasi lain di app ini (mis. "Proses
+     * Pengantaran"). Lihat prompts/koreksi-2-handover-pin-masih-salah.md.
+     *
+     * BUKAN operasi uang — komisi sudah lunas di confirmPin() pertama, di
+     * sini murni flip status. total_order JUGA TIDAK di-increment lagi di
+     * sini — sudah di-increment di confirmPin() pertama (dipindahkan dari
+     * selesai() ke confirmPin() untuk SEMUA order, termasuk cabang
+     * multi-pickup), cegah double count.
      *
      * @throws BiddingException
      */
-    public function confirmHandoverPin(Order $order, Zasha $zasha, string $inputPin): Order
+    public function selesaikanHandover(Order $order, Zasha $zasha): Order
     {
-        $fresh = DB::transaction(function () use ($order, $zasha, $inputPin) {
+        $fresh = DB::transaction(function () use ($order, $zasha) {
             $lockedOrder = Order::whereKey($order->id)->lockForUpdate()->first();
             if ($lockedOrder === null) {
                 throw new BiddingException('Order tidak ditemukan.');
@@ -763,20 +783,12 @@ class BiddingService
                 throw BiddingException::bukanMitraTerpilih();
             }
             if ($lockedOrder->jastipPickups()->count() <= 1) {
-                throw new BiddingException('PIN handover cuma untuk order Jastip multi-lokasi.');
+                throw new BiddingException('Serah terima handover cuma untuk order Jastip multi-lokasi.');
             }
             if (! $lockedOrder->isBerjalan()) {
                 throw BiddingException::statusBukanBerjalan($lockedOrder->status);
             }
-            if (! hash_equals((string) $lockedOrder->pin, trim($inputPin))) {
-                throw BiddingException::pinSalah();
-            }
 
-            // TIDAK ada payout/komisi di sini — sudah lunas di confirmPin()
-            // pertama (lihat cabang multi-pickup di atas). total_order juga
-            // SUDAH di-increment di confirmPin() pertama (dipindahkan dari
-            // selesai() ke confirmPin() untuk SEMUA order, termasuk cabang
-            // multi-pickup) — TIDAK increment lagi di sini, cegah double count.
             $lockedOrder->forceFill([
                 'status' => Order::STATUS_SELESAI,
             ])->save();
@@ -995,6 +1007,21 @@ class BiddingService
     private function generatePin(): string
     {
         return str_pad((string) random_int(0, 10 ** self::PIN_LENGTH - 1), self::PIN_LENGTH, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * Generate PIN handover 4 digit numerik random — TERPISAH dari
+     * generatePin() (6 digit, PIN pertama tervalidasi). Nilai ini TIDAK
+     * PERNAH dicek server-side, cuma ditampilkan.
+     */
+    private function generateHandoverPinValue(): string
+    {
+        return str_pad(
+            (string) random_int(0, 10 ** self::PIN_HANDOVER_LENGTH - 1),
+            self::PIN_HANDOVER_LENGTH,
+            '0',
+            STR_PAD_LEFT,
+        );
     }
 
     /**

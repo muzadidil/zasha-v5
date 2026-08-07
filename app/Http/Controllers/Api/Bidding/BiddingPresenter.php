@@ -179,6 +179,14 @@ class BiddingPresenter
             // tapi itu sudah diverifikasi via PIN unik per order, sama
             // seperti alasan lokasi_lat/lng di atas tidak lagi disensor).
             'titik_lokasi'      => self::titikLokasi($order),
+            // PIN handover (Jastip multi-lokasi, gerbang serah terima KEDUA)
+            // — TAMPILAN SAJA, tidak divalidasi backend (lihat
+            // MitraOrderApiController::confirmHandoverPin). Aman diekspos ke
+            // SEMUA audience yang sudah bisa lihat order ini (null sampai
+            // mitra check-in titik terakhir via generateHandoverPin) — beda
+            // dari PIN pertama (`pin`) yang sengaja dibatasi lewat
+            // orderWithPin() karena itu operasi uang/gerbang komisi.
+            'pin_handover'      => $order->pin_handover,
             'timeout_at'        => $order->timeout_at?->toIso8601String(),
             'matched_at'        => $order->matched_at?->toIso8601String(),
             'pin_confirmed_at'  => $order->pin_confirmed_at?->toIso8601String(),

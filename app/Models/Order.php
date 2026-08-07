@@ -165,6 +165,11 @@ class Order extends Model
         'ongkir_lock_label',
         'pin',
         'pin_confirmed_at',
+        // PIN handover (Jastip multi-lokasi, gerbang serah terima KEDUA) —
+        // TAMPILAN SAJA, tidak divalidasi backend. Lihat
+        // BiddingService::generateHandoverPin()/selesaikanHandover() dan
+        // prompts/koreksi-2-handover-pin-masih-salah.md.
+        'pin_handover',
         'batal_at',
         'batal_reason',
         // Live tracking mitra (Step 4a) — di-expose ke pelanggan via presenter
