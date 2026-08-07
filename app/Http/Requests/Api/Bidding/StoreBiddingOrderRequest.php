@@ -27,7 +27,10 @@ class StoreBiddingOrderRequest extends FormRequest
             'kategori_id'     => ['required', 'integer', 'exists:kategoris,id'],
             'deskripsi'       => ['nullable', 'string', 'max:2000'],
             'title'           => ['nullable', 'string', 'max:255'],
-            'harga_ajuan'     => ['required', 'integer', 'min:10000', 'max:10000000'],
+            // Jastip/kurir TIDAK ADA minimum (model inDrive — pasar yang
+            // menentukan, komisi tetap dipotong dari nominal berapa pun).
+            // Kategori umum & ojek tetap min Rp 10.000, tidak berubah.
+            'harga_ajuan'     => ['required', 'integer', $this->hargaAjuanMinRule(), 'max:10000000'],
             'alamat'          => ['required', 'string', 'max:500'],
             'lokasi_lat'      => ['required', 'numeric', 'between:-90,90'],
             'lokasi_lng'      => ['required', 'numeric', 'between:-180,180'],
@@ -92,12 +95,31 @@ class StoreBiddingOrderRequest extends FormRequest
             'kategori_id.exists'   => 'Kategori tidak ditemukan.',
             'harga_ajuan.required' => 'Harga ajuan wajib diisi.',
             'harga_ajuan.integer'  => 'Harga ajuan harus angka bulat.',
-            'harga_ajuan.min'      => 'Harga ajuan minimal Rp 10.000.',
+            'harga_ajuan.min'      => $this->hargaAjuanBolehNolMinimum()
+                ? 'Harga ajuan tidak boleh negatif.'
+                : 'Harga ajuan minimal Rp 10.000.',
             'alamat.required'      => 'Alamat wajib diisi.',
             'lokasi_lat.required'  => 'Koordinat alamat wajib (latitude).',
             'lokasi_lng.required'  => 'Koordinat alamat wajib (longitude).',
             'timeout_seconds.required' => 'Timeout wajib diisi.',
         ];
+    }
+
+    /**
+     * Rule 'min' untuk harga_ajuan — dinamis dari tipe_lokasi kategori
+     * tujuan. Jastip/kurir: min:0 (no floor, model inDrive). Selain itu
+     * (umum/null, ojek): min:10000, tidak berubah.
+     */
+    protected function hargaAjuanMinRule(): string
+    {
+        return $this->hargaAjuanBolehNolMinimum() ? 'min:0' : 'min:10000';
+    }
+
+    protected function hargaAjuanBolehNolMinimum(): bool
+    {
+        $tipeLokasi = Kategori::find($this->input('kategori_id'))?->tipe_lokasi;
+
+        return in_array($tipeLokasi, [Kategori::TIPE_LOKASI_JASTIP, Kategori::TIPE_LOKASI_KURIR], true);
     }
 
     /**

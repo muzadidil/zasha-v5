@@ -98,10 +98,12 @@ class KategoriResource extends Resource
                         ->numeric()
                         ->prefix('Rp')
                         ->default(10000)
-                        ->minValue(10000)
+                        ->minValue(fn (Get $get): int => in_array($get('tipe_lokasi'), [Kategori::TIPE_LOKASI_JASTIP, Kategori::TIPE_LOKASI_KURIR], true) ? 0 : 10000)
                         ->maxValue(10_000_000)
                         ->required()
-                        ->helperText('Harga ajuan pelanggan minimum untuk kategori ini (Bidding Tahap A). Default Rp 10.000.'),
+                        ->helperText(fn (Get $get): string => in_array($get('tipe_lokasi'), [Kategori::TIPE_LOKASI_JASTIP, Kategori::TIPE_LOKASI_KURIR], true)
+                            ? 'Jastip/Kurir tidak punya minimum (model inDrive — pasar yang menentukan). Boleh Rp 0.'
+                            : 'Harga ajuan pelanggan minimum untuk kategori ini (Bidding Tahap A). Default Rp 10.000.'),
                 ]),
 
             Forms\Components\Section::make('Flag')
@@ -148,6 +150,7 @@ class KategoriResource extends Resource
                         ->options(\App\Models\Kategori::TIPE_LOKASI_OPTIONS)
                         ->native(false)
                         ->placeholder('Kategori biasa (1 titik / legacy)')
+                        ->live()
                         ->helperText('Ojek: jemput penumpang + tujuan. Jastip: jemput barang (toko) + antar pelanggan. Kurir: jemput barang (pengirim) + antar (penerima). Semua 3 tipe = driver live tracking otomatis.'),
                 ]),
 
