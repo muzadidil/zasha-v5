@@ -229,6 +229,11 @@ Disebut di laporan lama sebagai "belum commit/dites" — audit menunjukkan inter
 8. **UI final** — tidak diubah tanpa perintah eksplisit.
 9. Fokus saat ini: **bug kecil tampilan/UI** — perubahan minimal & targeted, jangan rusak kode yang sudah jalan.
 10. Alur inti order (posting → bidding → sepakat → PIN → rating) **tidak boleh disentuh sembarangan.**
+11. **Koordinasi multi-tab/multi-sesi AI via folder `prompts/` dan `jawaban/`** (root `zasha.online`, sejajar dengan `zasha-app`/`zasha_mitra`/`zasha_mobile`, dipakai sejak 7 Agustus 2026) — dipakai Muzadidil kalau kerja dengan beberapa tab Claude Code sekaligus (satu tab sebagai "otak"/koordinator diskusi, tab lain yang eksekusi kode di sisi berbeda — pelanggan/mitra/backend):
+    - **`prompts/*.md`** — instruksi kerja lengkap dari tab koordinator ke tab eksekutor. Tab eksekutor yang diminta baca file ini HARUS ikuti instruksinya persis, termasuk daftar keputusan yang sudah final (jangan didiskusikan ulang) vs yang masih harus ditanyakan balik ke Muzadidil (jangan diasumsikan sendiri).
+    - **`jawaban/*.md`** — laporan hasil kerja dari tab eksekutor balik ke tab koordinator (nama file bebas tapi jelas, isi: ringkasan, file yang diubah, commit hash, hal yang belum selesai/perlu ditest). WAJIB ditulis setelah task selesai — jangan cuma balas panjang di chat, supaya tab lain bisa baca hasilnya tanpa perlu diceritakan ulang.
+    - Kalau ada revisi/koreksi terhadap task yang sudah dikerjakan (misal keputusan berubah setelah didiskusikan lebih lanjut), file prompt BARU dibuat (bukan edit file lama) dengan nama yang menandakan urutan (mis. `koreksi-2-...md`), supaya histori keputusan tetap terlacak.
+    - Folder ini boleh menumpuk banyak file selama proyek berjalan — sengaja tidak dibersihkan otomatis, Muzadidil yang hapus manual kalau sudah tidak relevan.
 
 ---
 
