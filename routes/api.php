@@ -334,6 +334,13 @@ Route::prefix('v1')->group(function () {
                 Route::get('/autocomplete', [PlacesController::class, 'autocomplete']);
                 Route::get('/details',      [PlacesController::class, 'details']);
                 Route::get('/reverse',      [PlacesController::class, 'reverse']);
+                // Rute jalan Google Directions — dipakai peta tracking mitra
+                // (jastip, toko, order umum) supaya polyline-nya SAMA PERSIS
+                // dengan yang dilihat pelanggan. Sebelumnya mitra terpaksa
+                // pakai OSRM public demo (geometri disederhanakan, bentuknya
+                // beda). Handler stateless (validate → cache → GoogleMapsService),
+                // tidak ada logika khusus pelanggan, jadi aman dipakai bersama.
+                Route::get('/directions',   [PlacesController::class, 'directions']);
             });
 
             // Kategori mitra — mitra atur sendiri kategori yang dilayani.
