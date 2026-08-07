@@ -143,20 +143,30 @@ class BiddingPresenter
                     'lat'         => (float) $p->lat,
                     'lng'         => (float) $p->lng,
                     'urutan'      => $p->urutan,
+                    // Check-in mitra per lokasi (Jastip multi-lokasi §5) —
+                    // self-report, null = belum dikunjungi. Lihat
+                    // MitraOrderApiController::checkInPickup.
+                    'visited_at'  => $p->visited_at?->toIso8601String(),
                     // Rincian item (nama/qty/harga satuan) khusus titik ini —
                     // opsional, null kalau pelanggan tidak isi rincian untuk
                     // titik ini. `harga_satuan` BISA berubah dari nilai yang
                     // pelanggan input asalnya kalau mitra sudah koreksi
                     // (overwrite langsung, tanpa histori — lihat
                     // MitraOrderApiController::updatePickupItemHarga).
+                    // `status`/`koreksi_expired_at` = state auto-accept 60
+                    // detik (§5.4) — status SUDAH lazy-expired di sini
+                    // (statusEfektif()) supaya Flutter tidak perlu hitung
+                    // sendiri kapan timeout lewat.
                     'items'       => $p->items->isNotEmpty()
                         ? $p->items->map(fn ($i) => [
-                            'id'           => $i->id,
-                            'nama_item'    => $i->nama_item,
-                            'qty'          => $i->qty,
-                            'harga_satuan' => $i->harga_satuan,
-                            'subtotal'     => $i->subtotal(),
-                            'urutan'       => $i->urutan,
+                            'id'                 => $i->id,
+                            'nama_item'          => $i->nama_item,
+                            'qty'                => $i->qty,
+                            'harga_satuan'       => $i->harga_satuan,
+                            'subtotal'           => $i->subtotal(),
+                            'urutan'             => $i->urutan,
+                            'status'             => $i->statusEfektif(),
+                            'koreksi_expired_at' => $i->koreksi_expired_at?->toIso8601String(),
                         ])->all()
                         : null,
                     'total_items' => $p->items->sum(fn ($i) => $i->subtotal()),

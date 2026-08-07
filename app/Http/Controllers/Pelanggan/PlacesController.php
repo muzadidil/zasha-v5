@@ -96,20 +96,35 @@ class PlacesController extends Controller
      * Ojek/Jastip/Kurir supaya peta langsung gambar rute jemput→tujuan
      * saat kedua titik terisi (lihat
      * docs/rencana/refactor-3-titik-jastip-ojek.md).
+     *
+     * Jastip multi-lokasi (§3): terima `waypoints[]` opsional (titik
+     * perantara mitra→lokasi1→lokasi2→...→pelanggan, urutan APA ADANYA
+     * input pelanggan — BUKAN TSP). Kosong/absent = perilaku lama
+     * (2-titik langsung), tidak ada perubahan untuk kategori lain.
      */
     public function directions(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'origin_lat' => ['required', 'numeric', 'between:-90,90'],
-            'origin_lng' => ['required', 'numeric', 'between:-180,180'],
-            'dest_lat'   => ['required', 'numeric', 'between:-90,90'],
-            'dest_lng'   => ['required', 'numeric', 'between:-180,180'],
+            'origin_lat'        => ['required', 'numeric', 'between:-90,90'],
+            'origin_lng'        => ['required', 'numeric', 'between:-180,180'],
+            'dest_lat'          => ['required', 'numeric', 'between:-90,90'],
+            'dest_lng'          => ['required', 'numeric', 'between:-180,180'],
+            'waypoints'         => ['nullable', 'array', 'max:10'],
+            'waypoints.*.lat'   => ['required_with:waypoints', 'numeric', 'between:-90,90'],
+            'waypoints.*.lng'   => ['required_with:waypoints', 'numeric', 'between:-180,180'],
         ]);
 
+        $waypoints = $data['waypoints'] ?? [];
+
+        $cacheKeyWaypoints = collect($waypoints)
+            ->map(fn ($w) => sprintf('%.5f,%.5f', (float) $w['lat'], (float) $w['lng']))
+            ->implode(';');
+
         $cacheKey = sprintf(
-            'places.directions.%.5f.%.5f.%.5f.%.5f',
+            'places.directions.%.5f.%.5f.%.5f.%.5f.%s',
             (float) $data['origin_lat'], (float) $data['origin_lng'],
             (float) $data['dest_lat'], (float) $data['dest_lng'],
+            md5($cacheKeyWaypoints),
         );
 
         $result = Cache::remember(
@@ -118,6 +133,7 @@ class PlacesController extends Controller
             fn () => $this->maps->directions(
                 (float) $data['origin_lat'], (float) $data['origin_lng'],
                 (float) $data['dest_lat'], (float) $data['dest_lng'],
+                $waypoints,
             ),
         );
 

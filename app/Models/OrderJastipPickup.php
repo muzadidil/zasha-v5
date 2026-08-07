@@ -32,14 +32,16 @@ class OrderJastipPickup extends Model
         'lat',
         'lng',
         'urutan',
+        'visited_at',
     ];
 
     protected function casts(): array
     {
         return [
-            'lat'    => 'decimal:7',
-            'lng'    => 'decimal:7',
-            'urutan' => 'integer',
+            'lat'        => 'decimal:7',
+            'lng'        => 'decimal:7',
+            'urutan'     => 'integer',
+            'visited_at' => 'datetime',
         ];
     }
 

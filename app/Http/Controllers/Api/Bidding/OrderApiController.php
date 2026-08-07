@@ -8,6 +8,7 @@ use App\Exceptions\OrderException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\Bidding\StoreBiddingOrderRequest;
 use App\Models\Order;
+use App\Models\OrderJastipPickupItem;
 use App\Models\OrderOffer;
 use App\Services\BiddingService;
 use Illuminate\Http\JsonResponse;
@@ -282,6 +283,75 @@ class OrderApiController extends Controller
         return response()->json([
             'message' => 'Harga ajuan dinaikkan jadi Rp ' . number_format($updated->harga_ajuan, 0, ',', '.') . '.',
             'order'   => BiddingPresenter::order($updated, 'pelanggan'),
+        ]);
+    }
+
+    /* =========================================================================
+     | PATCH /bidding/orders/{uuid}/pickup-items/{itemId}/kunci
+     | (pelanggan override manual koreksi harga mitra — Jastip multi-lokasi §5.4)
+     | =======================================================================*/
+
+    /**
+     * Pelanggan "Kunci" 1 baris rincian item yang sedang `pending` (baru
+     * dikoreksi mitra) — bisa terima apa adanya (body kosong, lock di nilai
+     * koreksi mitra) ATAU override ke nominal versi pelanggan sendiri
+     * (`harga_satuan_override`). TIDAK ADA aksi "Tolak" — cuma "diam →
+     * auto-accept 60 detik" atau "Kunci" (keputusan eksplisit 7 Agustus
+     * 2026, MASTER SPEC §5.4). Setelah dikunci, FINAL — tidak bisa diubah
+     * lagi (item `status=dikunci` sudah ditolak di sini kalau dicoba lagi).
+     *
+     * Murni catatan (§1 Model Uang) — TIDAK menyentuh harga_ajuan/
+     * harga_sepakat/komisi sama sekali, TIDAK ada interaksi PIN.
+     */
+    public function kunciPickupItem(Request $request, string $uuid, int $itemId): JsonResponse
+    {
+        $pelanggan = $request->user();
+
+        $validator = Validator::make($request->all(), [
+            'harga_satuan_override' => ['nullable', 'integer', 'min:0', 'max:100000000'],
+        ]);
+        if ($validator->fails()) {
+            return response()->json([
+                'message' => 'Validasi gagal',
+                'errors'  => $validator->errors(),
+            ], 422);
+        }
+
+        $order = Order::query()->where('uuid', $uuid)->first();
+        if ($order === null || $order->pelanggan_id !== $pelanggan->id) {
+            return response()->json(['message' => 'Order tidak ditemukan.'], 404);
+        }
+
+        // Scoped ketat: item harus milik SALAH SATU titik pickup order ini —
+        // sama pola dgn MitraOrderApiController::updatePickupItemHarga.
+        $item = OrderJastipPickupItem::query()
+            ->where('id', $itemId)
+            ->whereHas('pickup', fn ($q) => $q->where('order_id', $order->id))
+            ->first();
+
+        if ($item === null) {
+            return response()->json(['message' => 'Item rincian tidak ditemukan.'], 404);
+        }
+
+        // Item sudah final (dikunci manual sebelumnya ATAU sudah lewat lazy
+        // auto-accept timeout) — tidak bisa dikunci ulang.
+        if ($item->statusEfektif() === OrderJastipPickupItem::STATUS_DIKUNCI) {
+            return response()->json(['message' => 'Item ini sudah dikunci.'], 422);
+        }
+
+        $update = [
+            'status'             => OrderJastipPickupItem::STATUS_DIKUNCI,
+            'koreksi_expired_at' => null,
+        ];
+        if ($request->filled('harga_satuan_override')) {
+            $update['harga_satuan'] = (int) $request->input('harga_satuan_override');
+        }
+
+        $item->forceFill($update)->save();
+
+        return response()->json([
+            'message' => 'Harga item dikunci.',
+            'order'   => $this->buildOrderPayload($order->fresh()),
         ]);
     }
 

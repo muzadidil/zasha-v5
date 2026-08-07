@@ -220,26 +220,56 @@ class GoogleMapsService
      * docs/rencana/refactor-3-titik-jastip-ojek.md). Cuma leg pertama yang
      * dipakai (origin→destination langsung, tanpa waypoint).
      *
+     * @param  array<int, array{lat: float, lng: float}>  $waypoints  Titik
+     *         perantara di ANTARA origin dan destination, urutan APA ADANYA
+     *         sesuai input pelanggan (Jastip multi-lokasi §3 — SENGAJA
+     *         BUKAN TSP, tidak di-optimize). `optimize:false` dikirim
+     *         eksplisit ke Google supaya API tidak diam-diam menyusun ulang
+     *         urutan waypoint (default Google TIDAK optimize kalau tidak
+     *         diminta, tapi ditulis eksplisit di sini biar jelas & aman dari
+     *         perubahan default API di masa depan).
      * @return array{polyline: ?string, jarak_km: ?float, durasi_menit: ?int}
      *         polyline = encoded string (Google polyline algorithm) — decode
      *         di client (Flutter: package `flutter_polyline_points` atau
      *         decode manual, decode di sini akan sia-sia karena tetap perlu
-     *         di-render sebagai List<LatLng> di sisi Flutter).
+     *         di-render sebagai List<LatLng> di sisi Flutter). Untuk rute
+     *         multi-waypoint, jarak_km/durasi_menit dijumlah dari SEMUA leg
+     *         (mitra→lokasi1→lokasi2→...→pelanggan), bukan cuma leg pertama.
      */
-    public function directions(float $originLat, float $originLng, float $destLat, float $destLng): array
-    {
+    public function directions(
+        float $originLat,
+        float $originLng,
+        float $destLat,
+        float $destLng,
+        array $waypoints = [],
+    ): array {
         if ($this->key === '') {
             return ['polyline' => null, 'jarak_km' => null, 'durasi_menit' => null];
         }
 
-        $r = Http::timeout(self::TIMEOUT_SECONDS)->get(self::DIRECTIONS_URL, [
+        $params = [
             'origin'      => "{$originLat},{$originLng}",
             'destination' => "{$destLat},{$destLng}",
             'mode'        => 'driving',
             'key'         => $this->key,
             'language'    => $this->language,
             'region'      => $this->region,
-        ]);
+        ];
+
+        // Multi-waypoint (Jastip multi-lokasi §3): Google Directions API
+        // support banyak titik perantara dalam SATU request — dipilih
+        // ketimbang chaining beberapa panggilan 2-titik manual (lebih murah
+        // kuota, 1 polyline utuh, tidak perlu concat manual di backend).
+        // "via:" prefix dibuang (default) — pakai stopover normal, bukan
+        // "lewat tanpa transisi" (biar tiap titik tetap kelihatan sebagai
+        // pemberhentian di app, konsisten dengan alur check-in per lokasi).
+        if (! empty($waypoints)) {
+            $params['waypoints'] = 'optimize:false|' . collect($waypoints)
+                ->map(fn ($w) => "{$w['lat']},{$w['lng']}")
+                ->implode('|');
+        }
+
+        $r = Http::timeout(self::TIMEOUT_SECONDS)->get(self::DIRECTIONS_URL, $params);
 
         if ($r->failed()) {
             Log::warning('Directions request failed', ['status' => $r->status()]);
@@ -251,12 +281,18 @@ class GoogleMapsService
             return ['polyline' => null, 'jarak_km' => null, 'durasi_menit' => null];
         }
 
-        $leg = $route['legs'][0] ?? null;
+        $legs = $route['legs'] ?? [];
+        $jarakM  = 0;
+        $durasiS = 0;
+        foreach ($legs as $leg) {
+            $jarakM  += $leg['distance']['value'] ?? 0;
+            $durasiS += $leg['duration']['value'] ?? 0;
+        }
 
         return [
             'polyline'     => $route['overview_polyline']['points'] ?? null,
-            'jarak_km'     => isset($leg['distance']['value']) ? round($leg['distance']['value'] / 1000, 2) : null,
-            'durasi_menit' => isset($leg['duration']['value']) ? (int) round($leg['duration']['value'] / 60) : null,
+            'jarak_km'     => $legs !== [] ? round($jarakM / 1000, 2) : null,
+            'durasi_menit' => $legs !== [] ? (int) round($durasiS / 60) : null,
         ];
     }
 

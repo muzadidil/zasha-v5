@@ -603,11 +603,24 @@ class BiddingService
      *     - komisi 5% dipotong dari SATU wallet (no-split, prefer komisi)
      *     - 1% deposit ke upline wallet sejenis
      *     - 4% app revenue (meta-only di withdraw)
-     *  4. Update order: status=SELESAI (skip BERJALAN), pin_confirmed_at,
-     *     komisi (full 5%)
+     *  4. Update order: status=SELESAI (skip BERJALAN) UNTUK ORDER
+     *     BIASA/single-pickup, komisi (full 5%), pin_confirmed_at.
      *  5. Increment total_order zasha (dipindahkan dari selesai() — single
      *     source of truth pasca PIN; selesai() tidak lagi dipanggil di alur
      *     bidding sehingga tidak akan double-increment).
+     *
+     * ⚠️ CABANG Jastip multi-lokasi (`pickups()->count() > 1`, keputusan
+     * user 7 Agustus 2026 — merevisi rencana PIN-less §6 MASTER SPEC):
+     * PIN PERTAMA ini TETAP jadi gerbang sepakat→berjalan/selesai persis
+     * seperti sebelumnya (generatePin()/acceptOffer() SAMA SEKALI TIDAK
+     * disentuh, PIN 6-digit yang sama, komisi TETAP dipotong DI SINI juga
+     * — tidak ada perubahan pada kapan/berapa komisi dipotong). SATU-
+     * SATUNYA beda: target status akhir. Order biasa → langsung `selesai`
+     * (perilaku asli, TIDAK BERUBAH). Order multi-pickup → berhenti di
+     * `berjalan` (mitra lanjut kunjungi tiap lokasi/check-in/koreksi
+     * harga, lalu PIN KEDUA — lihat generateHandoverPin() +
+     * confirmHandoverPin() di bawah — yang gerbang berjalan→selesai TANPA
+     * potong komisi lagi, murni identitas serah terima).
      *
      * @throws BiddingException
      */
@@ -639,6 +652,8 @@ class BiddingService
             // Komisi 5% potong + referral 1% payout + 4% app meta — semua via
             // single source of truth. Throws saldoKurangUntukKomisi kalau
             // tidak ada wallet yang bisa cover penuh (no-split policy).
+            // TIDAK berubah utk order multi-pickup — komisi tetap dipotong
+            // SEKARANG, bukan ditunda sampai PIN kedua.
             $payout = app(KomisiPayoutService::class)
                 ->payout($lockedOrder, $lockedDownline, $hargaSepakat);
 
@@ -648,8 +663,15 @@ class BiddingService
             // final, mitra sudah ketemu pelanggan, transaksi terjadi.
             $lockedDownline->increment('total_order');
 
+            // Jastip multi-lokasi (>1 titik pickup) → berhenti di `berjalan`,
+            // menunggu PIN kedua di titik serah terima akhir. Order lain →
+            // perilaku asli (langsung `selesai`), TIDAK BERUBAH.
+            $statusAkhir = $lockedOrder->jastipPickups()->count() > 1
+                ? Order::STATUS_BERJALAN
+                : Order::STATUS_SELESAI;
+
             $lockedOrder->forceFill([
-                'status'           => Order::STATUS_SELESAI,
+                'status'           => $statusAkhir,
                 'komisi'           => $payout['komisi'],
                 'pin_confirmed_at' => now(),
             ])->save();
@@ -664,7 +686,106 @@ class BiddingService
             event(new OrderStatusChanged($fresh));
         });
 
-        // In-app notif ke pelanggan: order selesai, minta rating
+        // In-app notif ke pelanggan — beda pesan tergantung apakah order
+        // sudah benar-benar kelar atau baru mulai jalan (multi-pickup).
+        if ($fresh->status === Order::STATUS_SELESAI) {
+            $this->notifyPelangganSafely($fresh, function () use ($fresh) {
+                $pelanggan = Pelanggan::find($fresh->pelanggan_id);
+                if ($pelanggan !== null) {
+                    Notification::send($pelanggan, OrderStatusNotification::orderSelesai($fresh));
+                }
+            });
+        }
+
+        return $fresh;
+    }
+
+    /* =========================================================================
+     | 4b. HANDOVER PIN (Jastip multi-lokasi — PIN KEDUA, gerbang serah terima)
+     | =======================================================================*/
+
+    /**
+     * Generate ULANG PIN (kolom `pin` yang sama, overwrite PIN pertama yang
+     * sudah tidak dipakai lagi) saat mitra check-in titik pickup TERAKHIR
+     * yang belum dikunjungi — dipanggil dari
+     * MitraOrderApiController::checkInPickup(). Order sudah `berjalan`
+     * (dijamin caller — PIN pertama sudah confirmed, komisi sudah lunas).
+     *
+     * TIDAK atomic/lockForUpdate — bukan operasi UANG, cuma reset kolom
+     * `pin` + broadcast biar pelanggan lihat PIN baru di app. Race kecil
+     * (2 check-in nyaris bersamaan) aman: worst case PIN di-generate 2x
+     * berturutan, yang dipakai mitra tetap PIN TERAKHIR yang tersimpan.
+     *
+     * @throws BiddingException kalau order bukan multi-pickup / bukan berjalan
+     */
+    public function generateHandoverPin(Order $order): Order
+    {
+        if ($order->jastipPickups()->count() <= 1) {
+            throw new BiddingException('PIN handover cuma untuk order Jastip multi-lokasi.');
+        }
+        if (! $order->isBerjalan()) {
+            throw BiddingException::statusBukanBerjalan($order->status);
+        }
+
+        $order->forceFill(['pin' => $this->generatePin()])->save();
+        $fresh = $order->refresh();
+
+        // Broadcast supaya pelanggan yang app-nya foreground langsung lihat
+        // PIN baru tanpa perlu refresh manual — reuse OrderStatusChanged
+        // (payload sudah include field order lengkap via presenter existing
+        // di listener Flutter, tidak perlu event baru khusus untuk ini).
+        $this->broadcastSafely(fn () => event(new OrderStatusChanged($fresh)));
+
+        return $fresh;
+    }
+
+    /**
+     * PIN KEDUA — gerbang serah terima akhir Jastip multi-lokasi
+     * (berjalan→selesai). Dipanggil dari
+     * MitraOrderApiController::confirmHandoverPin(). BUKAN operasi uang —
+     * komisi sudah lunas di confirmPin() pertama, di sini murni validasi
+     * identitas + flip status, lalu increment total_order (single source
+     * of truth, sama seperti confirmPin() asli — dicek dulu belum pernah
+     * di-increment di jalur ini, aman karena confirmPin() sudah increment
+     * SEBELUM order sempat berjalan lewat cabang multi-pickup — lihat
+     * catatan increment di bawah).
+     *
+     * @throws BiddingException
+     */
+    public function confirmHandoverPin(Order $order, Zasha $zasha, string $inputPin): Order
+    {
+        $fresh = DB::transaction(function () use ($order, $zasha, $inputPin) {
+            $lockedOrder = Order::whereKey($order->id)->lockForUpdate()->first();
+            if ($lockedOrder === null) {
+                throw new BiddingException('Order tidak ditemukan.');
+            }
+            if ($lockedOrder->zasha_id !== $zasha->id) {
+                throw BiddingException::bukanMitraTerpilih();
+            }
+            if ($lockedOrder->jastipPickups()->count() <= 1) {
+                throw new BiddingException('PIN handover cuma untuk order Jastip multi-lokasi.');
+            }
+            if (! $lockedOrder->isBerjalan()) {
+                throw BiddingException::statusBukanBerjalan($lockedOrder->status);
+            }
+            if (! hash_equals((string) $lockedOrder->pin, trim($inputPin))) {
+                throw BiddingException::pinSalah();
+            }
+
+            // TIDAK ada payout/komisi di sini — sudah lunas di confirmPin()
+            // pertama (lihat cabang multi-pickup di atas). total_order juga
+            // SUDAH di-increment di confirmPin() pertama (dipindahkan dari
+            // selesai() ke confirmPin() untuk SEMUA order, termasuk cabang
+            // multi-pickup) — TIDAK increment lagi di sini, cegah double count.
+            $lockedOrder->forceFill([
+                'status' => Order::STATUS_SELESAI,
+            ])->save();
+
+            return $lockedOrder->refresh();
+        });
+
+        $this->broadcastSafely(fn () => event(new OrderStatusChanged($fresh)));
+
         $this->notifyPelangganSafely($fresh, function () use ($fresh) {
             $pelanggan = Pelanggan::find($fresh->pelanggan_id);
             if ($pelanggan !== null) {

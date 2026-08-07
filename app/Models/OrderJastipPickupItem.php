@@ -21,26 +21,34 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $nama_item
  * @property int    $qty
  * @property int    $harga_satuan
+ * @property string $status               'pending'|'dikunci' — flow auto-accept 60 detik.
+ * @property \Illuminate\Support\Carbon|null $koreksi_expired_at
  * @property int    $urutan
  */
 class OrderJastipPickupItem extends Model
 {
     protected $table = 'order_jastip_pickup_items';
 
+    public const STATUS_PENDING = 'pending';
+    public const STATUS_DIKUNCI = 'dikunci';
+
     protected $fillable = [
         'order_jastip_pickup_id',
         'nama_item',
         'qty',
         'harga_satuan',
+        'status',
+        'koreksi_expired_at',
         'urutan',
     ];
 
     protected function casts(): array
     {
         return [
-            'qty'          => 'integer',
-            'harga_satuan' => 'integer',
-            'urutan'       => 'integer',
+            'qty'                => 'integer',
+            'harga_satuan'       => 'integer',
+            'koreksi_expired_at' => 'datetime',
+            'urutan'             => 'integer',
         ];
     }
 
@@ -52,5 +60,27 @@ class OrderJastipPickupItem extends Model
     public function subtotal(): int
     {
         return $this->qty * $this->harga_satuan;
+    }
+
+    /**
+     * Status efektif untuk OUTPUT — lazy-expiry auto-accept (mirror pola
+     * BiddingService::lazyExpireIfTimeout, tapi READ-ONLY: tidak menulis ke
+     * DB di sini, cukup dianggap 'dikunci' begitu now() > koreksi_expired_at
+     * walau baris DB masih 'pending'. Hostinger tidak punya queue worker,
+     * jadi tidak ada proses background yang menutup baris ini secara
+     * eksplisit — evaluasi lazy tiap kali dibaca sudah cukup, sama seperti
+     * order timeout biasa.
+     */
+    public function statusEfektif(): string
+    {
+        if (
+            $this->status === self::STATUS_PENDING
+            && $this->koreksi_expired_at !== null
+            && now()->greaterThan($this->koreksi_expired_at)
+        ) {
+            return self::STATUS_DIKUNCI;
+        }
+
+        return $this->status;
     }
 }

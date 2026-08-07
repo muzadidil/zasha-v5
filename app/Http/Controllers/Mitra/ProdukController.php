@@ -10,10 +10,12 @@ use App\Models\JastipProdukVarian;
 use App\Models\JastipProdukVarianGroup;
 use App\Models\JastipToko;
 use App\Models\ProdukKategori;
+use App\Models\SatuanProduk;
 use App\Services\ProdukImageService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Maatwebsite\Excel\Facades\Excel;
 
 /**
@@ -85,8 +87,10 @@ class ProdukController extends Controller
         }
 
         $kategoris = ProdukKategori::active()->ordered()->get();
+        $satuans = SatuanProduk::ordered()->get();
+        $warungs = $toko->warungs()->get();
 
-        return view('mitra.produk.create', compact('toko', 'kategoris'));
+        return view('mitra.produk.create', compact('toko', 'kategoris', 'satuans', 'warungs'));
     }
 
     /* =========================================================================
@@ -103,8 +107,21 @@ class ProdukController extends Controller
             'nama'                => ['required', 'string', 'max:200'],
             'deskripsi'           => ['nullable', 'string', 'max:1000'],
             'produk_kategori_id'  => ['nullable', 'integer', 'exists:produk_kategoris,id'],
+            'satuan_produk_id'    => ['nullable', 'integer', 'exists:satuan_produks,id'],
+            // Warung asal produk — kosong = pakai lokasi/jam toko langsung.
+            // Rule::exists ikut where jastip_toko_id supaya mitra tidak bisa
+            // assign warung milik toko lain.
+            'warung_id'           => ['nullable', 'integer', Rule::exists('jastip_warung', 'id')->where('jastip_toko_id', $toko->id)],
             'harga'               => ['required', 'numeric', 'min:0'],
             'stok'                => ['required', 'integer', 'min:0'],
+            'is_promo'            => ['nullable', 'boolean'],
+            'harga_promo'         => ['nullable', 'numeric', 'min:0', 'lt:harga'],
+            // Ongkir per produk — required_if: field persen wajib diisi
+            // kalau mode = potongan. Lihat docs/fitur/ongkir-per-produk.md.
+            'ongkir_mode'             => ['nullable', Rule::in(array_keys(JastipProduk::ONGKIR_MODE_OPTIONS))],
+            'ongkir_potongan_persen'  => ['nullable', 'integer', 'min:1', 'max:99', 'required_if:ongkir_mode,' . JastipProduk::ONGKIR_POTONGAN],
+            // Gerbang kurir-relay per produk — lihat JastipKurirService::bolehDilempar().
+            'boleh_kurir_lain'        => ['nullable', 'boolean'],
             'foto'                => ['nullable', 'image', 'max:10240', 'mimes:jpg,jpeg,png,webp'],
         ], [
             'nama.required'    => 'Nama produk wajib diisi.',
@@ -112,6 +129,12 @@ class ProdukController extends Controller
             'harga.min'        => 'Harga tidak boleh negatif.',
             'stok.required'    => 'Stok wajib diisi.',
             'stok.min'         => 'Stok tidak boleh negatif.',
+            'warung_id.exists' => 'Warung tidak ditemukan.',
+            'harga_promo.lt'   => 'Harga promo harus lebih murah dari harga asli.',
+            'harga_promo.min'  => 'Harga promo tidak boleh negatif.',
+            'ongkir_potongan_persen.required_if' => 'Isi persentase potongan ongkir.',
+            'ongkir_potongan_persen.min'         => 'Minimal 1%.',
+            'ongkir_potongan_persen.max'         => 'Maksimal 99%.',
             'foto.image'       => 'File harus berupa gambar.',
             'foto.max'         => 'Ukuran foto maksimal 10 MB.',
             'foto.mimes'       => 'Format foto: jpg, jpeg, png, atau webp.',
@@ -131,17 +154,26 @@ class ProdukController extends Controller
             ? ProdukKategori::find($kategoriId)?->nama
             : null;
 
+        $isPromo = $request->boolean('is_promo') && isset($validated['harga_promo']);
+        $ongkirMode = $validated['ongkir_mode'] ?? JastipProduk::ONGKIR_NORMAL;
+
         $produk = $toko->produks()->create([
             'nama'                => $validated['nama'],
             'deskripsi'           => $validated['deskripsi'] ?? null,
             'kategori'            => $kategoriNama,
             'produk_kategori_id'  => $kategoriId,
+            'satuan_produk_id'    => $validated['satuan_produk_id'] ?? null,
+            'warung_id'           => $validated['warung_id'] ?? null,
             'harga'               => $validated['harga'],
             'stok'                => (int) $validated['stok'],
             'foto'                => $fotoPath,
             'is_tersedia'         => true,
-            'is_promo'            => false,
+            'is_promo'            => $isPromo,
+            'harga_promo'         => $isPromo ? $validated['harga_promo'] : null,
             'urutan'              => 0,
+            'ongkir_mode'             => $ongkirMode,
+            'ongkir_potongan_persen'  => $ongkirMode === JastipProduk::ONGKIR_POTONGAN ? $validated['ongkir_potongan_persen'] : null,
+            'boleh_kurir_lain'        => $request->boolean('boleh_kurir_lain'),
         ]);
 
         $this->syncVarianGroups($produk, $request->input('varian_groups', []));
@@ -165,8 +197,10 @@ class ProdukController extends Controller
             ->with('varianGroups.varians')
             ->findOrFail($id);
         $kategoris = ProdukKategori::active()->ordered()->get();
+        $satuans = SatuanProduk::ordered()->get();
+        $warungs = $toko->warungs()->get();
 
-        return view('mitra.produk.edit', compact('toko', 'produk', 'kategoris'));
+        return view('mitra.produk.edit', compact('toko', 'produk', 'kategoris', 'satuans', 'warungs'));
     }
 
     /* =========================================================================
@@ -185,8 +219,15 @@ class ProdukController extends Controller
             'nama'               => ['required', 'string', 'max:200'],
             'deskripsi'          => ['nullable', 'string', 'max:1000'],
             'produk_kategori_id' => ['nullable', 'integer', 'exists:produk_kategoris,id'],
+            'satuan_produk_id'   => ['nullable', 'integer', 'exists:satuan_produks,id'],
+            'warung_id'          => ['nullable', 'integer', Rule::exists('jastip_warung', 'id')->where('jastip_toko_id', $toko->id)],
             'harga'              => ['required', 'numeric', 'min:0'],
             'stok'               => ['required', 'integer', 'min:0'],
+            'is_promo'           => ['nullable', 'boolean'],
+            'harga_promo'        => ['nullable', 'numeric', 'min:0', 'lt:harga'],
+            'ongkir_mode'             => ['nullable', Rule::in(array_keys(JastipProduk::ONGKIR_MODE_OPTIONS))],
+            'ongkir_potongan_persen'  => ['nullable', 'integer', 'min:1', 'max:99', 'required_if:ongkir_mode,' . JastipProduk::ONGKIR_POTONGAN],
+            'boleh_kurir_lain'        => ['nullable', 'boolean'],
             'foto'               => ['nullable', 'image', 'max:10240', 'mimes:jpg,jpeg,png,webp'],
         ], [
             'nama.required'  => 'Nama produk wajib diisi.',
@@ -194,6 +235,12 @@ class ProdukController extends Controller
             'harga.min'      => 'Harga tidak boleh negatif.',
             'stok.required'  => 'Stok wajib diisi.',
             'stok.min'       => 'Stok tidak boleh negatif.',
+            'warung_id.exists' => 'Warung tidak ditemukan.',
+            'harga_promo.lt'   => 'Harga promo harus lebih murah dari harga asli.',
+            'harga_promo.min'  => 'Harga promo tidak boleh negatif.',
+            'ongkir_potongan_persen.required_if' => 'Isi persentase potongan ongkir.',
+            'ongkir_potongan_persen.min'         => 'Minimal 1%.',
+            'ongkir_potongan_persen.max'         => 'Maksimal 99%.',
             'foto.image'     => 'File harus berupa gambar.',
             'foto.max'       => 'Ukuran foto maksimal 10 MB.',
             'foto.mimes'     => 'Format foto: jpg, jpeg, png, atau webp.',
@@ -213,14 +260,24 @@ class ProdukController extends Controller
             ? ProdukKategori::find($kategoriId)?->nama
             : null;
 
+        $isPromo = $request->boolean('is_promo') && isset($validated['harga_promo']);
+        $ongkirMode = $validated['ongkir_mode'] ?? JastipProduk::ONGKIR_NORMAL;
+
         $produk->update([
             'nama'               => $validated['nama'],
             'deskripsi'          => $validated['deskripsi'] ?? null,
             'kategori'           => $kategoriNama,
             'produk_kategori_id' => $kategoriId,
+            'satuan_produk_id'   => $validated['satuan_produk_id'] ?? null,
+            'warung_id'          => $validated['warung_id'] ?? null,
             'harga'              => $validated['harga'],
             'stok'               => (int) $validated['stok'],
             'foto'               => $fotoPath,
+            'is_promo'           => $isPromo,
+            'harga_promo'        => $isPromo ? $validated['harga_promo'] : null,
+            'ongkir_mode'             => $ongkirMode,
+            'ongkir_potongan_persen'  => $ongkirMode === JastipProduk::ONGKIR_POTONGAN ? $validated['ongkir_potongan_persen'] : null,
+            'boleh_kurir_lain'        => $request->boolean('boleh_kurir_lain'),
         ]);
 
         $this->syncVarianGroups($produk, $request->input('varian_groups', []));

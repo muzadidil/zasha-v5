@@ -392,6 +392,10 @@ Route::prefix('v1')->group(function () {
                 Route::post('/orders/{uuid}/cancel',                   [OrderApiController::class, 'cancel']);
                 Route::post('/orders/{uuid}/rate',         [RatingApiController::class, 'ratePelangganToZasha']);
                 Route::patch('/orders/{uuid}/harga',       [OrderApiController::class, 'raiseHarga']);
+                // Pelanggan "Kunci" override manual koreksi harga item mitra
+                // (Jastip multi-lokasi §5.4) — lock di nilai mitra ATAU
+                // override sendiri. TIDAK ADA endpoint "tolak" (by design).
+                Route::patch('/orders/{uuid}/pickup-items/{itemId}/kunci', [OrderApiController::class, 'kunciPickupItem']);
             });
 
             Route::middleware('throttle:120,1,bid_pel_read')->group(function () {
@@ -410,7 +414,21 @@ Route::prefix('v1')->group(function () {
                 // Koreksi harga satuan rincian item per titik pickup (mis.
                 // "gorengan naik") — lihat MitraOrderApiController::updatePickupItemHarga.
                 Route::patch('/orders/{uuid}/pickup-items/{itemId}/harga', [MitraOrderApiController::class, 'updatePickupItemHarga']);
+                // Check-in per lokasi ("Saya sudah di [lokasi]") — self-report,
+                // no geofence. Lihat MitraOrderApiController::checkInPickup.
+                // Auto-generate PIN handover kedua saat titik terakhir dicheck-in.
+                Route::post('/orders/{uuid}/pickups/{pickupId}/check-in', [MitraOrderApiController::class, 'checkInPickup']);
             });
+
+            // PIN KEDUA — gerbang serah terima akhir KHUSUS Jastip
+            // multi-lokasi (>1 titik pickup), hard guard di controller.
+            // BUKAN operasi uang (komisi sudah lunas di confirm-pin
+            // pertama) — throttle bucket sendiri, terpisah dari
+            // pin_bidding di bawah supaya tidak berebut kuota.
+            Route::middleware('throttle:30,1,pin_handover')->post(
+                '/orders/{uuid}/confirm-handover-pin',
+                [MitraOrderApiController::class, 'confirmHandoverPin']
+            );
 
             // Prefix 'pin_bidding' — bucket rate-limit terpisah dari route lain
             // (throttle:30,1 tanpa prefix share bucket per user lintas route,

@@ -34,7 +34,11 @@
         @endif
 
         {{-- Form --}}
-        <form method="POST" action="{{ route('mitra.produk.update', $produk->id) }}" enctype="multipart/form-data">
+        <form method="POST" action="{{ route('mitra.produk.update', $produk->id) }}" enctype="multipart/form-data"
+              x-data="{
+                  ongkirMode: '{{ old('ongkir_mode', $produk->ongkir_mode ?? 'normal') }}',
+                  isPromo: {{ old('is_promo', $produk->is_promo) ? 'true' : 'false' }},
+              }">
             @csrf
             @method('PUT')
 
@@ -103,6 +107,107 @@
                             <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
                         @enderror
                     </div>
+                </div>
+
+                {{-- Satuan --}}
+                <div>
+                    <label for="satuan_produk_id" class="block text-sm font-semibold text-navy-800 mb-1.5">Satuan</label>
+                    <select id="satuan_produk_id" name="satuan_produk_id"
+                            class="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition @error('satuan_produk_id') border-red-400 @enderror">
+                        <option value="">— Pilih satuan —</option>
+                        @foreach ($satuans as $satuan)
+                            <option value="{{ $satuan->id }}" @selected((string) old('satuan_produk_id', $produk->satuan_produk_id) === (string) $satuan->id)>{{ $satuan->nama }}</option>
+                        @endforeach
+                    </select>
+                    @error('satuan_produk_id')
+                        <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                {{-- Warung Asal --}}
+                @if ($warungs->isNotEmpty())
+                    <div>
+                        <label for="warung_id" class="block text-sm font-semibold text-navy-800 mb-1.5">Warung Asal (opsional)</label>
+                        <select id="warung_id" name="warung_id"
+                                class="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition @error('warung_id') border-red-400 @enderror">
+                            <option value="">— Pakai lokasi toko —</option>
+                            @foreach ($warungs as $warung)
+                                <option value="{{ $warung->id }}" @selected((string) old('warung_id', $produk->warung_id) === (string) $warung->id)>{{ $warung->nama }}</option>
+                            @endforeach
+                        </select>
+                        @error('warung_id')
+                            <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+                @endif
+
+                {{-- Harga Promo --}}
+                <div>
+                    <label class="flex items-center gap-2 mb-1.5 cursor-pointer select-none">
+                        <input type="checkbox" name="is_promo" value="1" x-model="isPromo"
+                               class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                        <span class="text-sm font-semibold text-navy-800">Harga Promo</span>
+                    </label>
+                    <div x-show="isPromo" x-cloak>
+                        <div class="relative">
+                            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-400 font-medium pointer-events-none">Rp</span>
+                            <input type="number" id="harga_promo" name="harga_promo"
+                                   value="{{ old('harga_promo', $produk->harga_promo) }}"
+                                   placeholder="0"
+                                   min="0"
+                                   step="500"
+                                   class="w-full pl-9 pr-4 py-3 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition @error('harga_promo') border-red-400 @enderror">
+                        </div>
+                        <p class="mt-1 text-xs text-slate-400">Harus lebih murah dari harga asli.</p>
+                        @error('harga_promo')
+                            <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+                </div>
+
+                {{-- Ongkir --}}
+                <div>
+                    <label class="block text-sm font-semibold text-navy-800 mb-1.5">Ongkir</label>
+                    <div class="space-y-2">
+                        <label class="flex items-center gap-2 cursor-pointer select-none">
+                            <input type="radio" name="ongkir_mode" value="normal" x-model="ongkirMode"
+                                   class="border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                            <span class="text-sm text-slate-700">Ongkir Normal</span>
+                        </label>
+                        <label class="flex items-center gap-2 cursor-pointer select-none">
+                            <input type="radio" name="ongkir_mode" value="gratis" x-model="ongkirMode"
+                                   class="border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                            <span class="text-sm text-slate-700">Gratis Ongkir</span>
+                        </label>
+                        <label class="flex items-center gap-2 cursor-pointer select-none">
+                            <input type="radio" name="ongkir_mode" value="potongan" x-model="ongkirMode"
+                                   class="border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                            <span class="text-sm text-slate-700">Potongan Ongkir</span>
+                        </label>
+                    </div>
+                    <div x-show="ongkirMode === 'potongan'" x-cloak class="mt-2">
+                        <div class="relative">
+                            <input type="number" id="ongkir_potongan_persen" name="ongkir_potongan_persen"
+                                   value="{{ old('ongkir_potongan_persen', $produk->ongkir_potongan_persen) }}"
+                                   placeholder="cth. 20"
+                                   min="1" max="99"
+                                   class="w-full pl-4 pr-9 py-3 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition @error('ongkir_potongan_persen') border-red-400 @enderror">
+                            <span class="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-slate-400 font-medium pointer-events-none">%</span>
+                        </div>
+                        @error('ongkir_potongan_persen')
+                            <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+                </div>
+
+                {{-- Kurir Talangan --}}
+                <div>
+                    <label class="flex items-center gap-2 cursor-pointer select-none">
+                        <input type="checkbox" name="boleh_kurir_lain" value="1" @checked(old('boleh_kurir_lain', $produk->boleh_kurir_lain))
+                               class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                        <span class="text-sm font-semibold text-navy-800">Boleh diantar kurir lain</span>
+                    </label>
+                    <p class="mt-1 text-xs text-slate-400">Kalau dimatikan, order produk ini hanya boleh diantar kamu sendiri (pemilik toko).</p>
                 </div>
 
                 {{-- Deskripsi --}}

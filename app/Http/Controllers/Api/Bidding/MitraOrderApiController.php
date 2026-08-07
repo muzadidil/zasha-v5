@@ -3,12 +3,15 @@
 namespace App\Http\Controllers\Api\Bidding;
 
 use App\Events\MitraLocationUpdated;
+use App\Events\RincianItemDikoreksi;
 use App\Exceptions\BiddingException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\Bidding\ConfirmPinRequest;
 use App\Models\Order;
+use App\Models\OrderJastipPickup;
 use App\Models\OrderJastipPickupItem;
 use App\Services\BiddingService;
+use App\Services\FcmService;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -141,6 +144,14 @@ class MitraOrderApiController extends Controller
      *
      * Status `berjalan` (data lama pre-perubahan) tetap di-handle via
      * BiddingService::selesai sebagai fallback.
+     *
+     * ⚠️ GUARD BARU: order Jastip multi-lokasi (>1 titik pickup) SEKARANG
+     * juga bisa legit berstatus `berjalan` (lihat cabang baru di
+     * confirmPin() — PIN pertama berhenti di berjalan utk order ini,
+     * bukan lagi cuma data lama). Endpoint LEGACY ini TIDAK BOLEH dipakai
+     * untuk order jenis itu — kalau dibiarkan, mitra bisa skip PIN
+     * handover kedua sepenuhnya (BiddingService::selesai() tidak pernah
+     * cek PIN apa pun). Wajib pakai /confirm-handover-pin.
      */
     public function selesai(Request $request, string $uuid): JsonResponse
     {
@@ -160,6 +171,14 @@ class MitraOrderApiController extends Controller
                 'message' => 'Order sudah selesai.',
                 'order'   => BiddingPresenter::order($order, 'mitra_active'),
             ]);
+        }
+
+        // Jastip multi-lokasi WAJIB lewat PIN handover kedua — endpoint ini
+        // ditolak eksplisit supaya tidak jadi celah bypass PIN.
+        if ($order->jastipPickups()->count() > 1) {
+            return response()->json([
+                'message' => 'Order Jastip multi-lokasi wajib pakai PIN handover (/confirm-handover-pin), bukan endpoint ini.',
+            ], 422);
         }
 
         try {
@@ -236,19 +255,23 @@ class MitraOrderApiController extends Controller
 
     /**
      * Mitra koreksi `harga_satuan` satu baris rincian item milik titik
-     * pickup (OrderJastipPickupItem) — OVERWRITE LANGSUNG, tanpa histori
-     * harga asli pelanggan (keputusan Muzadidil, lihat
-     * docs/rencana/refactor-3-titik-jastip-ojek.md). Total per titik &
-     * total keseluruhan otomatis ikut berubah di response berikutnya
-     * (dihitung on-the-fly dari qty × harga_satuan, tidak disimpan redundan).
+     * pickup (OrderJastipPickupItem) — OVERWRITE LANGSUNG di kolom
+     * `harga_satuan` (tanpa kolom histori asli/koreksi terpisah, keputusan
+     * final — lihat MASTER SPEC §1). BEDA dari desain lama ("update diam-diam
+     * tanpa notif"): sekarang set `status=pending` + `koreksi_expired_at =
+     * +60 detik`, broadcast Pusher `RincianItemDikoreksi` + FCM ke
+     * pelanggan. Pelanggan cuma punya 2 aksi — diam (auto-accept lewat
+     * lazy-expiry, lihat OrderJastipPickupItem::statusEfektif()) atau
+     * "Kunci" manual (lihat OrderApiController::kunciPickupItem).
+     * TIDAK ADA aksi "Tolak" (keputusan eksplisit 7 Agustus 2026).
      *
      * Guard: hanya mitra PEMENANG order (zasha_id match) + status
      * sepakat/berjalan (belum ketemu pelanggan sampai proses berjalan) —
      * setelah selesai/batal terkunci, konsisten dengan window live tracking
      * (updateLocation) di atas.
      *
-     * Tidak ada notifikasi ke pelanggan (keputusan: update diam-diam,
-     * pelanggan lihat total terbaru saat buka detail order).
+     * Mitra TIDAK PERLU nunggu 60 detik — response tetap langsung balik
+     * (non-blocking), mitra boleh lanjut checkout/lokasi berikutnya.
      */
     public function updatePickupItemHarga(Request $request, string $uuid, int $itemId): JsonResponse
     {
@@ -283,17 +306,227 @@ class MitraOrderApiController extends Controller
         $item = OrderJastipPickupItem::query()
             ->where('id', $itemId)
             ->whereHas('pickup', fn ($q) => $q->where('order_id', $order->id))
+            ->with('pickup:id,alamat')
             ->first();
 
         if ($item === null) {
             return response()->json(['message' => 'Item rincian tidak ditemukan.'], 404);
         }
 
-        $item->forceFill(['harga_satuan' => (int) $request->input('harga_satuan')])->save();
+        $hargaLama = (int) $item->harga_satuan;
+        $hargaBaru = (int) $request->input('harga_satuan');
+
+        $item->forceFill([
+            'harga_satuan'       => $hargaBaru,
+            'status'             => OrderJastipPickupItem::STATUS_PENDING,
+            'koreksi_expired_at' => now()->addSeconds(60),
+        ])->save();
+
+        $freshOrder = $order->fresh();
+
+        // Broadcast + FCM — dibungkus try/catch, tidak boleh menggagalkan
+        // response ke mitra (non-blocking, mitra lanjut kerja).
+        try {
+            event(new RincianItemDikoreksi($freshOrder, $item, $hargaLama, $hargaBaru, $item->pickup?->alamat));
+        } catch (\Throwable $e) {
+            Log::warning('updatePickupItemHarga: broadcast RincianItemDikoreksi gagal', [
+                'order_id' => $order->id,
+                'item_id'  => $item->id,
+                'error'    => $e->getMessage(),
+            ]);
+        }
+
+        $this->sendFcmKoreksiHarga($freshOrder, $item, $hargaLama, $hargaBaru);
 
         return response()->json([
-            'message' => 'Harga item diperbarui.',
+            'message' => 'Harga item diperbarui. Pelanggan punya 60 detik untuk kunci manual, kalau diam otomatis sepakat.',
+            'order'   => BiddingPresenter::order($freshOrder, 'mitra_active'),
+        ]);
+    }
+
+    /**
+     * FCM ke pelanggan saat mitra koreksi harga item — reuse mekanisme
+     * FcmService::send yang sudah dipakai di BiddingService (sendFcmTawaranMasuk
+     * dkk). type=rincian_item_dikoreksi → app pelanggan route ke detail
+     * order + tampilkan banner mencolok (bukan cuma badge notif biasa).
+     */
+    private function sendFcmKoreksiHarga(Order $order, OrderJastipPickupItem $item, int $hargaLama, int $hargaBaru): void
+    {
+        try {
+            $order->loadMissing('pelanggan:id,fcm_token');
+            $token = $order->pelanggan?->fcm_token;
+            if (empty($token)) {
+                return;
+            }
+
+            $lama = 'Rp' . number_format($hargaLama, 0, ',', '.');
+            $baru = 'Rp' . number_format($hargaBaru, 0, ',', '.');
+            FcmService::send(
+                $token,
+                'Mitra koreksi harga item',
+                "{$item->nama_item}: {$lama} → {$baru}. Diam 60 detik = otomatis sepakat.",
+                [
+                    'type'       => 'rincian_item_dikoreksi',
+                    'order_uuid' => $order->uuid,
+                    'item_id'    => (string) $item->id,
+                ],
+            );
+        } catch (\Throwable $e) {
+            Log::warning('sendFcmKoreksiHarga failed', ['error' => $e->getMessage()]);
+        }
+    }
+
+    /* =========================================================================
+     | POST /bidding/orders/{uuid}/pickups/{pickupId}/check-in
+     | (mitra check-in per lokasi — Jastip multi-lokasi §5)
+     | =======================================================================*/
+
+    /**
+     * Mitra tekan "Saya sudah di [lokasi]" saat sampai di satu titik pickup.
+     * SELF-REPORT — TIDAK ADA validasi geofence/GPS (keputusan final,
+     * konsisten dgn pola "Proses Pengantaran" yang sudah ada). Idempoten:
+     * re-tap cukup overwrite `visited_at`, tidak error.
+     *
+     * Guard sama persis dgn updatePickupItemHarga: mitra pemenang order +
+     * status sepakat/berjalan + pickup harus milik order ini.
+     *
+     * Trigger PIN KEDUA (handover): begitu titik pickup TERAKHIR yang
+     * belum visited ini di-check-in (artinya SEMUA titik sudah
+     * dikunjungi), generate ulang PIN via
+     * BiddingService::generateHandoverPin() — pelanggan lihat PIN baru
+     * ini di app (kolom `pin` yang sama, lihat catatan di
+     * confirmHandoverPin() di atas), mitra minta disebutkan saat sampai
+     * di alamat pelanggan. Tidak ada Flutter state machine baru — tombol
+     * per-lokasi cukup render label dinamis dari titik mana yang belum
+     * `visited_at` (tidak perlu perubahan backend tambahan untuk itu).
+     */
+    public function checkInPickup(Request $request, string $uuid, int $pickupId): JsonResponse
+    {
+        $zasha = $request->user();
+
+        $order = Order::query()->where('uuid', $uuid)->first();
+        if ($order === null) {
+            return response()->json(['message' => 'Order tidak ditemukan.'], 404);
+        }
+        if ($order->zasha_id !== $zasha->id) {
+            return response()->json(['message' => 'Bukan order kamu.'], 403);
+        }
+        if (! in_array($order->status, [Order::STATUS_SEPAKAT, Order::STATUS_BERJALAN], true)) {
+            return response()->json([
+                'message' => 'Check-in cuma bisa saat status sepakat/berjalan. Status saat ini: ' . $order->status . '.',
+            ], 422);
+        }
+
+        $pickup = OrderJastipPickup::query()
+            ->where('id', $pickupId)
+            ->where('order_id', $order->id)
+            ->first();
+
+        if ($pickup === null) {
+            return response()->json(['message' => 'Titik pickup tidak ditemukan.'], 404);
+        }
+
+        $pickup->forceFill(['visited_at' => now()])->save();
+
+        // Semua titik pickup order ini sudah visited? → generate PIN
+        // handover kedua. Cek SETELAH save di atas supaya titik yang baru
+        // saja di-check-in ikut terhitung.
+        $sisaBelumVisited = OrderJastipPickup::query()
+            ->where('order_id', $order->id)
+            ->whereNull('visited_at')
+            ->exists();
+
+        if (! $sisaBelumVisited && $order->status === Order::STATUS_BERJALAN) {
+            try {
+                $this->bidding->generateHandoverPin($order);
+            } catch (\Throwable $e) {
+                Log::warning('checkInPickup: generateHandoverPin gagal', [
+                    'order_id' => $order->id,
+                    'error'    => $e->getMessage(),
+                ]);
+            }
+        }
+
+        return response()->json([
+            'message' => "Check-in di \"{$pickup->alamat}\" tercatat.",
             'order'   => BiddingPresenter::order($order->fresh(), 'mitra_active'),
+        ]);
+    }
+
+    /* =========================================================================
+     | POST /bidding/orders/{uuid}/confirm-handover-pin
+     | (PIN KEDUA — gerbang serah terima akhir, khusus Jastip multi-lokasi)
+     | =======================================================================*/
+
+    /**
+     * ⚠️ REVISI (menggantikan `serahTerima()` versi PIN-less sebelumnya):
+     * user mengonfirmasi PIN TIDAK dihapus — user aslinya cuma keberatan
+     * dengan alur yang terasa "ribet", dan MAU pola PIN 4-digit gaya
+     * Gojek TETAP ada khusus di titik serah terima akhir ("takut salah
+     * kasih barang"). Jadi utk Jastip multi-lokasi PIN dipakai DUA KALI:
+     *  1. PIN PERTAMA (existing, generatePin()/acceptOffer() TIDAK
+     *     disentuh sama sekali) tetap gerbang sepakat→berjalan — TAPI
+     *     KHUSUS order multi-pickup, target transisi confirmPin() diubah
+     *     dari langsung `selesai` menjadi berhenti di `berjalan` (lihat
+     *     BiddingService::confirmPin() — komisi TETAP dipotong di titik
+     *     ini, tidak berubah).
+     *  2. PIN KEDUA (baru, method ini) — di-generate ULANG saat mitra
+     *     check-in titik pickup TERAKHIR yang belum dikunjungi (lihat
+     *     checkInPickup() di atas — begitu semua titik sudah visited,
+     *     BiddingService::generateHandoverPin() dipanggil, PIN baru
+     *     disimpan di kolom `pin` yang SAMA, overwrite PIN pertama yang
+     *     sudah tidak dipakai lagi). Pelanggan lihat PIN baru ini di app
+     *     (BiddingPresenter::orderWithPin, sudah otomatis ikut ter-expose
+     *     karena baca kolom `pin` yang sama — tidak ada field terpisah).
+     *     Mitra minta pelanggan sebut PIN → input di sini → gerbang
+     *     `berjalan`→`selesai`. TIDAK ADA pemotongan komisi kedua (komisi
+     *     sudah lunas di PIN pertama) — murni gerbang identitas/serah
+     *     terima, delegasi ke BiddingService::confirmHandoverPin().
+     *
+     * HARD GUARD tetap sama: hanya order dengan >1 titik pickup. Order
+     * single-pickup/non-jastip TIDAK PERNAH mencapai status `berjalan`
+     * lewat confirmPin() (branch di BiddingService discoped ketat ke
+     * >1 pickup) — jadi endpoint ini otomatis tidak relevan untuk mereka,
+     * guard eksplisit tetap ditulis untuk pesan error yang jelas.
+     */
+    public function confirmHandoverPin(Request $request, string $uuid): JsonResponse
+    {
+        $zasha = $request->user();
+
+        $validator = Validator::make($request->all(), [
+            'pin' => ['required', 'string', 'size:' . BiddingService::PIN_LENGTH],
+        ]);
+        if ($validator->fails()) {
+            return response()->json([
+                'message' => 'Validasi gagal',
+                'errors'  => $validator->errors(),
+            ], 422);
+        }
+
+        $order = Order::query()->where('uuid', $uuid)->first();
+        if ($order === null) {
+            return response()->json(['message' => 'Order tidak ditemukan.'], 404);
+        }
+        if ($order->zasha_id !== $zasha->id) {
+            return response()->json(['message' => 'Bukan order kamu.'], 403);
+        }
+
+        // HARD GUARD — endpoint ini TIDAK BOLEH dipakai order single-pickup.
+        if ($order->jastipPickups()->count() <= 1) {
+            return response()->json([
+                'message' => 'PIN serah terima kedua cuma untuk order Jastip multi-lokasi (>1 titik jemput).',
+            ], 422);
+        }
+
+        try {
+            $selesai = $this->bidding->confirmHandoverPin($order, $zasha, (string) $request->input('pin'));
+        } catch (BiddingException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json([
+            'message' => 'PIN benar. Pesanan diserahkan, order selesai — tunggu rating pelanggan.',
+            'order'   => BiddingPresenter::order($selesai, 'mitra_active'),
         ]);
     }
 
