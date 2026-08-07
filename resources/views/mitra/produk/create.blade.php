@@ -123,6 +123,35 @@
                     @enderror
                 </div>
 
+                {{-- Berat (opsional) --}}
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label for="berat" class="block text-sm font-semibold text-navy-800 mb-1.5">Berat (opsional)</label>
+                        <input type="number" id="berat" name="berat"
+                               value="{{ old('berat') }}"
+                               placeholder="0"
+                               min="0"
+                               class="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition @error('berat') border-red-400 @enderror">
+                        @error('berat')
+                            <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <div>
+                        <label for="satuan_berat" class="block text-sm font-semibold text-navy-800 mb-1.5">Satuan Berat</label>
+                        <select id="satuan_berat" name="satuan_berat"
+                                class="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition @error('satuan_berat') border-red-400 @enderror">
+                            <option value="">— Pilih —</option>
+                            @foreach (\App\Models\JastipProduk::SATUAN_BERAT_OPTIONS as $value => $label)
+                                <option value="{{ $value }}" @selected(old('satuan_berat') === $value)>{{ $label }}</option>
+                            @endforeach
+                        </select>
+                        @error('satuan_berat')
+                            <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+                </div>
+
                 {{-- Warung Asal --}}
                 @if ($warungs->isNotEmpty())
                     <div>

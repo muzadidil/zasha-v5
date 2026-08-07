@@ -44,6 +44,8 @@ class JastipProduk extends Model
         'harga',
         'harga_promo',
         'stok',
+        'berat',
+        'satuan_berat',
         'terjual',
         'biaya_admin',
         'foto',
@@ -76,12 +78,22 @@ class JastipProduk extends Model
         self::ONGKIR_POTONGAN => 'Potongan Ongkir',
     ];
 
+    /** Satuan berat produk — opsional, murni info tampilan (bukan kalkulasi ongkir). */
+    public const SATUAN_BERAT_GRAM = 'gram';
+    public const SATUAN_BERAT_KG   = 'kg';
+
+    public const SATUAN_BERAT_OPTIONS = [
+        self::SATUAN_BERAT_GRAM => 'Gram',
+        self::SATUAN_BERAT_KG   => 'Kg',
+    ];
+
     protected function casts(): array
     {
         return [
             'harga'                  => 'decimal:2',
             'harga_promo'            => 'decimal:2',
             'stok'                   => 'integer',
+            'berat'                  => 'integer',
             'terjual'                => 'integer',
             'biaya_admin'            => 'decimal:2',
             'is_tersedia'            => 'boolean',

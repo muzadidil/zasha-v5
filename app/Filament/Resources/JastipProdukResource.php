@@ -126,6 +126,18 @@ class JastipProdukResource extends Resource
                         ->minValue(0)
                         ->helperText('0 = tidak terbatas / tidak tracking stok.'),
 
+                    Forms\Components\TextInput::make('berat')
+                        ->label('Berat')
+                        ->numeric()
+                        ->nullable()
+                        ->minValue(0)
+                        ->helperText('Opsional, murni info tampilan (tidak dipakai kalkulasi ongkir).'),
+
+                    Forms\Components\Select::make('satuan_berat')
+                        ->label('Satuan Berat')
+                        ->options(JastipProduk::SATUAN_BERAT_OPTIONS)
+                        ->nullable(),
+
                     Forms\Components\TextInput::make('biaya_admin')
                         ->label('Biaya Admin')
                         ->numeric()
