@@ -83,6 +83,12 @@ class JastipToko extends Model
         return $this->hasMany(JastipWarung::class, 'jastip_toko_id');
     }
 
+    /** Voucher gratis ongkir milik toko ini. */
+    public function vouchers(): HasMany
+    {
+        return $this->hasMany(Voucher::class, 'jastip_toko_id');
+    }
+
     /* =========================================================================
      | Scopes
      | =======================================================================*/

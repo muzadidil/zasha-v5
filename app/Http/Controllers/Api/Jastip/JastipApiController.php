@@ -237,10 +237,11 @@ class JastipApiController extends Controller
 
         return response()->json([
             'items' => $kategoris->map(fn (ProdukKategori $k) => [
-                'id'   => $k->id,
-                'slug' => $k->slug,
-                'nama' => $k->nama,
-                'icon' => $k->icon,
+                'id'             => $k->id,
+                'slug'           => $k->slug,
+                'nama'           => $k->nama,
+                'icon'           => $k->icon,
+                'icon_image_url' => $k->icon_image_url,
             ])->all(),
         ]);
     }

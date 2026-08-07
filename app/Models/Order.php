@@ -125,6 +125,10 @@ class Order extends Model
         'pelanggan_id',
         'kategori_id',
         'jastip_toko_id',
+        // Voucher gratis ongkir (kampanye akuisisi pelanggan) — order yang
+        // memakainya SELALU terkunci ke pemilik toko, lihat
+        // JastipKurirService::alasanTidakBolehDilempar().
+        'voucher_id',
         'kategori',
         'title',
         'deskripsi',
@@ -320,6 +324,12 @@ class Order extends Model
     public function jastipToko(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(JastipToko::class, 'jastip_toko_id');
+    }
+
+    /** Voucher gratis ongkir yang dipakai order ini (nullable). */
+    public function voucher(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(Voucher::class);
     }
 
     /** Line items produk jastip dalam order ini. */

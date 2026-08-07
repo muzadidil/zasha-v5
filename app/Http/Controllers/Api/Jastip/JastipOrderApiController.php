@@ -66,6 +66,9 @@ class JastipOrderApiController extends Controller
             'lat'                  => ['required', 'numeric', 'between:-90,90'],
             'lng'                  => ['required', 'numeric', 'between:-180,180'],
             'catatan'              => ['nullable', 'string', 'max:500'],
+            // Voucher gratis ongkir (opsional) — lihat resolve di bawah,
+            // titik injeksi setelah toko di-resolve.
+            'kode_voucher'         => ['nullable', 'string', 'max:50'],
         ]);
 
         $pelanggan = $request->user();
@@ -119,6 +122,30 @@ class JastipOrderApiController extends Controller
 
         if ($toko === null) {
             return response()->json(['message' => 'Toko tidak ditemukan atau tidak aktif.'], 422);
+        }
+
+        // ── 1b. Resolve & validasi voucher gratis ongkir (opsional) ─────────
+        //       lockForUpdate supaya kuota tidak kebobolan saat 2 pelanggan
+        //       checkout bersamaan pakai kode yang sama (race condition).
+        $voucher = null;
+        if (! empty($validated['kode_voucher'])) {
+            $voucher = \App\Models\Voucher::query()
+                ->where('kode', $validated['kode_voucher'])
+                ->where('jastip_toko_id', $toko->id)
+                ->lockForUpdate()
+                ->first();
+
+            if ($voucher === null) {
+                return response()->json([
+                    'message' => 'Kode voucher tidak ditemukan untuk toko ini.',
+                ], 422);
+            }
+
+            if (! $voucher->bisaDipakai()) {
+                return response()->json([
+                    'message' => 'Voucher ini sudah tidak berlaku (nonaktif, habis masa berlaku, atau kuota habis).',
+                ], 422);
+            }
         }
 
         // ── 2. Resolve produk + validasi stok ───────────────────────────────
@@ -274,9 +301,19 @@ class JastipOrderApiController extends Controller
         $ongkirLocked    = $ongkirRule['locked'];
         $ongkirLockLabel = $ongkirRule['label'];
 
+        // Voucher gratis ongkir MENANG MUTLAK atas aturan ongkir_mode
+        // per-produk — kampanye akuisisi pelanggan (7 Agustus 2026), dan
+        // memaksa order terkunci ke pemilik toko (lihat
+        // JastipKurirService::alasanTidakBolehDilempar).
+        if ($voucher !== null) {
+            $hargaAjuan      = 0;
+            $ongkirLocked    = true;
+            $ongkirLockLabel = 'Voucher: ' . $voucher->kode;
+        }
+
         // ── 5. Atomic: buat order + items + varian + kurangi stok ────────────
         $order = DB::transaction(function () use (
-            $toko, $pelanggan, $validated, $budget, $hargaAjuan, $ongkirLocked, $ongkirLockLabel, $produks, $varians, $normalizeVarians, $anchorPickup
+            $toko, $pelanggan, $validated, $budget, $hargaAjuan, $ongkirLocked, $ongkirLockLabel, $produks, $varians, $normalizeVarians, $anchorPickup, $voucher
         ) {
             $deskripsi = 'Order jastip dari toko ' . $toko->nama_toko;
             if (! empty($validated['catatan'])) {
@@ -287,6 +324,7 @@ class JastipOrderApiController extends Controller
                 'uuid'             => (string) Str::uuid(),
                 'pelanggan_id'     => $pelanggan->id,
                 'jastip_toko_id'   => $toko->id,
+                'voucher_id'       => $voucher?->id,
                 'kategori_id'      => null,
                 'kategori'         => 'Jastip Katalog',
                 'title'            => 'Order Jastip - ' . $toko->nama_toko,
@@ -349,6 +387,12 @@ class JastipOrderApiController extends Controller
 
                 // Increment terjual selalu
                 $produk->increment('terjual', $qty);
+            }
+
+            // Kuota voucher dipakai — atomic dalam transaksi yang sama,
+            // row sudah di-lock (lockForUpdate) sejak resolve di atas.
+            if ($voucher !== null) {
+                $voucher->increment('kuota_terpakai');
             }
 
             return $order;

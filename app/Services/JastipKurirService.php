@@ -98,6 +98,14 @@ class JastipKurirService
             return 'Produk "' . $produkTidakMengizinkan->nama . '" hanya boleh diantar pemilik toko sendiri.';
         }
 
+        // Voucher gratis ongkir (kampanye akuisisi pelanggan, keputusan
+        // Muzadidil 7 Agustus 2026) — subsidi ongkir ditanggung mitra sendiri,
+        // jadi kurir relay TIDAK boleh menanggung ongkos tanpa kompensasi.
+        // Order dengan voucher selalu terkunci ke pemilik toko.
+        if ($order->voucher_id !== null) {
+            return 'Order ini pakai voucher gratis ongkir, hanya boleh diantar pemilik toko sendiri.';
+        }
+
         return null;
     }
 
