@@ -45,6 +45,18 @@ class StoreBiddingOrderRequest extends FormRequest
             'alamat_pickup_lat' => ['nullable', 'numeric', 'between:-90,90'],
             'alamat_pickup_lng' => ['nullable', 'numeric', 'between:-180,180'],
 
+            // Multi-titik jemput (opsional) — kategori butuh_alamat_pickup=true
+            // bisa kirim >1 titik jemput sekaligus (mis. beli di 2 toko).
+            // Kalau dikirim, MENGGANTIKAN alamat_pickup* tunggal di atas untuk
+            // penyimpanan detail (lihat BiddingService::createOrder) — field
+            // alamat_pickup* tunggal tetap diisi dari titik anchor untuk
+            // kompatibilitas mundur (peta, dsb). Kosong/absent = perilaku lama
+            // (1 titik dari alamat_pickup* saja), tidak ada baris child table.
+            'pickups'            => ['nullable', 'array', 'max:10'],
+            'pickups.*.alamat'   => ['required_with:pickups', 'string', 'max:500'],
+            'pickups.*.lat'      => ['required_with:pickups', 'numeric', 'between:-90,90'],
+            'pickups.*.lng'      => ['required_with:pickups', 'numeric', 'between:-180,180'],
+
             // Kategori tipe_lokasi='ojek'/'jastip'/'kurir' (3-titik terpisah
             // — lihat docs/rencana/refactor-3-titik-jastip-ojek.md §3).
             // Wajib kalau kategori.tipe_lokasi terisi (dicek di service,

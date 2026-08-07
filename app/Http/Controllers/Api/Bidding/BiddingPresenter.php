@@ -63,6 +63,7 @@ class BiddingPresenter
             'ojekDetail',
             'jastipDetail',
             'kurirDetail',
+            'jastipPickups',
         ]);
 
         $base = [
@@ -131,6 +132,18 @@ class BiddingPresenter
             'alamat_pickup'     => $order->alamat_pickup,
             'alamat_pickup_lat' => $order->alamat_pickup_lat !== null ? (float) $order->alamat_pickup_lat : null,
             'alamat_pickup_lng' => $order->alamat_pickup_lng !== null ? (float) $order->alamat_pickup_lng : null,
+            // >1 titik jemput (opsional, kategori butuh_alamat_pickup=true) —
+            // null/kosong kalau order cuma 1 titik (perilaku lama, cukup baca
+            // alamat_pickup* di atas). Terisi = pelanggan pakai "+ Tambah
+            // Alamat Jemput" saat posting (lihat BiddingService::createOrder).
+            'pickups'           => $order->jastipPickups->isNotEmpty()
+                ? $order->jastipPickups->map(fn ($p) => [
+                    'alamat' => $p->alamat,
+                    'lat'    => (float) $p->lat,
+                    'lng'    => (float) $p->lng,
+                    'urutan' => $p->urutan,
+                ])->all()
+                : null,
             // Detail 3-titik (kategori tipe_lokasi: ojek/jastip/kurir) — sama
             // alasan dgn alamat_pickup di atas, tampil ke SEMUA audience
             // (titik jemput/tujuan/antar bukan rumah pelanggan, kecuali utk

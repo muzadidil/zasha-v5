@@ -21,6 +21,7 @@ use App\Models\Rating;
 use App\Models\Zasha;
 use App\Notifications\OrderStatusNotification;
 use App\Services\FcmService;
+use App\Services\JastipMultiWarungOngkirService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
@@ -168,7 +169,35 @@ class BiddingService
             }
         }
 
-        $order = DB::transaction(function () use ($data, $pelanggan, $kategori, $hargaAjuan, $title, $deskripsi, $timeoutAt) {
+        // 3c. Multi-titik jemput (opsional, kategori butuh_alamat_pickup=true)
+        //     — kalau pelanggan kirim >1 titik, hitung anchor (titik terjauh
+        //     dari pelanggan) via JastipMultiWarungOngkirService::anchor(),
+        //     sama pola dgn JastipCustomOrderApiController. alamat_pickup*
+        //     tunggal di Order tetap diisi dari anchor untuk kompatibilitas
+        //     mundur (peta, presenter lama, order 1-titik yang sudah ada).
+        $pickups = $data['pickups'] ?? null;
+        $pickupAnchor = null;
+        if (is_array($pickups) && count($pickups) > 0) {
+            $titikLokasi = array_map(
+                fn ($p) => ['lat' => (float) $p['lat'], 'lng' => (float) $p['lng']],
+                $pickups,
+            );
+            $anchor = app(JastipMultiWarungOngkirService::class)->anchor(
+                $titikLokasi,
+                (float) ($data['lokasi_lat'] ?? 0),
+                (float) ($data['lokasi_lng'] ?? 0),
+            );
+            $anchorAlamat = collect($pickups)
+                ->first(fn ($p) => (float) $p['lat'] === $anchor['lat'] && (float) $p['lng'] === $anchor['lng'])['alamat']
+                ?? $pickups[0]['alamat'];
+            $pickupAnchor = [
+                'alamat' => $anchorAlamat,
+                'lat'    => $anchor['lat'],
+                'lng'    => $anchor['lng'],
+            ];
+        }
+
+        $order = DB::transaction(function () use ($data, $pelanggan, $kategori, $hargaAjuan, $title, $deskripsi, $timeoutAt, $pickups, $pickupAnchor) {
             $order = Order::create([
                 'pelanggan_id'         => $pelanggan->id,
                 'kategori_id'          => $kategori->id,
@@ -181,10 +210,12 @@ class BiddingService
                 'lokasi_lng'           => $data['lokasi_lng']  ?? null,
                 'alamat'               => $data['alamat']      ?? '',
                 // Titik penjemputan/belanja (kategori jastip/kurir LEGACY,
-                // tipe_lokasi null) — null untuk kategori biasa.
-                'alamat_pickup'        => $data['alamat_pickup']     ?? null,
-                'alamat_pickup_lat'    => $data['alamat_pickup_lat'] ?? null,
-                'alamat_pickup_lng'    => $data['alamat_pickup_lng'] ?? null,
+                // tipe_lokasi null) — null untuk kategori biasa. Kalau
+                // multi-titik dikirim, diisi dari anchor (lihat 3c di atas)
+                // alih-alih alamat_pickup* tunggal dari request.
+                'alamat_pickup'        => $pickupAnchor['alamat'] ?? $data['alamat_pickup']     ?? null,
+                'alamat_pickup_lat'    => $pickupAnchor['lat']    ?? $data['alamat_pickup_lat'] ?? null,
+                'alamat_pickup_lng'    => $pickupAnchor['lng']    ?? $data['alamat_pickup_lng'] ?? null,
                 'metode_bayar'         => $data['metode_bayar'] ?? 'cash',
                 'metode_bayar_detail'  => $data['metode_bayar_detail'] ?? null,
                 'rincian'              => $data['rincian'] ?? null,
@@ -230,6 +261,23 @@ class BiddingService
                     'antar_lat'     => $data['antar_lat'],
                     'antar_lng'     => $data['antar_lng'],
                 ]);
+            }
+
+            // Multi-titik jemput (opsional) — simpan tiap titik ke child
+            // table order_jastip_pickups (reuse tabel yang sama dipakai
+            // JastipCustomOrderApiController, lihat 3c di atas). Absent/1
+            // titik saja → tidak ada baris child table, order tetap jalan
+            // persis seperti sebelum fitur ini (alamat_pickup* saja).
+            if (is_array($pickups) && count($pickups) > 0) {
+                foreach ($pickups as $i => $pickup) {
+                    \App\Models\OrderJastipPickup::create([
+                        'order_id' => $order->id,
+                        'alamat'   => $pickup['alamat'],
+                        'lat'      => $pickup['lat'],
+                        'lng'      => $pickup['lng'],
+                        'urutan'   => $i,
+                    ]);
+                }
             }
 
             return $order;

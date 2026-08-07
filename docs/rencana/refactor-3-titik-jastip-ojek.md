@@ -32,6 +32,19 @@ komponen Flutter yang render titik pickup di kedua app (mitra & pelanggan),
 cek apakah field yang dipakai untuk render pin pickup itu benar field order
 statis atau tidak sengaja terikat ke state lokasi live mitra.
 
+**✅ SUDAH DIINVESTIGASI (7 Agustus 2026):** Ditelusuri penuh — backend
+(`orders.alamat_pickup_lat/lng` disimpan sekali saat order dibuat, tidak
+pernah ditulis ulang oleh event lokasi live) sampai kedua app Flutter
+(`bidding_order.dart`, `bidding_order_mitra.dart` parse `alamat_pickup_*` dan
+`mitra_location` sebagai field terpisah, tidak pernah tertukar di manapun
+termasuk `copyWith`). **Tidak ketemu bug data-tertukar di kode saat ini** —
+dugaan di atas kemungkinan sudah usang. Kalau gejala masih muncul di
+lapangan, kemungkinan besar itu soal peta auto-fit/re-center kamera tiap ada
+update GPS mitra (kesannya "titik pindah" padahal cuma kamera yang gerak),
+BUKAN data yang salah — beda kelas bug, perlu direproduksi ulang dulu kalau
+mau digarap. **Sisi mitra dianggap fix, tidak perlu direfactor** (keputusan
+Muzadidil) — sisa pekerjaan difokuskan ke sisi pelanggan (lihat §4).
+
 ---
 
 ## 2. Kondisi sekarang (baseline, sebelum refactor)
@@ -124,9 +137,23 @@ Detail skema belum dirancang, baru sebatas kebutuhan bisnis di sini.
 adalah bagian dari fitur "Jastip Custom" (order bebas tanpa produk katalog)
 yang sempat dibahas & DITUNDA sebelumnya (lihat riwayat sesi — user bilang
 "abaikan dulu bagian ini nanti kita kerjakan setelah perubahan ini" soal
-titik jemput). Pertanyaan yang sempat ditunda saat itu (apakah pelanggan isi
-2 titik manual saat posting, atau driver yang tentukan) masih relevan &
-perlu dijawab ulang di titik ini, sekarang ditambah kebutuhan MULTI-titik.
+titik jemput).
+
+**✅ DIPUTUSKAN (7 Agustus 2026):** Pelanggan **isi manual semua titik jemput
+saat posting order** (bukan di-derive dari data toko, bukan driver yang
+tentukan). Konsekuensi implementasi:
+- Form order (app pelanggan) butuh UI list dinamis "+ Tambah Alamat Jemput"
+  — tiap baris 1 map picker, mirip pola tabel rincian item yang sudah ada di
+  form order jastip sekarang.
+- Butuh child table baru (bukan cuma kolom tambahan di `orders`) — 1 order →
+  banyak baris titik jemput, masing-masing lat/lng/alamat sendiri, mirip pola
+  `order_jastip_items` tapi untuk alamat, bukan produk.
+- Anchor untuk hitung ongkir (`JastipMultiWarungOngkirService::anchor()`,
+  sudah ada & terverifikasi konsisten dgn titik peta) tetap dipakai apa
+  adanya — cuma sumber `$titikLokasi`-nya ganti dari "toko-toko di keranjang"
+  jadi "titik-titik manual yang pelanggan input di form".
+- Scope keputusan ini: **sisi pelanggan saja** (sisi mitra/tracking dianggap
+  sudah fix, lihat catatan §1 di bawah — tidak perlu direfactor ulang).
 
 ---
 
@@ -141,13 +168,25 @@ cuma angka akhir tanpa rincian. Belum dirancang detail UI/endpoint-nya.
 
 ## 6. Yang BELUM diputuskan (perlu dibahas sebelum mulai kode)
 
-- [ ] Skema DB pasti untuk 3-titik Ojek & Jastip (kolom baru di `orders`,
-      atau tabel terpisah?).
+- [x] Root cause bug lokasi berubah-ubah — **sudah diinvestigasi, tidak
+      ketemu bug data-tertukar di kode saat ini** (lihat §1). Kemungkinan
+      gejala = kamera auto-fit, bukan data salah.
+- [x] Siapa isi titik jemput jastip custom — **pelanggan isi manual semua
+      titik saat posting** (lihat §4). Scope: sisi pelanggan saja.
+- [ ] Skema DB pasti untuk 3-titik Ojek (kolom baru di `orders`, atau tabel
+      terpisah?) — **sisi mitra sudah dianggap fix, tidak perlu direfactor**;
+      kalau Ojek tetap mau dipisah, scope-nya cuma sisi pelanggan.
+- [x] Skema multi-alamat jastip custom (child table baru, validasi, dst) —
+      **✅ SELESAI DIKERJAKAN (7 Agustus 2026)** untuk form jastip biasa
+      (`butuh_alamat_pickup=true`, bukan Jastip Custom katalog terpisah):
+      REUSE tabel `order_jastip_pickups` yang sudah ada, batas 1–10 titik,
+      order 1-titik lama TIDAK di-backfill (tetap fallback ke `alamat_pickup*`
+      di `orders`). Lihat DOKUMENTASI_ZASHA.md §9 (7 Agustus 2026) untuk
+      detail lengkap file yang diubah.
 - [ ] Apakah "Kurir" (kategori ke-3 di tabel 2-titik existing) ikut
       direfactor sekarang atau tetap pakai skema lama untuk sementara.
-- [ ] Skema multi-alamat jastip custom (child table, validasi, dst).
-- [ ] Root cause bug lokasi berubah-ubah (investigasi kode, bukan asumsi).
-- [ ] Bentuk UI "audit harga" di sisi mitra.
+- [ ] Bentuk UI "audit harga" di sisi mitra — **ditunda, di luar scope
+      saat ini** (fokus sisi pelanggan dulu).
 - [ ] Apakah Filament perlu resource/section BARU terpisah untuk Ojek vs
       Jastip (sesuai permintaan "di Filament harus ada sendiri"), atau cukup
       tab/section berbeda dalam resource `KategoriResource` yang sama.
