@@ -1,7 +1,10 @@
-# Prompt: Jastip Multi-Alamat Jemput (Form Biasa)
+# Case 01 — Prompt (bagian zasha-app / backend)
 
 > File ini dibuat dari sesi diskusi (bukan draft) — keputusan di bawah sudah
 > difinalkan bersama Muzadidil. Baca ini sebagai instruksi kerja langsung.
+>
+> **Scope case 01 nyentuh 3 repo** — lihat juga:
+> `zasha_mobile/solution_and_problem/case-01-prompt-jastip-multi-alamat-form-biasa.md`
 
 ---
 
@@ -10,21 +13,20 @@ Baca dulu `zasha-app/docs/rencana/refactor-3-titik-jastip-ojek.md` §4 dan §6
 `zasha-app/.claude/CLAUDE.md` §7.1.1 untuk konteks skema 2-titik existing.
 Ini keputusan yang sudah difinalkan lewat diskusi, bukan draft.
 
-## Tugas
+## Tugas (bagian backend)
 
 Tambah kemampuan **multi-alamat jemput** ke kategori **Jastip FORM BIASA**
-yang sudah ada (alur `OrderFlowScreen`/`OrderFormContent` di `zasha_mobile`,
-kategori dengan `butuh_alamat_pickup=true` bermakna "jastip toko").
+yang sudah ada di API `zasha-app` (endpoint `/bidding/orders`, kategori
+dengan `butuh_alamat_pickup=true` bermakna "jastip toko").
 
-**BUKAN kategori baru, BUKAN Jastip katalog** (`JastipOrderScreen` yang
-pilih produk dari toko terdaftar — jangan disentuh). Order 1-toko yang
-sudah ada harus tetap jalan persis seperti sekarang.
+**BUKAN kategori baru, BUKAN Jastip katalog** (`JastipCustomOrderApiController`
+— jangan disentuh). Order 1-toko yang sudah ada harus tetap jalan persis
+seperti sekarang.
 
 ## Keputusan yang sudah final (langsung eksekusi, jangan didiskusikan ulang)
 
 1. Pelanggan bisa isi manual >1 titik jemput saat posting (opsional —
-   default tetap 1 titik seperti sekarang, cuma ditambah opsi
-   "+ Tambah Alamat Jemput" kalau perlu lebih).
+   default tetap 1 titik seperti sekarang).
 2. Butuh child table baru untuk simpan banyak titik per order (mirip
    `order_jastip_items` tapi untuk alamat, bukan produk) — jangan cuma
    tambah kolom lagi di `orders`.
@@ -33,9 +35,6 @@ sudah ada harus tetap jalan persis seperti sekarang.
    dihitung jarak ke anchor × `tarif_per_km`) — cuma ganti sumber
    `$titikLokasi` dari "toko-toko di keranjang" jadi "titik-titik manual
    yang pelanggan input di form order jastip form biasa".
-4. UI: list dinamis "+ Tambah Alamat Jemput" di `order_form_content.dart`,
-   tiap baris 1 map picker — ikuti pola UI list dinamis yang sudah ada di
-   form (rincian item per baris).
 
 ## Yang BELUM diputuskan — tanya user dulu sebelum ambil keputusan sendiri
 
@@ -49,24 +48,12 @@ sudah ada harus tetap jalan persis seperti sekarang.
 - Commit langsung ke `main` (no feature branch).
 - Boleh gabung kode + dokumentasi dalam 1 commit.
 - Update `DOKUMENTASI_ZASHA.md` §9 (changelog) setelah selesai.
-- Jangan ubah UI final yang sudah jadi, kecuali nambah UI baru khusus
-  untuk fitur ini.
-
-## Cara balas ke saya (otak) — WAJIB
-
-Jangan balas panjang di chat. Tulis analisa/hasil kerja kamu (temuan,
-skema DB yang diusulkan, pertanyaan balik, status progress, dll) sebagai
-file markdown baru di folder `jawaban/` (buat kalau belum ada), di root
-`zasha.online` — sejajar dengan folder `prompts/`. Nama file bebas asal
-jelas, misal `jawaban/jastip-multi-alamat-analisa.md`. Saya (sesi lain)
-akan baca file itu untuk lanjut diskusi. Cukup kasih tahu di chat kalau
-sudah selesai tulis + nama filenya, tidak perlu ulang isinya di chat.
 
 ## Latar belakang investigasi terkait (konteks, bukan tugas)
 
 Sempat ada dugaan bug "titik lokasi berubah-ubah" saat order jastip
-berjalan (lihat §1 dokumen rencana) — sudah diinvestigasi penuh dan
-**tidak ditemukan bug data-tertukar** di kode saat ini (backend & kedua
-app Flutter sudah pisah field pickup vs lokasi live mitra dengan benar).
-Sisi mitra dianggap fix, tidak perlu direfactor. Fokus kerjaan ini murni
-fitur baru multi-alamat di sisi pelanggan.
+berjalan — sudah diinvestigasi penuh dan **tidak ditemukan bug
+data-tertukar** di kode saat ini (backend & kedua app Flutter sudah pisah
+field pickup vs lokasi live mitra dengan benar). Sisi mitra dianggap fix,
+tidak perlu direfactor. Fokus kerjaan ini murni fitur baru multi-alamat
+di sisi pelanggan.

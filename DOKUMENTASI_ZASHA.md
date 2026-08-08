@@ -229,39 +229,55 @@ Disebut di laporan lama sebagai "belum commit/dites" — audit menunjukkan inter
 8. **UI final** — tidak diubah tanpa perintah eksplisit.
 9. Fokus saat ini: **bug kecil tampilan/UI** — perubahan minimal & targeted, jangan rusak kode yang sudah jalan.
 10. Alur inti order (posting → bidding → sepakat → PIN → rating) **tidak boleh disentuh sembarangan.**
-11. **Koordinasi multi-tab/multi-sesi AI via folder `zasha-app/prompts/` dan `zasha-app/jawaban/`** (pindah ke DALAM repo `zasha-app` sejak 8 Agustus 2026 — sebelumnya di root `zasha.online` yang bukan git repo, jadi tidak ke-push; sekarang ikut ter-commit/push supaya tidak hilang) — dipakai Muzadidil kalau kerja dengan beberapa tab Claude Code sekaligus (satu tab sebagai "otak"/koordinator diskusi, tab lain yang eksekusi kode di sisi berbeda — pelanggan/mitra/backend):
-    - **Penomoran wajib `case-NN-nama-topik.md`** (2 digit, urut kronologis, dipakai sejak 8 Agustus 2026) — prompt dan jawaban pasangannya pakai NOMOR SAMA (nama boleh beda). Lihat `zasha-app/prompts/README.md` untuk indeks lengkap + status tiap case — WAJIB update index ini tiap kali case baru dibuat.
-    - **`prompts/case-NN-*.md`** — instruksi kerja lengkap dari tab koordinator ke tab eksekutor. Tab eksekutor yang diminta baca file ini HARUS ikuti instruksinya persis, termasuk daftar keputusan yang sudah final (jangan didiskusikan ulang) vs yang masih harus ditanyakan balik ke Muzadidil (jangan diasumsikan sendiri).
-    - **`jawaban/case-NN-*.md`** — laporan hasil kerja dari tab eksekutor balik ke tab koordinator (isi: ringkasan, file yang diubah, commit hash, hal yang belum selesai/perlu ditest). WAJIB ditulis setelah task selesai — jangan cuma balas panjang di chat, supaya tab lain bisa baca hasilnya tanpa perlu diceritakan ulang.
-    - **⚠️ Aturan penomoran (revisi 8 Agustus 2026, GANTI aturan lama):** kalau
-      sebuah case BELUM SELESAI (masih ada revisi/koreksi/lanjutan
-      pembahasan), edit/tambahkan ke file `prompts/case-NN-*.md` yang SAMA
-      — JANGAN bikin nomor case baru. Nomor case baru CUMA untuk topik yang
-      benar-benar baru/berbeda, atau untuk case yang SUDAH ditandai selesai
-      di `prompts/README.md` lalu ada kebutuhan lanjutan di masa depan.
-      "Selesai" artinya sudah diverifikasi jalan (bukan cuma kode
-      tertulis) — lihat kolom status di README. Case 06→08 (2 percobaan PIN
-      handover, yang pertama salah) itu CONTOH LAMA sebelum aturan ini
-      direvisi — SEHARUSNYA jadi 1 case saja (06 diedit ulang), bukan 2
-      case terpisah. Jangan diulangi pola itu.
-    - **Percobaan gagal TIDAK DIHAPUS, ditumpuk sebagai histori dalam 1
-      file** (dipakai terutama untuk case bug: coba cara A gagal, coba
-      cara B gagal, baru cara C berhasil) — supaya sesi berikutnya (atau
-      Muzadidil sendiri) tidak mengulang cara yang sudah terbukti gagal.
-      Format dalam file `jawaban/case-NN-*.md`:
+11. **Koordinasi multi-tab/multi-sesi AI via folder `solution_and_problem/`
+    di TIAP repo** (`zasha-app/solution_and_problem/`,
+    `zasha_mobile/solution_and_problem/`,
+    `zasha_mitra/solution_and_problem/` — struktur final sejak 8 Agustus
+    2026, menggantikan `prompts/`+`jawaban/` yang cuma ada di `zasha-app`)
+    — dipakai Muzadidil kalau kerja dengan beberapa tab Claude Code
+    sekaligus (satu tab sebagai "otak"/koordinator diskusi, tab lain yang
+    eksekusi kode di sisi berbeda — pelanggan/mitra/backend):
+    - **1 case = 1 nomor, file diklasifikasi PER REPO** — kalau case
+      nyentuh 2-3 repo sekaligus (umum terjadi, fitur besar biasanya
+      butuh backend+kedua app), isi CONTENT-nya beneran DIPECAH per repo
+      (bukan cuma diduplikasi), tiap repo dapat file
+      `case-NN-prompt-topik.md` + `case-NN-jawaban-topik.md` sendiri di
+      folder `solution_and_problem/`-nya masing-masing, saling
+      cross-reference ("lihat juga file case-NN di zasha_mitra") di
+      bagian atas file. Case yang cuma nyentuh 1 repo cukup taruh file-nya
+      di 1 folder itu saja.
+    - Prompt & jawaban DIGABUNG 1 folder (bukan 2 folder terpisah seperti
+      sebelumnya) — penamaan `case-NN-prompt-...md` / `case-NN-jawaban-...md`
+      sengaja dibuat supaya urut alfabetis berpasangan otomatis kalau
+      dibuka lewat File Explorer.
+    - **Index pusat**: `zasha-app/solution_and_problem/README.md` — tabel
+      semua case + repo mana saja yang punya filenya + status ringkas.
+      WAJIB diupdate tiap kali case baru dibuat atau status berubah.
+    - **⚠️ Aturan penomoran**: kalau sebuah case BELUM SELESAI (masih ada
+      revisi/koreksi/lanjutan pembahasan), edit file `case-NN-*.md` yang
+      SAMA (di repo yang relevan) — JANGAN bikin nomor case baru. Nomor
+      baru cuma untuk topik benar-benar baru, atau case yang SUDAH
+      ditandai selesai di README lalu ada kebutuhan lanjutan di masa
+      depan. "Selesai" = sudah diverifikasi jalan (bukan cuma kode
+      tertulis).
+    - **Percobaan gagal TIDAK DIHAPUS** — ditumpuk sebagai histori dalam 1
+      file (case bug: coba cara A gagal, coba cara B gagal, baru cara C
+      berhasil), format:
       ```
       ## Percobaan 1 (gagal)
       ...apa yang dicoba, kenapa gagal...
 
-      ## Percobaan 2 (gagal)
-      ...
-
-      ## Percobaan 3 (berhasil) — FINAL
+      ## Percobaan 2 (berhasil) — FINAL
       ...solusi yang jalan...
       ```
-      Percobaan final ditandai jelas di paling akhir/atas biar orang yang
-      baca cepat tahu mana solusi asli tanpa perlu baca semua histori dulu.
-    - Folder ini boleh menumpuk banyak file selama proyek berjalan — sengaja tidak dibersihkan otomatis, Muzadidil yang hapus manual kalau sudah tidak relevan.
+      Kalau kadung dibuat case terpisah (preseden lama: case 04→07,
+      06→08, sebelum aturan gabung-per-repo ini ditetapkan) — case yang
+      salah/diserap ditandai `SUPERSEDED` di judul, bukan dihapus,
+      supaya histori tetap terlacak. Jangan ulangi pola pisah-case untuk
+      revisi topik yang sama.
+    - Folder ini boleh menumpuk banyak file selama proyek berjalan —
+      sengaja tidak dibersihkan otomatis, Muzadidil yang hapus manual
+      kalau sudah tidak relevan.
 
 ---
 
