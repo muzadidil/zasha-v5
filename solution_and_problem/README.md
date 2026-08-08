@@ -29,7 +29,7 @@
 | 12 | Tampilkan rincian Jastip multi-lokasi di Filament | ✅ | — | — |
 | 13 | Kamus autocomplete nama item + harga | ✅ | ✅ | — |
 | 14 | PIN pertama 4-digit verbal-only (Jastip & Ojek) | ✅ | ✅ | ✅ |
-| 15 | Tracking checkpoint-based ganti polling (Jastip multi-lokasi) | 📝prompt | 📝prompt | 📝prompt |
+| 15 | Tracking checkpoint-based ganti polling (Jastip multi-lokasi) | ✅ | 📝prompt | 📝prompt |
 
 Cek `✅` = ada file di folder `<repo>/solution_and_problem/case-NN-*.md`.
 `📝prompt` = baru ada prompt, belum ada jawaban.
@@ -44,9 +44,12 @@ Cek `✅` = ada file di folder `<repo>/solution_and_problem/case-NN-*.md`.
   deploy KRUSUS — lihat file case-14 zasha-app §Urutan deploy sebelum
   rilis).
 - **Superseded/diserap**: 04 → 07, 06 → 08.
-- **Sedang dikerjakan**: 15 (baru prompt, dikerjakan atas permintaan user
-  8 Agustus 2026 — sempat dicatat "ide masa depan" lalu diputuskan
-  langsung dieksekusi berbarengan dengan case 14 karena satu konteks).
+- **Sedang dikerjakan**: 15 — bagian **zasha-app (backend) selesai**
+  (endpoint `menujuLokasi()` + event `MitraMenujuLokasi`, lihat file
+  case-15 jawaban zasha-app), zasha_mitra & zasha_mobile SENGAJA belum
+  dikerjakan (permintaan eksplisit user: jangan kerjakan ketiga repo
+  sekaligus dalam 1 sesi). Belum bisa ditest end-to-end sampai bagian
+  mitra menyusul.
 - **Belum pernah dites end-to-end di HP fisik sama sekali** — berlaku
   untuk SEMUA case Jastip multi-lokasi. Prasyarat sebelum dianggap final
   (aturan proyek §7 no.7).

@@ -431,6 +431,10 @@ Route::prefix('v1')->group(function () {
                 // no geofence. Lihat MitraOrderApiController::checkInPickup.
                 // Auto-generate PIN handover kedua saat titik terakhir dicheck-in.
                 Route::post('/orders/{uuid}/pickups/{pickupId}/check-in', [MitraOrderApiController::class, 'checkInPickup']);
+                // Case 15 — checkpoint "Menuju Lokasi N" (BUKAN check-in),
+                // 1 snapshot GPS sesaat, broadcast MitraMenujuLokasi. Cuma
+                // Jastip multi-lokasi, hard guard di MitraOrderApiController::menujuLokasi.
+                Route::post('/orders/{uuid}/pickups/{pickupId}/menuju', [MitraOrderApiController::class, 'menujuLokasi']);
             });
 
             // Serah terima akhir (swipe) — gerbang KEDUA khusus Jastip

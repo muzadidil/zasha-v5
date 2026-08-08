@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Bidding;
 
 use App\Events\MitraLocationUpdated;
+use App\Events\MitraMenujuLokasi;
 use App\Events\RincianItemDikoreksi;
 use App\Exceptions\BiddingException;
 use App\Http\Controllers\Controller;
@@ -456,6 +457,85 @@ class MitraOrderApiController extends Controller
      * — tombol per-lokasi cukup render label dinamis dari titik mana yang
      * belum `visited_at` (tidak perlu perubahan backend tambahan).
      */
+    /**
+     * Case 15 — Mitra tekan "Menuju Lokasi N" saat MULAI berangkat ke satu
+     * titik pickup (beda dgn checkInPickup() di bawah, yang dipakai SAAT
+     * SUDAH SAMPAI). Checkpoint on-demand: 1 snapshot GPS dari device mitra
+     * SAAT tombol ditekan (bukan sampling terus-menerus), broadcast SEKALI
+     * ke pelanggan lewat MitraMenujuLokasi. TIDAK ada tulisan ke DB (bukan
+     * `visited_at`, bukan kolom lokasi_mitra_*) — keputusan user 8 Agustus
+     * 2026: snapshot ini cuma untuk UI sesaat, tidak perlu audit trail.
+     *
+     * HARD GUARD: cuma order Jastip multi-lokasi (>1 titik pickup), pola
+     * sama persis dgn confirmHandoverPin() — order single-pickup/Ojek/Umum
+     * tidak pernah boleh memanggil endpoint ini. Live tracking real-time
+     * (updateLocation()/MitraLocationUpdated di bawah) TIDAK disentuh sama
+     * sekali, tetap aktif utuh untuk semua kategori termasuk Jastip (mitra
+     * app yang berhenti manggilnya khusus utk order ini, bukan backend).
+     */
+    public function menujuLokasi(Request $request, string $uuid, int $pickupId): JsonResponse
+    {
+        $zasha = $request->user();
+
+        $validator = Validator::make($request->all(), [
+            'lat' => ['required', 'numeric', 'between:-90,90'],
+            'lng' => ['required', 'numeric', 'between:-180,180'],
+        ]);
+        if ($validator->fails()) {
+            return response()->json([
+                'message' => 'Validasi gagal',
+                'errors'  => $validator->errors(),
+            ], 422);
+        }
+
+        $order = Order::query()->where('uuid', $uuid)->first();
+        if ($order === null) {
+            return response()->json(['message' => 'Order tidak ditemukan.'], 404);
+        }
+        if ($order->zasha_id !== $zasha->id) {
+            return response()->json(['message' => 'Bukan order kamu.'], 403);
+        }
+        if (! in_array($order->status, [Order::STATUS_SEPAKAT, Order::STATUS_BERJALAN], true)) {
+            return response()->json([
+                'message' => 'Checkpoint cuma bisa saat status sepakat/berjalan. Status saat ini: ' . $order->status . '.',
+            ], 422);
+        }
+
+        // HARD GUARD — endpoint ini cuma untuk Jastip multi-lokasi, pola
+        // sama persis dgn confirmHandoverPin() di bawah.
+        if ($order->jastipPickups()->count() <= 1) {
+            return response()->json([
+                'message' => 'Checkpoint "Menuju Lokasi" cuma untuk order Jastip multi-lokasi (>1 titik jemput).',
+            ], 422);
+        }
+
+        $pickup = OrderJastipPickup::query()
+            ->where('id', $pickupId)
+            ->where('order_id', $order->id)
+            ->first();
+
+        if ($pickup === null) {
+            return response()->json(['message' => 'Titik pickup tidak ditemukan.'], 404);
+        }
+
+        $lat = (float) $request->input('lat');
+        $lng = (float) $request->input('lng');
+
+        try {
+            broadcast(new MitraMenujuLokasi($pickup, $lat, $lng))->toOthers();
+        } catch (\Throwable $e) {
+            Log::warning('menujuLokasi: broadcast gagal', [
+                'order_id'  => $order->id,
+                'pickup_id' => $pickup->id,
+                'error'     => $e->getMessage(),
+            ]);
+        }
+
+        return response()->json([
+            'message' => "Checkpoint \"Menuju {$pickup->alamat}\" terkirim.",
+        ]);
+    }
+
     public function checkInPickup(Request $request, string $uuid, int $pickupId): JsonResponse
     {
         $zasha = $request->user();
