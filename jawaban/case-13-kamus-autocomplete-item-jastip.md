@@ -109,6 +109,11 @@ bawaan) yang menggantikan `TextField` nama item polos di rincian per lokasi.
   relevan saat pelanggan POST order (input awal), bukan saat mitra
   koreksi harga (`MitraOrderApiController::updatePickupItemHarga`).
 
+## Commit
+
+- `zasha-app`: `971db50` — "Case 13: kamus autocomplete nama item + harga Jastip multi-lokasi"
+- `zasha_mobile`: `f777181` — "Case 13: autocomplete kamus nama item + harga di form rincian Jastip"
+
 ## Catatan — belum dites
 
 Sama seperti case 12: tidak ada PHP/vendor Composer maupun Flutter SDK
