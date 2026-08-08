@@ -53,6 +53,10 @@ order kategori lain (ojek/kurir/jastip biasa tanpa multi-pickup).
 - Tidak ada create/edit/delete di RelationManager ini — murni view-only
   sesuai tugas §2.
 
+## Commit
+
+`1097a52` — "Case 12: tampilkan rincian Jastip multi-lokasi di admin Filament"
+
 ## Catatan — belum dites
 
 Belum bisa dijalankan `composer install`/`php artisan` di environment ini
