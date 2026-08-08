@@ -23,6 +23,7 @@
 | 09 | Sembunyikan tombol batal order (global) | `prompts/case-09-hapus-tombol-batal-order.md` | `jawaban/case-09-hapus-tombol-batal-order.md` |
 | 10 | Fix icon kategori produk jastip (tidak baca gambar upload) | `prompts/case-10-fix-icon-kategori-produk-jastip.md` | `jawaban/case-10-fix-icon-kategori-produk-jastip.md` |
 | 11 | Tombol "Batalkan Pesanan" admin Filament (OrderResource) | `prompts/case-11-tombol-batal-admin-filament.md` | `jawaban/case-11-tombol-batal-admin-filament.md` |
+| 12 | Tampilkan rincian Jastip multi-lokasi di admin Filament | `prompts/case-12-tampilkan-rincian-jastip-multilokasi-filament.md` | `jawaban/case-12-tampilkan-rincian-jastip-multilokasi-filament.md` |
 
 ## Status ringkas per 8 Agustus 2026
 

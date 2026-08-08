@@ -596,6 +596,7 @@ class OrderResource extends Resource
     {
         return [
             RelationManagers\OffersRelationManager::class,
+            RelationManagers\JastipPickupsRelationManager::class,
         ];
     }
 
