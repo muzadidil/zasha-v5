@@ -33,9 +33,12 @@
 | 16 | FCM lengkap Jastip multi-lokasi (menujuLokasi, checkInPickup, PIN handover) | ✅ | — | — |
 | 17 | Ganti tab "Produk" jadi "Riwayat" di nav golongan Jastip | — | — | ✅ |
 | 18 | 🔴 **BUG KRITIS** — tracking_screen tidak render pickup cards saat `berjalan` | — | — | ✅ |
+| 19 | Validasi baris pickup tidak lengkap (silent data loss) | — | ⚠️ ditolak | — |
 
 Cek `✅` = ada file di folder `<repo>/solution_and_problem/case-NN-*.md`.
-`📝prompt` = baru ada prompt, belum ada jawaban.
+`📝prompt` = baru ada prompt, belum ada jawaban. `⚠️ ditolak` = jawaban
+ada tapi root cause di prompt TIDAK terverifikasi cocok dengan kode —
+belum ada fix, menunggu klarifikasi/repro lebih lanjut.
 
 ## Status ringkas per 8 Agustus 2026
 
@@ -75,6 +78,18 @@ Cek `✅` = ada file di folder `<repo>/solution_and_problem/case-NN-*.md`.
   03/07/15) benar-benar render. Order single-location TIDAK tersentuh
   (guard `pickups.length > 1`). Sebelum fix ini, fitur-fitur tsb
   unreachable total di production walau kodenya sendiri sudah benar.
+- **⚠️ Root cause DITOLAK, belum ada fix**: 19 — zasha_mobile menelusuri
+  seluruh jalur `_PickupRow.alamat`/`lat`/`lng` (`order_form_content.dart`,
+  `google_pickup_map_picker_screen.dart`) dan tidak menemukan jalur yang
+  cocok dengan dugaan prompt (alamat terisi tanpa lat/lng dari ketikan
+  search box mentah) — `GooglePickupMapPickerResult` secara struktural
+  tidak bisa dikembalikan tanpa lat/lng sekaligus, dan `_isFormValid`
+  SUDAH validasi baris `_extraPickups` sebelum tombol submit aktif.
+  Kandidat lain dilaporkan (guard `pickups.length > 1` di
+  `bidding_repository.dart:167` berpotensi drop array kalau titik anchor
+  kosong tapi extra terisi) tapi BELUM terverifikasi cocok dengan gejala
+  produksi tanpa device log/network capture asli. **Jangan lanjutkan ke
+  fix sampai ada konfirmasi lebih lanjut** (repro manual atau log).
 
 ## Topik lain (belum ada case, dicatat sebagai reminder)
 
