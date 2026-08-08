@@ -309,6 +309,20 @@ class BiddingService
             return $order;
         });
 
+        // 3b. Sinkron kamus autocomplete nama item (case 13) — SETELAH
+        //     transaction commit, jangan sampai gagal di sini bikin
+        //     createOrder gagal. Prioritas order jalan > kamus sinkron.
+        if (is_array($pickups) && count($pickups) > 0) {
+            $allItems = collect($pickups)->flatMap(fn (array $p) => $p['items'] ?? [])->all();
+            if (count($allItems) > 0) {
+                try {
+                    app(JastipKamusService::class)->syncFromItems($allItems);
+                } catch (\Throwable $e) {
+                    Log::warning('Gagal sync kamus jastip setelah createOrder', ['error' => $e->getMessage()]);
+                }
+            }
+        }
+
         // 4. Broadcast OrderBaru ke channel kategori (semua mitra aktif kategori)
         $this->broadcastSafely(fn () => event(new OrderBaru($order)));
 

@@ -155,6 +155,12 @@ Route::prefix('v1')->group(function () {
             Route::get('/directions',   [PlacesController::class, 'directions']);
         });
 
+        // Autocomplete kamus nama item + harga referensi Jastip (case 13).
+        // Throttle 60/min sama dengan places autocomplete — pola sama
+        // (search ringan, authed, tidak ada preseden endpoint search public).
+        Route::middleware('throttle:60,1,kamus')
+             ->get('/pelanggan/jastip/item-kamus', [\App\Http\Controllers\Api\Jastip\JastipItemKamusController::class, 'autocomplete']);
+
         // Estimasi harga order berdasarkan jarak pickup → tujuan (OSRM, fallback Haversine).
         // Throttle 30/min — kalkulasi ini call HTTP eksternal, tidak perlu polling ketat.
         Route::middleware('throttle:30,1,estimasi')
