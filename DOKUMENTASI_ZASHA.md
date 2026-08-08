@@ -244,6 +244,23 @@ Disebut di laporan lama sebagai "belum commit/dites" — audit menunjukkan inter
       handover, yang pertama salah) itu CONTOH LAMA sebelum aturan ini
       direvisi — SEHARUSNYA jadi 1 case saja (06 diedit ulang), bukan 2
       case terpisah. Jangan diulangi pola itu.
+    - **Percobaan gagal TIDAK DIHAPUS, ditumpuk sebagai histori dalam 1
+      file** (dipakai terutama untuk case bug: coba cara A gagal, coba
+      cara B gagal, baru cara C berhasil) — supaya sesi berikutnya (atau
+      Muzadidil sendiri) tidak mengulang cara yang sudah terbukti gagal.
+      Format dalam file `jawaban/case-NN-*.md`:
+      ```
+      ## Percobaan 1 (gagal)
+      ...apa yang dicoba, kenapa gagal...
+
+      ## Percobaan 2 (gagal)
+      ...
+
+      ## Percobaan 3 (berhasil) — FINAL
+      ...solusi yang jalan...
+      ```
+      Percobaan final ditandai jelas di paling akhir/atas biar orang yang
+      baca cepat tahu mana solusi asli tanpa perlu baca semua histori dulu.
     - Folder ini boleh menumpuk banyak file selama proyek berjalan — sengaja tidak dibersihkan otomatis, Muzadidil yang hapus manual kalau sudah tidak relevan.
 
 ---
