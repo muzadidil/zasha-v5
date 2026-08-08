@@ -32,7 +32,7 @@
 | 15 | Tracking checkpoint-based ganti polling (Jastip multi-lokasi) | ✅ | ✅ | ✅ |
 | 16 | FCM lengkap Jastip multi-lokasi (menujuLokasi, checkInPickup, PIN handover) | ✅ | — | — |
 | 17 | Ganti tab "Produk" jadi "Riwayat" di nav golongan Jastip | — | — | ✅ |
-| 18 | 🔴 **BUG KRITIS** — tracking_screen tidak render pickup cards saat `berjalan` | — | — | 📝prompt |
+| 18 | 🔴 **BUG KRITIS** — tracking_screen tidak render pickup cards saat `berjalan` | — | — | ✅ |
 
 Cek `✅` = ada file di folder `<repo>/solution_and_problem/case-NN-*.md`.
 `📝prompt` = baru ada prompt, belum ada jawaban.
@@ -66,6 +66,15 @@ Cek `✅` = ada file di folder `<repo>/solution_and_problem/case-NN-*.md`.
   reuse `AktifScreen` apa adanya di route baru `/jastip/riwayat`.
   `ProdukListScreen`/`/toko/produk` tidak dihapus — tetap reachable dari
   tombol "Kelola Produk" di `PesananTokoScreen`.
+- **Selesai (klaim eksekutor, `flutter analyze` bersih), belum ditest HP
+  fisik**: 18 🔴 BUG KRITIS — zasha_mitra saja, commit `d35c080`. Opsi B:
+  `tracking_screen.dart` `push` (bukan `pushReplacement`) balik ke
+  `order_detail_screen.dart` begitu order Jastip multi-lokasi
+  (`pickups.length > 1`) masuk status `berjalan` — layar itu satu-satunya
+  tempat pickup cards ("Menuju Lokasi N", check-in, edit harga item, Case
+  03/07/15) benar-benar render. Order single-location TIDAK tersentuh
+  (guard `pickups.length > 1`). Sebelum fix ini, fitur-fitur tsb
+  unreachable total di production walau kodenya sendiri sudah benar.
 
 ## Topik lain (belum ada case, dicatat sebagai reminder)
 
