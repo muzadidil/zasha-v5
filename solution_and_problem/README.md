@@ -29,8 +29,10 @@
 | 12 | Tampilkan rincian Jastip multi-lokasi di Filament | ✅ | — | — |
 | 13 | Kamus autocomplete nama item + harga | ✅ | ✅ | — |
 | 14 | PIN pertama 4-digit verbal-only (Jastip & Ojek) | ✅ | ✅ | ✅ |
+| 15 | Tracking checkpoint-based ganti polling (Jastip multi-lokasi) | 📝prompt | 📝prompt | 📝prompt |
 
 Cek `✅` = ada file di folder `<repo>/solution_and_problem/case-NN-*.md`.
+`📝prompt` = baru ada prompt, belum ada jawaban.
 
 ## Status ringkas per 8 Agustus 2026
 
@@ -42,6 +44,9 @@ Cek `✅` = ada file di folder `<repo>/solution_and_problem/case-NN-*.md`.
   deploy KRUSUS — lihat file case-14 zasha-app §Urutan deploy sebelum
   rilis).
 - **Superseded/diserap**: 04 → 07, 06 → 08.
+- **Sedang dikerjakan**: 15 (baru prompt, dikerjakan atas permintaan user
+  8 Agustus 2026 — sempat dicatat "ide masa depan" lalu diputuskan
+  langsung dieksekusi berbarengan dengan case 14 karena satu konteks).
 - **Belum pernah dites end-to-end di HP fisik sama sekali** — berlaku
   untuk SEMUA case Jastip multi-lokasi. Prasyarat sebelum dianggap final
   (aturan proyek §7 no.7).
@@ -53,15 +58,3 @@ Cek `✅` = ada file di folder `<repo>/solution_and_problem/case-NN-*.md`.
   disembunyikan global).
 - Temuan mitra dari sesi Chrome yang sempat ditunda user ("saya pusing,
   pelanggan belum selesai") — belum dibahas ulang, belum jadi case.
-- **IDE MASA DEPAN (8 Agustus 2026, sengaja "disimpan untuk nanti", JANGAN
-  dieksekusi sampai user eksplisit minta)**: ganti mekanisme tracking
-  posisi mitra dari polling terus-menerus (Case 07 §4, interval 10-30
-  detik) jadi checkpoint-based — mitra tap "Menuju Lokasi 1" → peta
-  pelanggan re-center SEKALI (bukan real-time), mitra tap "Sudah di
-  Lokasi 1" (check-in, sudah ada dari Case 03/07) → posisi ter-update
-  SEKALI lewat 1 event Pusher (mirip pola chat — event on-demand, bukan
-  polling terus-menerus). Alasan user: lebih hemat resource ("cuma makan
-  1 Pusher"), lebih sederhana dari polling. Trade-off yang perlu
-  didiskusikan nanti sebelum eksekusi: peta tidak lagi benar-benar
-  real-time selama mitra dalam perjalanan (cuma update di titik
-  checkpoint tap tombol), beda dari live tracking yang ada sekarang.
