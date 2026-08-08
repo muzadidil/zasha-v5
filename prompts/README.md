@@ -3,6 +3,12 @@
 > Lihat `DOKUMENTASI_ZASHA.md` §7 aturan #11 untuk penjelasan cara pakai
 > folder `prompts/` dan `jawaban/`. Diurutkan kronologis, nomor prompt dan
 > jawaban dipasangkan (nomor sama = topik sama).
+>
+> **⚠️ Aturan: kalau case BELUM SELESAI, revisi/lanjutan numpuk di file
+> yang sama (edit, bukan bikin file baru).** Nomor case baru cuma untuk
+> topik baru, atau case lama yang sudah ditandai selesai di tabel di
+> bawah. Case 06→08 di tabel ini adalah contoh pola LAMA (sebelum aturan
+> ini ditetapkan) yang seharusnya jadi 1 file saja — jangan diulangi.
 
 | # | Topik | Prompt | Jawaban |
 |---|---|---|---|

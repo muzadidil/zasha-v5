@@ -233,7 +233,17 @@ Disebut di laporan lama sebagai "belum commit/dites" — audit menunjukkan inter
     - **Penomoran wajib `case-NN-nama-topik.md`** (2 digit, urut kronologis, dipakai sejak 8 Agustus 2026) — prompt dan jawaban pasangannya pakai NOMOR SAMA (nama boleh beda). Lihat `zasha-app/prompts/README.md` untuk indeks lengkap + status tiap case — WAJIB update index ini tiap kali case baru dibuat.
     - **`prompts/case-NN-*.md`** — instruksi kerja lengkap dari tab koordinator ke tab eksekutor. Tab eksekutor yang diminta baca file ini HARUS ikuti instruksinya persis, termasuk daftar keputusan yang sudah final (jangan didiskusikan ulang) vs yang masih harus ditanyakan balik ke Muzadidil (jangan diasumsikan sendiri).
     - **`jawaban/case-NN-*.md`** — laporan hasil kerja dari tab eksekutor balik ke tab koordinator (isi: ringkasan, file yang diubah, commit hash, hal yang belum selesai/perlu ditest). WAJIB ditulis setelah task selesai — jangan cuma balas panjang di chat, supaya tab lain bisa baca hasilnya tanpa perlu diceritakan ulang.
-    - Kalau ada revisi/koreksi terhadap task yang sudah dikerjakan (misal keputusan berubah setelah didiskusikan lebih lanjut), file prompt BARU dibuat dengan nomor case BERIKUTNYA (bukan edit file case lama), supaya histori keputusan tetap terlacak — contoh nyata: case 06 (percobaan PIN handover pertama, salah) digantikan case 08 (percobaan kedua, benar), case 04 (ongkir & polyline) diserap ke case 07 (master spec).
+    - **⚠️ Aturan penomoran (revisi 8 Agustus 2026, GANTI aturan lama):** kalau
+      sebuah case BELUM SELESAI (masih ada revisi/koreksi/lanjutan
+      pembahasan), edit/tambahkan ke file `prompts/case-NN-*.md` yang SAMA
+      — JANGAN bikin nomor case baru. Nomor case baru CUMA untuk topik yang
+      benar-benar baru/berbeda, atau untuk case yang SUDAH ditandai selesai
+      di `prompts/README.md` lalu ada kebutuhan lanjutan di masa depan.
+      "Selesai" artinya sudah diverifikasi jalan (bukan cuma kode
+      tertulis) — lihat kolom status di README. Case 06→08 (2 percobaan PIN
+      handover, yang pertama salah) itu CONTOH LAMA sebelum aturan ini
+      direvisi — SEHARUSNYA jadi 1 case saja (06 diedit ulang), bukan 2
+      case terpisah. Jangan diulangi pola itu.
     - Folder ini boleh menumpuk banyak file selama proyek berjalan — sengaja tidak dibersihkan otomatis, Muzadidil yang hapus manual kalau sudah tidak relevan.
 
 ---
