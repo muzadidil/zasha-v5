@@ -31,7 +31,7 @@
 | 14 | PIN pertama 4-digit verbal-only (Jastip & Ojek) | ✅ | ✅ | ✅ |
 | 15 | Tracking checkpoint-based ganti polling (Jastip multi-lokasi) | ✅ | ✅ | ✅ |
 | 16 | FCM lengkap Jastip multi-lokasi (menujuLokasi, checkInPickup, PIN handover) | ✅ | — | — |
-| 17 | Ganti tab "Produk" jadi "Riwayat" di nav golongan Jastip | — | — | 📝prompt |
+| 17 | Ganti tab "Produk" jadi "Riwayat" di nav golongan Jastip | — | — | ✅ |
 
 Cek `✅` = ada file di folder `<repo>/solution_and_problem/case-NN-*.md`.
 `📝prompt` = baru ada prompt, belum ada jawaban.
@@ -59,6 +59,12 @@ Cek `✅` = ada file di folder `<repo>/solution_and_problem/case-NN-*.md`.
 - **Belum pernah dites end-to-end di HP fisik sama sekali** — berlaku
   untuk SEMUA case Jastip multi-lokasi. Prasyarat sebelum dianggap final
   (aturan proyek §7 no.7).
+- **Selesai (klaim eksekutor, `flutter analyze` bersih), belum ditest HP
+  fisik**: 17 — zasha_mitra saja (tab bottom-nav golongan Jastip). Slot
+  ke-3 nav (`kMitraNavItemsJastip`) diganti dari "Produk" jadi "Riwayat",
+  reuse `AktifScreen` apa adanya di route baru `/jastip/riwayat`.
+  `ProdukListScreen`/`/toko/produk` tidak dihapus — tetap reachable dari
+  tombol "Kelola Produk" di `PesananTokoScreen`.
 
 ## Topik lain (belum ada case, dicatat sebagai reminder)
 
