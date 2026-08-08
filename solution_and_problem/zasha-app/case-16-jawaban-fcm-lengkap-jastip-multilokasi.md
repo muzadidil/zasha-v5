@@ -25,6 +25,19 @@ throttle bisa ditambahkan belakangan sebagai perbaikan terpisah.
 
 ## Status
 
-Menunggu implementasi oleh tab zasha-app sesuai `case-16-prompt-fcm-lengkap-jastip-multilokasi.md`,
-dengan dua keputusan di atas sebagai acuan untuk poin 3 (`generateHandoverPin()`)
-dan seluruh 3 event soal frekuensi pengiriman.
+**Selesai diimplementasikan**, commit `9cba671`.
+
+File yang diubah:
+- `app/Http/Controllers/Api/Bidding/MitraOrderApiController.php` —
+  tambah `sendFcmMenujuLokasi()` (dipanggil dari `menujuLokasi()`) dan
+  `sendFcmCheckInPickup()` (dipanggil dari `checkInPickup()`).
+- `app/Services/BiddingService.php` — tambah `sendFcmHandoverPin()`
+  (dipanggil dari `generateHandoverPin()`), body notif TIDAK berisi
+  angka PIN sesuai keputusan #1 di atas.
+
+Ketiga method FCM baru mengikuti pola `sendFcmKoreksiHarga()`/
+`sendFcmOrderSepakat()`: private method terpisah, dibungkus try/catch,
+log warning kalau gagal, tidak throttle/dedupe (kirim tiap kali
+endpoint dipanggil, sesuai keputusan #2).
+
+Belum ditest end-to-end di HP fisik (klaim implementasi kode saja).
