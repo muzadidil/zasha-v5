@@ -54,7 +54,7 @@ class BiddingPresenter
     public static function order(Order $order, string $audience, ?Zasha $viewer = null): array
     {
         $order->loadMissing([
-            'kategoriRef' => fn ($q) => $q->withTrashed()->select('id', 'nama', 'icon', 'harga_minimum'),
+            'kategoriRef' => fn ($q) => $q->withTrashed()->select('id', 'nama', 'icon', 'harga_minimum', 'tipe_lokasi'),
             'zasha:id,nama,hp,rating_avg,total_order',
             'pelanggan:id,nama,hp',
             'jastipItems.produk:id,nama,foto',
@@ -75,11 +75,16 @@ class BiddingPresenter
                 'nama'           => $order->kategoriRef->nama,
                 'icon'           => $order->kategoriRef->icon,
                 'harga_minimum'  => (int) $order->kategoriRef->harga_minimum,
+                // Dipakai Flutter buat tentukan gerbang PIN pertama: 4-digit
+                // verbal-only (swipe) utk jastip/ojek, 6-digit tervalidasi
+                // utk kategori lain (termasuk kurir & Umum) — case 14.
+                'tipe_lokasi'    => $order->kategoriRef->tipe_lokasi,
             ] : [
                 'id'             => 0,
                 'nama'           => $order->kategori ?? 'Kategori dihapus',
                 'icon'           => null,
                 'harga_minimum'  => 0,
+                'tipe_lokasi'    => null,
             ],
             'title'             => $order->title,
             'deskripsi'         => $order->deskripsi,

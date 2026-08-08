@@ -23,7 +23,8 @@ use Illuminate\Support\Facades\Validator;
  *
  * Endpoint:
  *  - GET   /api/v1/bidding/my-orders?status=...        → list order mitra
- *  - POST  /api/v1/bidding/orders/{uuid}/confirm-pin   → confirmPin (potong komisi)
+ *  - POST  /api/v1/bidding/orders/{uuid}/confirm-pin   → confirmPin (potong komisi, PIN 6-digit tervalidasi, Umum/kurir)
+ *  - POST  /api/v1/bidding/orders/{uuid}/confirm-pin-verbal → confirmPinVerbal (potong komisi, swipe tanpa PIN, Jastip/Ojek — case 14)
  *  - POST  /api/v1/bidding/orders/{uuid}/selesai       → selesai
  *  - POST  /api/v1/bidding/orders/{uuid}/batal         → batal (pelanggan ga datang)
  *  - POST  /api/v1/bidding/orders/{uuid}/location      → live tracking (Step 4a)
@@ -57,7 +58,7 @@ class MitraOrderApiController extends Controller
 
         $query = Order::query()
             ->where('zasha_id', $zasha->id)
-            ->with(['kategoriRef:id,nama,icon,harga_minimum', 'pelanggan:id,nama,hp'])
+            ->with(['kategoriRef:id,nama,icon,harga_minimum,tipe_lokasi', 'pelanggan:id,nama,hp'])
             ->latest('matched_at');
 
         if (in_array($status, $validStatuses, true)) {
@@ -127,6 +128,60 @@ class MitraOrderApiController extends Controller
             'komisi_dipotong'=> (float) $berjalan->komisi,
             // saldoTotal = komisi + utama (backward-compat single `saldo` field
             // untuk Flutter app deployed).
+            'saldo'          => $zasha->fresh()->saldoTotal(),
+        ]);
+    }
+
+    /* =========================================================================
+     | POST /bidding/orders/{uuid}/confirm-pin-verbal (POTONG KOMISI — UANG)
+     | Jastip/Ojek — PIN pertama 4-digit, SWIPE tanpa input, case 14.
+     | =======================================================================*/
+
+    /**
+     * Mitra SWIPE konfirmasi PIN pertama untuk order Jastip/Ojek — TANPA
+     * body/parameter PIN sama sekali (endpoint ini tidak menerima PIN dari
+     * mitra). Kecocokan PIN 4-digit yang tampil di kedua app murni urusan
+     * manusia (lisan), persis pola confirmHandoverPin() di atas (case 08).
+     *
+     * Delegasi ke BiddingService::confirmPinVerbal() — payout komisi +
+     * transisi status SAMA PERSIS dengan confirmPin() (lewat
+     * eksekusiKonfirmasiPin() bersama). Guard kategori jastip/ojek
+     * ditegakkan di SERVICE (bukan di sini) — kalau lolos ke sini untuk
+     * order Umum/kurir, service akan tolak dengan
+     * BiddingException::kategoriBukanVerbal().
+     */
+    public function confirmPinVerbal(Request $request, string $uuid): JsonResponse
+    {
+        $zasha = $request->user();
+
+        $order = Order::query()->where('uuid', $uuid)->first();
+        if ($order === null) {
+            return response()->json(['message' => 'Order tidak ditemukan.'], 404);
+        }
+        if ($order->zasha_id !== $zasha->id) {
+            return response()->json(['message' => 'Bukan order kamu.'], 403);
+        }
+
+        try {
+            $berjalan = $this->bidding->confirmPinVerbal($order, $zasha);
+        } catch (BiddingException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        } catch (ModelNotFoundException $e) {
+            Log::error('confirmPinVerbal model not found (likely system config issue)', [
+                'order_uuid' => $uuid,
+                'zasha_id'   => $zasha->id,
+                'model'      => $e->getModel(),
+                'ids'        => $e->getIds(),
+                'message'    => $e->getMessage(),
+            ]);
+
+            return response()->json(['message' => 'Konfigurasi sistem bermasalah, hubungi admin.'], 422);
+        }
+
+        return response()->json([
+            'message'        => 'PIN berhasil! Komisi sudah dipotong. Selesaikan ordernya.',
+            'order'          => BiddingPresenter::order($berjalan, 'mitra_active'),
+            'komisi_dipotong'=> (float) $berjalan->komisi,
             'saldo'          => $zasha->fresh()->saldoTotal(),
         ]);
     }

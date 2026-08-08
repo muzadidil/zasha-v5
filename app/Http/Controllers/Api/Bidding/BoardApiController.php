@@ -44,7 +44,7 @@ class BoardApiController extends Controller
 
         $query = Order::query()
             ->biddable()
-            ->with(['kategoriRef:id,nama,icon,harga_minimum', 'pelanggan:id,nama']);
+            ->with(['kategoriRef:id,nama,icon,harga_minimum,tipe_lokasi', 'pelanggan:id,nama']);
 
         // Filter kategori mitra (skip kalau pivot kosong — fallback semua)
         if ($mitraKategoriIds->isNotEmpty()) {
@@ -85,7 +85,7 @@ class BoardApiController extends Controller
 
         $order = Order::query()
             ->where('uuid', $uuid)
-            ->with(['kategoriRef:id,nama,icon,harga_minimum', 'pelanggan:id,nama,hp'])
+            ->with(['kategoriRef:id,nama,icon,harga_minimum,tipe_lokasi', 'pelanggan:id,nama,hp'])
             ->first();
 
         if ($order === null) {

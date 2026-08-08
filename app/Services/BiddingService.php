@@ -78,6 +78,17 @@ class BiddingService
      */
     public const PIN_HANDOVER_LENGTH = 4;
 
+    /**
+     * Panjang PIN pertama untuk kategori Jastip/Ojek — verbal-only, TIDAK
+     * PERNAH divalidasi backend (lihat confirmPinVerbal()). Order Umum
+     * (dan kurir) tetap PIN_LENGTH 6-digit tervalidasi. Sama nilai dengan
+     * PIN_HANDOVER_LENGTH tapi const TERPISAH — dua mekanisme beda gerbang
+     * (sepakat→berjalan/selesai vs berjalan→selesai), sengaja tidak
+     * disatukan biar tidak tertukar kalau salah satunya diubah nanti.
+     * Lihat prompts/case-14-pin-pertama-4digit-jastip-ojek.md.
+     */
+    public const PIN_VERBAL_LENGTH = 4;
+
     /* =========================================================================
      | 1. CREATE ORDER (pelanggan post order bidding)
      | =======================================================================*/
@@ -534,8 +545,17 @@ class BiddingService
                 throw BiddingException::orderTidakBiddable($order->status);
             }
 
-            // Generate PIN unik untuk order ini (collision rare tapi retry safe)
-            $pin = $this->generatePin();
+            // Generate PIN unik untuk order ini (collision rare tapi retry safe).
+            // Jastip/Ojek → 4 digit verbal-only (case 14). Kategori lain
+            // (termasuk kurir & Umum) → 6 digit tervalidasi, TIDAK BERUBAH.
+            $kategori = $order->kategoriRef;
+            $panjangPin = $kategori !== null && in_array($kategori->tipe_lokasi, [
+                Kategori::TIPE_LOKASI_JASTIP,
+                Kategori::TIPE_LOKASI_OJEK,
+            ], true)
+                ? self::PIN_VERBAL_LENGTH
+                : self::PIN_LENGTH;
+            $pin = $this->generatePin($panjangPin);
 
             // Set offer winner
             $lockedOffer->forceFill([
@@ -664,47 +684,120 @@ class BiddingService
                 throw BiddingException::pinSalah();
             }
 
-            $hargaSepakat = (int) $lockedOrder->harga_sepakat;
-
-            // Lock downline; payout service akan lock upline sendiri.
-            $lockedDownline = Zasha::lockForUpdate()->find($zasha->id);
-            if ($lockedDownline === null) {
-                throw new BiddingException('Data mitra tidak ditemukan, coba lagi.');
-            }
-
-            // Komisi 5% potong + referral 1% payout + 4% app meta — semua via
-            // single source of truth. Throws saldoKurangUntukKomisi kalau
-            // tidak ada wallet yang bisa cover penuh (no-split policy).
-            // TIDAK berubah utk order multi-pickup — komisi tetap dipotong
-            // SEKARANG, bukan ditunda sampai PIN kedua.
-            $payout = app(KomisiPayoutService::class)
-                ->payout($lockedOrder, $lockedDownline, $hargaSepakat);
-
-            $lockedDownline->increment('total_komisi_dibayar', $payout['komisi']);
-
-            // total_order: dipindahkan dari selesai() ke sini. PIN = handshake
-            // final, mitra sudah ketemu pelanggan, transaksi terjadi.
-            $lockedDownline->increment('total_order');
-
-            // Jastip multi-lokasi (>1 titik pickup) → berhenti di `berjalan`,
-            // menunggu PIN kedua di titik serah terima akhir. Order lain →
-            // perilaku asli (langsung `selesai`), TIDAK BERUBAH.
-            $statusAkhir = $lockedOrder->jastipPickups()->count() > 1
-                ? Order::STATUS_BERJALAN
-                : Order::STATUS_SELESAI;
-
-            $lockedOrder->forceFill([
-                'status'           => $statusAkhir,
-                'komisi'           => $payout['komisi'],
-                'pin_confirmed_at' => now(),
-            ])->save();
-
-            return $lockedOrder->refresh();
+            return $this->eksekusiKonfirmasiPin($lockedOrder, $zasha);
         });
 
-        // POST-COMMIT: broadcast + notif setelah transaksi commit. Di dalam
-        // transaksi, rollback (mis. deadlock) = client terima event phantom
-        // "selesai" padahal komisi tidak jadi terpotong.
+        $this->broadcastDanNotifikasiSetelahKonfirmasiPin($fresh);
+
+        return $fresh;
+    }
+
+    /**
+     * Mitra SWIPE (tanpa input PIN) untuk konfirmasi sudah ketemu pelanggan
+     * — HANYA untuk order kategori Jastip/Ojek (`kategori.tipe_lokasi`).
+     * PIN 4-digit yang tampil di kedua app murni identitas verbal/lisan,
+     * SAMA SEKALI TIDAK dicek di sini (endpoint ini tidak menerima
+     * parameter PIN apa pun dari mitra) — persis pola
+     * selesaikanHandover() (case 08).
+     *
+     * Guard kategori WAJIB: kalau endpoint ini kepanggil untuk order bukan
+     * jastip/ojek (mis. Umum/kurir), TOLAK — supaya tidak ada jalur bypass
+     * validasi PIN untuk kategori yang seharusnya tetap tervalidasi.
+     *
+     * Delegasi payout+transition SAMA PERSIS dengan confirmPin() via
+     * eksekusiKonfirmasiPin() — komisi, increment total_order, dan
+     * percabangan status (selesai vs berjalan untuk jastip multi-lokasi)
+     * TIDAK BERUBAH SAMA SEKALI, cuma gerbang masuknya yang beda.
+     *
+     * Lihat prompts/case-14-pin-pertama-4digit-jastip-ojek.md.
+     *
+     * @throws BiddingException
+     */
+    public function confirmPinVerbal(Order $order, Zasha $zasha): Order
+    {
+        $fresh = DB::transaction(function () use ($order, $zasha) {
+            $lockedOrder = Order::whereKey($order->id)->lockForUpdate()->first();
+            if ($lockedOrder === null) {
+                throw new BiddingException('Order tidak ditemukan.');
+            }
+            if ($lockedOrder->zasha_id !== $zasha->id) {
+                throw BiddingException::bukanMitraTerpilih();
+            }
+            if (! $lockedOrder->isSepakat()) {
+                throw BiddingException::statusBukanSepakat($lockedOrder->status);
+            }
+
+            $tipeLokasi = $lockedOrder->kategoriRef?->tipe_lokasi;
+            if (! in_array($tipeLokasi, [Kategori::TIPE_LOKASI_JASTIP, Kategori::TIPE_LOKASI_OJEK], true)) {
+                throw BiddingException::kategoriBukanVerbal($tipeLokasi);
+            }
+
+            return $this->eksekusiKonfirmasiPin($lockedOrder, $zasha);
+        });
+
+        $this->broadcastDanNotifikasiSetelahKonfirmasiPin($fresh);
+
+        return $fresh;
+    }
+
+    /**
+     * Payout komisi + increment total_order + transisi status — inti
+     * "PIN pertama diterima", dipakai SAMA PERSIS oleh confirmPin()
+     * (gerbang tervalidasi, Umum/kurir) dan confirmPinVerbal() (gerbang
+     * swipe, Jastip/Ojek). WAJIB dipanggil di dalam DB::transaction dengan
+     * $lockedOrder yang sudah di-lockForUpdate oleh caller — method ini
+     * TIDAK lock ulang order (menghindari lock ganda pada baris yang sama).
+     *
+     * @throws BiddingException
+     */
+    private function eksekusiKonfirmasiPin(Order $lockedOrder, Zasha $zasha): Order
+    {
+        $hargaSepakat = (int) $lockedOrder->harga_sepakat;
+
+        // Lock downline; payout service akan lock upline sendiri.
+        $lockedDownline = Zasha::lockForUpdate()->find($zasha->id);
+        if ($lockedDownline === null) {
+            throw new BiddingException('Data mitra tidak ditemukan, coba lagi.');
+        }
+
+        // Komisi 5% potong + referral 1% payout + 4% app meta — semua via
+        // single source of truth. Throws saldoKurangUntukKomisi kalau
+        // tidak ada wallet yang bisa cover penuh (no-split policy).
+        // TIDAK berubah utk order multi-pickup — komisi tetap dipotong
+        // SEKARANG, bukan ditunda sampai PIN kedua.
+        $payout = app(KomisiPayoutService::class)
+            ->payout($lockedOrder, $lockedDownline, $hargaSepakat);
+
+        $lockedDownline->increment('total_komisi_dibayar', $payout['komisi']);
+
+        // total_order: dipindahkan dari selesai() ke sini. PIN = handshake
+        // final, mitra sudah ketemu pelanggan, transaksi terjadi.
+        $lockedDownline->increment('total_order');
+
+        // Jastip multi-lokasi (>1 titik pickup) → berhenti di `berjalan`,
+        // menunggu PIN kedua di titik serah terima akhir. Order lain →
+        // perilaku asli (langsung `selesai`), TIDAK BERUBAH.
+        $statusAkhir = $lockedOrder->jastipPickups()->count() > 1
+            ? Order::STATUS_BERJALAN
+            : Order::STATUS_SELESAI;
+
+        $lockedOrder->forceFill([
+            'status'           => $statusAkhir,
+            'komisi'           => $payout['komisi'],
+            'pin_confirmed_at' => now(),
+        ])->save();
+
+        return $lockedOrder->refresh();
+    }
+
+    /**
+     * POST-COMMIT: broadcast + notif setelah transaksi confirmPin/
+     * confirmPinVerbal commit. Di dalam transaksi, rollback (mis. deadlock)
+     * = client terima event phantom "selesai" padahal komisi tidak jadi
+     * terpotong — makanya dipanggil DI LUAR DB::transaction oleh caller.
+     */
+    private function broadcastDanNotifikasiSetelahKonfirmasiPin(Order $fresh): void
+    {
         $this->broadcastSafely(function () use ($fresh) {
             event(new OrderStatusChanged($fresh));
         });
@@ -719,8 +812,6 @@ class BiddingService
                 }
             });
         }
-
-        return $fresh;
     }
 
     /* =========================================================================
@@ -1025,13 +1116,15 @@ class BiddingService
      | =======================================================================*/
 
     /**
-     * Generate PIN 6 digit numerik random. Pakai random_int untuk crypto-secure.
-     * Tidak unique secara global — PIN bukan identifier, cuma konfirmasi
-     * face-to-face (mitra + pelanggan ada di lokasi yang sama).
+     * Generate PIN pertama numerik random, panjang tergantung kategori
+     * (6 digit default/Umum, 4 digit Jastip/Ojek verbal-only — lihat
+     * acceptOffer()). Pakai random_int untuk crypto-secure. Tidak unique
+     * secara global — PIN bukan identifier, cuma konfirmasi face-to-face
+     * (mitra + pelanggan ada di lokasi yang sama).
      */
-    private function generatePin(): string
+    private function generatePin(int $panjang = self::PIN_LENGTH): string
     {
-        return str_pad((string) random_int(0, 10 ** self::PIN_LENGTH - 1), self::PIN_LENGTH, '0', STR_PAD_LEFT);
+        return str_pad((string) random_int(0, 10 ** $panjang - 1), $panjang, '0', STR_PAD_LEFT);
     }
 
     /**

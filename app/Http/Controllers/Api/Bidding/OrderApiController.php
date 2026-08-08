@@ -58,7 +58,7 @@ class OrderApiController extends Controller
         $orders = Order::query()
             ->where('pelanggan_id', $pelanggan->id)
             ->with([
-                'kategoriRef' => fn ($q) => $q->withTrashed()->select('id', 'nama', 'icon', 'harga_minimum'),
+                'kategoriRef' => fn ($q) => $q->withTrashed()->select('id', 'nama', 'icon', 'harga_minimum', 'tipe_lokasi'),
                 'zasha:id,nama,hp,rating_avg,total_order',
                 'pelanggan:id,nama,hp',
             ])
@@ -401,7 +401,7 @@ class OrderApiController extends Controller
         $pelanggan = $request->user();
         $order = Order::query()
             ->where('uuid', $uuid)
-            ->with(['kategoriRef:id,nama,icon,harga_minimum', 'zasha:id,nama,hp,rating_avg,total_order'])
+            ->with(['kategoriRef:id,nama,icon,harga_minimum,tipe_lokasi', 'zasha:id,nama,hp,rating_avg,total_order'])
             ->first();
 
         if ($order === null || $order->pelanggan_id !== $pelanggan->id) {

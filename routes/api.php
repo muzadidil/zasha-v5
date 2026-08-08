@@ -453,6 +453,17 @@ Route::prefix('v1')->group(function () {
                 [MitraOrderApiController::class, 'confirmPin']
             );
 
+            // PIN pertama verbal-only (4-digit, swipe tanpa input) — HANYA
+            // Jastip/Ojek (case 14). Guard kategori ditegakkan di
+            // BiddingService::confirmPinVerbal(), bukan di route. Share
+            // bucket 'pin_bidding' dengan confirm-pin di atas — dua endpoint
+            // ini mutually exclusive per order (satu order cuma lewat salah
+            // satu, tergantung kategori), jadi aman berbagi kuota.
+            Route::middleware('throttle:30,1,pin_bidding')->post(
+                '/orders/{uuid}/confirm-pin-verbal',
+                [MitraOrderApiController::class, 'confirmPinVerbal']
+            );
+
             // Live tracking — throttle terpisah (12/min ≈ update tiap 5 detik
             // max, cegah abuse battery/bandwidth tapi tetap cukup smooth).
             // Prefix 'gps' — bucket rate-limit sendiri, tidak share dengan route lain.

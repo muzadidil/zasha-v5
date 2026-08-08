@@ -103,6 +103,22 @@ class BiddingException extends RuntimeException
     }
 
     /* =========================================================================
+     | confirmPinVerbal — Jastip/Ojek, PIN pertama 4-digit verbal-only (case 14)
+     | =======================================================================*/
+
+    /**
+     * Kategori order bukan jastip/ojek — endpoint verbal cuma untuk 2
+     * kategori itu, kategori lain (termasuk kurir & Umum) WAJIB tetap lewat
+     * confirmPin() tervalidasi. Guard anti-bypass komisi.
+     */
+    public static function kategoriBukanVerbal(?string $tipeLokasi): self
+    {
+        $t = $tipeLokasi ?? 'umum';
+
+        return new self("PIN verbal cuma untuk kategori Jastip/Ojek. Kategori order ini: '{$t}'. Gunakan konfirmasi PIN 6-digit.");
+    }
+
+    /* =========================================================================
      | confirmPin — JASTIP (status 'berjalan', BUKAN 'sepakat' seperti bidding biasa)
      | =======================================================================*/
 
