@@ -531,9 +531,42 @@ class MitraOrderApiController extends Controller
             ]);
         }
 
+        $this->sendFcmMenujuLokasi($order, $pickup);
+
         return response()->json([
             'message' => "Checkpoint \"Menuju {$pickup->alamat}\" terkirim.",
         ]);
+    }
+
+    /**
+     * FCM ke pelanggan saat mitra mulai berangkat ke satu titik pickup
+     * (Case 15/16). Kirim setiap kali dipanggil, tanpa throttle/dedupe —
+     * keputusan user 8 Agustus 2026 (retry mitra dianggap tidak masalah,
+     * lebih sederhana daripada tracking state checkpoint mana yang sudah
+     * dikirim).
+     */
+    private function sendFcmMenujuLokasi(Order $order, OrderJastipPickup $pickup): void
+    {
+        try {
+            $order->loadMissing('pelanggan:id,fcm_token');
+            $token = $order->pelanggan?->fcm_token;
+            if (empty($token)) {
+                return;
+            }
+
+            FcmService::send(
+                $token,
+                'Mitra sedang menuju lokasi',
+                "Mitra sedang menuju {$pickup->alamat}.",
+                [
+                    'type'       => 'mitra_menuju_lokasi',
+                    'order_uuid' => $order->uuid,
+                    'pickup_id'  => (string) $pickup->id,
+                ],
+            );
+        } catch (\Throwable $e) {
+            Log::warning('sendFcmMenujuLokasi failed', ['error' => $e->getMessage()]);
+        }
     }
 
     public function checkInPickup(Request $request, string $uuid, int $pickupId): JsonResponse
@@ -564,6 +597,8 @@ class MitraOrderApiController extends Controller
 
         $pickup->forceFill(['visited_at' => now()])->save();
 
+        $this->sendFcmCheckInPickup($order, $pickup);
+
         // Semua titik pickup order ini sudah visited? → generate PIN
         // handover kedua. Cek SETELAH save di atas supaya titik yang baru
         // saja di-check-in ikut terhitung.
@@ -587,6 +622,35 @@ class MitraOrderApiController extends Controller
             'message' => "Check-in di \"{$pickup->alamat}\" tercatat.",
             'order'   => BiddingPresenter::order($order->fresh(), 'mitra_active'),
         ]);
+    }
+
+    /**
+     * FCM ke pelanggan saat mitra check-in tiba di satu titik pickup
+     * (Case 16). Kirim setiap kali dipanggil, tanpa throttle — sama
+     * dengan sendFcmMenujuLokasi().
+     */
+    private function sendFcmCheckInPickup(Order $order, OrderJastipPickup $pickup): void
+    {
+        try {
+            $order->loadMissing('pelanggan:id,fcm_token');
+            $token = $order->pelanggan?->fcm_token;
+            if (empty($token)) {
+                return;
+            }
+
+            FcmService::send(
+                $token,
+                'Mitra sudah tiba di lokasi',
+                "Mitra sudah tiba di {$pickup->alamat}.",
+                [
+                    'type'       => 'mitra_checkin_pickup',
+                    'order_uuid' => $order->uuid,
+                    'pickup_id'  => (string) $pickup->id,
+                ],
+            );
+        } catch (\Throwable $e) {
+            Log::warning('sendFcmCheckInPickup failed', ['error' => $e->getMessage()]);
+        }
     }
 
     /* =========================================================================

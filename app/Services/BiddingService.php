@@ -856,7 +856,40 @@ class BiddingService
         // di listener Flutter, tidak perlu event baru khusus untuk ini).
         $this->broadcastSafely(fn () => event(new OrderStatusChanged($fresh)));
 
+        $this->sendFcmHandoverPin($fresh);
+
         return $fresh;
+    }
+
+    /**
+     * FCM ke pelanggan saat PIN handover sudah siap (Case 16) — PALING
+     * PENTING dari 3 FCM baru, karena kalau pelanggan tidak buka app saat
+     * ini terjadi dia tidak tahu harus siap-siap serah terima. Body TIDAK
+     * boleh berisi angka PIN — keputusan keamanan user 8 Agustus 2026 (PIN
+     * di lockscreen/notification tray bisa terbaca orang lain yang pegang
+     * HP pelanggan). Pelanggan wajib buka app untuk lihat PIN aktual.
+     */
+    private function sendFcmHandoverPin(Order $order): void
+    {
+        try {
+            $order->loadMissing('pelanggan:id,fcm_token');
+            $token = $order->pelanggan?->fcm_token;
+            if (empty($token)) {
+                return;
+            }
+
+            FcmService::send(
+                $token,
+                'PIN serah terima sudah siap',
+                'Semua titik jemput sudah dikunjungi mitra. Buka app untuk melihat PIN serah terima.',
+                [
+                    'type'       => 'handover_pin_siap',
+                    'order_uuid' => $order->uuid,
+                ],
+            );
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('sendFcmHandoverPin failed', ['error' => $e->getMessage()]);
+        }
     }
 
     /**
