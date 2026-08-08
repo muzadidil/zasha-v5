@@ -53,3 +53,15 @@ Cek `✅` = ada file di folder `<repo>/solution_and_problem/case-NN-*.md`.
   disembunyikan global).
 - Temuan mitra dari sesi Chrome yang sempat ditunda user ("saya pusing,
   pelanggan belum selesai") — belum dibahas ulang, belum jadi case.
+- **IDE MASA DEPAN (8 Agustus 2026, sengaja "disimpan untuk nanti", JANGAN
+  dieksekusi sampai user eksplisit minta)**: ganti mekanisme tracking
+  posisi mitra dari polling terus-menerus (Case 07 §4, interval 10-30
+  detik) jadi checkpoint-based — mitra tap "Menuju Lokasi 1" → peta
+  pelanggan re-center SEKALI (bukan real-time), mitra tap "Sudah di
+  Lokasi 1" (check-in, sudah ada dari Case 03/07) → posisi ter-update
+  SEKALI lewat 1 event Pusher (mirip pola chat — event on-demand, bukan
+  polling terus-menerus). Alasan user: lebih hemat resource ("cuma makan
+  1 Pusher"), lebih sederhana dari polling. Trade-off yang perlu
+  didiskusikan nanti sebelum eksekusi: peta tidak lagi benar-benar
+  real-time selama mitra dalam perjalanan (cuma update di titik
+  checkpoint tap tombol), beda dari live tracking yang ada sekarang.
