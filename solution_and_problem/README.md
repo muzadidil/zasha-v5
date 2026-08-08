@@ -29,7 +29,7 @@
 | 12 | Tampilkan rincian Jastip multi-lokasi di Filament | ✅ | — | — |
 | 13 | Kamus autocomplete nama item + harga | ✅ | ✅ | — |
 | 14 | PIN pertama 4-digit verbal-only (Jastip & Ojek) | ✅ | ✅ | ✅ |
-| 15 | Tracking checkpoint-based ganti polling (Jastip multi-lokasi) | ✅ | 📝prompt | 📝prompt |
+| 15 | Tracking checkpoint-based ganti polling (Jastip multi-lokasi) | ✅ | ✅ | ✅ |
 
 Cek `✅` = ada file di folder `<repo>/solution_and_problem/case-NN-*.md`.
 `📝prompt` = baru ada prompt, belum ada jawaban.
@@ -44,12 +44,16 @@ Cek `✅` = ada file di folder `<repo>/solution_and_problem/case-NN-*.md`.
   deploy KRUSUS — lihat file case-14 zasha-app §Urutan deploy sebelum
   rilis).
 - **Superseded/diserap**: 04 → 07, 06 → 08.
-- **Sedang dikerjakan**: 15 — bagian **zasha-app (backend) selesai**
-  (endpoint `menujuLokasi()` + event `MitraMenujuLokasi`, lihat file
-  case-15 jawaban zasha-app), zasha_mitra & zasha_mobile SENGAJA belum
-  dikerjakan (permintaan eksplisit user: jangan kerjakan ketiga repo
-  sekaligus dalam 1 sesi). Belum bisa ditest end-to-end sampai bagian
-  mitra menyusul.
+- **Selesai (klaim eksekutor, terverifikasi kode langsung di ketiga repo),
+  belum ditest HP fisik**: 15 — backend (endpoint `menujuLokasi()` +
+  event `MitraMenujuLokasi`, tanpa persist DB), zasha_mitra (tombol
+  "Menuju Lokasi N" + stop polling GPS sejak status `sepakat` khusus
+  Jastip multi-lokasi), zasha_mobile (listener event + re-center kamera
+  1x di `matched_screen.dart`, terpisah dari mekanisme `mitraLocation`
+  animasi kontinu lama). Catatan: `order_matched_content.dart`
+  (`OrderFlowScreen`, belum di-routing produksi) sengaja cuma
+  refetch-only untuk event ini, konsisten pola event sekunder lain di
+  file itu.
 - **Belum pernah dites end-to-end di HP fisik sama sekali** — berlaku
   untuk SEMUA case Jastip multi-lokasi. Prasyarat sebelum dianggap final
   (aturan proyek §7 no.7).
