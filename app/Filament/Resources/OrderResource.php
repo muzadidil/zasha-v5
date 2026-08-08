@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Exceptions\BiddingException;
 use App\Exceptions\OrderException;
 use App\Exports\OrderExport;
 use App\Filament\Concerns\GatesAccessByPermission;
@@ -11,6 +12,7 @@ use App\Http\Requests\Order\StoreOrderRequest;
 use App\Models\Order;
 use App\Models\Pelanggan;
 use App\Models\Zasha;
+use App\Services\BiddingService;
 use App\Services\OrderService;
 use Filament\Forms;
 use Filament\Forms\Form;
@@ -453,6 +455,27 @@ class OrderResource extends Resource
                     ->requiresConfirmation()
                     ->action(fn (Order $r, array $data) => static::actFlag($r, $data['reason'])),
 
+                Tables\Actions\Action::make('batal')
+                    ->label('Batalkan Pesanan')
+                    ->icon('heroicon-o-x-circle')
+                    ->color('warning')
+                    ->visible(fn (Order $r): bool => ! in_array($r->status, [
+                        Order::STATUS_SELESAI,
+                        Order::STATUS_BATAL,
+                        Order::STATUS_EXPIRED,
+                    ], true))
+                    ->form([
+                        Forms\Components\Textarea::make('reason')
+                            ->label('Alasan Batal')
+                            ->required()
+                            ->rows(3)
+                            ->maxLength(1000),
+                    ])
+                    ->requiresConfirmation()
+                    ->modalHeading('Batalkan order ini?')
+                    ->modalDescription('Status order akan diubah jadi "batal". Data tetap ada (bisa diaudit), tidak dihapus. Kalau order sudah berjalan, saldo komisi mitra TIDAK di-refund otomatis — lakukan manual lewat halaman wallet mitra kalau perlu.')
+                    ->action(fn (Order $r, array $data) => static::actBatal($r, $data['reason'])),
+
                 Tables\Actions\DeleteAction::make()->requiresConfirmation(),
             ])
             ->bulkActions([
@@ -503,6 +526,16 @@ class OrderResource extends Resource
         ])->save();
 
         Notification::make()->title('Order di-flag & blocked.')->warning()->send();
+    }
+
+    protected static function actBatal(Order $order, string $reason): void
+    {
+        try {
+            app(BiddingService::class)->batal($order, $reason, null, null, isAdminOverride: true);
+            Notification::make()->title('Order dibatalkan.')->warning()->send();
+        } catch (BiddingException $e) {
+            Notification::make()->title('Gagal membatalkan')->body($e->getMessage())->danger()->send();
+        }
     }
 
     /**

@@ -931,6 +931,13 @@ class BiddingService
      * Aktor: bisa pelanggan (cancel sendiri) ATAU mitra (pelanggan tidak datang).
      * Cuma 1 dari $pelanggan / $zasha yang diisi (validate caller).
      *
+     * $isAdminOverride=true melonggarkan guard status agar juga mengizinkan
+     * status `berjalan` — HANYA dipakai dari konteks admin Filament
+     * (OrderResource::actBatal), TIDAK PERNAH dari pelanggan/mitra biasa.
+     * Tidak ada refund komisi otomatis di sini walau order sudah `berjalan`
+     * (komisi mitra sudah terpotong saat confirmPin) — refund manual
+     * terpisah lewat halaman wallet mitra kalau memang diperlukan.
+     *
      * @throws BiddingException
      */
     public function batal(
@@ -938,14 +945,18 @@ class BiddingService
         string $reason,
         ?Pelanggan $pelanggan = null,
         ?Zasha $zasha = null,
+        bool $isAdminOverride = false,
     ): Order {
-        $fresh = DB::transaction(function () use ($order, $reason, $pelanggan, $zasha) {
+        $fresh = DB::transaction(function () use ($order, $reason, $pelanggan, $zasha, $isAdminOverride) {
             $locked = Order::whereKey($order->id)->lockForUpdate()->first();
             if ($locked === null) {
                 throw new BiddingException('Order tidak ditemukan.');
             }
 
             $allowed = [Order::STATUS_MENCARI, Order::STATUS_NEGO, Order::STATUS_SEPAKAT];
+            if ($isAdminOverride) {
+                $allowed[] = Order::STATUS_BERJALAN;
+            }
             if (! in_array($locked->status, $allowed, true)) {
                 throw BiddingException::tidakBisaDibatalkan($locked->status);
             }

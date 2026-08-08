@@ -22,11 +22,11 @@
 | 08 | Koreksi PIN handover (percobaan 2, final) | `prompts/case-08-koreksi-2-handover-pin-masih-salah.md` | `jawaban/case-08-koreksi-2-handover-pin-masih-salah.md` |
 | 09 | Sembunyikan tombol batal order (global) | `prompts/case-09-hapus-tombol-batal-order.md` | `jawaban/case-09-hapus-tombol-batal-order.md` |
 | 10 | Fix icon kategori produk jastip (tidak baca gambar upload) | `prompts/case-10-fix-icon-kategori-produk-jastip.md` | `jawaban/case-10-fix-icon-kategori-produk-jastip.md` |
-| 11 | *(belum ada — case berikutnya diisi di sini)* | | |
+| 11 | Tombol "Batalkan Pesanan" admin Filament (OrderResource) | `prompts/case-11-tombol-batal-admin-filament.md` | `jawaban/case-11-tombol-batal-admin-filament.md` |
 
 ## Status ringkas per 8 Agustus 2026
 
-- **Selesai & terverifikasi (kode dicek langsung)**: 01, 02, 08, 09.
+- **Selesai & terverifikasi (kode dicek langsung)**: 01, 02, 08, 09, 11.
 - **Selesai (klaim tab eksekutor, belum ditest HP fisik/PHP)**: 03, 05, 07, 10.
 - **Superseded/diserap**: 04 (masuk ke 07), 06 (diganti 08 setelah ketahuan salah).
 - **Belum pernah dites end-to-end di HP fisik sama sekali** — berlaku untuk
