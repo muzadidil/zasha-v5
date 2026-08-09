@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\Bidding;
 
+use App\Models\Kategori;
 use App\Models\Order;
 use App\Models\OrderOffer;
 use App\Models\Rating;
@@ -14,8 +15,17 @@ use App\Models\Pelanggan;
  * PRIVACY RULES (penting, hardcoded di presenter biar gak bisa accidentally
  * bocor di controller):
  *
- * 1. PIN order — cuma boleh muncul untuk PELANGGAN OWNER + status sepakat.
- *    Mitra TIDAK PERNAH dapat PIN via API. Mitra tanya pelanggan face-to-face.
+ * 1. PIN order (6-digit, kategori Umum — divalidasi backend saat confirm-pin)
+ *    — cuma boleh muncul untuk PELANGGAN OWNER + status sepakat. Mitra
+ *    TIDAK PERNAH dapat PIN 6-digit ini via API.
+ *
+ *    PENGECUALIAN: PIN VERBAL (4-digit, kategori Jastip/Ojek/Kurir — TIDAK
+ *    PERNAH divalidasi backend, lihat BiddingService::confirmPinVerbal) —
+ *    field terpisah `pin_verbal`, sengaja DIKIRIM ke mitra (audience
+ *    mitra_active, status sepakat) karena mekanismenya justru mitra yang
+ *    melihat PIN di app lalu mencocokkan dengan ucapan pelanggan (bukan
+ *    kebalikannya seperti PIN 6-digit). Beda mekanisme, beda field, jangan
+ *    disatukan dengan `pin`.
  *
  * 2. HP MITRA — di list offer (pelanggan lihat tawaran masuk), HP TIDAK
  *    ditampilkan. Cuma nama, rating, total_order. HP mitra muncul HANYA
@@ -252,6 +262,23 @@ class BiddingPresenter
                 'nama' => $order->pelanggan->nama,
                 'hp'   => $order->pelanggan->hp,
             ] : null;
+
+            // PIN verbal (lihat PRIVACY RULES §1 pengecualian) — cuma tampil
+            // selagi status sepakat (belum di-confirm, masih relevan
+            // ditanyakan) DAN kategori memang pakai gerbang verbal (bukan
+            // PIN 6-digit tervalidasi). Order Umum tetap TIDAK dapat field
+            // ini (nilainya kosong string, bukan PIN asli), konsisten dgn
+            // BiddingService::confirmPin yang menolak confirmPinVerbal untuk
+            // kategori Umum.
+            $kategoriTipeLokasi = $order->kategoriRef?->tipe_lokasi;
+            $isVerbalPinKategori = in_array($kategoriTipeLokasi, [
+                Kategori::TIPE_LOKASI_JASTIP,
+                Kategori::TIPE_LOKASI_OJEK,
+                Kategori::TIPE_LOKASI_KURIR,
+            ], true);
+            $base['pin_verbal'] = ($isVerbalPinKategori && $order->status === Order::STATUS_SEPAKAT)
+                ? $order->pin
+                : null;
         } else {
             // mitra_board: nama pelanggan + rating on-the-fly (tanpa kolom tambahan di pelanggans).
             // avg_rating  = AVG(bintang) WHERE to_type='pelanggan' AND to_id=pelanggan_id
