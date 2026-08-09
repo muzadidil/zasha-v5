@@ -317,9 +317,11 @@ class MitraOrderApiController extends Controller
      * tanpa notif"): sekarang set `status=pending` + `koreksi_expired_at =
      * +60 detik`, broadcast Pusher `RincianItemDikoreksi` + FCM ke
      * pelanggan. Pelanggan cuma punya 2 aksi — diam (auto-accept lewat
-     * lazy-expiry, lihat OrderJastipPickupItem::statusEfektif()) atau
-     * "Kunci" manual (lihat OrderApiController::kunciPickupItem).
-     * TIDAK ADA aksi "Tolak" (keputusan eksplisit 7 Agustus 2026).
+     * lazy-expiry, lihat OrderJastipPickupItem::statusEfektif()), "Kunci"
+     * manual (lihat OrderApiController::kunciPickupItem), atau "Tolak"
+     * (lihat OrderApiController::tolakPickupItem — ditambah case-32,
+     * merevisi keputusan lama 7 Agustus 2026 yang bilang tidak ada aksi
+     * tolak).
      *
      * Guard: hanya mitra PEMENANG order (zasha_id match) + status
      * sepakat/berjalan (belum ketemu pelanggan sampai proses berjalan) —

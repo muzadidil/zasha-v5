@@ -2,6 +2,13 @@
 
 Tanggal: 7 Agustus 2026
 
+## ⚠️ SUPERSEDED (9 Agustus 2026) — lihat Case 32
+
+Keputusan §5.4 "koreksi harga item cuma bisa 'diam → auto-accept 60
+detik' atau 'Kunci', TIDAK ADA aksi Tolak" (dan komentar kode terkait
+di `OrderApiController.php`) **DIREVISI** oleh user — sekarang ADA aksi
+"Tolak" fungsional. Detail lengkap: `case-32-jawaban-tolak-koreksi-harga-item.md`.
+
 ## Keputusan dikonfirmasi user
 
 | Pertanyaan | Jawaban |

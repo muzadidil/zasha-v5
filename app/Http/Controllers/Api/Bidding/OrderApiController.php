@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api\Bidding;
 
+use App\Events\RincianItemDitolak;
+use App\Services\FcmService;
 use App\Events\TawaranDitolak;
 use App\Exceptions\BiddingException;
 use App\Exceptions\OrderException;
@@ -295,10 +297,12 @@ class OrderApiController extends Controller
      * Pelanggan "Kunci" 1 baris rincian item yang sedang `pending` (baru
      * dikoreksi mitra) — bisa terima apa adanya (body kosong, lock di nilai
      * koreksi mitra) ATAU override ke nominal versi pelanggan sendiri
-     * (`harga_satuan_override`). TIDAK ADA aksi "Tolak" — cuma "diam →
-     * auto-accept 60 detik" atau "Kunci" (keputusan eksplisit 7 Agustus
-     * 2026, MASTER SPEC §5.4). Setelah dikunci, FINAL — tidak bisa diubah
-     * lagi (item `status=dikunci` sudah ditolak di sini kalau dicoba lagi).
+     * (`harga_satuan_override`). Setelah dikunci, FINAL — tidak bisa diubah
+     * lagi (baik kunci ulang maupun tolak belakangan, lihat isFinal()).
+     *
+     * REVISI (case-32, 9 Agustus 2026): keputusan lama "TIDAK ADA aksi
+     * Tolak" (7 Agustus 2026, MASTER SPEC §5.4) SUPERSEDED — lihat
+     * tolakPickupItem() di bawah untuk aksi "Tolak" yang sekarang ada.
      *
      * Murni catatan (§1 Model Uang) — TIDAK menyentuh harga_ajuan/
      * harga_sepakat/komisi sama sekali, TIDAK ada interaksi PIN.
@@ -333,10 +337,10 @@ class OrderApiController extends Controller
             return response()->json(['message' => 'Item rincian tidak ditemukan.'], 404);
         }
 
-        // Item sudah final (dikunci manual sebelumnya ATAU sudah lewat lazy
-        // auto-accept timeout) — tidak bisa dikunci ulang.
-        if ($item->statusEfektif() === OrderJastipPickupItem::STATUS_DIKUNCI) {
-            return response()->json(['message' => 'Item ini sudah dikunci.'], 422);
+        // Item sudah final (dikunci manual/auto-timeout ATAU sudah ditolak
+        // sebelumnya) — tidak bisa dikunci ulang.
+        if ($item->isFinal()) {
+            return response()->json(['message' => 'Item ini sudah final (dikunci/ditolak).'], 422);
         }
 
         $update = [
@@ -353,6 +357,110 @@ class OrderApiController extends Controller
             'message' => 'Harga item dikunci.',
             'order'   => $this->buildOrderPayload($order->fresh()),
         ]);
+    }
+
+    /* =========================================================================
+     | PATCH /bidding/orders/{uuid}/pickup-items/{itemId}/tolak
+     | (pelanggan tolak koreksi harga mitra — case-32, revisi §5.4)
+     | =======================================================================*/
+
+    /**
+     * Pelanggan "Tolak" 1 baris rincian item yang sedang `pending` (baru
+     * dikoreksi mitra). Item TIDAK dihapus dari DB — cuma flag
+     * `status=ditolak`, dikeluarkan dari subtotal/total lewat
+     * `OrderJastipPickupItem::subtotal()` (satu titik, semua caller ikut).
+     *
+     * Guard sama pola dengan kunciPickupItem(): begitu item efektif
+     * `dikunci` (manual ATAU lewat auto-accept timeout 60 detik), FINAL —
+     * tidak bisa ditolak belakangan (konsisten filosofi "diam 60 detik =
+     * commit"). Item yang sudah `ditolak` juga tidak bisa ditolak ulang
+     * (idempotency guard via isFinal()).
+     *
+     * Broadcast `RincianItemDitolak` ke mitra pemenang order (channel
+     * "zasha.{id}.notifications") supaya mitra tahu real-time kenapa total
+     * order berkurang — dibungkus try/catch, non-blocking untuk pelanggan.
+     *
+     * Murni catatan (§1 Model Uang) — TIDAK menyentuh harga_ajuan/
+     * harga_sepakat/komisi sama sekali, TIDAK ada interaksi PIN.
+     */
+    public function tolakPickupItem(Request $request, string $uuid, int $itemId): JsonResponse
+    {
+        $pelanggan = $request->user();
+
+        $order = Order::query()->where('uuid', $uuid)->first();
+        if ($order === null || $order->pelanggan_id !== $pelanggan->id) {
+            return response()->json(['message' => 'Order tidak ditemukan.'], 404);
+        }
+
+        $item = OrderJastipPickupItem::query()
+            ->where('id', $itemId)
+            ->whereHas('pickup', fn ($q) => $q->where('order_id', $order->id))
+            ->with('pickup:id,alamat')
+            ->first();
+
+        if ($item === null) {
+            return response()->json(['message' => 'Item rincian tidak ditemukan.'], 404);
+        }
+
+        if ($item->isFinal()) {
+            return response()->json(['message' => 'Item ini sudah final (dikunci/ditolak), tidak bisa ditolak lagi.'], 422);
+        }
+
+        $item->forceFill([
+            'status'             => OrderJastipPickupItem::STATUS_DITOLAK,
+            'koreksi_expired_at' => null,
+        ])->save();
+
+        $freshOrder = $order->fresh();
+
+        try {
+            event(new RincianItemDitolak($freshOrder, $item, $item->pickup?->alamat));
+        } catch (\Throwable $e) {
+            Log::warning('tolakPickupItem: broadcast RincianItemDitolak gagal', [
+                'order_id' => $order->id,
+                'item_id'  => $item->id,
+                'error'    => $e->getMessage(),
+            ]);
+        }
+
+        $this->sendFcmItemDitolak($freshOrder, $item);
+
+        return response()->json([
+            'message' => 'Item ditolak.',
+            'order'   => $this->buildOrderPayload($freshOrder),
+        ]);
+    }
+
+    /**
+     * FCM ke mitra pemenang order saat pelanggan tolak item — pola sama
+     * persis MitraOrderApiController::sendFcmKoreksiHarga, arah kebalikan
+     * (di sini pelanggan → mitra). Pusher (RincianItemDitolak di atas)
+     * sudah cover real-time saat app mitra kebuka; FCM ini jaring pengaman
+     * kalau app mitra di-background/tertutup — non-blocking, dibungkus
+     * try/catch, tidak boleh menggagalkan response ke pelanggan.
+     */
+    private function sendFcmItemDitolak(Order $order, OrderJastipPickupItem $item): void
+    {
+        try {
+            $order->loadMissing('zasha:id,fcm_token');
+            $token = $order->zasha?->fcm_token;
+            if (empty($token)) {
+                return;
+            }
+
+            FcmService::send(
+                $token,
+                'Item ditolak pelanggan',
+                "{$item->nama_item} ditolak pelanggan, dikeluarkan dari total order.",
+                [
+                    'type'       => 'item_ditolak',
+                    'order_uuid' => $order->uuid,
+                    'item_id'    => (string) $item->id,
+                ],
+            );
+        } catch (\Throwable $e) {
+            Log::warning('sendFcmItemDitolak failed', ['error' => $e->getMessage()]);
+        }
     }
 
     /* =========================================================================
@@ -401,7 +509,7 @@ class OrderApiController extends Controller
         $pelanggan = $request->user();
         $order = Order::query()
             ->where('uuid', $uuid)
-            ->with(['kategoriRef:id,nama,icon,harga_minimum,tipe_lokasi', 'zasha:id,nama,hp,rating_avg,total_order'])
+            ->with(['kategoriRef:id,nama,icon,harga_minimum,tipe_lokasi', 'zasha:id,nama,hp,rating_avg,total_order', 'jastipPickups.items'])
             ->first();
 
         if ($order === null || $order->pelanggan_id !== $pelanggan->id) {

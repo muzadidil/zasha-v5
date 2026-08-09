@@ -174,6 +174,9 @@ class BiddingPresenter
                             'koreksi_expired_at' => $i->koreksi_expired_at?->toIso8601String(),
                         ])->all()
                         : null,
+                    // subtotal() sudah return 0 untuk item `ditolak` (case-32,
+                    // lihat OrderJastipPickupItem::subtotal()) — sum() di sini
+                    // otomatis konsisten tanpa perlu filter status lagi.
                     'total_items' => $p->items->sum(fn ($i) => $i->subtotal()),
                 ])->all()
                 : null,

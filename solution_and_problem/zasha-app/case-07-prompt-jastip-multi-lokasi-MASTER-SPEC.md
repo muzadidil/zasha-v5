@@ -41,11 +41,20 @@ ikut ter-refresh dari response polling posisi mitra.
 1. Endpoint check-in per lokasi (field/state baru `visited_at` per baris
    pickup).
 2. Endpoint koreksi harga item oleh mitra.
-3. Pelanggan: **TIDAK ADA tombol tolak** — cuma (a) diam → auto-accept
-   60 detik, atau (b) edit+kunci manual. Butuh event Pusher baru
-   (`RincianItemDikoreksi`) + endpoint kunci manual. Timeout 60 detik
-   WAJIB lazy-evaluation (`koreksi_expired_at` dicek saat dibaca) —
-   **Hostinger TIDAK punya queue worker**, jangan pakai `ShouldQueue`.
+3. Pelanggan: ~~**TIDAK ADA tombol tolak**~~ **[SUPERSEDED oleh Case 32,
+   9 Agustus 2026]** — awalnya cuma (a) diam → auto-accept 60 detik, atau
+   (b) edit+kunci manual. **User merevisi keputusan ini** — sekarang ADA
+   endpoint tolak (`PATCH .../pickup-items/{itemId}/tolak`,
+   `OrderApiController::tolakPickupItem`), jadi 3 aksi: (a) diam →
+   auto-accept, (b) kunci manual, (c) tolak (item dicoret, dikeluarkan
+   dari total, TIDAK dihapus dari DB). Lihat
+   `case-32-jawaban-tolak-koreksi-harga-item.md` untuk detail lengkap.
+   Butuh event Pusher baru (`RincianItemDikoreksi`) + endpoint kunci
+   manual — TETAP seperti semula, cuma ditambah `RincianItemDitolak`
+   (Case 32) di sampingnya. Timeout 60 detik WAJIB lazy-evaluation
+   (`koreksi_expired_at` dicek saat dibaca) — **Hostinger TIDAK punya
+   queue worker**, jangan pakai `ShouldQueue`. **Ini TIDAK berubah di
+   Case 32** — durasi/logic auto-accept tetap sama persis.
 4. Setelah lokasi terakhir → serah terima (lihat Case 08 untuk mekanisme
    final, BUKAN §6 di bawah yang sudah salah).
 

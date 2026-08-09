@@ -21,7 +21,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $nama_item
  * @property int    $qty
  * @property int    $harga_satuan
- * @property string $status               'pending'|'dikunci' — flow auto-accept 60 detik.
+ * @property string $status               'pending'|'dikunci'|'ditolak' — flow auto-accept 60 detik
+ *                                          + tolak manual (case-32).
  * @property \Illuminate\Support\Carbon|null $koreksi_expired_at
  * @property int    $urutan
  */
@@ -31,6 +32,10 @@ class OrderJastipPickupItem extends Model
 
     public const STATUS_PENDING = 'pending';
     public const STATUS_DIKUNCI = 'dikunci';
+    // Pelanggan menolak koreksi harga mitra (case-32, merevisi keputusan lama
+    // §5.4 "tidak ada tolak"). Item TETAP di DB (histori), cuma dikeluarkan
+    // dari subtotal/total di semua titik yang menghitung (lihat subtotal()).
+    public const STATUS_DITOLAK = 'ditolak';
 
     protected $fillable = [
         'order_jastip_pickup_id',
@@ -57,8 +62,17 @@ class OrderJastipPickupItem extends Model
         return $this->belongsTo(OrderJastipPickup::class, 'order_jastip_pickup_id');
     }
 
+    /**
+     * Item `ditolak` dikeluarkan dari perhitungan (return 0) di SATU tempat
+     * ini — semua caller yang sum() subtotal() (presenter, Filament, dst)
+     * otomatis konsisten tanpa perlu filter status berulang di tiap titik.
+     */
     public function subtotal(): int
     {
+        if ($this->statusEfektif() === self::STATUS_DITOLAK) {
+            return 0;
+        }
+
         return $this->qty * $this->harga_satuan;
     }
 
@@ -82,5 +96,17 @@ class OrderJastipPickupItem extends Model
         }
 
         return $this->status;
+    }
+
+    /**
+     * Item sudah final (dikunci ATAU ditolak) — tidak bisa diubah lagi lewat
+     * endpoint kunci/tolak apa pun (case-32: begitu efektif `dikunci`, tidak
+     * bisa ditolak belakangan; begitu `ditolak`, tidak bisa dikunci
+     * belakangan). Dipakai sebagai guard bersama di kunciPickupItem() dan
+     * tolakPickupItem() (OrderApiController).
+     */
+    public function isFinal(): bool
+    {
+        return in_array($this->statusEfektif(), [self::STATUS_DIKUNCI, self::STATUS_DITOLAK], true);
     }
 }

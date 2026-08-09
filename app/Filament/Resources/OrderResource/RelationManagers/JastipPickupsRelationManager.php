@@ -66,9 +66,22 @@ class JastipPickupsRelationManager extends RelationManager
                             return '-';
                         }
 
+                        // subtotal() sudah return 0 untuk item `ditolak` (case-32,
+                        // lihat OrderJastipPickupItem::subtotal()) — total di sini
+                        // otomatis konsisten. Hitung count terpisah cuma untuk
+                        // catatan "(N ditolak)" di ringkasan (transparansi admin
+                        // — detail lengkap tetap ada di modal "Lihat Item").
+                        $ditolakCount = $items->filter(
+                            fn (OrderJastipPickupItem $i): bool => $i->statusEfektif() === OrderJastipPickupItem::STATUS_DITOLAK
+                        )->count();
                         $total = $items->sum(fn (OrderJastipPickupItem $i): int => $i->subtotal());
 
-                        return $items->count() . ' item, total Rp ' . number_format($total, 0, ',', '.');
+                        $summary = $items->count() . ' item, total Rp ' . number_format($total, 0, ',', '.');
+                        if ($ditolakCount > 0) {
+                            $summary .= ' (' . $ditolakCount . ' ditolak)';
+                        }
+
+                        return $summary;
                     }),
             ])
             ->defaultSort('urutan')

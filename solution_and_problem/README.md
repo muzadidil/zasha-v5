@@ -38,6 +38,7 @@
 | 21 | Layar rincian+PIN verbal Jastip & Kurir mitra (scope diperluas ke Kurir) | ✅ | — | ✅ |
 | 22 | Jastip tidak boleh pernah masuk tracking_screen (routing + dead code) | — | — | ✅ |
 | 25 | Seed awal kamus autocomplete jastip (`jastip_kamus` kosong total) | ✅ | — | — |
+| 32 | Tolak koreksi harga item (revisi §5.4, dulu "tidak ada tolak") | ✅ | ✅ | — |
 
 Cek `✅` = ada file di folder `<repo>/solution_and_problem/case-NN-*.md`.
 `📝prompt` = baru ada prompt, belum ada jawaban. `⚠️ ditolak` = jawaban

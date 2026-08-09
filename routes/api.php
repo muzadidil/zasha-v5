@@ -407,8 +407,11 @@ Route::prefix('v1')->group(function () {
                 Route::patch('/orders/{uuid}/harga',       [OrderApiController::class, 'raiseHarga']);
                 // Pelanggan "Kunci" override manual koreksi harga item mitra
                 // (Jastip multi-lokasi §5.4) — lock di nilai mitra ATAU
-                // override sendiri. TIDAK ADA endpoint "tolak" (by design).
+                // override sendiri.
                 Route::patch('/orders/{uuid}/pickup-items/{itemId}/kunci', [OrderApiController::class, 'kunciPickupItem']);
+                // Pelanggan "Tolak" koreksi harga item mitra (case-32, revisi
+                // §5.4 — dulu "TIDAK ADA endpoint tolak", sekarang ada).
+                Route::patch('/orders/{uuid}/pickup-items/{itemId}/tolak', [OrderApiController::class, 'tolakPickupItem']);
             });
 
             Route::middleware('throttle:120,1,bid_pel_read')->group(function () {
