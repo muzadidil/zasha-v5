@@ -110,6 +110,7 @@ class ZashaAuthController extends Controller
             'lokasi_lng'  => ['required', 'numeric', 'between:-180,180'],
             'device_name'    => ['nullable', 'string', 'max:255'],
             'referral_code'  => ['nullable', 'string', 'max:16'],
+            'golongan'       => ['nullable', 'string', Rule::in(array_keys(Zasha::GOLONGAN_OPTIONS))],
         ], [
             'nama.required'       => 'Nama wajib diisi.',
             'nama.min'            => 'Nama minimal 3 karakter.',
@@ -145,6 +146,11 @@ class ZashaAuthController extends Controller
                 // MVP skip admin approve — langsung active. Phase 2: balik ke
                 // 'pending' + flow upload KTP/selfie + admin Filament approve.
                 'status'         => 'active',
+                // Pilihan mitra saat daftar (lihat Zasha::GOLONGAN_OPTIONS).
+                // Default 'umum' dari kolom DB kalau field tidak dikirim
+                // (klien lama/belum update). Admin tetap bisa override
+                // manual di Filament ZashaResource kapan saja.
+                'golongan'       => (string) $request->input('golongan', Zasha::GOLONGAN_UMUM),
                 'hp_verified_at' => now(),
                 'verified_at'    => now(),
                 'last_login_at'  => now(),
