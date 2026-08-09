@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Zasha;
 use Illuminate\Support\Facades\Log;
 use Kreait\Firebase\Exception\Messaging\NotFound;
 use Kreait\Firebase\Factory;
@@ -65,8 +66,10 @@ class FcmService
 
             $messaging->send($message);
         } catch (NotFound $e) {
-            // Token expired/unregistered — log saja, jangan crash
+            // Token expired/unregistered — bersihkan dari DB supaya tidak
+            // terus-menerus dicoba kirim ke token mati (lihat clearStaleToken).
             Log::info('FcmService: token tidak valid/expired.', ['token_prefix' => substr($token, 0, 20)]);
+            self::clearStaleToken($token);
         } catch (Throwable $e) {
             Log::warning('FcmService: gagal kirim notif (single).', [
                 'error'        => $e->getMessage(),
@@ -117,10 +120,19 @@ class FcmService
 
                 if ($report->hasFailures()) {
                     foreach ($report->failures()->getItems() as $failure) {
+                        $failedToken = $failure->target()->value();
+                        $errorMsg = $failure->error()?->getMessage();
                         Log::info('FcmService: token ditolak.', [
-                            'error'        => $failure->error()?->getMessage(),
-                            'token_prefix' => substr($failure->target()->value(), 0, 20),
+                            'error'        => $errorMsg,
+                            'token_prefix' => substr($failedToken, 0, 20),
                         ]);
+                        // NotRegistered = token sudah tidak terdaftar di Firebase
+                        // (uninstall/reinstall/clear data) — bersihkan dari DB
+                        // supaya broadcast berikutnya tidak terus mencoba token
+                        // mati ini (lihat clearStaleToken).
+                        if ($errorMsg !== null && str_contains($errorMsg, 'NotRegistered')) {
+                            self::clearStaleToken($failedToken);
+                        }
                     }
                 }
             }
@@ -129,6 +141,24 @@ class FcmService
                 'error' => $e->getMessage(),
                 'count' => count($tokens),
             ]);
+        }
+    }
+
+    /**
+     * Hapus fcm_token mitra yang sudah basi (NotRegistered) dari DB.
+     *
+     * Tanpa ini, mitra yang appnya di-uninstall/reinstall/clear-data akan
+     * terus jadi target FCM gagal selamanya (backend tidak pernah tahu token
+     * itu mati) — order baru "terkirim" tapi tidak pernah sampai. Setelah
+     * token dikosongkan, mitra otomatis dapat token baru lagi begitu app-nya
+     * jalan (FcmService::syncTokenToBackend di client, dipanggil tiap start).
+     */
+    private static function clearStaleToken(string $token): void
+    {
+        try {
+            Zasha::query()->where('fcm_token', $token)->update(['fcm_token' => null]);
+        } catch (Throwable $e) {
+            Log::warning('FcmService: gagal bersihkan token basi.', ['error' => $e->getMessage()]);
         }
     }
 
