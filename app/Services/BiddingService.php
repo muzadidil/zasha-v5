@@ -79,13 +79,15 @@ class BiddingService
     public const PIN_HANDOVER_LENGTH = 4;
 
     /**
-     * Panjang PIN pertama untuk kategori Jastip/Ojek — verbal-only, TIDAK
-     * PERNAH divalidasi backend (lihat confirmPinVerbal()). Order Umum
-     * (dan kurir) tetap PIN_LENGTH 6-digit tervalidasi. Sama nilai dengan
+     * Panjang PIN pertama untuk kategori Jastip/Ojek/Kurir — verbal-only,
+     * TIDAK PERNAH divalidasi backend (lihat confirmPinVerbal()). Order
+     * Umum tetap PIN_LENGTH 6-digit tervalidasi. Sama nilai dengan
      * PIN_HANDOVER_LENGTH tapi const TERPISAH — dua mekanisme beda gerbang
      * (sepakat→berjalan/selesai vs berjalan→selesai), sengaja tidak
      * disatukan biar tidak tertukar kalau salah satunya diubah nanti.
-     * Lihat prompts/case-14-pin-pertama-4digit-jastip-ojek.md.
+     * Lihat prompts/case-14-pin-pertama-4digit-jastip-ojek.md dan
+     * solution_and_problem/case-21-jawaban-*.md (zasha_mitra, perluasan
+     * kurir).
      */
     public const PIN_VERBAL_LENGTH = 4;
 
@@ -546,12 +548,14 @@ class BiddingService
             }
 
             // Generate PIN unik untuk order ini (collision rare tapi retry safe).
-            // Jastip/Ojek → 4 digit verbal-only (case 14). Kategori lain
-            // (termasuk kurir & Umum) → 6 digit tervalidasi, TIDAK BERUBAH.
+            // Jastip/Ojek/Kurir → 4 digit verbal-only (case 14 + case 21
+            // perluasan kurir). Kategori Umum → 6 digit tervalidasi, TIDAK
+            // BERUBAH.
             $kategori = $order->kategoriRef;
             $panjangPin = $kategori !== null && in_array($kategori->tipe_lokasi, [
                 Kategori::TIPE_LOKASI_JASTIP,
                 Kategori::TIPE_LOKASI_OJEK,
+                Kategori::TIPE_LOKASI_KURIR,
             ], true)
                 ? self::PIN_VERBAL_LENGTH
                 : self::PIN_LENGTH;
@@ -694,14 +698,14 @@ class BiddingService
 
     /**
      * Mitra SWIPE (tanpa input PIN) untuk konfirmasi sudah ketemu pelanggan
-     * — HANYA untuk order kategori Jastip/Ojek (`kategori.tipe_lokasi`).
-     * PIN 4-digit yang tampil di kedua app murni identitas verbal/lisan,
-     * SAMA SEKALI TIDAK dicek di sini (endpoint ini tidak menerima
-     * parameter PIN apa pun dari mitra) — persis pola
-     * selesaikanHandover() (case 08).
+     * — HANYA untuk order kategori Jastip/Ojek/Kurir (`kategori.tipe_lokasi`,
+     * diperluas dari Jastip/Ojek di case 21). PIN 4-digit yang tampil di
+     * kedua app murni identitas verbal/lisan, SAMA SEKALI TIDAK dicek di
+     * sini (endpoint ini tidak menerima parameter PIN apa pun dari mitra)
+     * — persis pola selesaikanHandover() (case 08).
      *
      * Guard kategori WAJIB: kalau endpoint ini kepanggil untuk order bukan
-     * jastip/ojek (mis. Umum/kurir), TOLAK — supaya tidak ada jalur bypass
+     * jastip/ojek/kurir (mis. Umum), TOLAK — supaya tidak ada jalur bypass
      * validasi PIN untuk kategori yang seharusnya tetap tervalidasi.
      *
      * Delegasi payout+transition SAMA PERSIS dengan confirmPin() via
@@ -709,7 +713,8 @@ class BiddingService
      * percabangan status (selesai vs berjalan untuk jastip multi-lokasi)
      * TIDAK BERUBAH SAMA SEKALI, cuma gerbang masuknya yang beda.
      *
-     * Lihat prompts/case-14-pin-pertama-4digit-jastip-ojek.md.
+     * Lihat prompts/case-14-pin-pertama-4digit-jastip-ojek.md dan
+     * solution_and_problem/case-21-jawaban-*.md (zasha_mitra).
      *
      * @throws BiddingException
      */
@@ -728,7 +733,11 @@ class BiddingService
             }
 
             $tipeLokasi = $lockedOrder->kategoriRef?->tipe_lokasi;
-            if (! in_array($tipeLokasi, [Kategori::TIPE_LOKASI_JASTIP, Kategori::TIPE_LOKASI_OJEK], true)) {
+            if (! in_array($tipeLokasi, [
+                Kategori::TIPE_LOKASI_JASTIP,
+                Kategori::TIPE_LOKASI_OJEK,
+                Kategori::TIPE_LOKASI_KURIR,
+            ], true)) {
                 throw BiddingException::kategoriBukanVerbal($tipeLokasi);
             }
 
@@ -743,7 +752,7 @@ class BiddingService
     /**
      * Payout komisi + increment total_order + transisi status — inti
      * "PIN pertama diterima", dipakai SAMA PERSIS oleh confirmPin()
-     * (gerbang tervalidasi, Umum/kurir) dan confirmPinVerbal() (gerbang
+     * (gerbang tervalidasi, Umum) dan confirmPinVerbal() (gerbang
      * swipe, Jastip/Ojek). WAJIB dipanggil di dalam DB::transaction dengan
      * $lockedOrder yang sudah di-lockForUpdate oleh caller — method ini
      * TIDAK lock ulang order (menghindari lock ganda pada baris yang sama).

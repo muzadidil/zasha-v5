@@ -25,6 +25,7 @@ class DatabaseSeeder extends Seeder
             SystemZashaSeeder::class,
             KategoriSeeder::class,
             ModerationKeywordSeeder::class,
+            JastipKamusSeeder::class,
             SettingSeeder::class,
             AppReleaseSeeder::class,
             LegalPageSeeder::class,

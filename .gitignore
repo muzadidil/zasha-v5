@@ -43,3 +43,7 @@ Thumbs.db
 # OS / editors
 *.swp
 *~
+
+# Local-only credentials (never commit)
+SSH_ACCESS.md
+ssh-connect.ps1

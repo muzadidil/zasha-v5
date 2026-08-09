@@ -34,6 +34,10 @@
 | 17 | Ganti tab "Produk" jadi "Riwayat" di nav golongan Jastip | — | — | ✅ |
 | 18 | 🔴 **BUG KRITIS** — tracking_screen tidak render pickup cards saat `berjalan` | — | — | ✅ |
 | 19 | Validasi baris pickup tidak lengkap (silent data loss) | — | ⚠️ ditolak | — |
+| 20 | Sederhanakan tombol alur lokasi mitra jastip multi-lokasi (gabung jadi 1 tap) | — | — | ✅ |
+| 21 | Layar rincian+PIN verbal Jastip & Kurir mitra (scope diperluas ke Kurir) | ✅ | — | ✅ |
+| 22 | Jastip tidak boleh pernah masuk tracking_screen (routing + dead code) | — | — | ✅ |
+| 25 | Seed awal kamus autocomplete jastip (`jastip_kamus` kosong total) | ✅ | — | — |
 
 Cek `✅` = ada file di folder `<repo>/solution_and_problem/case-NN-*.md`.
 `📝prompt` = baru ada prompt, belum ada jawaban. `⚠️ ditolak` = jawaban
@@ -78,6 +82,41 @@ belum ada fix, menunggu klarifikasi/repro lebih lanjut.
   03/07/15) benar-benar render. Order single-location TIDAK tersentuh
   (guard `pickups.length > 1`). Sebelum fix ini, fitur-fitur tsb
   unreachable total di production walau kodenya sendiri sudah benar.
+- **Selesai (klaim eksekutor, `flutter analyze` bersih), belum ditest HP
+  fisik**: 20 — zasha_mitra saja, `order_detail_screen.dart`. Gabung
+  tombol "menuju lokasi"/"selesai belanja" jadi 1 tap per titik (reuse
+  endpoint `menujuPickup` case-15, tanpa endpoint baru); sekalian fix
+  bug lama guard `showMenuju` yang bikin semua tombol "Menuju Lokasi N"
+  tampil serentak sejak awal.
+- **Selesai (klaim eksekutor, `flutter analyze`/`php -l` bersih), belum
+  ditest HP fisik**: 21 — zasha_mitra + zasha-app (lintas repo,
+  dikonfirmasi user). Analisa awal menemukan premis bug ("form PIN
+  6-digit untuk Jastip") tidak cocok kode — order yang dites ternyata
+  campuran Jastip+**Kurir**, dan Kurir memang BY DESIGN masih 6-digit
+  (Case 14). User konfirmasi scope diperluas: Kurir sekarang ikut masuk
+  gerbang PIN verbal 4-digit (getter `isJastipAtauOjek`→`pinVerbalOnly`,
+  + backend `confirmPinVerbal` guard & panjang PIN diupdate). Widget baru
+  `RincianPesananAccordion` (detail collapsible + total, REUSE pola nota
+  toko) ditambahkan ke sheet PIN verbal & handover — ongkir sengaja tetap
+  1 baris total gabungan (tanpa breakdown per lokasi, dikonfirmasi user).
+  Order Umum tidak berubah. Lihat
+  `case-21-jawaban-layar-rincian-pin-selesai-jastip-mitra.md`.
+- **Selesai (klaim eksekutor, `flutter analyze` bersih), belum ditest HP
+  fisik**: 22 — zasha_mitra saja. Jastip (1-titik maupun multi-lokasi)
+  sebelumnya bisa mampir sekilas ke `tracking_screen.dart` lewat 4 jalur
+  (Pusher, FCM, auto-redirect `order_detail_screen`, tombol manual tab
+  Aktif) sebelum dilempar balik lagi ke `order_detail_screen.dart`
+  (dobel-redirect, Case 18). Sekarang jastip tidak pernah masuk
+  tracking_screen sama sekali — 1 baris guard kategori ditambahkan ke
+  `order_detail_screen.dart` (`_maybeRedirectToTracking`, dikonfirmasi
+  eksplisit user meski file itu awalnya "jangan diubah"), Pusher/FCM
+  diarahkan ke `/order/{uuid}` dulu untuk semua kategori (ojek dapat 1
+  hop tambahan, tradeoff dikonfirmasi user), tombol Aktif jadi
+  kondisional kategori. Dead code Case-18/15 di `tracking_screen.dart`
+  dihapus fisik (terverifikasi `pickups[]` backend-exclusive jastip,
+  aman — kode Ojek/Kurir yang shared, mis. `alamatPickup`/
+  `storeMarkerIcon`, TIDAK disentuh). Lihat
+  `case-22-jawaban-hapus-tracking-screen-jastip.md`.
 - **⚠️ Root cause DITOLAK, belum ada fix**: 19 — zasha_mobile menelusuri
   seluruh jalur `_PickupRow.alamat`/`lat`/`lng` (`order_form_content.dart`,
   `google_pickup_map_picker_screen.dart`) dan tidak menemukan jalur yang
