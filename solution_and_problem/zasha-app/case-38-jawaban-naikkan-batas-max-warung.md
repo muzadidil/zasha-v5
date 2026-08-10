@@ -27,4 +27,5 @@ Tidak ada perubahan lain dibutuhkan.
 
 ## Commit
 
-Commit hash: **`<diisi setelah commit>`**
+Commit hash: **`322e50c`** — `feat(warung): naikkan batas MAX_WARUNG
+dari 30 ke 1000`
