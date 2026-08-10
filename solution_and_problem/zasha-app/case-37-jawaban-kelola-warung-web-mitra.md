@@ -103,5 +103,5 @@ mengaktifkan `Alamat Saya` pelanggan.
 
 ## Commit
 
-Commit hash: **(diisi setelah user approve commit — belum di-commit,
-lihat catatan di bawah)**
+Commit hash: **`faec8da`** — `feat(mitra-web): tambah halaman Kelola
+Warung (CRUD) di web mitra`
