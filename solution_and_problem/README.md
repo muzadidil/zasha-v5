@@ -39,6 +39,7 @@
 | 22 | Jastip tidak boleh pernah masuk tracking_screen (routing + dead code) | — | — | ✅ |
 | 25 | Seed awal kamus autocomplete jastip (`jastip_kamus` kosong total) | ✅ | — | — |
 | 32 | Tolak koreksi harga item (revisi §5.4, dulu "tidak ada tolak") | ✅ | ✅ | — |
+| 37 | Halaman "Kelola Warung" (CRUD) di web mitra.zasha.online | ✅ | — | — |
 
 Cek `✅` = ada file di folder `<repo>/solution_and_problem/case-NN-*.md`.
 `📝prompt` = baru ada prompt, belum ada jawaban. `⚠️ ditolak` = jawaban
@@ -130,6 +131,18 @@ belum ada fix, menunggu klarifikasi/repro lebih lanjut.
   kosong tapi extra terisi) tapi BELUM terverifikasi cocok dengan gejala
   produksi tanpa device log/network capture asli. **Jangan lanjutkan ke
   fix sampai ada konfirmasi lebih lanjut** (repro manual atau log).
+
+- **Selesai (klaim eksekutor), belum ditest PHP/browser**: 37 — CRUD
+  warung web mitra (`WarungController` baru, 3 view Blade, route
+  `/mitra/warung*`). Blocker ditemukan & diperbaiki di jalan: map picker
+  `<x-alamat-input>` sudah ada di codebase tapi 3 route
+  `/api/places/*` yang dipanggilnya di-stub `redirect('/')` di web
+  mitra (dan pelanggan) — endpoint asli cuma ada di `routes/api.php`
+  (Sanctum bearer, punya Flutter), tidak reachable dari session Blade.
+  User pilih wire real controller (`PelangganPlacesController`, stateless)
+  ke 3 route mitra tsb (bukan fallback input lat/lng manual). Grup
+  route places pelanggan sengaja TIDAK disentuh (di luar scope). Lihat
+  `case-37-jawaban-kelola-warung-web-mitra.md`.
 
 ## Topik lain (belum ada case, dicatat sebagai reminder)
 

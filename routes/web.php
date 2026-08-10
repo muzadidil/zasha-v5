@@ -17,6 +17,7 @@ use App\Http\Controllers\Mitra\OrderController as MitraOrderController;
 use App\Http\Controllers\Mitra\ProfileController as MitraProfileController;
 use App\Http\Controllers\Mitra\ProdukController as MitraProdukController;
 use App\Http\Controllers\Mitra\TopupController as MitraTopupController;
+use App\Http\Controllers\Mitra\WarungController as MitraWarungController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\OrderRatingController;
 use App\Http\Controllers\Pelanggan\AkunController as PelangganAkunController;
@@ -197,6 +198,17 @@ $mitraGroup = function (): void {
         Route::post('/produk/import',         [MitraProdukController::class, 'importStore'])->name('produk.import.store');
     });
 
+    // Kelola warung (sub-toko fisik) — mirror pola produk (Case 37).
+    // /warung/tambah HARUS sebelum /warung/{id}.
+    Route::middleware('auth:zasha')->group(function () {
+        Route::get('/warung',           [MitraWarungController::class, 'index'])->name('warung.index');
+        Route::get('/warung/tambah',    [MitraWarungController::class, 'create'])->name('warung.create');
+        Route::post('/warung',          [MitraWarungController::class, 'store'])->name('warung.store');
+        Route::get('/warung/{id}/edit', [MitraWarungController::class, 'edit'])->name('warung.edit')->whereNumber('id');
+        Route::put('/warung/{id}',      [MitraWarungController::class, 'update'])->name('warung.update')->whereNumber('id');
+        Route::delete('/warung/{id}',   [MitraWarungController::class, 'destroy'])->name('warung.destroy')->whereNumber('id');
+    });
+
     Route::get('/dashboard',             fn () => redirect('/#download'))->name('dashboard');
 
     // Halaman transaksional mitra — direaktivasi (controller & view sudah
@@ -240,9 +252,15 @@ $mitraGroup = function (): void {
     Route::put('/profil/alamat/{id}',    fn () => redirect('/'))->name('alamat.update')->whereNumber('id');
     Route::delete('/profil/alamat/{id}', fn () => redirect('/'))->name('alamat.destroy')->whereNumber('id');
     Route::post('/profil/alamat/{id}/default', fn () => redirect('/'))->name('alamat.default')->whereNumber('id');
-    Route::get('/api/places/autocomplete', fn () => redirect('/'))->name('places.autocomplete');
-    Route::get('/api/places/details',      fn () => redirect('/'))->name('places.details');
-    Route::get('/api/places/reverse',      fn () => redirect('/'))->name('places.reverse');
+
+    // Proxy Google Places + Geocoding — dipakai <x-alamat-input> (mis. form
+    // Kelola Warung). PlacesController stateless (tidak baca $request->user()),
+    // aman dipakai ulang lintas guard, cukup di-auth session mitra di sini.
+    Route::middleware('auth:zasha')->group(function () {
+        Route::get('/api/places/autocomplete', [PelangganPlacesController::class, 'autocomplete'])->name('places.autocomplete');
+        Route::get('/api/places/details',      [PelangganPlacesController::class, 'details'])->name('places.details');
+        Route::get('/api/places/reverse',      [PelangganPlacesController::class, 'reverse'])->name('places.reverse');
+    });
 };
 
 /*

@@ -1,0 +1,204 @@
+@extends('layouts.mitra')
+
+@section('title', 'Kelola Warung — Zasha Mitra')
+
+@section('content')
+<section class="min-h-screen pb-12">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+
+        {{-- Breadcrumb --}}
+        <nav class="flex items-center gap-1.5 text-xs text-slate-500 mb-5">
+            <a href="{{ route('mitra.beranda') }}" class="hover:text-emerald-700 transition">Beranda</a>
+            <span>/</span>
+            <span class="text-slate-700 font-semibold">Kelola Warung</span>
+        </nav>
+
+        {{-- Header --}}
+        <div class="mb-6">
+            <p class="text-xs font-semibold uppercase tracking-widest text-emerald-700 mb-1">Toko Jastip</p>
+            <h1 class="text-xl sm:text-2xl font-bold text-slate-900">Kelola Warung</h1>
+        </div>
+
+        {{-- Flash messages --}}
+        @if (session('success'))
+            <div class="flex items-start gap-3 bg-emerald-50 border-l-4 border-emerald-500 rounded-xl p-4 mb-5 text-emerald-800 text-sm">
+                <svg class="w-5 h-5 mt-0.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <span>{{ session('success') }}</span>
+            </div>
+        @endif
+
+        @if (session('warning'))
+            <div class="flex items-start gap-3 bg-amber-50 border-l-4 border-amber-500 rounded-xl p-4 mb-5 text-amber-800 text-sm">
+                <svg class="w-5 h-5 mt-0.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+                <span>{{ session('warning') }}</span>
+            </div>
+        @endif
+
+        @if (session('info'))
+            <div class="flex items-start gap-3 bg-sky-50 border-l-4 border-sky-500 rounded-xl p-4 mb-5 text-sky-800 text-sm">
+                <svg class="w-5 h-5 mt-0.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M12 2a10 10 0 100 20A10 10 0 0012 2z"/></svg>
+                <span>{{ session('info') }}</span>
+            </div>
+        @endif
+
+        {{-- Kondisi: belum punya toko --}}
+        @if (! $toko)
+            <div class="bg-white rounded-xl ring-1 ring-slate-200 shadow-sm p-8 text-center">
+                <div class="w-14 h-14 bg-slate-100 rounded-xl flex items-center justify-center mx-auto mb-4">
+                    <x-zicon name="map-pin" class="w-7 h-7 text-slate-400"/>
+                </div>
+                <h2 class="text-base font-bold text-slate-900 mb-1">Belum punya toko</h2>
+                <p class="text-sm text-slate-500">Anda belum punya toko jastip. Hubungi admin untuk mendapatkan toko.</p>
+            </div>
+
+        {{-- Kondisi: punya toko tapi belum diizinkan --}}
+        @elseif (! $toko->boleh_kelola_produk)
+            <div class="bg-white rounded-xl ring-1 ring-amber-200 shadow-sm p-8 text-center">
+                <div class="w-14 h-14 bg-amber-50 rounded-xl flex items-center justify-center mx-auto mb-4">
+                    <svg class="w-7 h-7 text-amber-500" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"/></svg>
+                </div>
+                <h2 class="text-base font-bold text-slate-900 mb-1">Belum diizinkan</h2>
+                <p class="text-sm text-slate-500">Toko <strong>{{ $toko->nama_toko }}</strong> belum diizinkan mengelola warung. Hubungi admin untuk mengaktifkan fitur ini.</p>
+            </div>
+
+        {{-- Kondisi: punya toko + diizinkan → tampilkan warung --}}
+        @else
+            {{-- Info toko + tombol tambah --}}
+            <div class="flex items-center justify-between bg-white rounded-xl ring-1 ring-slate-200 shadow-sm p-4 mb-5">
+                <div>
+                    <p class="text-xs text-slate-500 mb-0.5">Toko</p>
+                    <p class="text-sm font-bold text-slate-900">{{ $toko->nama_toko }}</p>
+                    <p class="text-xs text-slate-400 mt-0.5">{{ $warungs->count() }} / {{ $max }} warung</p>
+                </div>
+                <a href="{{ route('mitra.warung.create') }}"
+                   class="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold px-4 py-2.5 rounded-lg shadow-sm transition">
+                    <x-zicon name="plus" class="w-4 h-4"/>
+                    Tambah Warung
+                </a>
+            </div>
+
+            {{-- Daftar warung --}}
+            @if ($warungs->isEmpty())
+                <div class="bg-white rounded-xl ring-1 ring-slate-200 shadow-sm p-10 text-center">
+                    <p class="text-sm text-slate-400">Belum ada warung. Klik <strong>Tambah Warung</strong> untuk mulai.</p>
+                </div>
+            @else
+                {{-- Tabel data (desktop) --}}
+                <div class="hidden md:block bg-white rounded-xl ring-1 ring-slate-200 shadow-sm overflow-hidden">
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200">
+                                <th class="text-left font-semibold text-slate-500 text-xs uppercase tracking-wide px-4 py-3">Warung</th>
+                                <th class="text-left font-semibold text-slate-500 text-xs uppercase tracking-wide px-4 py-3">Jam Operasional</th>
+                                <th class="text-left font-semibold text-slate-500 text-xs uppercase tracking-wide px-4 py-3">Status</th>
+                                <th class="text-right font-semibold text-slate-500 text-xs uppercase tracking-wide px-4 py-3">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            @foreach ($warungs as $warung)
+                                <tr class="hover:bg-slate-50/60 transition">
+                                    <td class="px-4 py-3">
+                                        <p class="font-semibold text-slate-900">{{ $warung->nama }}</p>
+                                        @if ($warung->alamat)
+                                            <p class="text-xs text-slate-500 truncate max-w-xs">{{ $warung->alamat }}</p>
+                                        @endif
+                                    </td>
+                                    <td class="px-4 py-3 text-slate-700">
+                                        @if ($warung->jam_buka && $warung->jam_tutup)
+                                            {{ substr($warung->jam_buka, 0, 5) }} – {{ substr($warung->jam_tutup, 0, 5) }}
+                                        @else
+                                            <span class="text-slate-400">Buka 24 jam</span>
+                                        @endif
+                                    </td>
+                                    <td class="px-4 py-3">
+                                        @if ($warung->is_aktif)
+                                            <span class="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
+                                                <span class="w-1.5 h-1.5 bg-emerald-500 rounded-full"></span>Aktif
+                                            </span>
+                                        @else
+                                            <span class="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
+                                                <span class="w-1.5 h-1.5 bg-slate-400 rounded-full"></span>Nonaktif
+                                            </span>
+                                        @endif
+                                    </td>
+                                    <td class="px-4 py-3">
+                                        <div class="flex items-center justify-end gap-2">
+                                            <a href="{{ route('mitra.warung.edit', $warung->id) }}"
+                                               class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
+                                               title="Edit warung">
+                                                <x-zicon name="pencil" class="w-4 h-4"/>
+                                            </a>
+                                            <form method="POST" action="{{ route('mitra.warung.destroy', $warung->id) }}"
+                                                  onsubmit="return confirm('Hapus warung \'{{ addslashes($warung->nama) }}\'? Tindakan ini tidak bisa dibatalkan.')">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit"
+                                                        class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 transition"
+                                                        title="Hapus warung">
+                                                    <x-zicon name="trash" class="w-4 h-4"/>
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+
+                {{-- Card list (mobile) --}}
+                <div class="md:hidden space-y-3">
+                    @foreach ($warungs as $warung)
+                        <div class="bg-white rounded-xl ring-1 ring-slate-200 shadow-sm p-4 flex items-center gap-4">
+                            <div class="w-12 h-12 rounded-lg bg-emerald-50 shrink-0 flex items-center justify-center">
+                                <x-zicon name="map-pin" class="w-6 h-6 text-emerald-600"/>
+                            </div>
+
+                            <div class="flex-1 min-w-0">
+                                <p class="text-sm font-bold text-slate-900 truncate">{{ $warung->nama }}</p>
+                                <p class="text-xs text-slate-500 mt-0.5">
+                                    @if ($warung->jam_buka && $warung->jam_tutup)
+                                        {{ substr($warung->jam_buka, 0, 5) }} – {{ substr($warung->jam_tutup, 0, 5) }}
+                                    @else
+                                        Buka 24 jam
+                                    @endif
+                                </p>
+                                <div class="mt-1.5">
+                                    @if ($warung->is_aktif)
+                                        <span class="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
+                                            <span class="w-1.5 h-1.5 bg-emerald-500 rounded-full"></span>Aktif
+                                        </span>
+                                    @else
+                                        <span class="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
+                                            <span class="w-1.5 h-1.5 bg-slate-400 rounded-full"></span>Nonaktif
+                                        </span>
+                                    @endif
+                                </div>
+                            </div>
+
+                            <div class="shrink-0 flex items-center gap-2">
+                                <a href="{{ route('mitra.warung.edit', $warung->id) }}"
+                                   class="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
+                                   title="Edit warung">
+                                    <x-zicon name="pencil" class="w-4 h-4"/>
+                                </a>
+                                <form method="POST" action="{{ route('mitra.warung.destroy', $warung->id) }}"
+                                      onsubmit="return confirm('Hapus warung \'{{ addslashes($warung->nama) }}\'? Tindakan ini tidak bisa dibatalkan.')">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit"
+                                            class="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 transition"
+                                            title="Hapus warung">
+                                        <x-zicon name="trash" class="w-4 h-4"/>
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            @endif
+        @endif
+
+    </div>
+</section>
+@endsection

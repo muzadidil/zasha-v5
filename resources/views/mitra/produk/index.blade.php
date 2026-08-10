@@ -70,6 +70,11 @@
                     <p class="text-sm font-bold text-slate-900">{{ $toko->nama_toko }}</p>
                 </div>
                 <div class="flex items-center gap-2">
+                    <a href="{{ route('mitra.warung.index') }}"
+                       class="inline-flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold px-4 py-2.5 rounded-lg transition">
+                        <x-zicon name="map-pin" class="w-4 h-4"/>
+                        Kelola Warung
+                    </a>
                     <a href="{{ route('mitra.produk.import.form') }}"
                        class="inline-flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold px-4 py-2.5 rounded-lg transition">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 12m0 0l4.5-4.5M12 12V3"/></svg>
