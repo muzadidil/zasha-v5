@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\Validator;
 class WarungApiController extends Controller
 {
     /** Batas warung per toko (anti-abuse storage, generous — bisa direvisi). */
-    public const MAX_WARUNG = 30;
+    public const MAX_WARUNG = 1000;
 
     /* =========================================================================
      | GET /api/v1/zasha/toko/warungs

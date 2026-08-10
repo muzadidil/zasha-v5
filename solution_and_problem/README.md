@@ -40,6 +40,7 @@
 | 25 | Seed awal kamus autocomplete jastip (`jastip_kamus` kosong total) | ✅ | — | — |
 | 32 | Tolak koreksi harga item (revisi §5.4, dulu "tidak ada tolak") | ✅ | ✅ | — |
 | 37 | Halaman "Kelola Warung" (CRUD) di web mitra.zasha.online | ✅ | — | — |
+| 38 | Naikkan batas MAX_WARUNG dari 30 ke 1000 | ✅ | — | — |
 
 Cek `✅` = ada file di folder `<repo>/solution_and_problem/case-NN-*.md`.
 `📝prompt` = baru ada prompt, belum ada jawaban. `⚠️ ditolak` = jawaban
@@ -143,6 +144,11 @@ belum ada fix, menunggu klarifikasi/repro lebih lanjut.
   ke 3 route mitra tsb (bukan fallback input lat/lng manual). Grup
   route places pelanggan sengaja TIDAK disentuh (di luar scope). Lihat
   `case-37-jawaban-kelola-warung-web-mitra.md`.
+
+- **Selesai**: 38 — `WarungApiController::MAX_WARUNG` 30 → 1000, satu
+  baris. Web mitra (`WarungController`, Case 37) reuse konstanta ini,
+  tidak perlu diubah terpisah. Lihat
+  `case-38-jawaban-naikkan-batas-max-warung.md`.
 
 ## Topik lain (belum ada case, dicatat sebagai reminder)
 
