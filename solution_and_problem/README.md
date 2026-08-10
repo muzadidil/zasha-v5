@@ -42,6 +42,7 @@
 | 37 | Halaman "Kelola Warung" (CRUD) di web mitra.zasha.online | ✅ | — | — |
 | 38 | Naikkan batas MAX_WARUNG dari 30 ke 1000 | ✅ | — | — |
 | 39 | Samakan UX Kelola Warung web dengan Flutter (search list + search dalam modal peta) | ✅ | — | — |
+| 40 | Upload foto massal produk (web mitra, terpisah dari import Excel) | ✅ | — | — |
 
 Cek `✅` = ada file di folder `<repo>/solution_and_problem/case-NN-*.md`.
 `📝prompt` = baru ada prompt, belum ada jawaban. `⚠️ ditolak` = jawaban
@@ -160,6 +161,20 @@ belum ada fix, menunggu klarifikasi/repro lebih lanjut.
   `mitra/alamat`, otomatis ikut dapat fitur tanpa disentuh & tanpa
   regresi karena perubahan 100% additive). Lihat
   `case-39-jawaban-samakan-ux-warung-web-dengan-flutter.md`.
+
+- **Selesai**: 40 — Upload Foto Massal produk web mitra, tidak dari
+  case-prompt bernomor (permintaan chat langsung). Investigasi lebih
+  dulu: "subkategori" yang dikira hilang TIDAK ADA sebagai fitur di
+  manapun (Laravel/Flutter, tabel `produk_kategoris` flat) — kemungkinan
+  user maksud Varian/Sub Menu, yang memang sengaja diabaikan di Excel
+  import (didokumentasikan di `JastipProdukImport.php:30-34`, struktur
+  nested terlalu kompleks untuk 1 baris Excel). Fitur baru:
+  `ProdukController::fotoBulkForm/fotoBulkStore` + view
+  `mitra/produk/foto-massal.blade.php` — drag-drop banyak file
+  sekaligus (maks 50/batch, dikonfirmasi user), dicocokkan ke produk by
+  NAMA FILE == NAMA PRODUK persis, reuse `ProdukImageService` yang
+  sudah ada. Lihat
+  `case-40-jawaban-upload-foto-massal-produk.md`.
 
 ## Topik lain (belum ada case, dicatat sebagai reminder)
 

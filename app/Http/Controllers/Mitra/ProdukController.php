@@ -378,6 +378,85 @@ class ProdukController extends Controller
     }
 
     /* =========================================================================
+     | GET /mitra/produk/foto-massal — form upload foto massal
+     | =======================================================================*/
+    public function fotoBulkForm()
+    {
+        $toko = $this->resolveTokoOrRedirect();
+        if ($toko instanceof \Illuminate\Http\RedirectResponse) {
+            return $toko;
+        }
+
+        $tanpaFoto = $toko->produks()->whereNull('foto')->orderBy('nama')->pluck('nama');
+
+        return view('mitra.produk.foto-massal', compact('toko', 'tanpaFoto'));
+    }
+
+    /* =========================================================================
+     | POST /mitra/produk/foto-massal — proses upload foto massal
+     |
+     | Cocokkan tiap file ke produk milik toko ini by NAMA FILE (tanpa
+     | ekstensi) == NAMA PRODUK, case-insensitive + trim. Kolektif: file
+     | yang cocok tetap diproses walau ada yang gagal cocok — bukan fail-all
+     | (pola sama dengan JastipProdukImport).
+     | =======================================================================*/
+    public function fotoBulkStore(Request $request, ProdukImageService $imageService)
+    {
+        $toko = $this->resolveTokoOrRedirect();
+        if ($toko instanceof \Illuminate\Http\RedirectResponse) {
+            return $toko;
+        }
+
+        $request->validate([
+            'fotos'   => ['required', 'array', 'min:1', 'max:50'],
+            'fotos.*' => ['image', 'max:2048', 'mimes:jpg,jpeg,png,webp'],
+        ], [
+            'fotos.required' => 'Pilih minimal 1 foto.',
+            'fotos.max'      => 'Maksimal 50 foto per upload — sisanya upload di batch berikutnya.',
+            'fotos.*.image'  => 'Salah satu file bukan gambar yang valid.',
+            'fotos.*.max'    => 'Salah satu foto melebihi 2 MB.',
+            'fotos.*.mimes'  => 'Format foto harus JPG, PNG, atau WebP.',
+        ]);
+
+        // Map nama produk (lowercase, trim) -> produk, di-scope ke toko ini.
+        $produkByNama = $toko->produks()->get()
+            ->keyBy(fn (JastipProduk $p) => mb_strtolower(trim($p->nama)));
+
+        $berhasil = 0;
+        $gagal = []; // nama file => alasan
+
+        foreach ($request->file('fotos', []) as $file) {
+            $namaFile = mb_strtolower(trim(pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME)));
+            $produk = $produkByNama->get($namaFile);
+
+            if ($produk === null) {
+                $gagal[$file->getClientOriginalName()] = 'Tidak ada produk dengan nama persis "'.pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME).'".';
+
+                continue;
+            }
+
+            $fotoPath = $imageService->store($file, $produk->foto);
+            $produk->update(['foto' => $fotoPath]);
+            $berhasil++;
+        }
+
+        if ($berhasil === 0 && ! empty($gagal)) {
+            return redirect()->route('mitra.produk.foto.massal.form')
+                ->with('warning', 'Tidak ada foto yang berhasil dipasang. Cek nama file harus PERSIS sama dengan nama produk.')
+                ->with('foto_errors', $gagal);
+        }
+
+        $pesan = "{$berhasil} foto berhasil dipasang.";
+        if (! empty($gagal)) {
+            $pesan .= ' '.count($gagal).' file dilewati karena nama tidak cocok produk manapun.';
+        }
+
+        return redirect()->route('mitra.produk.index')
+            ->with('success', $pesan)
+            ->with('foto_errors', $gagal);
+    }
+
+    /* =========================================================================
      | Helper — simpan grup varian + varian dari form
      | =======================================================================*/
 

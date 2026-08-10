@@ -106,6 +106,25 @@
             </div>
         </div>
 
+        {{-- Step 3: foto (opsional, setelah produk berhasil dibuat) --}}
+        <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-6 mt-5">
+            <div class="flex items-start gap-3">
+                <div class="w-9 h-9 rounded-full bg-slate-100 text-slate-500 font-bold flex items-center justify-center shrink-0">3</div>
+                <div class="flex-1">
+                    <h2 class="text-sm font-bold text-slate-900 mb-1">Tambahkan foto (opsional)</h2>
+                    <p class="text-xs text-slate-500 mb-3">
+                        Excel tidak bisa membawa gambar. Setelah produk berhasil diimpor, pasang foto
+                        banyak produk sekaligus lewat halaman terpisah — nama file foto harus persis
+                        sama dengan nama produk.
+                    </p>
+                    <a href="{{ route('mitra.produk.foto.massal.form') }}"
+                       class="inline-flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold px-4 py-2.5 rounded-lg transition">
+                        Upload Foto Massal
+                    </a>
+                </div>
+            </div>
+        </div>
+
     </div>
 </section>
 @endsection

@@ -196,6 +196,12 @@ $mitraGroup = function (): void {
         Route::get('/produk/import',          [MitraProdukController::class, 'importForm'])->name('produk.import.form');
         Route::get('/produk/import/template', [MitraProdukController::class, 'importTemplate'])->name('produk.import.template');
         Route::post('/produk/import',         [MitraProdukController::class, 'importStore'])->name('produk.import.store');
+
+        // Upload foto massal — cocokkan file ke produk existing by nama file
+        // == nama produk (persis). Terpisah dari import Excel (Case 40),
+        // dipakai berulang kapan saja setelah produk sudah ada.
+        Route::get('/produk/foto-massal',  [MitraProdukController::class, 'fotoBulkForm'])->name('produk.foto.massal.form');
+        Route::post('/produk/foto-massal', [MitraProdukController::class, 'fotoBulkStore'])->name('produk.foto.massal.store');
     });
 
     // Kelola warung (sub-toko fisik) — mirror pola produk (Case 37).
