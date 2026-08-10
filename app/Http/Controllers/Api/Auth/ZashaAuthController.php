@@ -348,6 +348,15 @@ class ZashaAuthController extends Controller
             // beda total per golongan, lihat Zasha::GOLONGAN_OPTIONS).
             // Ditentukan admin, BUKAN toggle di app.
             'golongan'     => $zasha->golongan,
+            // Status online/istirahat tersimpan server (toggle-online) —
+            // dikirim di sini supaya app bisa sinkronkan switch UI ke nilai
+            // server yang sebenarnya saat start/login. Sebelumnya field ini
+            // absen dari payload, jadi app selalu mulai dari asumsi lokal
+            // "online" (default in-memory) walau server masih menyimpan
+            // false dari sesi sebelumnya — mitra ngira sudah online (switch
+            // nyala) padahal tidak menerima FCM order baru sama sekali
+            // (baru benar-benar online setelah tap toggle off→on manual).
+            'is_online'    => (bool) $zasha->is_online,
             'punya_toko'   => $punyaToko,
             'toko_aktif'   => (bool) ($zasha->jastipToko?->is_aktif ?? false),
             'alamat'       => $alamat?->alamat,
