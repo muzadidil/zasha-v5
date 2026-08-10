@@ -104,4 +104,5 @@ selesai import Excel.
 
 ## Commit
 
-Commit hash: **`<diisi setelah commit>`**
+Commit hash: **`223454f`** — `feat(produk-web): tambah upload foto
+massal, terpisah dari import Excel`
