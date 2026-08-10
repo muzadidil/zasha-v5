@@ -94,4 +94,5 @@ tujuan "component shared" yang memang dipakai lintas fitur.
 
 ## Commit
 
-Commit hash: **`<diisi setelah commit>`**
+Commit hash: **`57f7724`** — `feat(warung-web): samakan UX dengan
+Flutter (search list + search dalam modal peta)`
