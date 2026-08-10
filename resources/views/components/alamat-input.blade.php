@@ -125,13 +125,57 @@
                 </button>
             </div>
 
-            {{-- MAP — data-map-container="{name}" sebagai selector unik per
-                 instance (JS pakai document.querySelector). min-height: 0 wajib
-                 untuk flex-1 sizing di parent height-bound. --}}
-            <div id="map-container-{{ $name }}"
-                 data-map-container="{{ $name }}"
-                 class="flex-1 w-full bg-slate-100"
-                 style="min-height: 0;"></div>
+            {{-- MAP + search dalam modal — samakan alur dengan Flutter
+                 (GooglePickupMapPickerScreen: cari + peta 1 layar). Search box
+                 ini TERPISAH dari field utama di luar modal (state sendiri:
+                 mapQuery/mapPredictions) supaya tidak bentrok — field utama
+                 tetap berfungsi normal kalau modal tidak pernah dibuka. --}}
+            <div class="relative flex-1 min-h-0">
+                {{-- data-map-container="{name}" sebagai selector unik per
+                     instance (JS pakai document.querySelector). min-height: 0
+                     wajib untuk flex-1 sizing di parent height-bound. --}}
+                <div id="map-container-{{ $name }}"
+                     data-map-container="{{ $name }}"
+                     class="absolute inset-0 w-full h-full bg-slate-100"></div>
+
+                {{-- Search box mengambang di atas peta --}}
+                <div class="absolute top-3 left-3 right-3 z-10">
+                    <div class="relative">
+                        <input
+                            type="text"
+                            x-model="mapQuery"
+                            @@input.debounce.300ms="fetchMapPredictions"
+                            @@focus="if (mapPredictions.length) showMapPredictions = true"
+                            @@click.outside="showMapPredictions = false"
+                            placeholder="Cari alamat di peta..."
+                            autocomplete="off"
+                            class="w-full px-4 py-2.5 pr-10 bg-white border border-slate-200 rounded-xl shadow-md focus:border-navy-500 focus:ring-2 focus:ring-navy-100 outline-none transition text-sm"
+                        >
+                        <div x-show="mapLoading" class="absolute right-3 top-1/2 -translate-y-1/2" style="display: none;">
+                            <svg class="animate-spin h-4 w-4 text-navy-600" fill="none" viewBox="0 0 24 24">
+                                <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" class="opacity-25"></circle>
+                                <path fill="currentColor" class="opacity-75" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                            </svg>
+                        </div>
+                    </div>
+
+                    <div x-show="showMapPredictions && mapPredictions.length > 0"
+                         x-transition.opacity
+                         style="display: none;"
+                         class="mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-56 overflow-y-auto">
+                        <template x-for="pred in mapPredictions" :key="pred.place_id">
+                            <button
+                                type="button"
+                                @@click="selectMapPrediction(pred)"
+                                class="w-full text-left px-4 py-3 hover:bg-navy-50 transition border-b border-slate-50 last:border-b-0"
+                            >
+                                <p class="text-sm font-semibold text-navy-800" x-text="pred.structured_formatting?.main_text || pred.description"></p>
+                                <p class="text-xs text-slate-500" x-text="pred.structured_formatting?.secondary_text || ''"></p>
+                            </button>
+                        </template>
+                    </div>
+                </div>
+            </div>
 
             {{-- FOOTER (fixed height) — alamat preview pakai line-clamp-2
                  supaya alamat panjang gak push tombol keluar viewport. --}}

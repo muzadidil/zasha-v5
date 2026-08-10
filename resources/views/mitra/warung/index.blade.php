@@ -83,6 +83,33 @@
                     <p class="text-sm text-slate-400">Belum ada warung. Klik <strong>Tambah Warung</strong> untuk mulai.</p>
                 </div>
             @else
+                <div x-data="{
+                        q: '',
+                        names: {{ Js::from($warungs->pluck('nama')->map(fn ($n) => mb_strtolower($n))->all()) }},
+                        get visibleCount() {
+                            if (this.q === '') return this.names.length;
+                            const needle = this.q.toLowerCase();
+                            return this.names.filter((n) => n.includes(needle)).length;
+                        },
+                        matches(nama) {
+                            return this.q === '' || nama.toLowerCase().includes(this.q.toLowerCase());
+                        },
+                     }">
+                {{-- Search box — filter client-side by nama, cukup untuk skala
+                     puluhan-ratusan warung per toko (tidak perlu roundtrip server). --}}
+                <div class="relative mb-4">
+                    <x-zicon name="magnifying-glass" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"/>
+                    <input type="text" x-model="q"
+                           placeholder="Cari nama warung..."
+                           class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition">
+                </div>
+
+                {{-- Pesan "tidak ditemukan" — muncul kalau semua baris ke-filter --}}
+                <div x-show="visibleCount === 0" x-cloak
+                     class="bg-white rounded-xl ring-1 ring-slate-200 shadow-sm p-8 text-center mb-3">
+                    <p class="text-sm text-slate-400">Tidak ada warung dengan nama <strong x-text="q"></strong>.</p>
+                </div>
+
                 {{-- Tabel data (desktop) --}}
                 <div class="hidden md:block bg-white rounded-xl ring-1 ring-slate-200 shadow-sm overflow-hidden">
                     <table class="w-full text-sm">
@@ -96,7 +123,8 @@
                         </thead>
                         <tbody class="divide-y divide-slate-100">
                             @foreach ($warungs as $warung)
-                                <tr class="hover:bg-slate-50/60 transition">
+                                <tr x-show="matches({{ Js::from(mb_strtolower($warung->nama)) }})"
+                                    class="hover:bg-slate-50/60 transition">
                                     <td class="px-4 py-3">
                                         <p class="font-semibold text-slate-900">{{ $warung->nama }}</p>
                                         @if ($warung->alamat)
@@ -149,7 +177,8 @@
                 {{-- Card list (mobile) --}}
                 <div class="md:hidden space-y-3">
                     @foreach ($warungs as $warung)
-                        <div class="bg-white rounded-xl ring-1 ring-slate-200 shadow-sm p-4 flex items-center gap-4">
+                        <div x-show="matches({{ Js::from(mb_strtolower($warung->nama)) }})"
+                             class="bg-white rounded-xl ring-1 ring-slate-200 shadow-sm p-4 flex items-center gap-4">
                             <div class="w-12 h-12 rounded-lg bg-emerald-50 shrink-0 flex items-center justify-center">
                                 <x-zicon name="map-pin" class="w-6 h-6 text-emerald-600"/>
                             </div>
@@ -195,6 +224,7 @@
                             </div>
                         </div>
                     @endforeach
+                </div>
                 </div>
             @endif
         @endif

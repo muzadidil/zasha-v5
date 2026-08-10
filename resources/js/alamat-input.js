@@ -40,6 +40,16 @@ window.alamatInput = function (config) {
         pickedAddress: '',
         geocodingInProgress: false,
 
+        // Search box DI DALAM modal map — terpisah dari address/predictions
+        // (field utama di luar modal) supaya tidak saling menimpa state.
+        // Menyamakan alur dengan Flutter GooglePickupMapPickerScreen (cari +
+        // peta jadi 1 layar), sementara field utama tetap berfungsi normal
+        // untuk user yang tidak pernah buka modal sama sekali.
+        mapQuery: '',
+        mapPredictions: [],
+        showMapPredictions: false,
+        mapLoading: false,
+
         sessionToken: null,
 
         init() {
@@ -92,8 +102,65 @@ window.alamatInput = function (config) {
             }
         },
 
+        async fetchMapPredictions() {
+            if (this.mapQuery.length < 3) {
+                this.mapPredictions = [];
+                this.showMapPredictions = false;
+                return;
+            }
+            this.mapLoading = true;
+            try {
+                const url = `/api/places/autocomplete?q=${encodeURIComponent(this.mapQuery)}&session=${this.sessionToken}`;
+                const r = await fetch(url, { headers: { Accept: 'application/json' } });
+                if (!r.ok) throw new Error(`HTTP ${r.status}`);
+                const j = await r.json();
+                this.mapPredictions = j.predictions || [];
+                this.showMapPredictions = this.mapPredictions.length > 0;
+            } catch (e) {
+                console.error('Places autocomplete error (map modal)', e);
+                this.mapPredictions = [];
+                this.showMapPredictions = false;
+            } finally {
+                this.mapLoading = false;
+            }
+        },
+
+        // Pilih saran di dalam modal → geser marker + re-center peta ke titik
+        // itu (BEDA dari selectPrediction field utama, yang langsung isi
+        // lat/lng form tanpa lewat map). Titik final tetap harus dikonfirmasi
+        // via "Pakai Lokasi Ini" — konsisten dengan alur klik/drag pin biasa.
+        async selectMapPrediction(pred) {
+            this.showMapPredictions = false;
+            this.mapQuery = pred.description;
+            this.mapLoading = true;
+            try {
+                const url = `/api/places/details?place_id=${encodeURIComponent(pred.place_id)}&session=${this.sessionToken}`;
+                const r = await fetch(url, { headers: { Accept: 'application/json' } });
+                if (!r.ok) throw new Error(`HTTP ${r.status}`);
+                const j = await r.json();
+                const loc = j.result?.geometry?.location;
+                if (loc && this.map && this.marker) {
+                    const pos = { lat: loc.lat, lng: loc.lng };
+                    this.marker.setPosition(pos);
+                    this.map.setCenter(pos);
+                    this.map.setZoom(17);
+                    this.pickedLat = loc.lat;
+                    this.pickedLng = loc.lng;
+                    this.reverseGeocode(loc.lat, loc.lng);
+                }
+                this.sessionToken = this.generateSessionToken();
+            } catch (e) {
+                console.error('Places details error (map modal)', e);
+            } finally {
+                this.mapLoading = false;
+            }
+        },
+
         async openMap() {
             this.mapOpen = true;
+            this.mapQuery = '';
+            this.mapPredictions = [];
+            this.showMapPredictions = false;
             try {
                 await this.loadMapsScript();
 

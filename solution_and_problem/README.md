@@ -41,6 +41,7 @@
 | 32 | Tolak koreksi harga item (revisi §5.4, dulu "tidak ada tolak") | ✅ | ✅ | — |
 | 37 | Halaman "Kelola Warung" (CRUD) di web mitra.zasha.online | ✅ | — | — |
 | 38 | Naikkan batas MAX_WARUNG dari 30 ke 1000 | ✅ | — | — |
+| 39 | Samakan UX Kelola Warung web dengan Flutter (search list + search dalam modal peta) | ✅ | — | — |
 
 Cek `✅` = ada file di folder `<repo>/solution_and_problem/case-NN-*.md`.
 `📝prompt` = baru ada prompt, belum ada jawaban. `⚠️ ditolak` = jawaban
@@ -149,6 +150,16 @@ belum ada fix, menunggu klarifikasi/repro lebih lanjut.
   baris. Web mitra (`WarungController`, Case 37) reuse konstanta ini,
   tidak perlu diubah terpisah. Lihat
   `case-38-jawaban-naikkan-batas-max-warung.md`.
+
+- **Selesai**: 39 — 2 gap UX warung web vs Flutter, keduanya additive
+  (tidak ada kompleksitas signifikan yang perlu didiskusikan balik
+  seperti diantisipasi prompt). Search list warung (`x-data` client-side
+  filter by nama). Search DI DALAM modal map picker `<x-alamat-input>`
+  (state `mapQuery`/`mapPredictions` terpisah total dari field utama di
+  luar modal — 4 pemakai lain komponen ini, `pelanggan/alamat` +
+  `mitra/alamat`, otomatis ikut dapat fitur tanpa disentuh & tanpa
+  regresi karena perubahan 100% additive). Lihat
+  `case-39-jawaban-samakan-ux-warung-web-dengan-flutter.md`.
 
 ## Topik lain (belum ada case, dicatat sebagai reminder)
 
