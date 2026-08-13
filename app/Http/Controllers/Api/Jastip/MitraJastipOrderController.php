@@ -936,6 +936,18 @@ class MitraJastipOrderController extends Controller
                 'error'    => $e->getMessage(),
             ]);
         }
+    }
+
+    /**
+     * FCM ke mitra toko saat pelanggan terima ongkir.
+     */
+    private function notifMitraSepakat(Order $order): void
+    {
+        try {
+            $order->loadMissing('jastipToko.zasha:id,fcm_token');
+            $token = $order->jastipToko?->zasha?->fcm_token ?? null;
+            if (empty($token)) {
+                return;
             }
             FcmService::send(
                 token: $token,
