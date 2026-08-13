@@ -237,7 +237,6 @@ class JastipKurirService
 
         return Zasha::query()
             ->where('status', 'active')
-            ->where('id', '!=', $toko->zasha_id)
             ->get()
             ->filter(fn (Zasha $kurir) => $this->alasanTidakBoleh($order, $kurir, $toko) === null)
             ->values();
