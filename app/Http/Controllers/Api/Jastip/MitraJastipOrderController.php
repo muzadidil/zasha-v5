@@ -307,37 +307,36 @@ class MitraJastipOrderController extends Controller
                     throw new BiddingException('Toko jastip tidak ditemukan, hubungi admin.');
                 }
 
-                // Rebutan penuh: kalau ADA produk boleh_kurir_lain=true, order langsung
-                // dibuka ke kurir + notif ke pemilik toko juga — TIDAK peduli toko
-                // sedang sibuk atau bebas. Kalau semua produk locked ke toko sendiri,
-                // lanjut ke gate lama (auto-assign / tunggu toko selesai).
                 $locked->loadMissing('jastipItems.produk');
                 $kurirService = app(\App\Services\JastipKurirService::class);
 
+                // Cek DUA syarat sebelum boleh dilempar ke kurir mode "rebutan penuh":
+                //  1. Ada produk boleh_kurir_lain=true di order ini.
+                //  2. Tidak ada alasan order-level yang mengunci ke pemilik toko (voucher
+                //     gratis ongkir, nilai di atas talangan_max, fitur nonaktif, dll).
+                // Voucher WAJIB dicek di sini juga — sebelumnya order voucher ikut
+                // terbuka ke kurir padahal seharusnya terkunci ke toko sendiri.
                 $adaProdukBolehKurir = $locked->jastipItems->pluck('produk')
                     ->filter()
                     ->contains(fn ($p) => $p->boleh_kurir_lain === true);
 
-                if ($adaProdukBolehKurir) {
+                $alasanTidakBolehDilempar = $kurirService->alasanTidakBolehDilempar($locked);
+
+                if ($adaProdukBolehKurir && $alasanTidakBolehDilempar === null) {
                     return $kurirService->bukaKeKurir($locked)->refresh();
                 }
 
-                // GATE order aktif mitra — HANYA berlaku untuk produk boleh_kurir_lain=false.
-                // Tutup race: mitra tawar saat bebas, lalu ambil order lain di board, baru
-                // pelanggan accept ongkir. Order aktif dari toko YANG SAMA sengaja tidak
-                // mengunci (multi-order satu toko).
+                // Order tidak boleh dilempar ke kurir (produk locked, voucher, dll).
+                // Kalau toko lagi sibuk, pelanggan harus tunggu — bukan otomatis
+                // ditawarkan ke kurir. Kalau toko bebas, lanjut auto-assign di bawah.
                 $mitraToko = Zasha::find($tokoZashaId);
                 if ($mitraToko !== null
                     && app(\App\Services\BiddingService::class)
                         ->terkunciOrderLuarToko($mitraToko, (int) $locked->jastip_toko_id)) {
-                    $alasanTidakBolehDilempar = $kurirService->alasanTidakBolehDilempar($locked);
-                    if ($alasanTidakBolehDilempar !== null) {
-                        throw new BiddingException(
-                            'Mitra toko sedang mengerjakan order lain. ' . $alasanTidakBolehDilempar
-                        );
-                    }
-
-                    return $kurirService->bukaKeKurir($locked)->refresh();
+                    throw new BiddingException(
+                        'Mitra toko sedang mengerjakan order lain. '
+                        . ($alasanTidakBolehDilempar ?? 'Tunggu sampai toko selesai mengantar pesanan sebelumnya.')
+                    );
                 }
 
                 // komisi = preview 5% — pemotongan saldo aktual di confirmPin.
@@ -888,53 +887,19 @@ class MitraJastipOrderController extends Controller
     private function notifPelangganTolak(Order $order): void
     {
         try {
-            $order->load(['jastipToko', 'jastipToko.zasha:id,lokasi_lat,lokasi_lng,fcm_token']);
-
-            $kurirService = app(\App\Services\JastipKurirService::class);
-            $talangan     = $kurirService->nominalTalangan($order);
-            $kandidat     = $kurirService->kandidatKurir($order);
-
-            if ($kandidat->isEmpty()) {
-                Log::info('JastipKurir: tidak ada kandidat kurir', [
-                    'order_id' => $order->id,
-                    'toko_id'  => $order->jastip_toko_id,
-                ]);
-
+            $order->loadMissing('pelanggan:id,fcm_token,nama');
+            $token = $order->pelanggan?->fcm_token ?? null;
+            if (empty($token)) {
                 return;
             }
-
-            $namaToko = $order->jastipToko?->nama_toko ?? 'toko';
-            $ongkir   = (int) ($order->harga_ajuan ?? 0);
-
-            foreach ($kandidat as $kurir) {
-                $isPemilik = $kurir->id === $order->jastipToko?->zasha_id;
-
-                if (! empty($kurir->fcm_token)) {
-                    FcmService::send(
-                        token: $kurir->fcm_token,
-                        title: $isPemilik ? 'Order Masuk!' : 'Order Kurir Tersedia',
-                        body:  $isPemilik
-                            ? "Ada pesanan baru Rp " . number_format($ongkir, 0, ',', '.') . " — buruan ambil sebelum kurir lain."
-                            : "Antar pesanan {$namaToko}. Ongkir Rp "
-                                . number_format($ongkir, 0, ',', '.')
-                                . ', talangi Rp ' . number_format($talangan, 0, ',', '.') . '.',
-                        data:      [
-                            'type'       => 'jastip_kurir_dibuka',
-                            'order_uuid' => $order->uuid,
-                        ],
-                        channelId: 'panggilan_jastip',
-                    );
-                }
-
-                $this->broadcastSafely(
-                    fn () => event(new JastipKurirDibuka($order, $kurir->id, $talangan))
-                );
-            }
+            FcmService::send(
+                token: $token,
+                title: 'Pesanan Ditolak Toko',
+                body:  'Maaf, toko sedang tidak bisa memproses pesananmu. Coba toko lain ya.',
+                data:  ['type' => 'jastip_ditolak', 'order_uuid' => $order->uuid],
+            );
         } catch (\Throwable $e) {
-            Log::warning('JastipKurir: sebar ke kurir gagal', [
-                'order_id' => $order->id,
-                'error'    => $e->getMessage(),
-            ]);
+            Log::warning('JastipOrder: notif pelanggan tolak gagal', ['order_id' => $order->id, 'error' => $e->getMessage()]);
         }
     }
 
