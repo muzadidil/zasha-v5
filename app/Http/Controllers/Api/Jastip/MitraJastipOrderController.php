@@ -295,10 +295,10 @@ class MitraJastipOrderController extends Controller
                         'Order harus dalam status nego untuk menerima ongkir (status saat ini: ' . $locked->status . ').'
                     );
                 }
-                $hargaAjuan = (int) ($locked->harga_ajuan ?? 0);
-                if ($hargaAjuan <= 0) {
+                if ($locked->harga_ajuan === null) {
                     throw new BiddingException('Belum ada tawaran ongkir dari mitra.');
                 }
+                $hargaAjuan = (int) $locked->harga_ajuan;
 
                 // --- Resolve zasha_id pemilik toko ---
                 $locked->loadMissing('jastipToko:id,zasha_id');
