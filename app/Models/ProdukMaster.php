@@ -20,7 +20,6 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  * bikin/edit sendiri. Lihat docs/solution_and_problem/case-3-detail-produk.md.
  *
  * @property int      $id
- * @property ?string  $barcode
  * @property string   $nama
  * @property ?int     $merek_id
  * @property ?int     $produk_kategori_id
@@ -39,7 +38,6 @@ class ProdukMaster extends Model implements HasMedia
     protected $table = 'produk_masters';
 
     protected $fillable = [
-        'barcode',
         'nama',
         'merek_id',
         'produk_kategori_id',
@@ -81,6 +79,15 @@ class ProdukMaster extends Model implements HasMedia
     public function produks(): HasMany
     {
         return $this->hasMany(JastipProduk::class, 'produk_master_id');
+    }
+
+    /**
+     * Barcode master — 1:BANYAK (pabrik ganti kemasan = barcode baru,
+     * barang sama). Lihat docs/solution_and_problem/case-3-detail-produk.md § A2.
+     */
+    public function barcodes(): HasMany
+    {
+        return $this->hasMany(ProdukMasterBarcode::class, 'produk_master_id');
     }
 
     /* =========================================================================
