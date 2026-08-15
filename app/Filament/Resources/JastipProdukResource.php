@@ -254,6 +254,20 @@ class JastipProdukResource extends Resource
                     ->placeholder('-')
                     ->sortable(),
 
+                Tables\Columns\TextColumn::make('barcode')
+                    ->label('Barcode')
+                    ->copyable()
+                    ->placeholder('-')
+                    ->toggleable(isToggledHiddenByDefault: true),
+
+                Tables\Columns\IconColumn::make('produk_master_id')
+                    ->label('Master')
+                    ->boolean()
+                    ->trueIcon('heroicon-o-link')
+                    ->falseIcon('heroicon-o-x-mark')
+                    ->getStateUsing(fn (JastipProduk $record): bool => $record->produk_master_id !== null)
+                    ->toggleable(),
+
                 Tables\Columns\TextColumn::make('ongkir_mode')
                     ->label('Ongkir')
                     ->badge()
@@ -305,6 +319,14 @@ class JastipProdukResource extends Resource
                 Tables\Filters\SelectFilter::make('produk_kategori_id')
                     ->label('Kategori')
                     ->relationship('produkKategori', 'nama'),
+                // Antrean kerja admin (case-3 § C): produk seller yang punya
+                // barcode hasil scan tapi belum tertaut ProdukMaster — admin
+                // bisa angkat jadi master baru atau tempelkan ke master yang
+                // sudah ada (lewat ProdukMasterBarcode).
+                Tables\Filters\Filter::make('barcode_tanpa_master')
+                    ->label('Barcode tanpa master')
+                    ->query(fn (Builder $q) => $q->whereNotNull('barcode')->whereNull('produk_master_id'))
+                    ->toggle(),
                 Tables\Filters\TrashedFilter::make(),
             ])
             ->actions([
