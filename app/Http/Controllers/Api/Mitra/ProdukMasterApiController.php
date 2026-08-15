@@ -59,11 +59,12 @@ class ProdukMasterApiController extends Controller
             ], 422);
         }
 
-        $query = ProdukMaster::active()->with(['merek:id,nama', 'produkKategori:id,nama', 'satuanProduk:id,nama']);
+        $query = ProdukMaster::active()->with(['merek:id,nama', 'produkKategori:id,nama', 'satuanProduk:id,nama', 'barcodes:id,produk_master_id,barcode']);
 
         if ($barcode !== '') {
-            // Scan barcode: exact match, hasil tunggal (0 atau 1 baris).
-            $master = $query->where('barcode', $barcode)->first();
+            // Scan barcode: exact match lewat relasi (1 master bisa punya
+            // banyak barcode, lihat ProdukMasterBarcode), hasil tunggal.
+            $master = $query->whereHas('barcodes', fn ($b) => $b->where('barcode', $barcode))->first();
 
             return response()->json([
                 'master' => $master ? $this->presentMaster($master) : null,
@@ -152,7 +153,7 @@ class ProdukMasterApiController extends Controller
         return [
             'id'            => $master->id,
             'nama'          => $master->nama,
-            'barcode'       => $master->barcode,
+            'barcodes'      => $master->barcodes->pluck('barcode')->all(),
             'merek_nama'    => $master->merek?->nama,
             'kategori_nama' => $master->produkKategori?->nama,
             'satuan_nama'   => $master->satuanProduk?->nama,

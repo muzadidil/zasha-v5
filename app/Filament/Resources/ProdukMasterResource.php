@@ -8,6 +8,8 @@ use App\Models\ProdukMaster;
 use Filament\Forms;
 use Filament\Forms\Components\SpatieMediaLibraryFileUpload;
 use Filament\Forms\Form;
+use Filament\Forms\Get;
+use Filament\Forms\Set;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -51,14 +53,44 @@ class ProdukMasterResource extends Resource
                     Forms\Components\TextInput::make('nama')
                         ->label('Nama Produk')
                         ->required()
-                        ->maxLength(200),
+                        ->maxLength(200)
+                        ->live(onBlur: true)
+                        // Peringatan LUNAK (bukan blokir) — nama mirip BOLEH
+                        // disimpan (kadang memang beda barang, mis. "Sabun
+                        // Giv 100gr" vs "250gr"). Beda dengan barcode yang
+                        // hard-block (lihat Repeater barcodes di bawah).
+                        ->afterStateUpdated(function (Set $set, ?string $state, ?ProdukMaster $record) {
+                            $set('_nama_mirip_warning', self::cariNamaMirip($state, $record?->id));
+                        })
+                        ->columnSpanFull(),
 
-                    Forms\Components\TextInput::make('barcode')
+                    Forms\Components\Placeholder::make('_nama_mirip_warning')
+                        ->label('')
+                        ->dehydrated(false)
+                        ->content(fn (Get $get) => $get('_nama_mirip_warning'))
+                        ->visible(fn (Get $get) => filled($get('_nama_mirip_warning')))
+                        ->columnSpanFull(),
+
+                    Forms\Components\Repeater::make('barcodes')
+                        ->relationship('barcodes')
                         ->label('Barcode')
-                        ->maxLength(64)
-                        ->unique(ignoreRecord: true)
-                        ->nullable()
-                        ->helperText('EAN-13/UPC di kemasan. Kosongkan kalau produk tidak punya barcode (mis. produk curah/rumahan). Unique — beda master tidak boleh pakai barcode sama.'),
+                        ->schema([
+                            Forms\Components\TextInput::make('barcode')
+                                ->label('Barcode')
+                                ->required()
+                                ->maxLength(64)
+                                // Hard-block: barcode WAJIB unik global lintas
+                                // master (beda dari nama yang cuma peringatan).
+                                ->unique(table: 'produk_master_barcodes', column: 'barcode', ignoreRecord: true)
+                                ->validationMessages([
+                                    'unique' => 'Barcode ini sudah dipakai master lain.',
+                                ]),
+                        ])
+                        ->addActionLabel('Tambah Barcode')
+                        ->helperText('EAN-13/UPC di kemasan. Boleh lebih dari 1 (mis. pabrik ganti kemasan, barang sama). Kosongkan semua kalau produk tidak punya barcode (produk curah/rumahan).')
+                        ->columns(1)
+                        ->defaultItems(0)
+                        ->columnSpanFull(),
 
                     Forms\Components\Select::make('merek_id')
                         ->label('Merek')
@@ -143,7 +175,9 @@ class ProdukMasterResource extends Resource
                     ->searchable()
                     ->sortable(),
 
-                Tables\Columns\TextColumn::make('barcode')
+                Tables\Columns\TextColumn::make('barcodes.barcode')
+                    ->label('Barcode')
+                    ->listWithLineBreaks()
                     ->searchable()
                     ->copyable()
                     ->placeholder('-')
@@ -230,6 +264,31 @@ class ProdukMasterResource extends Resource
 
     public static function getGloballySearchableAttributes(): array
     {
-        return ['nama', 'barcode'];
+        return ['nama', 'barcodes.barcode'];
+    }
+
+    /**
+     * Cari master lain dengan nama mirip (soft-warning, BUKAN blokir).
+     * "Mirip" = potongan kata dari nama yang diketik cocok LIKE, jadi
+     * "sabun giv" ketemu "Sabun GIV 100 gr" walau kapitalisasi/spasi beda.
+     */
+    private static function cariNamaMirip(?string $nama, ?int $ignoreId): ?string
+    {
+        $nama = trim((string) $nama);
+        if (mb_strlen($nama) < 3) {
+            return null;
+        }
+
+        $mirip = ProdukMaster::query()
+            ->when($ignoreId, fn ($q) => $q->whereKeyNot($ignoreId))
+            ->where('nama', 'like', '%' . $nama . '%')
+            ->limit(5)
+            ->pluck('nama');
+
+        if ($mirip->isEmpty()) {
+            return null;
+        }
+
+        return '⚠️ Sudah ada yang mirip: ' . $mirip->implode(', ') . '. Yakin ini barang berbeda?';
     }
 }
