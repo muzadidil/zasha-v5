@@ -27,6 +27,11 @@ use Illuminate\Support\Facades\Storage;
  * @property bool    $boleh_kurir_lain  false (default) = order produk ini
  *   terkunci ke pemilik toko sendiri, kurir lain tidak boleh ambil sama
  *   sekali walau toko sedang sibuk. Lihat JastipKurirService::bolehDilempar().
+ * @property ?int    $produk_master_id  nullable — terisi berarti nama/berat/
+ *   deskripsi/foto ikut ProdukMaster, bukan milik produk ini sendiri.
+ * @property ?string $barcode  hasil scan sisi seller, TIDAK unique (beda
+ *   dari ProdukMaster::barcode yang unique) — dipakai admin mencocokkan
+ *   & mengangkat jadi master kalau belum ada.
  */
 class JastipProduk extends Model
 {
@@ -40,6 +45,8 @@ class JastipProduk extends Model
         'deskripsi',
         'kategori',
         'produk_kategori_id',
+        'produk_master_id',
+        'barcode',
         'satuan_produk_id',
         'harga',
         'harga_promo',
@@ -125,6 +132,16 @@ class JastipProduk extends Model
     public function produkKategori(): BelongsTo
     {
         return $this->belongsTo(ProdukKategori::class, 'produk_kategori_id');
+    }
+
+    /**
+     * Master produk (nullable) — terisi berarti nama/berat/deskripsi/foto
+     * IKUT MASTER, bukan milik produk ini sendiri. Lihat
+     * docs/solution_and_problem/case-3-detail-produk.md.
+     */
+    public function produkMaster(): BelongsTo
+    {
+        return $this->belongsTo(ProdukMaster::class, 'produk_master_id');
     }
 
     public function satuanProduk(): BelongsTo
