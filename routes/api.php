@@ -250,6 +250,8 @@ Route::prefix('v1')->group(function () {
             Route::get('/zasha/produk-kategori',  [\App\Http\Controllers\Api\Mitra\ProdukApiController::class, 'kategoriProduk']);
             // Dropdown satuan produk (Pcs/Porsi/Lembar/dll) — sama pola dengan produk-kategori.
             Route::get('/zasha/satuan-produk',    [\App\Http\Controllers\Api\Mitra\ProdukApiController::class, 'satuanProduk']);
+            // Cari ProdukMaster by barcode (scan) atau nama/merek (case-3 "Produk Master").
+            Route::get('/zasha/produk-master/cari', [\App\Http\Controllers\Api\Mitra\ProdukMasterApiController::class, 'cari']);
             // Profil toko milik mitra login (termasuk jam operasional) — prefill form.
             Route::get('/zasha/toko',             [\App\Http\Controllers\Api\Mitra\TokoApiController::class, 'show']);
             // Board kurir — order toko mitra LAIN yang dilempar karena pemiliknya
@@ -298,6 +300,8 @@ Route::prefix('v1')->group(function () {
             Route::put('/zasha/produk/{id}',              [\App\Http\Controllers\Api\Mitra\ProdukApiController::class, 'update'])->whereNumber('id');
             Route::delete('/zasha/produk/{id}',           [\App\Http\Controllers\Api\Mitra\ProdukApiController::class, 'destroy'])->whereNumber('id');
             Route::patch('/zasha/produk/{id}/toggle',     [\App\Http\Controllers\Api\Mitra\ProdukApiController::class, 'toggleTersedia'])->whereNumber('id');
+            // Tambah produk toko dari ProdukMaster — seller cuma isi harga+stok.
+            Route::post('/zasha/produk-master/{id}/pakai', [\App\Http\Controllers\Api\Mitra\ProdukMasterApiController::class, 'pakai'])->whereNumber('id');
             // Toggle buka/tutup toko jastip milik mitra login (guard: cukup punya jastipToko).
             Route::patch('/zasha/toko/toggle-aktif',      [\App\Http\Controllers\Api\Mitra\TokoApiController::class, 'toggleAktif']);
             // Mitra atur sendiri jam operasional tokonya (nullable = buka 24 jam).
