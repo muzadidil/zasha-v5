@@ -775,7 +775,9 @@ prinsip "aksi hard-to-reverse/visible ke shared system" perlu
 konfirmasi user).
 
 ### Sub-tugas — pisah grup navigasi Jastip di Filament (16 Agustus 2026)
-[BELUM]
+[SELESAI] — sudah ditemukan SUDAH DIKERJAKAN sebelumnya (bukan dieksekusi
+baru di sesi ini), diverifikasi ulang di sesi ini, tidak ada perubahan
+kode dibutuhkan.
 
 **Instruksi user:** resource Filament untuk data Jastip (kemungkinan
 `JastipToko`, `JastipWarung`, `JastipProduk`, order Jastip, dan
@@ -819,3 +821,316 @@ digabung pengerjaannya).
 
 **Tidak perlu:** perubahan apapun di Flutter (`zasha_mitra`/
 `zasha_seller`/`zasha_mobile`) — ini murni sisi admin panel backend.
+
+**Hasil verifikasi (16 Agustus 2026, sesi ini):** dicek langsung
+`navigationGroup` di semua 21 file `app/Filament/Resources/*.php` —
+grup `'Jastip'` **SUDAH ADA dan sudah dipakai** oleh 6 resource:
+`JastipTokoResource`, `JastipKamusResource`, `JastipProdukResource`,
+`ProdukKategoriResource`, `VoucherResource`, `SatuanProdukResource`
+(semua confirmed Jastip-related lewat isi filenya, bukan cuma nama
+mirip — mis. `VoucherResource` komentarnya eksplisit bilang
+"Panel: muzadidil → grup Jastip"). Tidak tercampur dengan resource lain
+(`OrderResource`/`RatingResource` sengaja TETAP di grup "Marketplace"
+karena keduanya resource order/rating UMUM lintas kategori, bukan
+Jastip-exclusive — sesuai spec § 11 tabel `orders` tunggal untuk semua
+kategori, bukan tabel Jastip terpisah).
+
+**`JastipWarungResource` BELUM ADA** — dicek `app/Models/JastipWarung.php`
+ada (model-nya), tapi belum ada Filament Resource class untuk model itu.
+Ini konsisten dengan status "Warung Master" yang juga masih [BELUM]
+dieksekusi di case ini — kemungkinan besar Resource `JastipWarung` akan
+dibuat sekalian saat Warung Master dikerjakan (bukan item terpisah untuk
+sub-tugas ini).
+
+**Kesimpulan:** tidak ada kode yang perlu diubah untuk sub-tugas ini —
+pekerjaan sudah selesai di sesi/commit sebelumnya (kemungkinan bagian
+dari salah satu commit yang tidak eksplisit dicatat sebagai sub-tugas
+navigasi). Tidak ada file yang di-edit di sesi ini untuk poin ini.
+
+### Sub-tugas — build APK `mitra` & `seller`, TANPA upload (16 Agustus 2026)
+[SELESAI]
+
+**Hasil:**
+- `.\deploy-apk.ps1 -App mitra -SkipUpload` — **SUKSES**. APK
+  `c:\xampp\htdocs\zasha.online\mitra.apk` ter-update, ukuran 69.9 MB
+  (build asli, bukan estimasi). Commit count ter-embed: 202. Tidak ada
+  error, tidak ada perubahan kode dibutuhkan.
+- `.\deploy-apk.ps1 -App seller -SkipUpload` (percobaan 1) — **GAGAL**.
+  Bukan error kode Dart/Flutter — Gradle gagal di task
+  `firebase_messaging:verifyReleaseResources` karena AAPT2 daemon gagal
+  start ("Please check if you installed the Windows Universal C
+  Runtime"). Dugaan penyebab: proses `java` (Gradle daemon) sisa dari
+  build `mitra` sebelumnya (~1.9GB RAM, masih hidup) menahan resource
+  saat build `seller` mulai.
+- **Mitigasi:** `gradlew --stop` di `zasha_seller\android` untuk
+  matikan daemon lama, lalu retry.
+- `.\deploy-apk.ps1 -App seller -SkipUpload` (percobaan 2) — **SUKSES**.
+  APK `c:\xampp\htdocs\zasha.online\seller.apk` ter-update, ukuran
+  62.8 MB (build pertama kali app ini, sebelumnya cuma lolos `flutter
+  analyze`). Commit count ter-embed: 1 (wajar — repo `zasha_seller`
+  baru pertama kali di-`git init`+commit sebelumnya di sub-tugas
+  commit&push). Tidak ada error kode, murni masalah resource/daemon
+  environment lokal (bukan bug proyek).
+
+**Kesimpulan untuk sesi lanjutan:** kalau build APK mitra+seller
+dijalankan berurutan lagi di masa depan, pertimbangkan jalankan
+`gradlew --stop` di antara build (atau jeda) untuk hindari isu daemon
+AAPT2 yang sama. Tidak ada perubahan kode yang perlu dilakukan sebagai
+hasil dari masalah build pertama ini — murni isu lingkungan build lokal.
+
+**Belum dilakukan (sesuai instruksi, sengaja ditahan):** upload
+`seller.apk` ke server — subdomain `seller.zasha.online` sudah dibuat
+(lihat sub-tugas terpisah di bawah) tapi backend Laravel belum
+di-differentiate untuk domain itu; upload APK statis sebenarnya tidak
+tergantung status itu, tapi tetap ditahan sesuai instruksi eksplisit
+user sampai diminta lanjut.
+
+**Instruksi user:** build APK untuk `mitra` dan `seller` pakai
+`c:\xampp\htdocs\zasha.online\deploy-apk.ps1` (sudah diinstruksikan
+ditambah target `"seller"` di sub-tugas sebelumnya — VERIFIKASI dulu
+perubahan itu sudah benar-benar dieksekusi di file sebelum jalankan,
+jangan asumsi). **JANGAN upload ke server** — alasan eksplisit user:
+subdomain untuk `seller` **belum dibuatkan**, jadi belum siap
+diarahkan trafik publik ke `seller.apk` di server.
+
+**Cara jalankan (pakai `-SkipUpload`):**
+```powershell
+cd c:\xampp\htdocs\zasha.online
+.\deploy-apk.ps1 -App mitra -SkipUpload
+.\deploy-apk.ps1 -App seller -SkipUpload
+```
+(Satu per satu, TIDAK `-App all` — supaya `pelanggan` tidak ikut
+ke-build kalau memang tidak diminta sekarang. User cuma minta `mitra`
+dan `seller`.)
+
+**Yang perlu diperhatikan tab eksekusi:**
+1. `zasha_seller` (`c:\xampp\htdocs\zasha.online\zasha_seller`) BELUM
+   PERNAH di-`flutter build` sama sekali sejak dibuat — cuma pernah
+   lolos `flutter analyze` (0 error). Build asli pertama kali BISA
+   MEMUNCULKAN error baru yang belum ketahuan (mis. masalah Gradle,
+   Firebase `google-services.json`, signing config, dst) — kalau
+   terjadi, investigasi & benerin, jangan cuma laporkan gagal begitu
+   saja.
+2. `zasha_seller/build.ps1` — VERIFIKASI dulu file ini ada & sudah
+   sesuai (sudah pernah diedit di sub-tugas identitas app sebelumnya,
+   lihat § "Eksekusi app `zasha_seller`" di atas) sebelum
+   `deploy-apk.ps1` memanggilnya.
+3. Hasil akhir yang diharapkan: `c:\xampp\htdocs\zasha.online\mitra.apk`
+   dan `c:\xampp\htdocs\zasha.online\seller.apk` ter-update (pola
+   `Build-And-Deploy-One` di `deploy-apk.ps1`: build → hapus APK lama
+   di root → pindah APK baru dari
+   `<project>\build\app\outputs\flutter-apk\app-release.apk` ke root
+   dengan nama final). TIDAK ada perubahan di server
+   (`domains/zasha.online/public_html/downloads/`) — itu memang
+   sengaja dilewati (`-SkipUpload`).
+4. Laporkan hasil build (sukses/gagal, ukuran file, error kalau ada)
+   setelah selesai — supaya tercatat di case ini.
+
+**Catatan untuk sesi lanjutan (belum diminta sekarang, jangan
+dieksekusi tanpa diminta):** setelah subdomain `seller` sudah dibuat,
+baru lanjut upload `seller.apk` ke server (tanpa `-SkipUpload`, atau
+jalankan ulang tanpa flag itu).
+
+### Sub-tugas — rencanakan subdomain `seller.zasha.online` (16 Agustus 2026)
+[BELUM]
+
+**Instruksi user:** rencanakan pembuatan subdomain
+`seller.zasha.online` — dipicu oleh sub-tugas build APK di atas (upload
+`seller.apk` ditahan karena subdomain ini belum ada).
+
+**BELUM ada fakta terverifikasi soal ini di case manapun** — sesi
+rundingan ini sengaja TIDAK buka kode/config untuk menjawab (aturan
+tab rundingan: no eksekusi/analisis berat di sini). Tab eksekusi WAJIB
+investigasi dulu sebelum bikin rencana, JANGAN menebak nilai
+env var/config.
+
+**Konteks yang SUDAH diketahui (dari komentar kode yang pernah dikutip
+tab eksekusi lain di case ini, BELUM diverifikasi ulang sekarang):**
+route web di `c:\xampp\htdocs\zasha.online\zasha-app\routes\web.php`
+(sekitar baris 278-286 per laporan sebelumnya, VERIFIKASI ULANG nomor
+baris karena file mungkin sudah berubah) pakai pola domain-aware:
+```
+Kalau APP_DOMAIN + MITRA_DOMAIN di-set (env) →
+  Route::domain($mitraDomain)->name('mitra.')->group($mitraGroup)
+Kalau tidak (local) →
+  Route::prefix('mitra')->name('mitra.')->group($mitraGroup)
+```
+Jadi `mitra.zasha.online` KEMUNGKINAN sudah jadi subdomain aktif untuk
+backend `zasha-app` sendiri (route API/web khusus mitra), BUKAN untuk
+hosting file APK statis. **Ini beda konteks** dari kebutuhan
+`seller.zasha.online` sekarang — perlu diklarifikasi ke user dulu:
+apakah `seller.zasha.online` yang dimaksud untuk (a) route backend
+Laravel khusus seller (pola sama seperti `mitra.zasha.online`), atau
+(b) sekadar hosting/alias untuk download `seller.apk`, atau (c)
+keduanya.
+
+**Yang perlu tab eksekusi lakukan sebelum bikin rencana teknis:**
+1. Cek `c:\xampp\htdocs\zasha.online\zasha-app\.env` (atau
+   `.env.example`/dokumentasi env var, JANGAN expose isi `.env` asli
+   ke case file kalau ada secret — cukup laporkan nama var & apakah
+   ada/kosong) — apakah `APP_DOMAIN`/`MITRA_DOMAIN` sudah di-set di
+   server production, dan value-nya apa (domain/subdomain apa persis).
+2. Cek `c:\xampp\htdocs\zasha.online\zasha-app\routes\web.php` &
+   `routes\api.php` — apakah ada route Laravel yang memang perlu
+   diakses lewat `seller.zasha.online` (mis. kalau `zasha_seller`
+   nantinya butuh endpoint domain-specific seperti pola `mitra.`), atau
+   apakah `seller.zasha.online` ini MURNI cuma untuk hosting statis
+   `seller.apk` (baca § "Pengaturan dasar" `deploy-apk.ps1` — file APK
+   diupload ke `domains/zasha.online/public_html/downloads/`, itu di
+   BAWAH domain utama `zasha.online`, BUKAN otomatis butuh subdomain
+   terpisah — perlu diklarifikasi ke user KENAPA butuh subdomain
+   `seller.zasha.online` khusus kalau download APK bisa saja tetap di
+   `zasha.online/downloads/seller.apk` tanpa subdomain baru sama
+   sekali).
+3. **Sebelum eksekusi apapun (DNS record, virtual host Nginx/Apache,
+   env var baru) — TANYA BALIK ke user lewat tab rundingan ini** untuk
+   klarifikasi poin (a)/(b)/(c) di atas, karena ini keputusan
+   infrastruktur yang berdampak ke server production, bukan sekadar
+   kerja kode lokal. JANGAN langsung bikin DNS record/config server
+   tanpa konfirmasi tujuan persisnya — resiko override config domain
+   `mitra.zasha.online` yang sudah ada kalau salah paham pola yang
+   dipakai.
+
+**Status:** murni pertanyaan/rencana awal, BELUM ada keputusan teknis
+final — tunggu hasil investigasi + klarifikasi tujuan sebelum lanjut
+ke implementasi (DNS, Nginx/Apache config, env var Laravel).
+
+**Pertanyaan user (belum terjawab, JAWAB DULU sebelum eksekusi
+apapun):** "apakah saya perlu buat subdomain saja, atau bikin folder
+terpisah? jika `mitra.zasha.online` itu HANYA subdomain [maka
+`seller.zasha.online` cukup subdomain juga, tidak perlu folder
+terpisah]."
+
+**Jawaban TIDAK BISA diberikan dari sesi rundingan ini** (sengaja
+tidak buka kode/server di sini) — tab eksekusi WAJIB cek fakta berikut
+dulu sebelum jawab pasti ke user, JANGAN menebak (resiko: kalau
+tebakan salah lalu dieksekusi, bisa merusak setup `mitra.zasha.online`
+yang sudah production):
+
+1. **Cek apakah `mitra.zasha.online` itu murni `Route::domain()` Laravel**
+   (satu folder `public_html` yang sama dengan `zasha.online`, Laravel
+   yang membedakan route berdasar hostname request — lihat pola yang
+   sudah dikutip di atas dari
+   `c:\xampp\htdocs\zasha.online\zasha-app\routes\web.php`), **atau**
+   ternyata ada **virtual host/folder fisik terpisah** di server
+   Hostinger untuk domain itu. Cara cek: login cPanel/hPanel Hostinger
+   → menu Domains/Subdomains → lihat "Document Root" yang di-assign ke
+   `mitra.zasha.online` — kalau document root-nya SAMA PERSIS dengan
+   `zasha.online` (atau sama dengan `public_html` utama), berarti
+   jawabannya "cuma subdomain DNS, bukan folder terpisah". Kalau beda
+   document root, berarti memang ada folder terpisah.
+2. **Kalau hasilnya "cuma subdomain"** (dugaan kuat berdasar pola
+   `Route::domain()` yang sudah terlihat di kode): maka jawaban untuk
+   `seller.zasha.online` konsisten — **cukup buat DNS record subdomain**
+   (A record atau CNAME, arahkan ke IP/hostname server yang sama), TIDAK
+   perlu folder terpisah. Tapi ini BERBEDA konteks dari kebutuhan
+   sebenarnya (lihat poin di atas): `seller.zasha.online` untuk APA?
+   Kalau cuma untuk hosting file `seller.apk` (statis, bukan route
+   Laravel dinamis), subdomain baru MUNGKIN TIDAK PERLU sama sekali —
+   `zasha.online/downloads/seller.apk` sudah cukup (pola sama seperti
+   `pelanggan.apk`/`mitra.apk` yang sepertinya tidak pakai subdomain
+   khusus untuk didownload, VERIFIKASI ini juga).
+3. **Laporkan balik temuan poin 1 & 2** sebelum eksekusi DNS/config
+   apapun — user perlu tahu fakta sebenarnya dulu baru bisa putuskan
+   subdomain vs folder terpisah vs tidak perlu keduanya (cukup path
+   `/downloads/`).
+
+**UPDATE (16 Agustus 2026, sesi lanjutan) — DNS SUDAH DIBUAT di luar
+sesi ini** (lewat tool/asisten hosting terpisah, bukan tab Claude Code
+manapun): `seller.zasha.online` sudah dibuat dengan **root directory
+SAMA PERSIS dengan `mitra.zasha.online`**
+(`/public_html/mitra` — dikonfirmasi user dari transkrip sesi hosting
+terpisah). Konsisten dengan dugaan pola `Route::domain()` yang sudah
+disinggung sebelumnya di case ini — SATU instance Laravel yang sama,
+dibedakan lewat hostname request, BUKAN folder/deploy terpisah.
+
+**Konteks tambahan dari sesi hosting yang sama (dicatat apa adanya,
+BELUM diverifikasi ke kode):** user sempat juga minta hapus
+`kasir.zasha.online` dan `export.zasha.online` — hasil cek tool
+hosting itu: **kedua subdomain itu TIDAK terdaftar sebagai record DNS
+aktif maupun subdomain hosting** (yang terdaftar cuma `blog.zasha.online`
+dan `mitra.zasha.online`, sebelum `seller.zasha.online` ditambah). Kalau
+`kasir.zasha.online`/`export.zasha.online` masih bisa diakses browser,
+kemungkinan dari cache DNS lama (butuh waktu propagasi) atau ternyata
+ADA route Laravel untuk itu di kode (`web.php`) yang tidak ada
+kaitannya dengan DNS — **BELUM diverifikasi ke
+`c:\xampp\htdocs\zasha.online\zasha-app\routes\web.php`**, di luar
+scope sub-tugas subdomain seller ini, catat sebagai potensi follow-up
+terpisah kalau nanti dikonfirmasi masih aktif.
+
+**Sub-tugas LANJUTAN yang sekarang PERLU dikerjakan (kode, bukan DNS)
+— status [BELUM]:**
+
+DNS sudah siap, tapi backend Laravel BELUM tahu cara membedakan
+request dari `seller.zasha.online` — perlu ditambah, mengikuti pola
+`MITRA_DOMAIN` yang sudah ada persis (root
+`c:\xampp\htdocs\zasha.online\zasha-app`):
+
+1. **Investigasi dulu (JANGAN asumsi)** — buka
+   `c:\xampp\htdocs\zasha.online\zasha-app\routes\web.php` (sekitar
+   baris 278-286 per laporan tab eksekusi sebelumnya, VERIFIKASI ULANG
+   nomor baris karena bisa sudah berubah) dan
+   `c:\xampp\htdocs\zasha.online\zasha-app\.env` (server production —
+   VERIFIKASI juga `.env.example` lokal kalau ada) untuk lihat PERSIS
+   bagaimana pola `APP_DOMAIN`/`MITRA_DOMAIN` dipakai sekarang:
+   ```
+   Kalau APP_DOMAIN + MITRA_DOMAIN di-set (env) →
+     Route::domain($mitraDomain)->name('mitra.')->group($mitraGroup)
+   Kalau tidak (local) →
+     Route::prefix('mitra')->name('mitra.')->group($mitraGroup)
+   ```
+2. **Tentukan dulu apa isi `$mitraGroup`** (grup route yang di-load di
+   bawah domain `mitra.zasha.online`) — apakah itu SELURUH route mitra
+   (termasuk order/pesanan yang TIDAK relevan untuk seller), atau
+   sudah ada pemisahan internal. PENTING: karena root directory
+   `seller.zasha.online` SAMA dengan `mitra.zasha.online`
+   (`/public_html/mitra`), **route apa saja yang nanti didaftarkan ke
+   `seller.zasha.online` HARUS didefinisikan eksplisit terpisah** dari
+   `$mitraGroup` — TIDAK BOLEH cuma reuse group yang sama, karena kalau
+   direuse maka:
+   - Fitur order/pesanan mitra (yang harusnya CUMA untuk `zasha_mitra`)
+     ikut ke-expose di `seller.zasha.online` — ini BERTENTANGAN dengan
+     tujuan awal pemisahan (`zasha_seller` HANYA kelola produk, TIDAK
+     ADA terima-pesanan, lihat § "Ide: aplikasi baru Seller" paling
+     atas case ini).
+3. **Tambah env var baru** (server production `.env`, root
+   `c:\xampp\htdocs\zasha.online\zasha-app\.env` — TIDAK ekspos isi
+   `.env` asli ke case file ini kalau melaporkan hasil, cukup nama var
+   & konfirmasi ada/tidak): kemungkinan `SELLER_DOMAIN=seller.zasha.online`
+   (nama persis terserah tab eksekusi, ikuti konvensi `MITRA_DOMAIN`
+   yang sudah ada).
+4. **Tambah `Route::domain($sellerDomain)` group baru** di `web.php`
+   (dan/atau `api.php` kalau endpoint API perlu dipisah juga per
+   domain — VERIFIKASI apakah API mitra sekarang JUGA domain-aware atau
+   cuma web routes) — isi group ini HANYA route yang relevan untuk
+   kelola produk/warung (CRUD produk, CRUD warung, auth login, profil)
+   — TIDAK termasuk route order/pesanan/kurir.
+5. **Setelah kode siap:** deploy ke server (commit + push +
+   pull/deploy di server, sesuai alur deploy yang biasa dipakai project
+   ini — VERIFIKASI dulu alur deploy `zasha-app` yang sudah ada,
+   BELUM pernah dibahas detail di case ini) supaya perubahan route
+   benar-benar aktif di `seller.zasha.online`.
+6. **Test:** akses `seller.zasha.online` dari browser, pastikan
+   menampilkan halaman yang benar (bukan 404 atau malah nyasar ke
+   halaman `mitra.zasha.online` yang salah karena route belum
+   ke-differentiate).
+
+**KONFIRMASI (16 Agustus 2026):** `seller.zasha.online` diakses user
+sekarang → **404**. Ini SESUAI DUGAAN di poin 6 di atas — bukan
+masalah DNS (DNS sudah benar, root sudah sampai ke aplikasi Laravel
+yang sama), murni karena route Laravel untuk domain
+`seller.zasha.online` **belum ada sama sekali** di
+`c:\xampp\htdocs\zasha.online\zasha-app\routes\web.php` — Laravel
+terima request, cek hostname, tidak ketemu `Route::domain()` yang
+cocok, fallback ke 404 (bukan match ke route `mitra.` juga, karena
+`Route::domain()` matching persis by hostname, beda domain = tidak
+match route yang mana pun sampai ditambah eksplisit). **Sub-tugas
+poin 1-6 di atas WAJIB dikerjakan sekarang untuk menghilangkan 404
+ini** — bukan lagi rencana teoretis, sudah terbukti dibutuhkan.
+
+**Prioritas:** sub-tugas ini SEJALAN dengan penegasan fokus di
+[[case-1-bersih-bersih-dokumentasi-lama]] (fokus HANYA Jastip & Jastip
+Produk) — `seller.zasha.online` ini bagian dari alur Jastip
+Produk/Toko (app `zasha_seller` untuk kelola produk Jastip), BUKAN
+area di luar fokus, jadi boleh langsung dikerjakan tanpa perlu
+konfirmasi ulang soal prioritas.

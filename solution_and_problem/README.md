@@ -55,6 +55,14 @@
    - Tidak otomatis dibuat tiap case — cuma kalau memang butuh kerja
      paralel banyak tab untuk satu case yang sama.
 
+7. **Selalu sebut root folder/path lengkap tiap repo yang disinggung**
+   di case (mis. `c:\xampp\htdocs\zasha.online\zasha_seller`,
+   `zasha-app/app/Filament/Resources/...`) — JANGAN cuma sebut nama
+   repo/file telanjang (`zasha_seller`, `WarungApiController.php`) tanpa
+   path. Tujuan: tab lain (yang mengerjakan sub-tugas paralel, lihat
+   poin 6) tidak perlu nebak-nebak lokasi file/folder yang dimaksud.
+   Berlaku untuk SEMUA case baru ke depan, bukan cuma yang sudah ada.
+
 ## Format 1 case (isi file `case-N-....md`)
 
 ```
@@ -75,3 +83,5 @@ ada lanjutan/revisi, jangan bikin file baru.
 |---|---|---|---|---|---|
 | 1 | Bersih-bersih dokumentasi & aturan lama | BERJALAN | ✅ | — | — |
 | 2 | Rencana refactor Jastip (Produk & Toko) | BERJALAN | ✅ | — | — |
+| 3 | Detail Produk | BERJALAN | ✅ | — | — |
+| 4 | Arsitektur 4 aplikasi (driver/seller/mitra/pelanggan) | BERJALAN | ✅ | — | — |

@@ -56,6 +56,22 @@ baliknya ke sini (edit file ini, bukan bikin case baru).
 - Aturan §7 `DOKUMENTASI_ZASHA.md` lain (git, deploy, dll) belum direview
   ulang — cuma bagian koordinasi multi-tab (poin 11) yang sudah diubah.
 
+## Penegasan fokus (16 Agustus 2026)
+
+User menegaskan ULANG (lebih tegas dari poin 2 di atas, 15 Agustus):
+**"benar-benar fokus HANYA ke Jastip dan Jastip Produk"** — alasan
+eksplisit: **ini yang paling banyak peminatnya**. Bukan pembatalan
+poin 2, ini PENGUATAN — dicatat ulang di sini supaya tab manapun yang
+buka case ini (termasuk yang cuma baca sekilas) langsung nangkap
+prioritas tanpa perlu scroll ke tanggal 15 Agustus.
+
+**Cara pakai penegasan ini:** sebelum mengusulkan/mengerjakan apapun di
+`c:\xampp\htdocs\zasha.online` (semua repo: `zasha-app`, `zasha_mobile`,
+`zasha_mitra`, `zasha_seller`) yang TIDAK terkait Jastip/Jastip Produk
+(mis. kategori Ojek, Kurir umum, Umum/bidding biasa, PPOB Digiflazz) —
+STOP dulu, tanya balik ke user apakah memang diminta eksplisit. Default:
+JANGAN kerjakan/usulkan area non-Jastip tanpa diminta eksplisit.
+
 ## Catatan penggunaan file ini
 
 Kalau Case 2 (rencana refactor Jastip) kejegal aturan/dokumen lama yang
