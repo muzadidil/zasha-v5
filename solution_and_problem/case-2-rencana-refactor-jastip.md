@@ -1134,3 +1134,45 @@ Produk) — `seller.zasha.online` ini bagian dari alur Jastip
 Produk/Toko (app `zasha_seller` untuk kelola produk Jastip), BUKAN
 area di luar fokus, jadi boleh langsung dikerjakan tanpa perlu
 konfirmasi ulang soal prioritas.
+
+### ✅ SELESAI (16 Agustus 2026) — seller.zasha.online + driver.zasha.online LIVE
+
+Dikerjakan langkah 1-6 sesuai rencana di atas, plus `driver.zasha.online`
+sekaligus (subdomain sama-sama sudah dibuat, sama-sama 404 karena alasan
+identik). **Route BUKAN reuse `$mitraGroup`** (sesuai warning eksplisit
+di atas) — dua closure baru terpisah `$sellerGroup`/`$driverGroup` di
+`routes/web.php`, masing-masing cuma landing page sendiri, TIDAK ada
+order/board/topup yang bocor dari mitra.
+
+**Yang dikerjakan:**
+1. `config/app.php`: tambah `seller_domain`/`driver_domain` (env
+   `SELLER_DOMAIN`/`DRIVER_DOMAIN`), independen dari
+   `APP_DOMAIN`/`MITRA_DOMAIN` — bisa aktif sendiri-sendiri.
+2. `routes/web.php`: `$sellerGroup`/`$driverGroup` baru + mounting
+   `Route::domain()` (production) / `Route::prefix()` (local),
+   terpisah dari logic `$useMultiDomain` existing.
+3. View baru: `resources/views/public/seller.blade.php` (landing +
+   download `seller.apk`, standalone HTML — SENGAJA tidak reuse
+   `layouts.mitra` supaya nav/branding tidak ketuker "Mitra") dan
+   `public/driver.blade.php` (landing dengan tombol download
+   "Segera Hadir" — app `zasha_driver` belum jadi, belum ada APK).
+4. Deploy: commit + push (`24eb581`) → `git pull` di server → env var
+   ditambah di `.env` server → `config:clear` + `route:clear`.
+5. `seller.apk` (built sebelumnya, `c:\xampp\htdocs\zasha.online\seller.apk`)
+   di-upload via `scp` ke `~/domains/zasha.online/public_html/downloads/seller.apk`.
+6. **Diverifikasi:** `seller.zasha.online` → 200, `driver.zasha.online`
+   → 200, regresi dicek `mitra.zasha.online` & `zasha.online` tetap 200
+   (tidak ada yang rusak). `zasha.online/downloads/seller.apk` → 200,
+   `Content-Type: application/vnd.android.package-archive` (file utuh).
+
+**Root cause 404 terkonfirmasi PERSIS seperti dugaan**: DNS + document
+root sudah benar sejak awal (Laravel custom 404 page yang muncul,
+bukan error server) — murni `Route::domain()` belum ada yang cocok
+dengan hostname `seller.zasha.online`/`driver.zasha.online`.
+
+**BELUM dikerjakan:**
+- `driver.apk` belum ada (app `zasha_driver` masih dalam pengerjaan) —
+  tombol download di `driver.zasha.online` sengaja nonaktif dulu.
+- Migration `produk_master_barcodes` (langkah 8, case-3) IKUT ter-pull
+  ke server tapi **BELUM dijalankan** — jangan lupa jalankan
+  `php artisan migrate --force` terpisah, di luar scope sub-tugas ini.
