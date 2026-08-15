@@ -645,7 +645,32 @@ tidak berlaku sesuai spec resmi terbaru). Sama persis kondisi
 ada penyesuaian isi lain.
 
 ### Sub-tugas — commit & push semua repo (16 Agustus 2026)
-[BELUM]
+[SELESAI]
+
+**Hasil eksekusi:**
+- `zasha-app` — commit `be9f4ec` (README.md aturan `sub/`, file `sub/1.1-1.3`,
+  update case-2). Tidak di-push (sesuai instruksi commit-saja).
+- `zasha_mitra` — commit `f2be2f9` (hasil sub-tugas bersih-bersih produk +
+  perbaikan `.claude/CLAUDE.md`, yang terakhir di-gitignore jadi tidak ikut
+  commit — itu wajar). Tidak di-push.
+- `zasha_mobile` — dicek `git status`, working tree clean, TIDAK ada commit
+  dibuat (sesuai instruksi "jangan bikin commit kosong").
+- `zasha_seller` — **init git baru** (pertama kali), commit `b1565b8`
+  ("chore: initial commit..."), **di-push ke
+  `github.com/muzadidil/zasha_seller` branch `main`** (remote kosong,
+  jadi push langsung tanpa konflik). Signing keystore
+  (`upload-keystore.jks` + `key.properties`) **ikut di-commit** — ini
+  keluar dari `.gitignore` project via `git add -f`, mengikuti pola
+  persis yang sudah dipakai `zasha_mitra` (commit `a6a0a47` di sana).
+  **Sebelum push, user dikonfirmasi eksplisit 2x**: (1) setuju keystore
+  ikut commit (bukan di-exclude), (2) mengonfirmasi repo GitHub sudah
+  di-set PRIVATE — tidak diasumsikan sepihak karena menyangkut
+  kredensial signing yang menyentuh remote publik.
+
+**Catatan:** `deploy-apk.ps1` di root `zasha.online` BUKAN bagian dari
+repo git manapun (root bukan git repo) — perubahan sub-tugas
+"tambah zasha_seller ke deploy-apk.ps1" di atas otomatis tidak butuh
+commit terpisah.
 
 **Instruksi user:** `zasha_seller` commit DAN push. Repo lain
 (`zasha-app`, `zasha_mitra`, `zasha_mobile`) commit SAJA — TIDAK push
@@ -748,3 +773,49 @@ minta eksplisit (build APK makan waktu + upload ke server production —
 tindakan yang sebaiknya dikonfirmasi dulu sebelum dieksekusi, sesuai
 prinsip "aksi hard-to-reverse/visible ke shared system" perlu
 konfirmasi user).
+
+### Sub-tugas — pisah grup navigasi Jastip di Filament (16 Agustus 2026)
+[BELUM]
+
+**Instruksi user:** resource Filament untuk data Jastip (kemungkinan
+`JastipToko`, `JastipWarung`, `JastipProduk`, order Jastip, dan
+resource Jastip lain kalau ada — VERIFIKASI dulu daftar lengkapnya di
+kode, jangan asumsi dari nama yang disebut di case ini saja) sekarang
+tercampur satu grup/menu sidebar admin (Zasha Tower) dengan resource
+mitra/order lain yang BUKAN Jastip. User mau resource-resource Jastip
+dikelompokkan dalam **navigation group sendiri** (mis. `"Jastip"`),
+terpisah dari grup lain — supaya admin bisa fokus cuma ke data Jastip
+tanpa scroll campur menu lain.
+
+**Scope:** MURNI navigasi/pengelompokan tampilan sidebar Filament
+(`navigationGroup` per Resource class) — TIDAK ada perubahan logika
+bisnis, TIDAK ada perubahan skema DB, TIDAK terkait sub-tugas
+Warung Master yang masih [BELUM] di atas (itu tetap terpisah, jangan
+digabung pengerjaannya).
+
+**Yang perlu tab eksekusi lakukan:**
+1. Investigasi dulu (bukan asumsi) — cari semua Filament Resource class
+   di `zasha-app/app/Filament/Resources/` (atau lokasi sejenis sesuai
+   struktur project, path pasti belum diverifikasi di sesi rundingan
+   ini) yang terkait Jastip: kemungkinan `JastipTokoResource`,
+   `JastipWarungResource` (kalau sudah ada resource-nya — cek juga
+   kemungkinan BELUM ada resource Filament untuk `JastipWarung` sama
+   sekali, karena fitur itu baru dibuat 2 Agustus 2026, perlu
+   diverifikasi), `JastipProdukResource`, dan resource order Jastip
+   kalau terpisah dari order biasa.
+2. Cek `navigationGroup` yang dipakai resource-resource itu SEKARANG —
+   apakah eksplisit di-set ke grup yang sama dengan resource mitra
+   lain, atau default (null/kosong, ikut fallback Filament) sehingga
+   "tercampur" karena tidak ada pengelompokan sama sekali.
+3. Set/ubah `navigationGroup` (properti statis Filament Resource, cara
+   standar: `protected static ?string $navigationGroup = 'Jastip';`
+   atau setara di versi Filament yang dipakai — VERIFIKASI versi
+   Filament project ini dulu, sesuaikan sintaks dengan versi yang
+   benar) supaya semua resource Jastip konsisten satu grup baru,
+   terpisah dari grup lain.
+4. Laporkan resource APA SAJA yang ditemukan & diubah — supaya
+   tercatat lengkap di case ini setelah eksekusi (pola sama seperti
+   laporan hasil sub-tugas lain di atas).
+
+**Tidak perlu:** perubahan apapun di Flutter (`zasha_mitra`/
+`zasha_seller`/`zasha_mobile`) — ini murni sisi admin panel backend.
