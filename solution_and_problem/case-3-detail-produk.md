@@ -239,7 +239,36 @@ belum terjawab di sini juga:
 ---
 
 ## ✅ SIAP DIKERJAKAN — Produk Master (brief untuk tab eksekusi)
-[BELUM]
+[BACKEND SELESAI — UI zasha_seller BELUM]
+
+**Progres 16 Agustus 2026 (6 commit, belum di-push):**
+1. Migration+model `Merek`
+2. Migration+model `ProdukMaster` (barcode unik, merek, kategori,
+   satuan, isi_per_satuan grosir, berat, deskripsi, foto via media
+   library)
+3. Migration `jastip_produk.produk_master_id` (nullable) + `barcode`
+   (non-unique, sisi seller) + relasi `produkMaster()`
+4. Filament Resource `MerekResource`
+5. Filament Resource `ProdukMasterResource` (admin-only, sesuai Fase 3)
+6. `ProdukMasterApiController`: `GET /api/v1/zasha/produk-master/cari`
+   (barcode exact / nama+merek partial) + `POST
+   /api/v1/zasha/produk-master/{id}/pakai` (seller isi harga+stok saja)
+
+**BELUM dikerjakan (di luar backend Laravel):**
+- UI `zasha_seller` (Flutter): tombol scan (`mobile_scanner`), layar
+  cari master, form "pakai master" (harga+stok saja), fallback ke form
+  manual existing kalau master tidak ketemu
+- Migration belum dijalankan ke DB (`php artisan migrate` timeout saat
+  dicoba — kemungkinan perlu dijalankan manual di environment yang
+  benar)
+- Fitur bulk-input teks/parser (`nama=harga`) — masih menunggu
+  klarifikasi user soal pemetaan ke skema varian (lihat § Fase 1 poin 2)
+- Scanner untuk sisi ADMIN (masih pakai Filament/browser, belum ada
+  jalur scan)
+- Tabel `produk_master_koreksi` (usul koreksi data master dari seller,
+  lihat § HARGA di atas) — belum dikerjakan
+- Fitur nego harga per-item (§ Verifikasi kode di atas) — dikonfirmasi
+  belum ada fondasinya sama sekali, perlu dibangun terpisah
 
 ### Root & lokasi file (lengkap, jangan menebak)
 
@@ -997,7 +1026,10 @@ keduanya sama-sama menyentuh `jastip_produk`/`order_jastip_items`.
 supaya pelanggan bisa menanyakan produk? (2) bagaimana mengatasi
 transaksi yang lari ke luar aplikasi?
 
-**Rekomendasi Claude — BELUM dikonfirmasi user (baru minta pendapat).**
+**✅ KEPUTUSAN USER (16 Agustus 2026): "saya setuju kamu, jangan" —
+CHAT PRODUK TIDAK DIBANGUN.** Rekomendasi Claude di bawah diterima
+sepenuhnya.
+
 Catatan: dua pertanyaan ini SATU masalah, karena chat produk justru
 pintu utama kebocoran.
 
@@ -1076,9 +1108,20 @@ Penguat lain:
 agresif, atau membangun chat yang membuat pelanggan & seller makin
 akrab di luar konteks order.
 
-### Status
+### Status — DIPUTUSKAN
 
-Semua di bagian ini **rekomendasi Claude, belum dikonfirmasi user.**
-Kalau user setuju: tidak ada yang perlu dibangun untuk chat produk
-(justru keputusannya "tidak dibangun"), dan untuk kebocoran cukup
-lanjutkan penguatan yang sudah jalan.
+**✅ Chat produk: TIDAK DIBANGUN.** Ini keputusan final user
+(16 Agustus 2026). Jangan diusulkan ulang tanpa alasan baru —
+kalau nanti muncul kebutuhan, pakai alternatif yang sudah dicatat
+(catatan pesanan / indikator stok / pertanyaan siap-pakai).
+
+**✅ Kebocoran transaksi: TIDAK dipolisikan.** Ini sikap, bukan tugas
+— tidak ada yang perlu dibangun. Fokus tetap ke penguatan yang sudah
+jalan (kumpulan driver sebagai benteng, kecepatan katalog, riwayat
+order, komisi 5% yang sudah rendah). **JANGAN** membangun sensor
+kontak agresif atau mekanisme hukuman user.
+
+**Konsekuensi untuk spec:** ini menegaskan kembali baris "Chat in-app:
+TIDAK ADA" di master spec (`.claude/CLAUDE.md` § 14) — chat per-ORDER
+yang sudah ada tetap jalan, tapi chat PRA-BELI di halaman produk
+memang sengaja tidak diadakan.
