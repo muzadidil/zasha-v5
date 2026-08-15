@@ -38,6 +38,23 @@
      rujuk balik ke case induk untuk konteks umum, tidak perlu
      duplikasi penuh.
 
+6. **`sub/` — split kerja SEMENTARA lintas tab/season, BUKAN sub-case
+   baru.** Kalau satu case (case mana pun, bukan cuma case 1) perlu
+   dikerjakan beberapa tab Claude sekaligus paralel (manfaatin limit
+   season), tiap tab kerja di file terpisah di
+   `zasha-app/solution_and_problem/sub/N.M-judul-singkat.md` (N = nomor
+   case induk, M = urutan sub-tugas: 1.1, 1.2, 1.3, dst).
+   - **Fokus/rujukan utama TETAP di `case-N-....md`** — file di `sub/`
+     cuma tempat kerja sementara per potongan tugas, BUKAN pengganti
+     ataupun perpanjangan resmi case induk.
+   - Beda dari `sub_solution_and_problem/` (poin 5) yang untuk
+     pembahasan spesifik-platform PERMANEN — `sub/` ini untuk
+     paralelisasi kerja SEMENTARA, isinya nanti dirangkum balik ke
+     `case-N-....md` begitu tuntas (tidak wajib disimpan selamanya
+     seperti aturan poin 3, karena ini bukan case sendiri).
+   - Tidak otomatis dibuat tiap case — cuma kalau memang butuh kerja
+     paralel banyak tab untuk satu case yang sama.
+
 ## Format 1 case (isi file `case-N-....md`)
 
 ```
