@@ -114,7 +114,7 @@ bavix/laravel-wallet           # Saldo komisi mitra (decimal_places=2)
 
 **Komisi 5%** = sumber income tunggal Zasha.online. Dipotong di depan, hangus jika cancel.
 
-Lihat [.claude/CLAUDE.md](.claude/CLAUDE.md) untuk spec lengkap (23 skenario stress test sudah lulus).
+Lihat [DOKUMENTASI_ZASHA.md](DOKUMENTASI_ZASHA.md) untuk spec & aturan lengkap yang berlaku saat ini.
 
 ---
 
@@ -365,10 +365,9 @@ Set Hostinger `Document Root` ke `public/` folder, **bukan** root project.
 
 ## 📚 Spesifikasi Detail
 
-Master spec ada di [.claude/CLAUDE.md](.claude/CLAUDE.md):
-- 14 section, 23 skenario stress test
-- Aturan komisi, verifikasi, tier pelanggan
-- Tabel matrix keputusan teknis & bisnis
+Master spec ada di [DOKUMENTASI_ZASHA.md](DOKUMENTASI_ZASHA.md) — dokumentasi
+hidup yang diperbarui tiap ada perubahan penting (struktur DB, event Pusher,
+aturan main). Lihat juga [BUGS.md](BUGS.md) untuk catatan bug ketiga repo.
 
 Iteration log via Git commits — tiap commit punya:
 - Subject 1 baris (conventional commits)

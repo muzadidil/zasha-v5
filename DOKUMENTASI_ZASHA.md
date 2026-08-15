@@ -7,6 +7,15 @@
 > Terakhir diperbarui: **22 Juli 2026** (+ template rincian harga per kategori kini SUDAH dikonsumsi kedua app Flutter: form order pelanggan render ceklis item + jadwal acara, mitra render jadwal di detail & nota — lihat § 9)
 >
 > **Sebelum bilang "tidak ada bug tersisa", intip [`BUGS.md`](BUGS.md)** — catatan bug (belum fix & sudah fix) untuk ketiga repo dicatat terpisah di sana, jangan campur ke file ini.
+>
+> **⚠️ FOKUS SAAT INI (sejak 15 Agustus 2026): JASTIP PRODUK & JASTIP TOKO
+> SAJA.** Kategori lain (Ojek, Kurir umum, Umum/bidding biasa) dan fitur
+> PPOB Digiflazz **tetap hidup di production & tetap didokumentasikan apa
+> adanya** di bawah — TIDAK dihapus, TIDAK di-deprioritaskan di kode. Tapi
+> untuk kerja pengembangan baru: JANGAN usulkan/kerjakan perubahan di area
+> non-Jastip kecuali diminta eksplisit oleh Muzadidil. Kalau nemu bug di
+> area non-Jastip saat kerja, catat saja (lihat `BUGS.md`), jangan
+> otomatis dikerjakan.
 
 ---
 
