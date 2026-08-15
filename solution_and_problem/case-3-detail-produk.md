@@ -239,7 +239,7 @@ belum terjawab di sini juga:
 ---
 
 ## ✅ SIAP DIKERJAKAN — Produk Master (brief untuk tab eksekusi)
-[BACKEND SELESAI — UI zasha_seller BELUM]
+[BACKEND SELESAI & LIVE DI PRODUKSI — UI zasha_seller BELUM]
 
 **Progres 16 Agustus 2026 (6 commit, belum di-push):**
 1. Migration+model `Merek`
@@ -254,13 +254,63 @@ belum terjawab di sini juga:
    (barcode exact / nama+merek partial) + `POST
    /api/v1/zasha/produk-master/{id}/pakai` (seller isi harga+stok saja)
 
+**✅ MIGRATION SUDAH DIJALANKAN DI SERVER PRODUKSI (16 Agustus 2026).**
+Root cause "timeout" sebelumnya BUKAN masalah database — ternyata 10
+commit (termasuk 6 commit Produk Master) masih lokal di komputer,
+belum pernah di-push, jadi server tidak punya file migration-nya sama
+sekali (`migrate:status` di server tidak menampilkannya, bukan
+"Pending" — memang tidak ada). Dieksekusi via SSH
+(`u607709216@37.44.245.146:65002`,
+`~/domains/zasha.online/zasha-app`):
+1. `git push origin main` dari lokal (10 commit, termasuk dokumentasi
+   case-1/2/3/4 & sub/1.1-1.3)
+2. `git pull origin main` di server — fast-forward, 63 file
+3. Isi ke-3 migration dibaca dulu (semua additive: 2 tabel baru
+   `mereks`+`produk_masters` dengan FK nullable+`nullOnDelete`,
+   1 kolom `produk_master_id`+`barcode` nullable di `jastip_produk`)
+   — tidak ada operasi merusak, aman dijalankan
+4. Cek ukuran tabel `jastip_produk` dulu (27 baris — kecil, `ALTER
+   TABLE` instan, tidak ada risiko lock lama)
+5. `php artisan migrate --force` → 3 migration sukses (~30ms/each)
+6. **Diverifikasi:** `mereks`, `produk_masters` ada; kolom
+   `produk_master_id`+`barcode` ada di `jastip_produk`; row count
+   `jastip_produk` TETAP 27 (data existing tidak tersentuh); route API
+   `GET /api/v1/zasha/produk-master/cari`,
+   `POST /api/v1/zasha/produk-master/{id}/pakai`, dan halaman Filament
+   `muzadidil/produk-masters` sudah terdaftar & aktif.
+
+**Backend Produk Master sekarang 100% LIVE di production.** Endpoint
+API siap dikonsumsi, Filament siap dipakai admin untuk mulai isi
+master (mis. pakan kucing, Sabun Giv).
+
+**Progres lanjutan (belum di-push, menunggu review):**
+8. Migration `produk_master_barcodes` (1 master → banyak barcode,
+   ganti kolom tunggal yang sudah live) + model `ProdukMasterBarcode`
+   + relasi `barcodes()` di `ProdukMaster`. Migration memindah data
+   existing dari kolom lama dulu sebelum drop — aman untuk data yang
+   sudah live di production.
+9. `ProdukMasterResource`: Repeater relasi `barcodes` (hard-block
+   unique per barcode) + soft-warning nama mirip (placeholder live,
+   TIDAK memblokir submit) sesuai § A2/A3. `ProdukMasterApiController`
+   disesuaikan (query lewat relasi, bukan kolom).
+10. `JastipProdukResource`: filter toggle "Barcode tanpa master" +
+    kolom barcode + indikator tertaut-master — antrean kerja admin
+    sesuai § C.
+
+**PENTING sebelum push lagi:** migration `produk_master_barcodes`
+(langkah 8) BELUM dijalankan di production — kolom `barcode` lama di
+`produk_masters` (langkah 2, sudah live) perlu di-drop lewat migration
+baru ini. Jalankan migration setelah push berikutnya, JANGAN lupa
+langkah ini kalau admin sudah sempat isi barcode lewat UI lama.
+
 **BELUM dikerjakan (di luar backend Laravel):**
 - UI `zasha_seller` (Flutter): tombol scan (`mobile_scanner`), layar
   cari master, form "pakai master" (harga+stok saja), fallback ke form
-  manual existing kalau master tidak ketemu
-- Migration belum dijalankan ke DB (`php artisan migrate` timeout saat
-  dicoba — kemungkinan perlu dijalankan manual di environment yang
-  benar)
+  manual existing kalau master tidak ketemu — **INI SEKARANG SATU-
+  SATUNYA BLOCKER** sebelum seller bisa benar-benar memakai fitur ini.
+  Belum dikerjakan karena `zasha_seller` sedang di tengah refactor
+  besar (banyak file uncommitted, migrasi ke `zasha_core`) — menunggu
+  refactor itu stabil dulu.
 - Fitur bulk-input teks/parser (`nama=harga`) — masih menunggu
   klarifikasi user soal pemetaan ke skema varian (lihat § Fase 1 poin 2)
 - Scanner untuk sisi ADMIN (masih pakai Filament/browser, belum ada
@@ -269,6 +319,47 @@ belum terjawab di sini juga:
   lihat § HARGA di atas) — belum dikerjakan
 - Fitur nego harga per-item (§ Verifikasi kode di atas) — dikonfirmasi
   belum ada fondasinya sama sekali, perlu dibangun terpisah
+
+### Lanjutan prioritas (16 Agustus 2026) — user pilih fokus ke Master
+
+User dikonfirmasi: **Produk Master paling penting sekarang** (alasan
+konkret: pakan kucing 1 merek bisa puluhan varian, berulang identik di
+tiap kota — Tanggul, Jember, dst — tanpa master harus diinput manual
+tiap kota). Prioritas berikutnya:
+
+**1. JALANKAN MIGRATION DULU — blocker, kerjakan pertama.**
+`php artisan migrate` timeout saat dicoba di sesi sebelumnya. Root:
+`c:\xampp\htdocs\zasha.online\zasha-app`. Investigasi kenapa timeout
+(koneksi DB lokal mati? migration ada query berat/lock table? env
+salah?) sebelum coba ulang mentah-mentah. Tanpa ini, backend yang
+sudah dikerjakan (poin 1-6 di atas) belum benar-benar aktif.
+
+**2. UI `zasha_seller` — root: `c:\xampp\htdocs\zasha.online\zasha_seller`**
+
+Alur SUDAH dirinci lengkap di § "SPESIFIKASI FORM" (form B) di atas —
+4 cabang wajib: scan→ketemu, scan→tidak ketemu→bikin manual (simpan
+barcode-nya), cari by nama/merek (tanpa scan), produk khas
+warung→manual langsung. **Prinsip yang jangan dilanggar: seller TIDAK
+BOLEH terkunci menunggu admin bikin master** — selalu ada jalan ke
+"bikin sendiri".
+
+Konsumsi endpoint yang sudah jadi:
+`GET /api/v1/zasha/produk-master/cari` (barcode exact / nama+merek
+partial), `POST /api/v1/zasha/produk-master/{id}/pakai`.
+
+Package `mobile_scanner` — cek dulu apakah sudah ada di
+`c:\xampp\htdocs\zasha.online\zasha_seller\pubspec.yaml` (mungkin
+sudah ditambah di commit backend), kalau belum, tambahkan.
+
+Lokasi kerja Flutter (mengikuti struktur existing):
+`c:\xampp\htdocs\zasha.online\zasha_seller\lib\features\toko\` —
+`presentation\produk_form_screen.dart` (tambah entry point scan/cari
+master di awal alur, sebelum form manual), kemungkinan perlu screen
+baru untuk hasil pencarian master.
+
+**Urutan disarankan: migration (1) dulu sampai backend benar-benar
+jalan & bisa dites lewat Postman/curl, baru UI Flutter (2) — supaya
+UI tidak dikerjakan buta terhadap API yang belum tentu benar.**
 
 ### Root & lokasi file (lengkap, jangan menebak)
 
@@ -615,11 +706,24 @@ dikerjakan, perlu tambah kolom baru (mis. `satuan_dasar_id`,
 ### Ringkasan untuk lanjut ke Fase 2
 
 Semua 3 item investigasi di brief sudah dicek, tidak ada yang
-memblokir. Satu hal baru yang perlu jawaban user sebelum desain varian
-Produk Master: **pemetaan pola `nama=harga` ke skema varian yang ada
-bukan 1:1** (lihat poin 2 di atas) — perlu diklarifikasi apakah baris
-`nama=harga` dianggap produk terpisah atau varian dari 1 produk induk,
-karena ini menentukan bentuk tabel varian untuk master.
+memblokir.
+
+**✅ DIPUTUSKAN (16 Agustus 2026):** varian produk (termasuk untuk
+Produk Master, mis. Sabun Giv 100gr vs 250gr) memakai **opsi (a)** —
+**tiap varian ukuran/jenis dianggap PRODUK TERPISAH**, masing-masing
+punya `master_id` sendiri (boleh sama-sama menunjuk ke Sabun Giv
+sebagai grup, atau ke master yang berbeda per ukuran — detail teknis
+menyusul di Fase 2), BUKAN dipetakan ke skema
+`jastip_produk_varian_groups` yang sudah ada (yang modelnya
+"harga dasar + tambahan opsional", beda konsep dari "dua harga
+berdiri sendiri" yang dimaksud user).
+
+**Alasan (Claude, disetujui user):** pakai skema yang sudah ada &
+terbukti jalan, jangan bikin skema varian baru khusus untuk master di
+tahap awal. Skema `varian_groups` yang ada TETAP DIPAKAI APA ADANYA
+untuk kasus aslinya (topping/pilihan tambahan dalam 1 produk) — tidak
+diubah, tidak digantikan, cuma TIDAK dipakai untuk merepresentasikan
+"Sabun Giv 100gr vs 250gr" (itu dianggap 2 produk/master berbeda).
 
 ---
 
@@ -1012,11 +1116,16 @@ case ini.** Ada dua flow Jastip yang berbeda di codebase:
   ulang untuk notifikasi persetujuan pelanggan, sesuai catatan "jangan
   bikin kanal baru" di atas.
 
-**Belum dikerjakan (menunggu keputusan user):** karena ini fitur baru
-(bukan pemanfaatan yang sudah ada), sebaiknya dikonfirmasi dulu ke user
-sebelum desain tabel — apakah memang mau dibangun sekarang atau
-ditunda sampai Produk Master (bagian atas) selesai duluan, karena
-keduanya sama-sama menyentuh `jastip_produk`/`order_jastip_items`.
+**✅ DIPUTUSKAN (16 Agustus 2026): Produk Master JALAN DULUAN, fitur
+nego-harga per item DITUNDA.** Urutan kerja:
+1. **Produk Master** (bagian "✅ SIAP DIKERJAKAN" di atas) — kerjakan
+   sekarang, tidak menunggu apapun.
+2. **Nego-harga per `OrderJastipItem`** — DITUNDA sampai Produk Master
+   selesai. Alasan: master adalah fondasi untuk deteksi harga basi
+   lintas-seller (bagian HARGA di atas) — kalau nego-harga dibangun
+   duluan tanpa master, kemungkinan besar perlu dirombak ulang begitu
+   master jadi. Jangan mulai fitur nego-harga sampai ada instruksi
+   eksplisit lanjutan dari user.
 
 ---
 
