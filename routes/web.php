@@ -53,8 +53,10 @@ use Illuminate\Support\Facades\Route;
 | Laravel auto-generate URL absolut dengan host yang benar.
 */
 
-$appDomain   = config('app.domain');
-$mitraDomain = config('app.mitra_domain');
+$appDomain    = config('app.domain');
+$mitraDomain  = config('app.mitra_domain');
+$sellerDomain = config('app.seller_domain');
+$driverDomain = config('app.driver_domain');
 $useMultiDomain = ! empty($appDomain) && ! empty($mitraDomain);
 
 /*
@@ -271,6 +273,35 @@ $mitraGroup = function (): void {
 
 /*
 |--------------------------------------------------------------------------
+| Grup SELLER  (seller.zasha.online di production / /seller/* di local)
+|--------------------------------------------------------------------------
+|
+| Landing + download seller.apk saja — SENGAJA TIDAK reuse $mitraGroup.
+| zasha_seller cuma kelola produk Jastip (lihat case-3-detail-produk.md),
+| tidak ada order/board/topup seperti mitra — kalau $mitraGroup dipakai
+| ulang di sini, fitur yang tidak relevan buat seller ikut ke-expose.
+*/
+
+$sellerGroup = function (): void {
+    Route::get('/', fn () => view('public.seller'))->name('home');
+};
+
+/*
+|--------------------------------------------------------------------------
+| Grup DRIVER  (driver.zasha.online di production / /driver/* di local)
+|--------------------------------------------------------------------------
+|
+| Landing saja — app zasha_driver belum jadi (tidak ada driver.apk untuk
+| didownload), lihat catatan di case-4-arsitektur-4-aplikasi.md. Tombol
+| download di view ini nonaktif ("Segera Hadir") sampai APK-nya siap.
+*/
+
+$driverGroup = function (): void {
+    Route::get('/', fn () => view('public.driver'))->name('home');
+};
+
+/*
+|--------------------------------------------------------------------------
 | Mounting: domain-aware (production) vs prefix path (local)
 |--------------------------------------------------------------------------
 */
@@ -283,4 +314,18 @@ if ($useMultiDomain) {
     // LOCAL: single-domain dengan prefix /mitra/*
     $pelangganGroup();
     Route::prefix('mitra')->name('mitra.')->group($mitraGroup);
+}
+
+// seller/driver didaftarkan independen dari $useMultiDomain — masing-masing
+// cuma aktif kalau env var-nya sendiri diisi (lihat config/app.php).
+if (! empty($sellerDomain)) {
+    Route::domain($sellerDomain)->name('seller.')->group($sellerGroup);
+} else {
+    Route::prefix('seller')->name('seller.')->group($sellerGroup);
+}
+
+if (! empty($driverDomain)) {
+    Route::domain($driverDomain)->name('driver.')->group($driverGroup);
+} else {
+    Route::prefix('driver')->name('driver.')->group($driverGroup);
 }

@@ -59,18 +59,25 @@ return [
     | Multi-Domain Routing
     |--------------------------------------------------------------------------
     |
-    | Zasha v5 dipisah jadi 3 area lewat 2 domain (subdomain mitra terpisah):
+    | Zasha v5 dipisah jadi beberapa area lewat subdomain terpisah:
     |   - zasha.online             → pelanggan + admin (/muzadidil)
-    |   - mitra.zasha.online       → mitra
+    |   - mitra.zasha.online       → mitra (order/board, app zasha_mitra)
+    |   - seller.zasha.online      → seller (kelola produk Jastip, app zasha_seller)
+    |   - driver.zasha.online      → driver (landing, app zasha_driver — belum jadi)
     |
-    | Saat APP_ENV=local, kedua nilai null → routes pakai prefix /mitra/*
+    | Saat APP_ENV=local, semua nilai null → routes pakai prefix /mitra/*
     | (single-domain, simpler buat dev). Saat production, isi ke domain real
     | supaya Route::domain() filter request berdasarkan Host header.
+    | seller_domain/driver_domain OPSIONAL per domain — masing-masing cuma
+    | didaftarkan kalau env var-nya diisi (lihat routes/web.php), tidak
+    | tergantung domain/mitra_domain terisi atau tidak.
     |
     */
 
-    'domain'       => env('APP_DOMAIN'),
-    'mitra_domain' => env('MITRA_DOMAIN'),
+    'domain'        => env('APP_DOMAIN'),
+    'mitra_domain'  => env('MITRA_DOMAIN'),
+    'seller_domain' => env('SELLER_DOMAIN'),
+    'driver_domain' => env('DRIVER_DOMAIN'),
 
     /*
     |--------------------------------------------------------------------------
