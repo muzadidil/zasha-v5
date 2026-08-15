@@ -1,0 +1,1084 @@
+# Case 3 — Detail Produk
+[BERJALAN]
+
+Case baru, fokus KHUSUS ke detail/taksonomi produk itu sendiri —
+BUKAN soal logika kepemilikan/akses produk lintas-mitra (siapa boleh
+ambil/jual produk apa, warung shared, dst — itu tetap domain
+[[case-2-rencana-refactor-jastip]] / Warung Master). Case ini murni
+membahas struktur & atribut produk: merek, jenis/kategori (makanan,
+minuman, sembako, dst), dan detail sejenis.
+
+## Latar belakang
+
+Dipisah dari case-2 supaya pembahasan app Seller & Warung Master
+(kelembagaan/struktur akses) tidak melebar ke detail taksonomi produk
+yang sebenarnya topik terpisah.
+
+## Brain-dump awal (16 Agustus 2026) — belum dianalisa kode
+
+User: ini murni soal **detail produk**, bukan soal logika "produk ini
+bisa diambil mitra lain atau tidak". Contoh atribut yang disebut:
+- Merek
+- Jenis: makanan
+- Jenis: minuman
+- Jenis: sembako
+
+Belum ada elaborasi lebih lanjut — dicatat apa adanya, ditunggu diskusi
+lanjut untuk detail (apakah ini jadi field kategori baru, taksonomi
+bertingkat, filter pencarian, dst).
+
+## Pertanyaan terbuka (taksonomi merek/kategori — BELUM dilanjutkan)
+
+- Apakah "merek", "makanan", "minuman", "sembako" ini semua di level
+  yang sama (semacam tags/kategori sejajar), atau ada hierarki (mis.
+  jenis dulu → baru merek di bawahnya)?
+- Perlu dicek dulu ke kode: struktur kategori produk yang SUDAH ADA
+  sekarang (`produk_kategori.dart` di
+  `c:\xampp\htdocs\zasha.online\zasha_seller\lib\features\toko\domain\`
+  atau `zasha_mitra` versi lama, `ProdukKategori` model backend di
+  `c:\xampp\htdocs\zasha.online\zasha-app`, dst) — apakah field yang
+  disebut user ini perpanjangan dari yang sudah ada, atau taksonomi
+  baru yang belum ada sama sekali. BELUM diverifikasi ke kode.
+- **Catatan (16 Agustus 2026):** diskusi ini DITUNDA — user klarifikasi
+  masalah yang JAUH LEBIH mendesak dan konkret (lihat bagian di bawah).
+  Kembali ke pertanyaan taksonomi ini nanti setelah masalah bulk-input
+  dibahas tuntas.
+
+## MASALAH INTI YANG SEBENARNYA (16 Agustus 2026) — beban input produk manual
+
+**Ini yang sebenarnya melatarbelakangi case-3, bukan taksonomi
+merek/kategori di atas.** User cerita pengalaman NYATA (bukan
+spekulasi) input produk dari toko satu ke toko lainnya secara manual —
+dirasakan BERAT, terutama bagian **varian dan sub-varian**.
+
+**Alur kerja user sekarang (manual, capek):**
+1. Input produk toko satu per satu.
+2. Tiap produk, isi form satu per satu.
+3. Setting varian satu per satu, juga lewat form.
+4. Ulangi proses ini untuk toko lain, produk lain.
+
+**Yang sudah dicoba & DISUKAI user:** pola penulisan varian bergaya
+**baris teks berformat**, bukan klik-klik form GUI. Contoh persis dari
+user:
+```
+nasi goreng fataya=12000
+nasi goreng fataya kecil=5000
+```
+Format `nama=harga` per baris ini dirasakan JAUH LEBIH CEPAT & enak
+ditulis dibanding isi form varian satu-satu.
+
+**Bulk Excel SUDAH ADA** (dibuat user sendiri sebelumnya — perlu dicek
+di kode nanti, kemungkinan terkait fitur import
+`c:\xampp\htdocs\zasha.online\zasha_mitra\lib\features\toko\presentation\produk_import*`
+atau backend Laravel import produk, BELUM diverifikasi lokasi
+persisnya) — **TAPI Excel ini TIDAK BISA menangani sub-kategori dan
+varian**. Jadi Excel cuma cukup untuk produk POLOS tanpa varian, tidak
+menyelesaikan bagian yang paling berat (produk dengan
+varian/sub-varian, mis. "nasi goreng" dengan varian ukuran/rasa/dst).
+
+**Ide user:** kalau bisa upload produk **TANPA GAMBAR**, cukup pakai
+**SATU BARIS TEKS berformat rapi** (meniru pola `nama=harga` yang
+sudah disukai di atas, diperluas untuk handle varian & sub-varian
+sekaligus) — akan JAUH LEBIH CEPAT daripada isi form GUI atau bahkan
+Excel yang sekarang.
+
+**Arah case-3 yang sebenarnya (menggantikan draf taksonomi di atas):**
+Bukan soal "field apa saja yang perlu ditambah ke data produk", tapi
+**cara INPUT/BULK-CREATE produk (termasuk varian & sub-varian
+berlapis) yang cepat** — kemungkinan besar: format teks/baris khusus
+(mirip alur `nama=harga` yang sudah familiar & disukai user) yang bisa
+di-paste/upload sekali jalan, parsing otomatis jadi produk + varian +
+sub-varian, TANPA perlu isi form GUI satu-satu ATAU Excel yang
+strukturnya kaku.
+
+## Data contoh NYATA dari user (16 Agustus 2026) — 1 toko, hasil Excel existing
+
+User kasih potongan data Excel BENERAN (bukan contoh karangan) dari 1
+toko ("PEMPEK FARINA JEMBER"), 44 baris. Kolom: `Nama Lengkap (dobel)`,
+`Nama Varian`, `Satuan`, `Harga`, `Stok(?)`, `Nama Toko`, `Status(?)`.
+Contoh baris asli (dipotong, lihat riwayat chat untuk data lengkap):
+```
+All In - PEMPEK FARINA JEMBER	Sajian All In	Porsi	125909	100	PEMPEK FARINA JEMBER	ya
+Lebat - PEMPEK FARINA JEMBER	Sajian Lebat	Porsi	80000	100	PEMPEK FARINA JEMBER	ya
+Kapal Selam - PEMPEK FARINA JEMBER	Pempek Kapal Selam	Porsi	24545	100	PEMPEK FARINA JEMBER	ya
+Lenjer - PEMPEK FARINA JEMBER	Pempek Lenjer	Porsi	18182	100	PEMPEK FARINA JEMBER	ya
+```
+**Pengamatan (BELUM dikonfirmasi user sebagai fakta struktural, cuma
+observasi Claude dari pola data — lihat poin di bawah, user BELUM mau
+bahas ini dulu):** kolom "Nama Varian" berulang pola `<Induk>
+<Varian>` — mis. "Sajian All In"/"Sajian Lebat"/"Sajian Trio Premium"
+semua berawalan "Sajian"; "Pempek Kapal Selam"/"Pempek Lenjer"/"Pempek
+Adaan"/dst semua berawalan "Pempek". Harga desimal ganjil (mis.
+`125909`, `40909`) kemungkinan hasil konversi/pembagian dari harga
+asli — BELUM diverifikasi kenapa.
+
+**KLARIFIKASI PENTING dari user — JANGAN diabaikan tab eksekusi:**
+ketika ditanya apakah struktur "produk induk + varian" di atas benar,
+user MENOLAK masuk ke detail itu sekarang. Jawaban persis user:
+> "yang saya mau adalah, saya bisa upload produk terserah pakai cara
+> apapun entah itu bulk excel atau menggunakan cara saya tadi yg
+> panjang itu, yang penting satu kali upload sudah lengkap satu toko,
+> kalo masalah gambar saya bisa satu per satu"
+
+**Artinya: JANGAN asumsikan/desain struktur produk-induk-vs-varian
+dari observasi pola nama di atas.** User TIDAK PEDULI mekanismenya
+Excel atau format teks atau apapun — YANG PENTING (requirement inti,
+final, sudah dikonfirmasi):
+1. **Satu kali upload = LANGSUNG LENGKAP satu toko** (puluhan produk +
+   variannya sekaligus dalam 1 aksi, bukan repot satu-satu).
+2. **Gambar TIDAK PERLU ikut di proses bulk ini** — user OK isi foto
+   produk manual satu-satu belakangan setelah data teks/nama/harga
+   masuk. Jadi solusi TIDAK PERLU mikirin upload gambar massal sama
+   sekali, fokus ke data teks saja.
+3. Mekanisme PERSIS (format teks custom vs perbaikan Excel vs cara
+   lain) — TERBUKA, keputusan teknis, BUKAN preferensi user yang harus
+   diikuti kaku. Tab eksekusi/diskusi lanjut BOLEH mengusulkan
+   pendekatan mana yang paling masuk akal secara teknis, asal 2 syarat
+   di atas terpenuhi.
+
+## Pertanyaan terbuka (arah baru, bulk-input produk+varian)
+
+- **Struktur produk-induk-vs-varian dari data contoh di atas — BELUM
+  dikonfirmasi user, JANGAN diasumsikan.** Kalau mau lanjut ke
+  breakdown teknis, ini WAJIB ditanya eksplisit dulu ke user (bukan
+  didesain sepihak dari observasi pola nama semata).
+- Belum dicek ke kode: bagaimana struktur varian & sub-varian produk
+  SEKARANG bekerja di backend (`JastipProduk`, varian group, dst —
+  singgungan sebelumnya di
+  [[case-2-rencana-refactor-jastip]] soal `varian_group_submit.dart`
+  di `c:\xampp\htdocs\zasha.online\zasha_seller\lib\features\toko\domain\`)
+  — supaya solusi bulk-input baru bisa dipetakan ke struktur data yang
+  sudah ada, bukan bikin skema baru dari nol tanpa perlu.
+- Belum dicek: kenapa Bulk Excel yang sudah ada (dibuat user sendiri,
+  lokasi file/kode BELUM diverifikasi — kemungkinan terkait
+  `c:\xampp\htdocs\zasha.online\zasha_mitra\lib\features\toko\presentation\produk_import*`
+  versi lama, atau backend Laravel import di
+  `c:\xampp\htdocs\zasha.online\zasha-app`) gagal menangani
+  varian/sub-kategori — keterbatasan format Excel itu sendiri, atau
+  cuma belum diimplementasi lengkap di parser-nya. Penting untuk tahu
+  apakah solusinya "perbaiki Excel yang ada" atau "bikin jalur baru DI
+  SAMPING Excel yang ada, bukan gantikan".
+- Scope aplikasi: solusi bulk-input baru ini nanti dipakai di MANA —
+  `zasha_seller` (app baru kelola produk, lihat
+  [[case-2-rencana-refactor-jastip]]), backend Filament
+  (`c:\xampp\htdocs\zasha.online\zasha-app`), atau keduanya? Belum
+  diputuskan.
+
+## IDE BESAR — "Produk Master" (16 Agustus 2026)
+
+**Keinginan user (kutip inti):**
+> "saya mau setiap produk itu ada masternya. contoh sabun giv, berat
+> sekian deskripsi bla-bla. jadi ketika ada orang tambah produk sabun
+> giv yg mereka sentuh hanya stock dan harga"
+
+**Konsepnya:** 1 produk = 1 data master berisi atribut yang SAMA di
+mana pun (nama, berat, deskripsi, kemungkinan foto). Saat seller
+menambahkan produk itu ke tokonya, dia **TIDAK mengetik ulang apa
+pun** — cukup isi **harga** + **stok** miliknya sendiri.
+
+**Ini pola yang SAMA PERSIS dengan "Warung Master"** di
+[[case-2-rencana-refactor-jastip]]: satu data induk dipakai bersama
+banyak mitra, tiap mitra cuma menempelkan bagian yang spesifik
+miliknya. Konsisten secara arsitektur — dan konsekuensinya juga mirip
+(lihat "pertanyaan terbuka" di bawah).
+
+**Ini juga JAWABAN LANGSUNG untuk masalah beban input massal** yang
+jadi inti case-3 ini: kalau master sudah ada, seller berikutnya tidak
+perlu mengetik nama/berat/deskripsi lagi — beban input runtuh
+drastis tanpa perlu format bulk/Excel yang rumit sekalipun.
+
+### ⚠️ Kritik Claude — master TIDAK cocok untuk semua jenis produk
+
+Master masuk akal untuk **barang pabrikan/bermerek** (Sabun Giv,
+Indomie, Aqua, rokok) — produknya identik di mana pun, jadi masternya
+universal.
+
+**TAPI** data contoh yang user berikan sendiri di case ini
+(PEMPEK FARINA JEMBER, 44 baris) itu **100% makanan olahan warung**.
+"Pempek Kapal Selam" buatan Farina ≠ buatan warung sebelah — resep,
+porsi, harga, deskripsi semuanya beda. **Tidak ada master universal
+untuk produk semacam ini.**
+
+Jadi kemungkinan besar butuh **dua jalur**:
+| Jenis | Perlakuan |
+|---|---|
+| Barang bermerek/pabrikan | Pakai Produk Master — seller cuma set harga + stok |
+| Makanan olahan / khas warung | Milik warung itu sendiri, TANPA master |
+
+Ini juga menjelaskan kenapa user menyebut **"merek"** di brain-dump
+awal case-3 — merek adalah penanda alami mana produk yang layak punya
+master. Jadi diskusi taksonomi yang tadi ditunda ternyata nyambung ke
+sini.
+
+**BELUM dikonfirmasi user** — pembagian dua jalur ini murni analisis
+Claude, user belum menanggapi.
+
+### Pertanyaan terbuka (Produk Master)
+
+Sebagian besar SAMA dengan pertanyaan Warung Master di
+[[case-2-rencana-refactor-jastip]] — belum terjawab di sana, jadi
+belum terjawab di sini juga:
+- **Siapa yang boleh bikin/edit data master?** (admin saja? seller
+  pertama yang bikin? siapa saja yang pakai?) — kalau siapa saja bisa
+  edit, satu orang salah ketik berat/deskripsi bisa merusak tampilan
+  produk di semua toko yang memakainya.
+- **Cara mencegah master duplikat** — kalau seller A bikin master
+  "Sabun Giv 100gr" dan seller B bikin "sabun giv 100 gram", jadi 2
+  master untuk barang yang sama. Butuh mekanisme cari-dulu-sebelum-
+  bikin (pola sama seperti rencana Warung Master).
+- ~~Apa saja yang masuk master vs milik seller?~~ **TERJAWAB, lihat
+  bagian "SIAP DIKERJAKAN" di bawah.**
+- **Migrasi produk lama** — produk yang sudah terlanjur diinput
+  manual per-seller, apakah digabungkan ke master atau dibiarkan?
+- **Dua jalur (bermerek vs olahan)** — dikonfirmasi atau tidak? Kalau
+  iya, bagaimana sistem tahu suatu produk masuk jalur mana (dipilih
+  seller? ditentukan kategori? ada/tidaknya merek?).
+  → **TIDAK MEMBLOKIR pekerjaan**, lihat solusi `master_id` nullable
+  di bawah.
+
+---
+
+## ✅ SIAP DIKERJAKAN — Produk Master (brief untuk tab eksekusi)
+[BELUM]
+
+### Root & lokasi file (lengkap, jangan menebak)
+
+**Backend Laravel — root: `c:\xampp\htdocs\zasha.online\zasha-app`**
+- Model: `c:\xampp\htdocs\zasha.online\zasha-app\app\Models\`
+  (existing: `JastipProduk.php`, `JastipToko.php`, `JastipWarung.php`)
+- Migration: `c:\xampp\htdocs\zasha.online\zasha-app\database\migrations\`
+- Filament Resource: `c:\xampp\htdocs\zasha.online\zasha-app\app\Filament\Resources\`
+  (existing grup Jastip: `JastipTokoResource.php`, `JastipProdukResource.php`,
+  `JastipKamusResource.php`, `ProdukKategoriResource.php`,
+  `SatuanProdukResource.php`, `VoucherResource.php`)
+- API Controller mitra:
+  `c:\xampp\htdocs\zasha.online\zasha-app\app\Http\Controllers\Api\Mitra\`
+  (existing: `ProdukApiController.php`, `WarungApiController.php`,
+  `TokoApiController.php`)
+- Route API: `c:\xampp\htdocs\zasha.online\zasha-app\routes\api.php`
+  (prefix `v1`, guard `auth:sanctum_zasha`, endpoint produk mitra ada di
+  `/api/v1/zasha/produk`)
+
+**App Seller Flutter — root: `c:\xampp\htdocs\zasha.online\zasha_seller`**
+- Fitur produk: `c:\xampp\htdocs\zasha.online\zasha_seller\lib\features\toko\`
+  - `data\produk_repository.dart`, `data\warung_repository.dart`
+  - `domain\jastip_produk.dart`, `domain\produk_kategori.dart`,
+    `domain\satuan_produk.dart`, `domain\varian_group_submit.dart`
+  - `presentation\produk_list_screen.dart`, `produk_form_screen.dart`
+- Endpoint constant: `c:\xampp\htdocs\zasha.online\zasha_seller\lib\core\api\endpoints.dart`
+- Router: `c:\xampp\htdocs\zasha.online\zasha_seller\lib\router\app_router.dart`
+
+### Keputusan yang SUDAH FINAL (dikonfirmasi user, jangan ditawar ulang)
+
+**Pembagian data — ini inti fiturnya:**
+
+| Milik MASTER (dipakai bersama) | Milik SELLER (per toko) |
+|---|---|
+| Nama produk | **Harga** |
+| Berat | **Stok** |
+| Deskripsi | (ketersediaan/aktif — kemungkinan, verifikasi) |
+| **Foto** ← dikonfirmasi user 16 Agt 2026 | |
+
+Saat seller menambah produk yang sudah ada masternya, **satu-satunya
+yang dia isi adalah harga + stok**. Nama/berat/deskripsi/foto ikut
+master, tidak diketik ulang.
+
+**Kenapa foto penting:** ini menyelesaikan keluhan user "gambar saya
+isi satu per satu" — seller tidak perlu foto sendiri, pakai foto
+master. Beban input produk runtuh hampir total (teks DAN gambar).
+
+### Rekomendasi desain — `master_id` NULLABLE (membereskan isu dua jalur)
+
+Tambahkan kolom `produk_master_id` **nullable** di tabel produk
+(`jastip_produk`):
+- **Terisi** → produk mengikuti master (mis. Sabun Giv). Nama/berat/
+  deskripsi/foto dibaca dari master.
+- **NULL** → produk berdiri sendiri milik warung itu (mis. Pempek
+  Kapal Selam buatan Farina, nasi goreng warung X). Semua atribut
+  diisi sendiri seperti sekarang.
+
+Dengan begini **pertanyaan "dua jalur bermerek vs olahan" tidak perlu
+dijawab dulu** — dua-duanya otomatis tertangani, dan tidak ada
+pembongkaran skema kalau nanti user memutuskan sesuatu yang berbeda.
+Produk lama yang sudah ada juga aman: `master_id` mereka NULL, jalan
+seperti biasa tanpa migrasi paksa.
+
+### Urutan kerja
+
+**Fase 1 — investigasi (bisa langsung jalan, TIDAK butuh keputusan
+user lagi):**
+1. Baca struktur produk yang ada sekarang: model `JastipProduk` +
+   migration terkait di `c:\xampp\htdocs\zasha.online\zasha-app`
+   (`app/Models/JastipProduk.php`, `database/migrations/`). Catat
+   kolom apa saja yang ADA sekarang — khususnya `nama`, `berat`,
+   `satuan_berat`, `deskripsi`, `foto`, `harga`, `stok`.
+2. Cek struktur **varian & sub-varian** (`varian_group_submit.dart` di
+   `zasha_seller\lib\features\toko\domain\`, plus tabel varian di
+   backend) — **PENTING**: kalau produk bermerek punya varian (mis.
+   Sabun Giv 100gr / 250gr), perlu diputuskan apakah varian ikut
+   master atau milik seller. **Laporkan temuan, jangan putuskan
+   sendiri.**
+3. Cek apakah sudah ada tabel/konsep master apa pun (jangan-jangan
+   `JastipKamus` yang muncul di daftar Filament Resource itu sudah
+   mendekati konsep ini — lihat [[case-2-rencana-refactor-jastip]]
+   bagian navigasi Filament). **Kalau sudah ada, JANGAN bikin baru —
+   lapor dulu.**
+
+**Fase 2 — desain & implementasi (setelah Fase 1 dilaporkan):**
+4. Tabel `produk_master` — lihat rincian field di bagian
+   "SPESIFIKASI FORM" di bawah.
+5. Kolom `produk_master_id` nullable + FK di `jastip_produk`.
+6. Filament Resource untuk kelola master (grup **Jastip**, konsisten
+   dengan resource Jastip lain) — form-nya lihat "SPESIFIKASI FORM".
+7. Endpoint API: cari master **by barcode** + cari by nama/merek +
+   tambah produk dari master (dikonsumsi `zasha_seller`).
+8. UI di `zasha_seller`: scan/cari master → isi harga + stok saja.
+
+### SPESIFIKASI FORM (dirinci 16 Agustus 2026 atas permintaan user)
+
+#### A. Form MASTER — sisi ADMIN (Filament, `zasha-app`)
+
+| Field | Tipe | Wajib? | Catatan |
+|---|---|---|---|
+| `barcode` | string | **Tidak** (nullable) | EAN-13/UPC. **Unique** kalau diisi. Nullable karena banyak produk memang tidak punya barcode (sayur curah, gorengan, produk rumahan) |
+| `nama` | string | Ya | |
+| `merek_id` | FK → tabel merek | Tidak | Tabel merek = poin 4 kekurangan di bawah |
+| `kategori_id` | FK → `produk_kategoris` | Tidak | Pakai tabel kategori yang SUDAH ADA, jangan bikin baru |
+| `berat` | decimal | Tidak | |
+| `satuan_id` | FK → `satuan_produks` | Ya | Pakai tabel yang SUDAH ADA |
+| `isi_per_satuan` | int | Tidak | Untuk konversi grosir (mis. 1 dus = 24) — lihat poin 3 |
+| `deskripsi` | text | Tidak | |
+| `foto` | image | Tidak | **Ini yang dipakai semua seller** (keputusan user: foto ikut master) |
+
+#### A2. Barcode — DIPUTUSKAN: tabel terpisah, bukan kolom tunggal
+
+**Keputusan (16 Agustus 2026, atas saran Claude, user minta saran):**
+barcode disimpan di **tabel terpisah** `produk_master_barcodes`
+(1 master → BANYAK barcode), BUKAN kolom tunggal di `produk_master`.
+
+```
+produk_master_barcodes
+├── id
+├── produk_master_id  (FK → produk_master, cascade)
+├── barcode           (string, UNIQUE global)
+└── timestamps
+```
+
+**Kenapa bukan kolom tunggal — alasannya operasional, bukan teori:**
+
+Alur yang sudah disetujui user (lihat A3 di bawah): seller scan barang
+→ tidak ketemu master → bikin produk sendiri, barcode tersimpan di
+produk itu. Nanti admin melihat "produk ini barcode 123, belum ada
+master", lalu punya 2 pilihan:
+1. Bikin master baru → 1 barcode cukup
+2. **Ternyata itu Sabun Giv yang masternya SUDAH ADA, cuma kemasannya
+   baru** → admin mau MENEMPELKAN barcode 123 ke master yang sudah ada
+
+**Pilihan 2 MUSTAHIL kalau master cuma punya 1 kolom barcode.** Padahal
+itu kasus paling sering (pabrik ganti kemasan, barcode ikut ganti,
+barangnya sama). Biaya bikin tabel sekarang kecil; migrasi belakangan
+jauh lebih mahal (pindah data + ubah kode pencarian, form, API).
+
+#### A3. Pengingat duplikat — DUA LAPIS (jangan dibalik)
+
+**Lapis 1 — BARCODE: tolak keras (hard block).**
+Kalau barcode yang dimasukkan sudah terdaftar di master lain, TOLAK:
+> "Barcode ini sudah dipakai oleh: Sabun Giv 100gr."
+
+Bukan peringatan — penolakan. Barcode unik global, tidak mungkin dua
+barang berbeda punya barcode sama. Ditegakkan lewat UNIQUE constraint
+di DB + pesan error yang jelas (sebut nama master pemiliknya, jangan
+cuma "barcode sudah dipakai").
+
+**Lapis 2 — NAMA: peringatan lunak (soft warning).**
+Saat admin mengetik nama master baru, tampilkan master yang namanya
+mirip SEBELUM disimpan:
+> "Sudah ada yang mirip: Sabun Giv 100gr, Sabun GIV 100 gr.
+>  Yakin ini barang berbeda?"
+
+**Tetap BOLEH dilanjutkan** — karena kadang memang beda barang
+(Sabun Giv 100gr vs 250gr namanya mirip tapi beda produk).
+
+⚠️ **Jangan dibalik:** nama TIDAK BOLEH jadi penolakan keras, barcode
+TIDAK BOLEH cuma peringatan.
+
+**Konsistensi:** pola ini sama persis dengan "cari dulu sebelum bikin"
+di rencana Warung Master ([[case-2-rencana-refactor-jastip]]) — supaya
+admin tidak perlu belajar dua cara kerja berbeda.
+
+**Catatan lain:**
+- Barcode nullable di level master (master boleh tidak punya barcode
+  sama sekali — gorengan, sayur curah, produk rumahan)
+
+#### B. Form PRODUK — sisi SELLER (`zasha_seller`)
+
+Alur yang diinginkan (dari keputusan user: seller cuma isi harga+stok):
+
+```
+[ Tombol SCAN BARCODE ]  ← mobile_scanner, jalur tercepat
+        ↓ ketemu master
+┌──────────────────────────────┐
+│ (read-only, dari master)     │
+│  foto, nama, merek, berat,   │
+│  satuan, deskripsi           │
+├──────────────────────────────┤
+│ HARGA      : [_________]  ←  │ cuma 2 ini yang diisi seller
+│ STOK       : [_________]  ←  │
+└──────────────────────────────┘
+```
+
+Cabang yang WAJIB ada:
+1. **Scan → ketemu** → tampilkan data master read-only + isi harga &
+   stok. Selesai.
+2. **Scan → TIDAK ketemu** → jangan buntu. Tawarkan: "produk belum
+   terdaftar" → seller boleh **bikin produk sendiri** (`master_id`
+   NULL, isi manual seperti sekarang). Barcode hasil scan boleh
+   disimpan di produk itu supaya nanti gampang dicocokkan admin.
+3. **Tanpa scan** (produk tidak punya barcode / kamera bermasalah) →
+   **cari master by nama atau merek**. Wajib ada, karena makanan
+   olahan & produk rumahan tidak punya barcode sama sekali.
+4. **Produk khas warung** (Pempek Farina, nasi goreng) → langsung
+   jalur bikin sendiri, `master_id` NULL. Jangan dipaksa lewat master.
+
+**Prinsip yang jangan dilanggar:** seller TIDAK BOLEH terkunci
+menunggu admin membuat master. Selalu ada jalan keluar ke "bikin
+sendiri".
+
+#### C. Field `barcode` di produk SELLER — DISETUJUI user
+
+**Keputusan (16 Agustus 2026): YA, produk seller juga menyimpan
+`barcode`** (bukan cuma master).
+
+Gunanya (ini yang menghidupkan alur "angkat jadi master"):
+1. Seller scan barang → master tidak ketemu → dia bikin produk sendiri
+   (`master_id` NULL), **barcode hasil scan tetap disimpan** di produk
+   itu.
+2. Admin nanti bisa melihat daftar "produk seller yang punya barcode
+   tapi belum punya master" — antrean kerja yang jelas.
+3. Admin memutuskan: bikin master baru dari situ, ATAU tempelkan
+   barcode itu ke master yang sudah ada (butuh tabel
+   `produk_master_barcodes`, lihat A2).
+4. Setelah master ada, produk-produk seller dengan barcode sama bisa
+   di-*link* ke master itu (isi `produk_master_id`-nya).
+
+**Implikasi untuk tab eksekusi:** sediakan cara admin melihat antrean
+ini di Filament (mis. filter "produk tanpa master, punya barcode").
+Tanpa itu, data barcode yang terkumpul tidak ada gunanya.
+
+#### D. Yang MASIH belum diputuskan
+
+- Apakah seller boleh **mengubah** sebagian data master untuk tokonya
+  (mis. deskripsi tambahan "stok terbatas")? Sekarang asumsinya
+  read-only total. Belum dikonfirmasi user.
+
+**Fase 3 — kebijakan: SUDAH DIPUTUSKAN USER (16 Agustus 2026):**
+- **Master dikurasi ADMIN (user sendiri), bukan seller.** Kutipan
+  user soal cold start: *"santai... ini saya paling banyak ambil alih,
+  mereka hanya akan menikmati saja"*. Jadi:
+  - Admin bikin & edit master lewat Filament
+    (`c:\xampp\htdocs\zasha.online\zasha-app\app\Filament\Resources\`)
+  - Seller **tidak** bikin master — cuma memilih master yang ada, lalu
+    isi harga + stok
+  - Konsekuensi bagus: **masalah master duplikat dari sisi seller
+    hilang total** (cuma admin yang bisa bikin), tinggal barcode
+    sebagai pengaman tambahan
+  - **Katup pengaman tetap wajib:** kalau produk seller belum ada
+    masternya, dia HARUS tetap bisa jualan — pakai `master_id` NULL
+    (produk berdiri sendiri). Jangan sampai seller terkunci menunggu
+    admin bikin master dulu.
+
+### Catatan prioritas
+
+Fitur ini **sejalan dengan fokus Jastip & Jastip Produk** (lihat
+penegasan di [[case-1-bersih-bersih-dokumentasi-lama]]) — boleh
+dikerjakan tanpa konfirmasi ulang soal prioritas.
+
+---
+
+## ✅ Fase 1 — hasil investigasi (16 Agustus 2026)
+
+Dikerjakan sesuai urutan di atas. Belum ada perubahan kode — murni
+laporan temuan, menunggu review sebelum lanjut Fase 2.
+
+### 1. Struktur `jastip_produk` sekarang
+
+Model: `app\Models\JastipProduk.php`. Kolom yang sudah ada (relevan):
+`nama`, `deskripsi`, `kategori` (string bebas), `produk_kategori_id`
+(FK → `ProdukKategori`), `satuan_produk_id` (FK → `SatuanProduk`),
+`harga`, `harga_promo`, `stok`, `berat`, `satuan_berat` (enum
+gram/kg), `terjual`, `biaya_admin`, `foto` (single, legacy) +
+relasi `fotos()` → tabel `jastip_produk_fotos` (multi-foto, urutan
+0 = kolom `foto` lama, urutan 1-4 = tabel terpisah, max 5).
+
+**Belum ada:** kolom `barcode`, kolom `produk_master_id`. Perlu
+ditambah di Fase 2 sesuai rencana.
+
+### 2. Struktur varian & sub-varian sekarang
+
+Dua tabel: `jastip_produk_varian_groups` (per produk — nama grup mis.
+"Topping"/"Ukuran", `wajib`, `maks_pilih`) → `jastip_produk_varians`
+(per grup — nama item mis. "Cokelat"/"Keju", `tambah_harga` decimal).
+
+**Penting — TIDAK sama persis dengan pola user (`nama=harga` flat,
+mis. "nasi goreng fataya=12000" vs "nasi goreng fataya kecil=5000"):**
+skema yang ada adalah model **"harga dasar + tambahan opsional per
+grup"** (mis. produk dasar Rp12.000, tambah topping Cokelat +Rp2.000).
+Contoh user justru dua **produk terpisah** dengan harga masing-masing
+berdiri sendiri (12.000 vs 5.000), bukan produk-dasar + selisih-harga.
+**Pemetaan pola `nama=harga` user ke skema varian_group yang ada BUKAN
+1:1** — kalau lanjut ke bulk-input/parser, ini perlu dibahas eksplisit:
+apakah tiap baris `nama=harga` user jadi *produk baru* (paling cocok
+dengan skema sekarang), atau perlu skema varian baru yang beda dari
+`jastip_produk_varian_groups` yang sudah ada.
+
+Untuk Produk Master: kalau nanti produk bermerek (mis. Sabun Giv)
+punya varian ukuran (100gr/250gr), pertanyaan "varian ikut master atau
+milik seller" (poin 2 di brief) masih **belum terjawab** — butuh
+keputusan user sebelum desain tabel varian utk master.
+
+### 3. `JastipKamus` — BUKAN konsep master, jangan dipakai ulang
+
+Sempat diduga `JastipKamus` (Filament resource + `JastipKamusService`)
+mendekati konsep Produk Master. **Setelah dibaca, TERNYATA BEDA
+KONTEKS TOTAL:**
+- `JastipKamus` = kamus autocomplete nama-item + harga referensi untuk
+  fitur **Jastip titip-belikan (pickup items pelanggan)** — case 13,
+  tumbuh otomatis dari ketikan pelanggan saat posting order jastip
+  ("belikan nasi padang", dst). Tidak berhubungan dengan katalog
+  produk milik toko/seller (`jastip_produk`).
+- Order lama sengaja TIDAK bergantung ke kamus ini (baca komentar di
+  `JastipKamusResource.php`) — kamus murni bantuan autocomplete, bukan
+  master data produk.
+
+**Kesimpulan: tabel `produk_master` baru MEMANG perlu dibuat dari
+nol — tidak ada yang bisa direuse dari `JastipKamus`.**
+
+### 4. Bulk Excel yang sudah ada — ketemu lokasinya
+
+`app\Imports\JastipProdukImport.php` (+ template:
+`app\Exports\JastipProdukTemplateExport.php`). Kolom yang didukung:
+`nama_produk`, `deskripsi`, `kategori`, `satuan`, `harga`, `stok`,
+`warung_asal`, `boleh_kurir_lain`, `harga_promo`, `ongkir_mode`,
+`ongkir_potongan_persen`.
+
+**Kenapa tidak menangani varian — bukan bug/belum sempat, tapi
+KEPUTUSAN DESAIN sengaja** (dikutip langsung dari komentar kode):
+> "Sengaja TIDAK menangani varian (grup + tipe_harga ganti/tambahan +
+> sub-opsi + foto per varian) — struktur itu terlalu kompleks untuk 1
+> baris Excel datar tanpa risiko salah mapping. Produk dengan varian
+> tetap dilengkapi manual lewat form edit setelah import."
+
+Jadi asumsi di case-3 ("Excel cuma cukup untuk produk polos tanpa
+varian") **terkonfirmasi benar dan memang disengaja**, bukan
+keterbatasan teknis yang bisa "diperbaiki" — kalau mau bulk-input yang
+menangani varian, itu memang butuh jalur/parser baru di samping Excel
+yang ada, bukan mengubah `JastipProdukImport` (sesuai rencana yang
+sudah ditulis di brief, poin scope).
+
+### 5. `SatuanProduk` — belum ada konversi
+
+`app\Models\SatuanProduk.php` = lookup table sederhana (`nama`,
+`urutan` saja). **Tidak ada dukungan faktor konversi** (mis. 1 dus =
+24 pcs) — kalau poin "Satuan & konversi" (analisis kasir poin 3) mau
+dikerjakan, perlu tambah kolom baru (mis. `satuan_dasar_id`,
+`faktor_konversi`) di tabel ini atau tabel terpisah.
+
+### Ringkasan untuk lanjut ke Fase 2
+
+Semua 3 item investigasi di brief sudah dicek, tidak ada yang
+memblokir. Satu hal baru yang perlu jawaban user sebelum desain varian
+Produk Master: **pemetaan pola `nama=harga` ke skema varian yang ada
+bukan 1:1** (lihat poin 2 di atas) — perlu diklarifikasi apakah baris
+`nama=harga` dianggap produk terpisah atau varian dari 1 produk induk,
+karena ini menentukan bentuk tabel varian untuk master.
+
+---
+
+## Analisis Claude — apa yang KURANG dari konsep master (16 Agustus 2026)
+
+User meminta pendapat: *"saya harap untuk seller ini mirip seperti
+aplikasi kasir yg mendata spesifik suatu produk dengan banyak, apakah
+ada yg kurang dari master ini, intinya untuk mempermudah"*.
+
+Framing "aplikasi kasir" itu tepat — dan dari sudut pandang itu, ada 4
+hal yang belum masuk desain.
+
+> **STATUS: KEEMPATNYA SUDAH DISETUJUI USER (16 Agustus 2026).**
+> Barcode ✅ · Cold start ✅ (admin ambil alih) · Satuan+konversi ✅ ·
+> Merek sebagai tabel ✅ — semuanya masuk scope, bukan lagi usulan.
+
+### 1. BARCODE — kekurangan terbesar
+
+Barang pabrikan (Sabun Giv, Indomie, rokok) punya barcode EAN/UPC di
+kemasan. Kalau `produk_master` menyimpan kolom `barcode`:
+
+- Seller **scan pakai kamera HP** → master langsung ketemu → isi harga
+  + stok → selesai. **Nol ketikan.** Jauh lebih cepat daripada mengetik
+  nama lalu mencari di daftar.
+- **Sekaligus MENYELESAIKAN masalah master duplikat** yang jadi
+  pertanyaan terbuka di atas: barcode unik global, jadi "Sabun Giv
+  100gr" vs "sabun giv 100 gram" ketahuan sama kalau barcode-nya sama.
+  Tidak perlu algoritma pencocokan nama yang rawan salah.
+
+Ini yang mengubah `zasha_seller` dari sekadar "form lebih ringan"
+menjadi benar-benar terasa seperti aplikasi kasir.
+
+**Kolom `barcode` DIKONFIRMASI masuk scope** (user 16 Agustus 2026:
+"kode barcode masukkan juga sekalian").
+
+**Package Flutter yang disarankan: `mobile_scanner`**
+- Berbentuk widget (`MobileScanner`) — tinggal dipasang seperti widget
+  kamera, hasil scan masuk lewat callback. Tidak perlu bikin layar
+  kamera dari nol.
+- **Offline & gratis** — pakai ML Kit on-device, BUKAN panggilan API.
+  Tidak menambah biaya sama sekali (beda dari Google Maps).
+- **Tidak butuh izin baru** —
+  `c:\xampp\htdocs\zasha.online\zasha_seller\android\app\src\main\AndroidManifest.xml`
+  sudah punya `<uses-permission android:name="android.permission.CAMERA" />`
+  (warisan `image_picker` untuk foto produk). Jadi tidak ada tambahan
+  permission yang memperberat review Play Store.
+- Baca EAN-13/UPC (barcode barang pabrikan) sekaligus QR.
+- Belum ada di
+  `c:\xampp\htdocs\zasha.online\zasha_seller\pubspec.yaml` — perlu
+  ditambah. Konsekuensi: ukuran APK naik beberapa MB karena ML Kit
+  (APK sekarang ±63 MB, jadi tidak signifikan).
+
+**⚠️ CELAH YANG BELUM DIBAHAS — scanner untuk ADMIN:**
+
+Scanner Flutter di atas membantu **SELLER** (scan → ketemu master →
+isi harga+stok). Tapi yang MENGISI master adalah **admin lewat
+Filament di browser laptop** (lihat keputusan Fase 3) — di situ
+scanner Flutter tidak terpakai sama sekali.
+
+Padahal justru kerja admin yang paling banyak (ratusan master).
+Perlu dipikirkan jalan terpisah:
+- Scanner di web Filament (bisa, pakai kamera browser + library JS
+  barcode), ATAU
+- Admin pakai HP dengan mode khusus di app, ATAU
+- Impor massal dari basis data barcode (kalau ada sumbernya)
+
+**BELUM diputuskan.** Ini menyambung ke kebutuhan alat bulk-input
+untuk master (lihat poin 2 cold start di bawah).
+
+### 2. Masalah COLD START — SUDAH DIJAWAB USER
+
+Kekhawatiran Claude: master hanya berguna kalau isinya sudah ada.
+Seller PERTAMA yang menambah Sabun Giv justru kerjanya lebih berat
+(harus bikin master dulu), sementara yang menikmati adalah seller
+kedua dst. Risiko: seller awal merasa "kok malah ribet".
+
+**Jawaban user:** *"santai... ini saya paling banyak ambil alih,
+mereka hanya akan menikmati saja"* — **admin (user) yang mengisi
+master**, seller tinggal pakai. Kekhawatiran cold start GUGUR.
+
+**TAPI — konsekuensi penting yang harus disadari:**
+
+Beban input **tidak hilang, hanya PINDAH ke sisi admin**. Hitungannya
+tetap jauh lebih hemat:
+- Sekarang: 10 seller × 50 produk = 500 input lengkap (nama, berat,
+  deskripsi, foto, harga, stok)
+- Nanti: admin input **200 master sekali**, lalu 10 seller × 50 cuma
+  isi harga + stok
+
+**Artinya: keluhan awal user di case ini ("input satu per satu itu
+berat", lihat § MASALAH INTI di atas) TETAP RELEVAN — cuma pindah
+lokasi**, dari sisi seller ke sisi admin/Filament. Jadi kebutuhan
+alat bulk-input (format teks / Excel / paste massal) **tidak batal** —
+sekarang targetnya mengisi **`produk_master`** lewat Filament, bukan
+mengisi produk per-toko.
+
+Barcode (poin 1) sangat membantu di sini: kalau master bisa diisi
+dengan scan atau impor dari basis data barcode, kerja admin makin
+ringan.
+
+### 3. Satuan & konversi (penting untuk grosir)
+
+Aplikasi kasir sungguhan tahu **1 dus = 24 pcs**. User sudah punya
+calon pelanggan **toko grosir** (lihat cerita di
+[[case-4-arsitektur-4-aplikasi]]) — grosir jual per dus DAN per pcs.
+
+Kalau master cuma punya satu satuan, grosir kesulitan. Perlu
+dipertimbangkan: satuan dasar + faktor konversi di master.
+
+Catatan: sudah ada `SatuanProduk` (model + Filament Resource) di
+sistem — VERIFIKASI apakah sudah mendukung konversi atau cuma label
+(`Porsi`, `pcs`, dst).
+
+### 4. Merek sebagai entitas tersendiri
+
+Menyambung ide awal user di brain-dump paling atas case ini. Kalau
+merek jadi tabel sendiri (bukan sekadar teks bebas), seller bisa
+telusuri "semua produk Wings" saat mencari master — lebih cepat
+daripada mengetik nama satu per satu. Juga rapi untuk filter di sisi
+pelanggan.
+
+### ⚠️ Catatan kritis — master bisa MENAMBAH friksi kalau tidak hati-hati
+
+Master mempermudah **hanya kalau masternya sudah ada**. Kalau belum,
+alurnya justru lebih panjang daripada sekarang (bikin master dulu →
+baru isi harga). Karena itu:
+- Alur "bikin master baru" harus tetap semulus mungkin, jangan sampai
+  seller terjebak wajib mengisi master lengkap padahal cuma mau
+  jualan cepat.
+- `master_id` nullable (lihat rekomendasi desain di atas) jadi katup
+  pengaman: seller boleh saja bikin produk tanpa master sama sekali.
+
+---
+
+## HARGA — koreksi antar-seller & penyesuaian saat eksekusi (16 Agustus 2026)
+
+Dua pertanyaan user yang ternyata **saling menjawab**. Dicatat lengkap
+karena menyangkut keputusan desain yang gampang salah arah.
+
+### Pertanyaan user
+
+1. *"apakah seller lain bisa menambahkan produk ke toko yg saya buat?"*
+   Usulan user: pakai model **koreksi ala Google Maps** — contoh: harga
+   Giv 2500 itu harga lama/tidak masuk akal (2500 itu harga kulak),
+   jadi seller lain tekan tombol edit dan **kirim rekomendasi harga**,
+   mirip Google Maps saat ada orang salah pin lokasi.
+2. Di Jastip Produk, katalog ambil dari produk seller. Kalau di
+   lapangan harga naik (mis. toko Alfa tutup → driver ke toko Beta,
+   harga beda), driver mengajukan perubahan harga → pelanggan
+   terima/tolak. **Kalau pelanggan TERIMA, harga selanjutnya ikut naik
+   atau kembali ke harga default seller?**
+
+### Jawaban 1a — seller lain menambah produk ke warung yang sama
+
+**Sesuai keputusan Warung Master di [[case-2-rencana-refactor-jastip]]:
+YA**, tapi maknanya perlu diluruskan:
+
+- Yang dibagi bersama = **data warung** (nama, lokasi, jam buka)
+- **Produk tetap milik masing-masing seller** (`jastip_produk.toko_id`)
+- Jadi "seller B menambah produk ke warung A" = *seller B menyatakan
+  dia bisa mengambilkan barang X dari warung A* — **BUKAN** seller B
+  mengubah daftar produk milik seller A
+
+Tidak ada bentrok kepemilikan. Dua seller boleh sama-sama jual Sabun
+Giv dari warung fisik yang sama, dengan harga masing-masing.
+
+### Jawaban 1b — model koreksi Google Maps: SEBAGIAN cocok
+
+**Status: bagian HARGA sudah DISETUJUI user (16 Agustus 2026) —
+"Harga ya saya setuju".** Yang disetujui: **TIDAK pakai fitur seller
+saling lapor/koreksi harga**, diganti deteksi otomatis.
+⚠️ Bagian **koreksi data MASTER ala Google Maps** (baris "YA" di tabel
+bawah) BELUM ditanyakan eksplisit — pertanyaan Claude waktu itu cuma
+menyangkut harga. Konfirmasi dulu sebelum membangun antrean usulan
+koreksi master.
+
+Insting user benar, tapi model ini **cocok untuk sebagian data dan
+TIDAK cocok untuk harga.**
+
+**Kenapa tidak cocok untuk harga:**
+- Pin lokasi Google Maps = **fakta objektif**, cuma ada satu jawaban
+  benar. Salah = salah untuk semua orang.
+- **Harga tidak begitu.** Seller A jual 2500, seller B jual 3000 —
+  **dua-duanya benar**. Beda modal, beda lokasi, beda margin. Tidak ada
+  "harga yang benar" untuk dikonvergensikan.
+- **Risiko sosial:** pelanggan/mitra Zasha ±40 orang yang saling kenal
+  (lihat [[case-4-arsitektur-4-aplikasi]]). Fitur "laporkan harga
+  tetangga" = bahan konflik, dan gampang disalahgunakan untuk
+  menjatuhkan pesaing.
+
+**Usulan pembagian:**
+
+| Jenis data | Koreksi ala Google Maps? |
+|---|---|
+| **Data MASTER** (nama, berat, barcode, foto salah) | **YA** — fakta objektif, persis seperti pin lokasi. Seller kirim usulan → admin approve |
+| **HARGA** | **TIDAK** — pakai deteksi otomatis (lihat bawah) |
+
+**Ganti crowdsourcing harga dengan deteksi otomatis:** karena semua
+seller yang jual Sabun Giv tertaut ke **master yang sama**, sistem bisa
+menghitung sendiri — mis. "harga seller A 40% di bawah median seller
+lain untuk master ini" → tandai ke admin. **Bukti angka, bukan laporan
+orang.** Master membuat ini gratis, tidak perlu fitur pelaporan.
+
+### Jawaban 2 — harga setelah penyesuaian: KEMBALI KE DEFAULT
+
+**✅ DISETUJUI USER (16 Agustus 2026): jangan ubah otomatis.**
+
+- Harga order = 3500 (**khusus transaksi itu saja**)
+- Harga katalog seller **tetap 3000**
+
+**Empat alasan:**
+1. **Kenaikan itu situasional.** Alfa tutup → ke Beta. Besok Alfa buka
+   lagi dengan harga normal. Itu kejadian sekali, bukan pergeseran
+   harga pasar.
+2. **Harga milik seller.** Kalau harga katalog berubah gara-gara
+   pembelian lapangan driver, artinya **driver mengedit data bisnis
+   seller** — kepemilikan jadi kacau.
+3. **Bahaya efek ratchet.** Kalau tiap kenaikan yang disetujui jadi
+   harga baru, harga **hanya bisa naik, tidak pernah turun**. Satu hari
+   sial yang mahal menaikkan harga selamanya → lama-lama katalog jadi
+   kemahalan sendiri dan kalah saing.
+4. **Kepercayaan pelanggan.** Katalog yang harganya berubah-ubah karena
+   order orang lain = katalog yang tidak bisa dipercaya.
+
+**TAPI datanya JANGAN dibuang** — ini bagian pentingnya:
+- Catat tiap penyesuaian: *"tanggal sekian, harga beli sebenarnya
+  3500 (katalog 3000)"*
+- Kalau produk yang sama disesuaikan naik **berulang** (mis. 3× dalam
+  2 minggu), baru sistem menegur seller: *"Harga Sabun Giv sering
+  disesuaikan naik. Perbarui harga katalog?"*
+
+### 🔗 SINTESIS — dua pertanyaan ini saling menjawab
+
+**Catatan penyesuaian harga (jawaban 2) ADALAH solusi untuk masalah
+harga basi (pertanyaan 1).**
+
+User tidak perlu membangun fitur "seller saling melapor harga" —
+sistem tahu sendiri dari **transaksi nyata** mana harga yang sudah
+tidak masuk akal. Itu **bukti lapangan, bukan opini tetangga**: lebih
+akurat, tidak memicu konflik sosial, dan tidak bisa disalahgunakan
+untuk menjatuhkan pesaing.
+
+Dua sumber sinyal harga basi, dua-duanya otomatis:
+1. **Perbandingan lintas seller** (via master) — harga jauh di bawah/
+   atas median
+2. **Riwayat penyesuaian saat eksekusi** — sering disesuaikan naik =
+   harga katalog ketinggalan
+
+### Status & yang BELUM diputuskan
+
+**✅ SUDAH DISETUJUI USER — boleh dikerjakan:**
+- Harga order yang disesuaikan **TIDAK** mengubah harga katalog seller
+  (kembali ke default)
+- Riwayat penyesuaian harga **dicatat** untuk deteksi harga basi
+- **TIDAK** ada fitur seller saling lapor/koreksi harga — diganti
+  deteksi otomatis lintas-seller lewat master
+
+**✅ Koreksi data MASTER — DISETUJUI user (16 Agustus 2026), dengan
+syarat bentuknya PRIVAT:**
+
+User: *"iya saya setuju tapi kalo bisa jangan ulasan tapi masuk di
+pemberitahuan atau inbox atau apalah"*
+
+- Seller menemukan data master salah (nama/berat/barcode/foto) →
+  tombol usul koreksi → **masuk INBOX/PEMBERITAHUAN admin**
+- **BUKAN kolom ulasan/komentar publik.** Tidak boleh terlihat seller
+  lain. Alasannya sama dengan penolakan crowdsourcing harga di atas:
+  komunitas kecil yang saling kenal, jangan sampai ada kesan seller
+  "menegur" seller lain di depan umum.
+- Admin lihat antreannya di Filament
+  (`c:\xampp\htdocs\zasha.online\zasha-app\app\Filament\Resources\`) —
+  approve → master diperbarui; tolak → usulan ditutup.
+- Perlu tabel usulan koreksi (mis. `produk_master_koreksi`: master_id,
+  pengusul_zasha_id, field yang diusulkan, nilai lama, nilai baru,
+  status, timestamps).
+- **Belum diputuskan (kecil):** apakah seller pengusul diberi tahu
+  hasilnya (disetujui/ditolak), atau cukup diam saja. Sarannya: beri
+  tahu singkat supaya seller merasa usulannya berguna dan mau
+  melapor lagi — tapi tidak wajib untuk versi pertama.
+- **Cek dulu:** sistem notifikasi/inbox untuk mitra kemungkinan SUDAH
+  ADA (ada event `NotifikasiBaruZasha` di
+  `c:\xampp\htdocs\zasha.online\zasha-app\app\Events\`) — pakai yang
+  sudah ada, jangan bikin kanal baru.
+- Ambang batas deteksi otomatis (berapa % di bawah median? berapa kali
+  penyesuaian dianggap pola?) — belum ditentukan, sebaiknya mulai
+  longgar lalu disesuaikan dari data nyata.
+- **Perlu diverifikasi ke kode:** alur "driver ajukan perubahan harga →
+  pelanggan terima/tolak" ini SUDAH ADA di sistem (user menyebutnya
+  sebagai fitur berjalan). Cek implementasinya di
+  `c:\xampp\htdocs\zasha.online\zasha-app` sebelum menambah pencatatan
+  riwayat — mungkin datanya sudah tersimpan, tinggal dimanfaatkan.
+
+---
+
+## ULASAN & BINTANG untuk PRODUK / SELLER (16 Agustus 2026)
+
+**Pertanyaan user:** rating bintang + ulasan sekarang baru ada untuk
+mitra ↔ pelanggan (dua arah, wajib sebelum order berikutnya — lihat
+spec § 9). **Belum ada untuk produk dan seller.** Perlu ditambah?
+
+**Rekomendasi Claude: rating SELLER ya (bersyarat), ulasan PRODUK
+TUNDA.** Alasan lengkap di bawah. **Status: belum dikonfirmasi user
+saat catatan ini dibuat** — user baru minta pendapat.
+
+### Kenapa ulasan PRODUK sebaiknya ditunda
+
+**1. Ulasan produk sebagian besar akan runtuh jadi ulasan seller.**
+Sabun Giv itu barang yang sama siapa pun yang jual — ulasan "sabunnya
+bagus" itu menilai pabrik Wings, bukan seller, jadi tidak membantu
+pelanggan memilih antar-seller. Yang benar-benar berbeda antar seller:
+listing akurat/tidak, barang benar ada/tidak, harga masuk akal/tidak
+— itu semua **ulasan SELLER**. Untuk makanan olahan (Pempek Farina),
+"ulasan produk" dan "ulasan warung" praktis sama saja. Menambah
+lapisan ulasan produk terpisah = duplikasi.
+
+**2. Masalah volume — ini yang paling menentukan.**
+Skala sekarang ±40 pelanggan (lihat [[case-4-arsitektur-4-aplikasi]]),
+tersebar ke ratusan produk → hampir semua produk akan punya **0
+ulasan**. Dan **produk dengan bintang kosong terlihat LEBIH BURUK
+daripada produk tanpa fitur bintang sama sekali** — deretan bintang
+abu-abu memberi kesan "tidak ada yang beli ini", padahal fiturnya saja
+yang baru.
+
+**3. Kelelahan menilai.**
+Aturan sekarang rating WAJIB sebelum order berikutnya. Kalau ditambah
+ulasan seller + ulasan produk, pelanggan mengisi 3 penilaian tiap
+selesai order. Hasilnya bukan data bagus — tapi asal bintang 5 supaya
+cepat lewat, atau malas order lagi.
+
+### Yang disarankan SEBAGAI GANTINYA — sinyal objektif
+
+Jalan sejak hari pertama, **tidak butuh volume ulasan sama sekali**:
+- **"Terjual 12×"** — kolom `terjual` **SUDAH ADA** di `jastip_produk`
+  (migration `2026_06_05_100001_add_terjual_to_jastip_produk_table.php`),
+  tinggal ditampilkan
+- **"Harga diperbarui 2 hari lalu"** — sinyal listing masih diurus
+  (nyambung dengan pencatatan penyesuaian harga di bagian atas)
+- **"Warung buka sekarang"** — datanya sudah ada (jam buka warung)
+
+### Rating SELLER — ya, tapi HANYA saat seller ≠ driver
+
+Ini gap nyata setelah pemisahan app di [[case-4-arsitektur-4-aplikasi]]:
+- **Kalau driver SEKALIGUS seller** (kasus paling umum) → rating yang
+  sudah ada sekarang otomatis mencakup keduanya. **JANGAN tanya dua
+  kali** — itu cuma menambah friksi tanpa informasi baru.
+- **Kalau seller orang lain** (kasus grosir yang tidak mengantar) →
+  pelanggan tidak punya cara menilai seller sama sekali. Di sinilah
+  rating seller menambah informasi.
+
+Jadi rating seller sebaiknya **muncul kondisional**, bukan selalu.
+
+### Kesimpulan
+
+1. Tambahkan **rating seller kondisional** (hanya saat seller ≠ driver)
+2. **Tunda ulasan produk** sampai transaksi jauh lebih ramai (patokan
+   kasar: 500+ transaksi), supaya tidak lahir dalam keadaan kosong
+3. Sekarang tampilkan **`terjual`** + indikator kesegaran data sebagai
+   pengganti sinyal kepercayaan
+
+---
+
+## ✅ Verifikasi kode — alur "driver ajukan perubahan harga" (16 Agustus 2026)
+
+Menjawab poin "Perlu diverifikasi ke kode" di bagian HARGA di atas.
+Dicek `MitraJastipOrderController.php` + `OrderJastipItem.php`.
+
+**Temuan: alur nego yang sudah ada BUKAN untuk kasus yang dimaksud
+case ini.** Ada dua flow Jastip yang berbeda di codebase:
+
+| Flow | Yang dinego | Field | Status |
+|---|---|---|---|
+| **Jastip pickup/custom** (pelanggan ketik nama barang bebas, mis. "belikan nasi padang") | **ONGKIR** — mitra ajukan `harga_tawar` (`harga_ajuan` → disetujui jadi `harga_sepakat`), lihat `MitraJastipOrderController::ajukanTawar()` dst | `orders.harga_ajuan`, `orders.harga_sepakat` | ✅ SUDAH ADA & jalan |
+| **Jastip Produk** (katalog, dari `jastip_produk`) — ini yang dibahas di bagian HARGA case-3 (contoh Sabun Giv 2500→3500) | **HARGA BARANG per item** | `order_jastip_items.harga` | ❌ **TIDAK ADA mekanisme nego.** Kolom `harga` di `OrderJastipItem` adalah **snapshot tetap saat order dibuat** (lihat docblock model: "harga + biaya_admin adalah SNAPSHOT ... tidak berubah walau harga produk di-edit setelah order terbuat") — tidak ada endpoint/kolom untuk mitra mengajukan revisi harga item setelah order jalan |
+
+**Konsekuensi untuk rencana di bagian HARGA:**
+- Skenario user ("Alfa tutup → ke toko Beta, harga beda → driver ajukan
+  → pelanggan terima/tolak") untuk **produk katalog** BELUM punya
+  fondasi kode sama sekali — bukan tinggal "manfaatkan yang sudah ada"
+  seperti dugaan sebelumnya, tapi **fitur baru** kalau mau dikerjakan:
+  endpoint ajukan revisi harga per `OrderJastipItem`, approval
+  pelanggan, + tabel riwayat penyesuaian (`produk_master_koreksi` yang
+  disebut di atas beda konteks — itu untuk koreksi data master, bukan
+  ini).
+- Pola ongkir (`harga_ajuan`/`harga_sepakat` di tabel `orders`) BISA
+  dijadikan referensi/pola desain (nama kolom, alur ajukan→setuju),
+  tapi butuh tabel/kolom terpisah karena ini per-**item**, bukan
+  per-**order** seperti ongkir.
+- `NotifikasiZasha` (model + event `NotifikasiBaruZasha`) dikonfirmasi
+  ADA dan generic (`type`, `title`, `body`, `url`) — cocok dipakai
+  ulang untuk notifikasi persetujuan pelanggan, sesuai catatan "jangan
+  bikin kanal baru" di atas.
+
+**Belum dikerjakan (menunggu keputusan user):** karena ini fitur baru
+(bukan pemanfaatan yang sudah ada), sebaiknya dikonfirmasi dulu ke user
+sebelum desain tabel — apakah memang mau dibangun sekarang atau
+ditunda sampai Produk Master (bagian atas) selesai duluan, karena
+keduanya sama-sama menyentuh `jastip_produk`/`order_jastip_items`.
+
+---
+
+## CHAT DI PRODUK & KEBOCORAN TRANSAKSI (16 Agustus 2026)
+
+**Pertanyaan user:** (1) tambahkan fitur chat di produk mirip Shopee,
+supaya pelanggan bisa menanyakan produk? (2) bagaimana mengatasi
+transaksi yang lari ke luar aplikasi?
+
+**Rekomendasi Claude — BELUM dikonfirmasi user (baru minta pendapat).**
+Catatan: dua pertanyaan ini SATU masalah, karena chat produk justru
+pintu utama kebocoran.
+
+### 1. Chat produk — saran: JANGAN chat bebas
+
+**a. Chat menuntut seller responsif — seller di sini sedang di jalan.**
+Seller Shopee = toko dengan pegawai. Seller Zasha = UMKM/driver yang
+sedang naik motor. **Chat yang tidak dibalas lebih buruk daripada
+tidak ada chat** — pelanggan menunggu, kesal, batal order.
+
+**b. Model Jastip SUDAH punya jawabannya.** Di Shopee pembeli harus
+tanya stok karena seller yang mengirim. Di Jastip, **driver yang
+datang ke warung** — kalau barang habis sudah ada alur "driver ajukan
+perubahan harga/substitusi → pelanggan terima/tolak" (fitur berjalan,
+lihat bagian HARGA di atas). Pertanyaan "masih ada?" terjawab di
+lapangan.
+
+**c. ⚠️ Chat produk menciptakan hubungan yang PALING RAWAN BOCOR.**
+Ini poin terpenting. Desain sekarang: pelanggan berpasangan dengan
+**driver**, dan drivernya ganti-ganti tiap order — hubungan itu tidak
+berharga untuk dibocorkan (driver tidak punya barangnya). Begitu ada
+chat produk, terbentuk hubungan **pelanggan ↔ SELLER**, dan itu yang
+paling gampang lari ("besok beli langsung ke warung situ saja").
+Jadi fitur ini **menambah risiko yang justru sedang dihindari di
+pertanyaan 2**.
+
+**d. Volume.** ±40 pelanggan — chat akan sepi, tapi ekspektasi dibalas
+cepat tetap tinggi.
+
+**Alternatif yang disarankan (lebih murah, tanpa risiko kebocoran):**
+- **Catatan pesanan** — pelanggan tulis "jangan pedas" saat order.
+  Menyelesaikan sebagian besar kebutuhan chat. VERIFIKASI: kemungkinan
+  field seperti ini sudah ada di order jastip.
+- **Indikator stok & jam buka** — datanya sudah ada (`stok`,
+  `is_tersedia`, jam buka warung).
+- Kalau nanti benar-benar perlu: **pertanyaan siap-pakai** ("Masih
+  tersedia?", "Bisa diantar sekarang?") yang dijawab seller satu
+  ketukan. **Tanpa teks bebas = tanpa nomor HP nyelip.**
+
+Catatan: chat per-ORDER sudah ada di sistem (`features/chat/` di
+`zasha_mitra`, `chat_pusher_service.dart`) — yang dibahas di sini
+adalah chat PRA-BELI di halaman produk, yang belum ada.
+
+### 2. Transaksi di luar aplikasi — jujur: tidak bisa dicegah teknis
+
+**Fakta yang harus diterima dulu:**
+- Sensor nomor gampang dilewati ("nol delapan satu dua...").
+- Uber, Gojek, Shopee semua bocor — ini masalah struktural semua
+  marketplace, bukan kegagalan implementasi.
+- **Desain Zasha sendiri SUDAH membuka nomor WA setelah matching**
+  (keputusan sadar, lihat spec § 7.4) — jadi pencegahan lewat
+  penyembunyian kontak memang sudah dilepas sejak awal.
+- Skala ±40 pelanggan yang **rata-rata teman user sendiri**, dan
+  bisnisnya memang BERASAL dari WhatsApp (lihat
+  [[case-4-arsitektur-4-aplikasi]]). Kebocoran itu keadaan asal
+  mereka, bukan ancaman baru.
+
+**Saran: jangan habiskan energi untuk mempolisikan. Perkuat alasan
+orang bertahan.**
+
+**🏰 Benteng sebenarnya: KUMPULAN DRIVER.**
+Seller yang keluar dari aplikasi harus **mencari pengantar sendiri**.
+Di aplikasi, driver datang otomatis. Ini yang tidak bisa ditiru lewat
+WhatsApp — terutama untuk grosir yang tidak punya kurir sama sekali.
+Ini juga alasan kenapa memisahkan app driver (case-4) memperkuat
+posisi bisnis, bukan cuma merapikan kode.
+
+Penguat lain:
+- **Kecepatan** — pesan lewat katalog jauh lebih ringkas daripada
+  tawar-menawar 10 pesan di WA (ini value proposition inti Zasha)
+- **Riwayat & bukti** — order tercatat, ada rujukan kalau bermasalah
+- **Komisi 5% sudah rendah** — repot menghindarinya tidak sebanding
+  hasilnya
+
+**Yang justru MERUGIKAN kalau dilakukan:** menghukum user, menyensor
+agresif, atau membangun chat yang membuat pelanggan & seller makin
+akrab di luar konteks order.
+
+### Status
+
+Semua di bagian ini **rekomendasi Claude, belum dikonfirmasi user.**
+Kalau user setuju: tidak ada yang perlu dibangun untuk chat produk
+(justru keputusannya "tidak dibangun"), dan untuk kebocoran cukup
+lanjutkan penguatan yang sudah jalan.
