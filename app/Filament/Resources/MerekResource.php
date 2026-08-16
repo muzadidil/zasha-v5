@@ -72,6 +72,14 @@ class MerekResource extends Resource
                         ->required()
                         ->maxLength(100)
                         ->unique(ignoreRecord: true),
+
+                    Forms\Components\Select::make('kategoris')
+                        ->label('Kategori Terkait')
+                        ->relationship('kategoris', 'nama')
+                        ->multiple()
+                        ->searchable()
+                        ->preload()
+                        ->helperText('Merek ini akan muncul di dropdown saat admin pilih kategori ini di form Produk Master.'),
                 ]),
         ]);
     }

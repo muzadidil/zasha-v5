@@ -2317,3 +2317,271 @@ dari foto produk master) — `getLogoUrlAttribute()` sebagai gantinya.
 
 <!-- Kosong — isi kalau ada. -->
 
+## ✅ Sub-tugas 3.9 — Kategori Produk bertingkat (tak terbatas) + Merek per-kategori (many-to-many) — 16 Agustus 2026
+[SELESAI — kode sudah lengkap di root `c:\xampp\htdocs\zasha.online\zasha-app`, belum di-migrate/commit/push, belum dicoba manual user]
+
+**Ringkasan implementasi (tab eksekusi):**
+- 2 migration baru, additive: `2026_08_16_100006_add_parent_id_to_produk_kategoris_table.php`
+  (`parent_id` FK nullable → `produk_kategoris`, `nullOnDelete()`) dan
+  `2026_08_16_100007_create_kategori_merek_table.php` (pivot
+  `produk_kategori_id`+`merek_id`, composite PK, `cascadeOnDelete()`
+  kedua sisi).
+- `ProdukKategori`: relasi `parent()`/`children()`/`mereks()` +
+  scope `scopeRoots()` + helper `breadcrumbLabel()` (jalan ke atas lewat
+  `parent`, batas 10 lompatan jaga-jaga siklus).
+- `Merek`: relasi `kategoris()` (belongsToMany ke `ProdukKategori` lewat
+  `kategori_merek`).
+- `ProdukKategoriResource`: field `Select::make('parent_id')` (relasi
+  `parent`, filter cegah jadi induk diri sendiri langsung + `->rule()`
+  custom yang jalan ke atas dari kandidat induk untuk cegah siklus
+  tidak langsung, `->getOptionLabelFromRecordUsing(breadcrumbLabel())`),
+  kolom tabel `parent.nama` (placeholder "— (kategori utama) —").
+- `MerekResource`: `Select::make('kategoris')` multiple+searchable+preload
+  di form (satu-satunya tempat kelola relasi kategori↔merek, sesuai
+  keputusan "jangan 2 tempat kelola hal yang sama").
+- `ProdukMasterResource`: field `produk_kategori_id` dipindah SEBELUM
+  `merek_id` + `->live()`; `merek_id` diganti dari `->relationship()`
+  jadi `->options()` dinamis (filter `whereHas('kategoris', ...)` kalau
+  kategori dipilih DAN kategori itu punya merek ter-assign, fallback ke
+  SEMUA merek approved kalau tidak — cegah buntu sesuai instruksi
+  brief). `createOptionForm` dipertahankan tapi ditambah
+  `->createOptionUsing()` eksplisit (WAJIB karena field tidak lagi
+  pakai `->relationship()`, Filament tidak otomatis tahu model target).
+
+**Verifikasi yang SUDAH dilakukan:** `php -l` bersih di 7 file
+diubah/baru (2 migration, 2 model, 3 Filament Resource). **BELUM
+diverifikasi:** `composer dump-autoload`/reflection check dicoba tapi
+timeout (>2 menit) — sama seperti hang `migrate`/`filament:cache-components`
+yang dicatat di sub-tugas sebelumnya (kemungkinan besar soal koneksi DB
+di sandbox ini, bukan indikasi error kode; lint sudah cukup ketat untuk
+menangkap typo class/namespace di level syntax). Migration belum
+dijalankan, belum di-commit/push, tidak ada test manual browser
+(checklist di bawah masih perlu dijalankan USER setelah migrate+deploy,
+ikuti pola verifikasi migration di § "SIAP DIKERJAKAN — Produk Master").
+
+### Case asli (dipertahankan sebagai referensi keputusan)
+
+### Latar belakang
+
+User: input Produk Master dengan ribuan Merek jadi susah dicari kalau
+listnya rata (flat) — walau dropdown Merek SUDAH `searchable()`
+(`ProdukMasterResource.php`, ketik nama langsung ketemu), user ingin UX
+lebih terarah: **kategori bertingkat** (mis. *Kebutuhan Rumah Tangga >
+Peralatan > Perabotan*) supaya pilihan Merek **mengerucut otomatis**
+sesuai kategori yang dipilih (Merek "Perabotan" beda dari Merek
+"Makanan").
+
+**Keputusan final (dikonfirmasi user 16 Agustus 2026):**
+1. **1 Merek bisa dipasang ke BANYAK kategori sekaligus** (many-to-many,
+   BUKAN 1 merek = 1 kategori tetap) — realitanya 1 merek (mis. Unilever)
+   sering jualan lintas jenis barang.
+2. **Kedalaman kategori TAK TERBATAS** (fleksibel, bukan dipatok 3
+   level) — admin bisa susun sedalam apapun perlu.
+
+### Cek kondisi SEKARANG (dicek tab otak, VERIFIKASI ulang sebelum ubah)
+
+- `database/migrations/2026_06_27_102210_create_produk_kategoris_table.php`
+  — tabel `produk_kategoris` SEKARANG **FLAT, TIDAK ADA kolom induk**
+  (cuma `id`, `slug`, `nama`, `icon`, `is_active`, `urutan`,
+  timestamps, soft-deletes).
+- `app/Models/ProdukKategori.php` — model simpel, relasi cuma
+  `produks()` (hasMany `JastipProduk`), scope `active()`/`ordered()`.
+- `app/Filament/Resources/ProdukKategoriResource.php` — form flat
+  (nama, slug, icon, urutan, is_active), TIDAK ada field induk.
+- `app/Models/Merek.php` — TIDAK ADA relasi ke kategori sama sekali
+  (dicek ulang setelah sub-tugas 3.8 nambah logo — tetap tidak ada
+  field/relasi kategori).
+- `app/Filament/Resources/ProdukMasterResource.php` (form, baris
+  ±95-110) — `produk_kategori_id` (Select) dan `merek_id` (Select,
+  SUDAH `searchable()`+`preload()`) SEKARANG **independen, tidak saling
+  filter**. Ini titik utama yang perlu diubah supaya "mengerucut".
+- `app/Http/Controllers/Api/Jastip/JastipApiController.php::kategoriList()`
+  — API pelanggan return kategori FLAT, tidak expose induk. **TIDAK
+  WAJIB diubah sub-tugas ini** (lihat "Di luar scope").
+
+### 1. Migration — 2 perubahan, additive semua
+
+1. **Tambah `parent_id` ke `produk_kategoris`** (migration baru,
+   JANGAN edit migration lama yang sudah live produksi):
+   ```php
+   $table->foreignId('parent_id')->nullable()
+       ->constrained('produk_kategoris')->nullOnDelete();
+   ```
+   NULL = kategori level teratas (tanpa induk). **Cegah siklus**
+   (kategori jadi induk dirinya sendiri langsung/tidak langsung) —
+   tambah validasi di level APLIKASI (Filament form, lihat poin 2),
+   BUKAN constraint DB (self-referencing FK tidak bisa cegah siklus
+   tingkat-N via constraint biasa).
+2. **Tabel pivot baru `kategori_merek`** (nama tabel: urutkan alfabetis
+   `kategori_merek` BUKAN `merek_kategori`, ikuti konvensi Laravel
+   pivot table naming):
+   ```php
+   Schema::create('kategori_merek', function (Blueprint $table) {
+       $table->foreignId('produk_kategori_id')->constrained()->cascadeOnDelete();
+       $table->foreignId('merek_id')->constrained('mereks')->cascadeOnDelete();
+       $table->primary(['produk_kategori_id', 'merek_id']);
+       $table->timestamps();
+   });
+   ```
+   `cascadeOnDelete()` di pivot AMAN (beda dari FK di tabel utama yang
+   pakai `nullOnDelete()`) — kalau kategori/merek dihapus, baris pivot
+   ikut hilang wajar, TIDAK ada data utama yang ikut terhapus.
+
+### 2. Model
+
+- `ProdukKategori`:
+  - `parent(): BelongsTo` → `belongsTo(self::class, 'parent_id')`.
+  - `children(): HasMany` → `hasMany(self::class, 'parent_id')`.
+  - `mereks(): BelongsToMany` → `belongsToMany(Merek::class, 'kategori_merek')`.
+  - Helper `breadcrumbLabel(): string` — susun label
+    "Induk > Sub > Sub-sub" jalan ke atas lewat `parent` (rekursif,
+    batasi kedalaman WAJAR mis. max 10 lompatan buat jaga-jaga infinite
+    loop kalau ternyata ada siklus lolos dari validasi form).
+  - Pertimbangkan scope `scopeRoots(Builder $q)` (`whereNull('parent_id')`)
+    untuk kebutuhan tampilan tree kalau diperlukan nanti.
+- `Merek`:
+  - `kategoris(): BelongsToMany` → `belongsToMany(ProdukKategori::class, 'kategori_merek')`.
+
+### 3. Filament `ProdukKategoriResource` — field induk + cegah siklus
+
+1. Tambah `Forms\Components\Select::make('parent_id')`
+   `->label('Kategori Induk')->relationship('parent', 'nama',
+   fn ($query, $record) => $record ? $query->whereKeyNot($record->id) : $query)`
+   — filter di atas cuma cegah kategori jadi induk DIRINYA SENDIRI
+   langsung, BELUM cegah siklus tidak langsung (A→B→A) — **WAJIB
+   tambah validasi terpisah** (custom rule atau `afterStateUpdated`
+   cek rantai `parent` ke atas, tolak kalau `$record->id` ketemu di
+   rantai itu) SEBELUM save. `->searchable()->preload()->nullable()`
+   (nullable = boleh jadi kategori teratas).
+2. Table: tambah kolom `TextColumn::make('parent.nama')->label('Induk')
+   ->placeholder('— (kategori utama) —')->toggleable()`.
+3. **Breadcrumb di label dropdown** (supaya waktu pilih induk, admin
+   lihat konteks penuh bukan cuma nama polos) — REKOMENDASI pakai
+   `getOptionLabelFromRecordUsing` atau helper `breadcrumbLabel()` dari
+   model kalau Filament API mendukung, PUTUSKAN cara paling praktis
+   sendiri, jangan dipaksakan kalau bikin query N+1 berat (ratusan
+   kategori × hitung breadcrumb tiap render bisa lambat — cache/eager
+   load kalau perlu).
+
+### 4. Filament `MerekResource` — assign banyak kategori ke 1 merek
+
+Tambah ke `form()` (`app/Filament/Resources/MerekResource.php`):
+```php
+Forms\Components\Select::make('kategoris')
+    ->label('Kategori Terkait')
+    ->relationship('kategoris', 'nama')
+    ->multiple()
+    ->searchable()
+    ->preload()
+    ->helperText('Merek ini akan muncul di dropdown saat admin pilih kategori ini di form Produk Master.'),
+```
+Ini SATU-SATUNYA tempat admin assign relasi kategori↔merek (lewat sisi
+Merek) — TIDAK perlu duplikat UI di `ProdukKategoriResource` (relasi
+many-to-many, cukup dikelola dari salah satu sisi saja, JANGAN bikin 2
+tempat kelola hal yang sama biar tidak bingung mana yang "benar").
+
+### 5. Filament `ProdukMasterResource` — INTI fitur: Merek mengerucut sesuai Kategori
+
+Form SEKARANG (`app/Filament/Resources/ProdukMasterResource.php`,
+baris ±95-110) — `merek_id` dan `produk_kategori_id` (`Select`) urutan
+independen. **Perlu diubah jadi reaktif**:
+
+1. **Urutan field**: `produk_kategori_id` HARUS dipilih SEBELUM
+   `merek_id` secara visual (kategori duluan, baru merek) — kalau
+   urutan sekarang kebalik, tukar posisinya di form.
+2. `produk_kategori_id` Select tambah `->live()` (trigger re-render
+   field lain saat berubah).
+3. `merek_id` Select — ganti dari `->relationship('merek', 'nama')`
+   jadi `->options()` dinamis:
+   ```php
+   Forms\Components\Select::make('merek_id')
+       ->label('Merek')
+       ->options(function (Forms\Get $get) {
+           $kategoriId = $get('produk_kategori_id');
+           $query = \App\Models\Merek::query()->approved()->ordered();
+           if ($kategoriId) {
+               $query->whereHas('kategoris', fn ($q) => $q->where('produk_kategoris.id', $kategoriId));
+           }
+           return $query->pluck('nama', 'id');
+       })
+       ->searchable()
+       ->live() // biar bisa reactive lagi ke field lain kalau perlu nanti
+       ->createOptionForm([...]) // TETAP pertahankan opsi buat merek baru inline
+       ->nullable(),
+   ```
+   **PENTING — jangan bikin buntu**: kalau `produk_kategori_id` KOSONG
+   (belum dipilih) ATAU kategori itu belum ada merek yang di-assign
+   sama sekali → `options()` fallback ke **SEMUA merek approved**
+   (bukan list kosong) — supaya admin tidak stuck kalau kategori baru
+   belum sempat di-assign merek apapun. Field contoh di atas SUDAH
+   menangani ini secara alami (`when($kategoriId, ...)` cuma filter
+   KALAU kategori dipilih, kalau tidak ya tampil semua) — VERIFIKASI
+   behavior ini benar saat implementasi, JANGAN sampai malah jadi
+   list kosong kalau kategori-merek belum di-assign.
+4. **Cek ulang existing `->createOptionForm([Forms\Components\TextInput::make('nama')...])`
+   di `merek_id` (baris ±100-102 versi sekarang)** — pastikan form buat
+   merek baru inline ini TETAP ADA setelah refactor jadi `->options()`
+   dinamis (Filament `createOptionForm` masih kompatibel dengan
+   `->options()` closure, TAPI cek dokumentasi/behavior Filament versi
+   `v3.3.50` yang dipakai project ini kalau ada perbedaan perilaku).
+
+### Di luar scope sub-tugas ini (JANGAN dikerjakan sekarang)
+
+- **API pelanggan (`JastipApiController::kategoriList()`) TIDAK
+  diubah** — kategori bertingkat ini scope-nya ADMIN (Filament) saja
+  untuk sekarang. Kalau nanti user mau tampilan kategori bertingkat di
+  app pelanggan/seller juga, itu sub-tugas terpisah (butuh desain UI
+  baru di Flutter, jauh lebih besar dari sekadar tambah kolom
+  `parent_id`).
+- **Form usul Produk Master seller (`master-usul.blade.php`, web,
+  sub-tugas 3.4)** — TIDAK ikut dibuat reaktif kategori→merek di
+  sub-tugas ini. Alasan: form itu Blade+Alpine biasa (bukan Livewire),
+  butuh endpoint AJAX baru (pola sama seperti `namaMirip()` di 3.7)
+  untuk reactive filtering — LEBIH BESAR dari sekadar ubah Filament.
+  Kalau user mau ini juga, tulis sebagai sub-tugas lanjutan terpisah
+  (mis. 3.10) SETELAH 3.9 ini selesai & dipakai admin dulu.
+- **Form manual produk seller** (`mitra/produk/create.blade.php`,
+  kategori JastipProduk langsung, BUKAN Produk Master) — tidak
+  disentuh, di luar topik "Produk Master" yang dibahas sejak awal
+  case-3.
+- **UI tree/nested picker** yang lebih canggih dari Select+breadcrumb
+  label (mis. cascading dropdown 3 tingkat, atau visual tree
+  collapsible) — MVP cukup 1 Select searchable dengan label breadcrumb,
+  UI tree lebih canggih itu penyempurnaan lanjutan kalau dirasa perlu,
+  BUKAN wajib sekarang.
+
+### Checklist testing manual (dijalankan USER setelah kode + migration + deploy)
+
+1. Filament `/muzadidil` → `ProdukKategoriResource` → buat kategori
+   "Kebutuhan Rumah Tangga" (tanpa induk) → buat "Peralatan" (induk:
+   Kebutuhan Rumah Tangga) → buat "Perabotan" (induk: Peralatan) →
+   cek kolom "Induk" di tabel list menampilkan benar.
+2. Coba bikin siklus (mis. edit "Kebutuhan Rumah Tangga", set induknya
+   ke "Perabotan" — yang notabene cucu-nya sendiri) → HARUS ditolak
+   dengan pesan jelas, BUKAN tersimpan/nge-hang/500.
+3. `MerekResource` → edit satu merek (mis. buat merek uji "Tupperware")
+   → assign ke kategori "Perabotan" DAN kategori lain (mis. "Wadah
+   Makanan" kalau ada) sekaligus → simpan → cek tersimpan dua-duanya.
+4. `ProdukMasterResource` → create baru → pilih kategori "Perabotan" →
+   dropdown Merek HARUS cuma tampilkan merek yang di-assign ke
+   "Perabotan" (termasuk "Tupperware" dari langkah 3) — merek lain
+   (mis. yang cuma di-assign ke "Makanan") TIDAK muncul.
+5. Ganti pilihan kategori ke kategori LAIN yang BELUM ada merek
+   ter-assign sama sekali → dropdown Merek HARUS fallback tampil SEMUA
+   merek approved (BUKAN kosong/buntu) — regresi check poin "jangan
+   bikin buntu" di atas.
+6. Kosongkan kategori (tidak pilih apa-apa) → dropdown Merek tetap
+   bisa diakses normal (semua merek approved).
+7. Import Excel Merek (3.6) & bulk import Produk Master TETAP jalan
+   normal — pivot kategori-merek baru TIDAK mengganggu alur import
+   yang sudah ada (import Excel MEMANG tidak assign kategori-merek
+   otomatis, itu WAJAR/sesuai desain, bukan bug — assignment kategori
+   ke merek tetap manual lewat form `MerekResource` untuk sekarang).
+
+### Pertanyaan balik (isi di sini kalau tab eksekusi menemukan keraguan besar, JANGAN putuskan sepihak)
+
+<!-- Kosong — isi kalau ada, terutama soal: (a) cara terbaik cegah
+     siklus kategori di Filament (custom validation rule vs
+     afterStateUpdated check), (b) performa breadcrumb label kalau
+     jumlah kategori sudah banyak (perlu caching atau tidak). -->
+

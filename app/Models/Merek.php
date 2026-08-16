@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Spatie\Image\Enums\Fit;
 use Spatie\MediaLibrary\HasMedia;
@@ -60,6 +61,16 @@ class Merek extends Model implements HasMedia
     public function submittedBy(): BelongsTo
     {
         return $this->belongsTo(Zasha::class, 'submitted_by_zasha_id');
+    }
+
+    /**
+     * Kategori produk tempat merek ini muncul (many-to-many, sub-tugas 3.9)
+     * — dipakai ProdukMasterResource untuk mengerucutkan dropdown Merek
+     * sesuai kategori yang dipilih.
+     */
+    public function kategoris(): BelongsToMany
+    {
+        return $this->belongsToMany(ProdukKategori::class, 'kategori_merek');
     }
 
     /* =========================================================================

@@ -8,6 +8,7 @@ use App\Models\ProdukKategori;
 use Filament\Forms;
 use Filament\Forms\Components\SpatieMediaLibraryFileUpload;
 use Filament\Forms\Form;
+use Filament\Forms\Get;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -63,6 +64,43 @@ class ProdukKategoriResource extends Resource
                         ->unique(ignoreRecord: true)
                         ->rule('regex:/^[a-z0-9_]+$/')
                         ->helperText('Huruf kecil, angka, underscore. Auto-fill dari nama, bisa diedit manual.'),
+
+                    Forms\Components\Select::make('parent_id')
+                        ->label('Kategori Induk')
+                        ->relationship(
+                            'parent',
+                            'nama',
+                            fn (Builder $query, ?ProdukKategori $record) => $record
+                                ? $query->whereKeyNot($record->id)
+                                : $query,
+                        )
+                        ->getOptionLabelFromRecordUsing(fn (ProdukKategori $record) => $record->breadcrumbLabel())
+                        ->searchable()
+                        ->preload()
+                        ->nullable()
+                        ->helperText('Kosongkan kalau ini kategori level teratas.')
+                        // Filter relasi di atas cuma cegah kategori jadi induk
+                        // DIRINYA SENDIRI langsung — siklus tidak langsung
+                        // (A -> B -> A) dicegah lewat rule ini (jalan ke atas
+                        // dari kandidat induk, tolak kalau ketemu record ini).
+                        ->rule(function (Get $get, ?ProdukKategori $record) {
+                            return function (string $attribute, $value, \Closure $fail) use ($record) {
+                                if (! $value || ! $record) {
+                                    return;
+                                }
+
+                                $node  = ProdukKategori::find($value);
+                                $depth = 0;
+                                while ($node && $depth < 20) {
+                                    if ($node->id === $record->id) {
+                                        $fail('Kategori induk tidak boleh membentuk siklus (kategori ini jadi induk dari dirinya sendiri secara tidak langsung).');
+                                        return;
+                                    }
+                                    $node = $node->parent;
+                                    $depth++;
+                                }
+                            };
+                        }),
 
                     SpatieMediaLibraryFileUpload::make('icon_image')
                         ->label('Icon Gambar')
@@ -131,6 +169,11 @@ class ProdukKategoriResource extends Resource
                 Tables\Columns\TextColumn::make('nama')
                     ->searchable()
                     ->sortable(),
+
+                Tables\Columns\TextColumn::make('parent.nama')
+                    ->label('Induk')
+                    ->placeholder('— (kategori utama) —')
+                    ->toggleable(),
 
                 Tables\Columns\TextColumn::make('slug')
                     ->copyable()

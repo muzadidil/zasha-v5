@@ -5,6 +5,8 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
@@ -23,6 +25,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  * pola sama dengan Kategori::booted().
  *
  * @property int     $id
+ * @property ?int    $parent_id
  * @property string  $slug
  * @property string  $nama
  * @property ?string $icon
@@ -38,6 +41,7 @@ class ProdukKategori extends Model implements HasMedia
     protected $table = 'produk_kategoris';
 
     protected $fillable = [
+        'parent_id',
         'slug',
         'nama',
         'icon',
@@ -75,6 +79,32 @@ class ProdukKategori extends Model implements HasMedia
         return $this->hasMany(JastipProduk::class, 'produk_kategori_id');
     }
 
+    /**
+     * Kategori induk (nullable = kategori level teratas). Sub-tugas 3.9.
+     */
+    public function parent(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'parent_id');
+    }
+
+    /**
+     * Kategori anak langsung. Sub-tugas 3.9.
+     */
+    public function children(): HasMany
+    {
+        return $this->hasMany(self::class, 'parent_id');
+    }
+
+    /**
+     * Merek yang di-assign ke kategori ini (many-to-many). Sub-tugas 3.9 —
+     * dikelola dari sisi Merek::kategoris(), bukan di sini (satu tempat
+     * kelola saja, lihat MerekResource).
+     */
+    public function mereks(): BelongsToMany
+    {
+        return $this->belongsToMany(Merek::class, 'kategori_merek');
+    }
+
     /* =========================================================================
      | Scopes
      | =======================================================================*/
@@ -87,6 +117,11 @@ class ProdukKategori extends Model implements HasMedia
     public function scopeOrdered(Builder $q): Builder
     {
         return $q->orderBy('urutan')->orderBy('nama');
+    }
+
+    public function scopeRoots(Builder $q): Builder
+    {
+        return $q->whereNull('parent_id');
     }
 
     /* =========================================================================
@@ -115,5 +150,29 @@ class ProdukKategori extends Model implements HasMedia
     public function getIconImageUrlAttribute(): ?string
     {
         return $this->getFirstMedia('icon')?->getUrl('icon');
+    }
+
+    /* =========================================================================
+     | Helper — kategori bertingkat (sub-tugas 3.9)
+     | =======================================================================*/
+
+    /**
+     * Label "Induk > Sub > Sub-sub" jalan ke atas lewat relasi parent.
+     * Batas 10 lompatan sebagai jaga-jaga kalau ada siklus yang lolos dari
+     * validasi form (seharusnya tidak pernah terjadi).
+     */
+    public function breadcrumbLabel(): string
+    {
+        $parts = [$this->nama];
+        $node  = $this;
+        $depth = 0;
+
+        while ($node->parent && $depth < 10) {
+            $node    = $node->parent;
+            $parts[] = $node->nama;
+            $depth++;
+        }
+
+        return implode(' > ', array_reverse($parts));
     }
 }

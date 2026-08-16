@@ -107,21 +107,50 @@ class ProdukMasterResource extends Resource
                         ->defaultItems(0)
                         ->columnSpanFull(),
 
-                    Forms\Components\Select::make('merek_id')
-                        ->label('Merek')
-                        ->relationship('merek', 'nama')
-                        ->searchable()
-                        ->preload()
-                        ->createOptionForm([
-                            Forms\Components\TextInput::make('nama')->required()->maxLength(100),
-                        ])
-                        ->nullable(),
-
                     Forms\Components\Select::make('produk_kategori_id')
                         ->label('Kategori Produk')
                         ->relationship('produkKategori', 'nama')
                         ->searchable()
                         ->preload()
+                        ->live()
+                        ->nullable(),
+
+                    // Dropdown mengerucut sesuai kategori (sub-tugas 3.9) —
+                    // kalau kategori kosong ATAU belum ada merek yang
+                    // di-assign ke kategori itu, fallback ke SEMUA merek
+                    // approved supaya admin tidak buntu.
+                    Forms\Components\Select::make('merek_id')
+                        ->label('Merek')
+                        ->options(function (Get $get) {
+                            $kategoriId = $get('produk_kategori_id');
+
+                            $query = \App\Models\Merek::query()->approved()->ordered();
+
+                            if ($kategoriId) {
+                                $adaMerekTerkait = \App\Models\Merek::approved()
+                                    ->whereHas('kategoris', fn ($q) => $q->where('produk_kategoris.id', $kategoriId))
+                                    ->exists();
+
+                                if ($adaMerekTerkait) {
+                                    $query->whereHas('kategoris', fn ($q) => $q->where('produk_kategoris.id', $kategoriId));
+                                }
+                            }
+
+                            return $query->pluck('nama', 'id');
+                        })
+                        ->searchable()
+                        ->live()
+                        ->createOptionForm([
+                            Forms\Components\TextInput::make('nama')->required()->maxLength(100),
+                        ])
+                        // Karena Select ini sekarang pakai ->options() dinamis
+                        // (bukan ->relationship()), Filament tidak tahu model
+                        // mana yang harus dibuat lewat createOptionForm — WAJIB
+                        // dijelaskan manual lewat createOptionUsing.
+                        ->createOptionUsing(fn (array $data) => \App\Models\Merek::create([
+                            ...$data,
+                            'status' => \App\Models\Merek::STATUS_APPROVED,
+                        ])->getKey())
                         ->nullable(),
                 ]),
 
