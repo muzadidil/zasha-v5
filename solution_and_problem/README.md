@@ -162,4 +162,4 @@ ada lanjutan/revisi, jangan bikin file baru.
 | 5.2 | Kategori produk beranda pelanggan jadi drill-down bertingkat (pakai hierarki 3.9) | [[case-5-rombak-tampilan-zasha-mobile]] | BELUM (backend siap, tinggal wiring) |
 | 5.3 | Foto produk kepotong di halaman Detail Produk — fix: contain + blur background | [[case-5-rombak-tampilan-zasha-mobile]] | BELUM (siap eksekusi) |
 | 5.4 | Baris "Brand" baru di beranda (ikut kategori aktif) + reposisi baris Warung | [[case-5-rombak-tampilan-zasha-mobile]] | BELUM (siap eksekusi, disarankan setelah 5.2) |
-| 5.5 | Badge "BEST SELLER" baru + outline kartu produk kurang menonjol | [[case-5-rombak-tampilan-zasha-mobile]] | BELUM (siap eksekusi) |
+| 5.5 | Badge "BEST SELLER" baru + outline kartu produk kurang menonjol | [[case-5-rombak-tampilan-zasha-mobile]] | SELESAI (terverifikasi di kode `jastip_produk_grid.dart`, sudah commit+push, belum dicoba di device) |
