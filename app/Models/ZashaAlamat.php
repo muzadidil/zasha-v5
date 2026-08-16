@@ -44,4 +44,27 @@ class ZashaAlamat extends Model
     {
         return $this->belongsTo(Zasha::class);
     }
+
+    /**
+     * Auto-provisioning JastipToko (sub-tugas 2.2, case-2) — jalur
+     * REGISTRASI BARU. Dipasang di sini (bukan Zasha::created()) karena
+     * saat registrasi, ZashaAlamat default dibuat SETELAH Zasha di dalam
+     * transaction yang sama (lihat ZashaAuthController::register()) — jadi
+     * baru di titik INI data alamat/lat/lng sungguhan tersedia untuk
+     * mengisi JastipToko. Lihat Zasha::provisionJastipTokoJikaPerlu() untuk
+     * jalur kedua (admin ubah golongan mitra existing).
+     */
+    protected static function booted(): void
+    {
+        static::created(function (self $alamat) {
+            if (! $alamat->is_default) {
+                return;
+            }
+
+            $zasha = $alamat->zasha;
+            if ($zasha) {
+                Zasha::provisionJastipTokoJikaPerlu($zasha, $alamat);
+            }
+        });
+    }
 }

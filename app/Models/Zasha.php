@@ -177,6 +177,57 @@ class Zasha extends Authenticatable implements HasMedia, Wallet
                 $zasha->referral_code = self::generateUniqueReferralCode();
             }
         });
+
+        // Auto-provisioning JastipToko (sub-tugas 2.2, case-2) — SENGAJA
+        // TIDAK di-hook di static::created(). Alamat default (wajib untuk
+        // isi alamat/lat/lng toko) baru dibuat SETELAH Zasha di dalam
+        // transaction ZashaAuthController::register() (Zasha::create() dulu,
+        // ZashaAlamat::create() belakangan) — jadi di titik static::created()
+        // relasi alamatDefault selalu masih kosong untuk mitra BARU. Jalur
+        // registrasi ditangani lewat ZashaAlamat::booted() (fires SETELAH
+        // alamat tersimpan). Di sini cukup jalur "admin ubah golongan mitra
+        // EXISTING" — mitra existing sudah pasti punya alamatDefault (wajib
+        // diisi saat register), aman dipakai langsung.
+        static::updated(function (self $zasha) {
+            if ($zasha->wasChanged('golongan')) {
+                self::provisionJastipTokoJikaPerlu($zasha);
+            }
+        });
+    }
+
+    /**
+     * Buat JastipToko otomatis untuk mitra golongan jastip yang belum
+     * punya toko — menghilangkan gerbang manual admin (sub-tugas 2.2,
+     * lihat solution_and_problem/case-2-rencana-refactor-jastip.md).
+     *
+     * Dipanggil dari 2 jalur: Zasha::booted() (golongan berubah lewat
+     * Filament) dan ZashaAlamat::booted() (alamat default baru tersimpan
+     * saat registrasi) — SATU method supaya logic tidak duplikat.
+     *
+     * $alamat opsional — kalau tidak dikirim (jalur golongan berubah),
+     * diambil dari alamatDefault() fresh dari DB.
+     */
+    public static function provisionJastipTokoJikaPerlu(self $zasha, ?ZashaAlamat $alamat = null): void
+    {
+        if ($zasha->golongan !== self::GOLONGAN_JASTIP) {
+            return;
+        }
+
+        if ($zasha->jastipToko()->exists()) {
+            return;
+        }
+
+        $alamat ??= $zasha->alamatDefault()->first();
+
+        JastipToko::create([
+            'zasha_id'            => $zasha->id,
+            'nama_toko'           => 'Toko ' . $zasha->nama,
+            'is_aktif'            => true,
+            'boleh_kelola_produk' => true,
+            'alamat'              => $alamat?->alamat,
+            'lat'                 => $alamat?->lokasi_lat,
+            'lng'                 => $alamat?->lokasi_lng,
+        ]);
     }
 
     /**

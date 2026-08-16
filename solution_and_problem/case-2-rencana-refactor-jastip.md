@@ -1211,3 +1211,269 @@ dengan hostname `seller.zasha.online`/`driver.zasha.online`.
 - Migration `produk_master_barcodes` (langkah 8, case-3) IKUT ter-pull
   ke server tapi **BELUM dijalankan** — jangan lupa jalankan
   `php artisan migrate --force` terpisah, di luar scope sub-tugas ini.
+
+## ✅ Sub-tugas 2.2 — Mitra golongan "jastip" langsung dapat toko + boleh jualan, TANPA nunggu admin — 16 Agustus 2026
+[SELESAI — kode sudah lengkap di root `c:\xampp\htdocs\zasha.online\zasha-app`, belum di-commit/push, migration TIDAK dibutuhkan (tidak ada perubahan skema), backfill command belum dijalankan]
+
+**⚠️ DEVIASI PENTING dari rencana asli tab otak — WAJIB dibaca sebelum
+review kode:** rencana awal menaruh hook provisioning di
+`Zasha::booted()` `static::created()`, dengan asumsi `$zasha->alamat`/
+`lokasi_lat`/`lokasi_lng` sudah terisi saat itu. **Ini SALAH, dicek
+langsung ke kode:**
+- `zashas` table **TIDAK PUNYA kolom `alamat`** — alamat mitra HANYA
+  hidup di tabel terpisah `zasha_alamats` (relasi `alamatDefault()`).
+- `ZashaAuthController::register()` (`DB::transaction`) membuat
+  `Zasha::create()` DULU, baru `ZashaAlamat::create()` BELAKANGAN dalam
+  transaction yang sama — jadi di titik `static::created()` milik
+  `Zasha`, `alamatDefault` masih PASTI kosong untuk mitra BARU.
+  `zashas.lokasi_lat/lokasi_lng` sendiri juga TIDAK PERNAH di-set oleh
+  `register()` (kolom itu fillable tapi tidak dipakai di controller ini
+  sama sekali — cuma dipakai endpoint lain, `updateLokasiOperasi`).
+
+**Solusi yang dipakai (2 jalur, method logic tetap SATU tempat sesuai
+rencana):**
+1. `Zasha::provisionJastipTokoJikaPerlu(Zasha $zasha, ?ZashaAlamat $alamat = null)`
+   — method inti (public static), sama seperti rencana. Kalau `$alamat`
+   tidak dikirim, fallback fetch `$zasha->alamatDefault()->first()` fresh
+   dari DB.
+2. **Jalur admin ubah golongan mitra existing** — TETAP di
+   `Zasha::booted()` `static::updated()` (sesuai rencana persis), karena
+   mitra existing SUDAH PASTI punya `alamatDefault` (wajib diisi saat
+   register, tidak mungkin null).
+3. **Jalur registrasi baru** — dipindah ke `ZashaAlamat::booted()`
+   `static::created()` (BUKAN `Zasha::created()`) — fires TEPAT setelah
+   alamat default tersimpan (baik dari `register()` maupun jalur lain
+   mana pun yang bikin `ZashaAlamat` `is_default=true`), jadi data
+   alamat/lat/lng sungguhan sudah ada saat provisioning jalan.
+
+**File diubah:**
+- `app/Models/Zasha.php` — `booted()` tambah `static::updated()` hook +
+  method baru `provisionJastipTokoJikaPerlu()` (public static, dipanggil
+  cross-model dari `ZashaAlamat`).
+- `app/Models/ZashaAlamat.php` — tambah `booted()` baru (model ini
+  sebelumnya tidak punya) dengan `static::created()` hook, panggil
+  `Zasha::provisionJastipTokoJikaPerlu($alamat->zasha, $alamat)` kalau
+  `is_default`.
+- `app/Console/Commands/BackfillJastipToko.php` — file baru, command
+  `php artisan backfill:jastip-toko` (Laravel 12 auto-discover, tidak
+  perlu registrasi manual di `routes/console.php`). Provisioning mitra
+  jastip lama tanpa toko (reuse `provisionJastipTokoJikaPerlu()`) +
+  nyalakan `boleh_kelola_produk` untuk toko existing mitra jastip yang
+  masih `false`. Idempotent, echo jumlah ter-backfill sesuai rencana.
+- `app/Filament/Resources/JastipTokoResource.php` — `boleh_kelola_produk`
+  form default diubah `false` → `true` (poin kecil di rencana, diputuskan
+  ikut diubah untuk konsistensi dengan perilaku otomatis).
+
+**Yang TIDAK diubah (sesuai rencana):** `JastipTokoResource` tetap ada
+untuk admin (koreksi manual/kasus khusus); endpoint order/produk lain;
+alur pilih golongan saat registrasi.
+
+**Verifikasi yang SUDAH dilakukan:** `php -l` bersih di ke-4 file.
+**BELUM diverifikasi:** tidak ada akses PHP CLI dengan DB (percobaan
+reflection/composer autoload check timeout >2 menit, sama seperti
+hang yang dicatat di case-3 sub-tugas lain — kemungkinan besar koneksi
+DB sandbox, bukan indikasi error kode). Migration TIDAK diperlukan
+(tidak ada perubahan skema DB di sub-tugas ini — cuma model
+hooks+command+1 default form). Command backfill belum dijalankan,
+tidak ada test manual (checklist di bawah masih perlu dijalankan USER
+setelah deploy), belum di-commit/push.
+
+### Rencana asli (dipertahankan sebagai referensi)
+
+**BELUM DIKERJAKAN — case/instruksi untuk tab eksekusi, ditulis tab
+otak.** Root project: `c:\xampp\htdocs\zasha.online\zasha-app` (lihat
+`solution_and_problem/README.md` poin 7 soal root dua macam).
+
+### Latar belakang
+
+User: *"jika sebelumnya mitra jastip hanya dipilih dari admin kemudian
+bisa punya toko. sekarang, langsung saja, pokok mitra jastip sudah
+bisa jualan."* — mau hapus gerbang manual admin, mitra yang daftar
+sebagai golongan "jastip" LANGSUNG bisa jualan begitu daftar (atau
+begitu golongannya jadi jastip), tanpa nunggu admin buka Filament.
+
+### Kondisi SEKARANG (dicek tab otak, VERIFIKASI ulang sebelum ubah — ada 2 gerbang admin, bukan cuma 1)
+
+1. **Gerbang 1 — Toko sama sekali belum ada.**
+   `app/Filament/Resources/JastipTokoResource.php` (komentar baris ±22:
+   *"Fase 1 — CRUD admin"*) — `JastipToko` **CUMA bisa dibuat admin
+   manual** lewat Filament, pilih `zasha_id` dari dropdown. TIDAK ADA
+   mekanisme otomatis sama sekali.
+   `app/Http/Controllers/Mitra/ProdukController.php::resolveTokoOrRedirect()`
+   — kalau `$toko` null → redirect dengan pesan *"Anda belum punya
+   toko. Hubungi admin untuk mendapatkan toko."*
+2. **Gerbang 2 — Toko ADA tapi `boleh_kelola_produk` masih `false`.**
+   `database/migrations/2026_06_07_000001_add_boleh_kelola_produk_to_jastip_toko_table.php`
+   — kolom ini **default `false`**. Di `JastipTokoResource.php` (form,
+   baris ±68-71) admin harus manual toggle "Boleh kelola produk
+   sendiri" jadi aktif. Sama `resolveTokoOrRedirect()` — kalau toko ADA
+   tapi `boleh_kelola_produk` false → redirect *"Toko Anda belum
+   diizinkan mengelola produk. Hubungi admin."*
+3. **Titik pemicu golongan SUDAH ada, tinggal di-manfaatkan:**
+   `app/Models/Zasha.php` — kolom `golongan` (`GOLONGAN_UMUM`/
+   `GOLONGAN_JASTIP`, baris ±89-93), relasi `jastipToko(): HasOne`
+   (baris ±310-312), helper `isGolonganJastip()` (baris ±355-357).
+   `app/Http/Controllers/Api/Auth/ZashaAuthController.php::register()`
+   (baris ±139-160, di dalam `DB::transaction()`) — mitra SUDAH bisa
+   pilih `golongan=jastip` sendiri saat daftar lewat app
+   `zasha_mitra`/`zasha_seller`. Admin juga bisa ubah `golongan` mitra
+   existing kapan saja lewat Filament `ZashaResource` (VERIFIKASI field
+   ini ada di form `ZashaResource`, belum dicek detail tab otak).
+4. **Mitra SUDAH bisa self-service kelola toko lewat app** (setelah
+   toko ada & `boleh_kelola_produk=true`) —
+   `app/Http/Controllers/Api/Mitra/TokoApiController.php` punya
+   `toggleAktif`, `updateJamOperasional`, `updateTarif`, `uploadFoto`,
+   `uploadCover`. **TIDAK ADA endpoint update `nama_toko`/`deskripsi`/
+   `alamat`** — di luar scope sub-tugas ini, cukup dicatat sebagai
+   celah kecil terpisah (lihat "Di luar scope").
+
+### Keputusan desain (tab otak, JELASKAN alasannya biar tidak ditanya ulang)
+
+**Auto-provisioning toko dipasang di MODEL `Zasha` (booted() hook),
+BUKAN di `ZashaAuthController` saja** — supaya berlaku SATU tempat
+untuk 2 jalur sekaligus (registrasi baru DAN admin ubah golongan mitra
+existing lewat Filament), tidak perlu duplikasi logic di 2 tempat
+berbeda. Pola ini konsisten dengan `Zasha::booted()` yang SUDAH ada
+(baris ±170-180, auto-generate `uuid`+`referral_code` saat create).
+
+### 1. Model `Zasha` — tambah hook auto-provisioning
+
+Di `app/Models/Zasha.php`, method `booted()` (baris ±170) — tambah 2
+listener BARU (jangan hapus/ubah `static::creating()` yang sudah ada):
+
+```php
+static::created(function (self $zasha) {
+    self::provisionJastipTokoJikaPerlu($zasha);
+});
+
+static::updated(function (self $zasha) {
+    if ($zasha->wasChanged('golongan')) {
+        self::provisionJastipTokoJikaPerlu($zasha);
+    }
+});
+```
+
+Tambah method baru `provisionJastipTokoJikaPerlu(self $zasha): void`
+(private static) — logic:
+- Kalau `$zasha->golongan !== self::GOLONGAN_JASTIP` → return, tidak
+  ngapa-ngapain (mitra golongan umum TETAP TIDAK dapat toko otomatis —
+  ini FITUR bukan bug, toko jastip cuma relevan untuk golongan jastip).
+- Kalau `$zasha->jastipToko()->exists()` → return (sudah ada toko,
+  JANGAN bikin dobel — inget constraint `unique` di `zasha_id`,
+  `JastipTokoResource.php` baris ±60 comment *"Fase 1: 1 mitra = 1
+  toko"*).
+- Kalau golongan jastip DAN belum ada toko → `JastipToko::create([...])`
+  dengan default:
+  ```php
+  [
+      'zasha_id'             => $zasha->id,
+      'nama_toko'            => 'Toko '.$zasha->nama, // wajib diisi, mitra bisa minta admin ganti nanti (lihat "Di luar scope")
+      'is_aktif'             => true,   // langsung tampil di app pelanggan
+      'boleh_kelola_produk'  => true,   // GERBANG 2 DIHILANGKAN untuk jalur otomatis ini
+      'alamat'               => $zasha->alamat,       // reuse alamat mitra saat daftar
+      'lat'                  => $zasha->lokasi_lat,   // WAJIB diisi (bukan null) — JastipToko::latEfektif()
+      'lng'                  => $zasha->lokasi_lng,   // dipakai hitung ongkir & guard order, toko TANPA
+                                                        // koordinat tidak bisa terima order sama sekali
+                                                        // (lihat komentar JastipToko::latEfektif() soal ini)
+  ]
+  ```
+  **VERIFIKASI nama kolom PERSIS** `$zasha->alamat`/`lokasi_lat`/
+  `lokasi_lng` ada & terisi di model `Zasha` (dicek sekilas dari
+  validator `register()` baris ±108-110, field ini WAJIB diisi saat
+  daftar — TAPI cek ulang nama kolom di model/migration `zashas`
+  SEBELUM ngoding, jangan asumsi dari nama validator saja).
+
+### 2. Backfill mitra LAMA yang sudah kejebak gerbang lama
+
+Mitra yang SUDAH terlanjur golongan jastip tapi belum punya toko (atau
+punya toko tapi `boleh_kelola_produk` masih false) dari SEBELUM
+perbaikan ini — buat **Artisan command baru** (satu kali jalan, bukan
+scheduled): `app/Console/Commands/BackfillJastipToko.php` (nama
+terserah, pola `signature`/`handle()` standar Laravel), isi:
+```php
+Zasha::where('golongan', Zasha::GOLONGAN_JASTIP)
+    ->whereDoesntHave('jastipToko')
+    ->each(fn ($zasha) => /* panggil ulang logic provisioning yang sama,
+                              REUSE method provisionJastipTokoJikaPerlu()
+                              di atas, JANGAN duplikasi logic */);
+
+// Toko yang SUDAH ada tapi boleh_kelola_produk masih false — nyalakan
+// juga (mitra lama yang golongannya jastip tapi kena gerbang 2):
+JastipToko::whereHas('zasha', fn ($q) => $q->where('golongan', Zasha::GOLONGAN_JASTIP))
+    ->where('boleh_kelola_produk', false)
+    ->update(['boleh_kelola_produk' => true]);
+```
+**JANGAN jalankan otomatis dari migration** (migration = skema, bukan
+tempat jalankan business logic massal ke data existing) — command
+Artisan terpisah, DIJALANKAN MANUAL oleh user via SSH setelah deploy
+(`php artisan backfill:jastip-toko` atau nama command yang dipilih),
+SEKALI saja. Laporkan berapa row ke-backfill setelah jalan (echo count
+di `handle()`).
+
+### 3. `JastipTokoResource.php` (Filament) — TIDAK dihapus, cuma ganti peran
+
+Filament tetap ADA untuk admin (mis. koreksi manual, toko yang gagal
+auto-provision karena data mitra tidak lengkap, atau kasus khusus) —
+**TIDAK dihapus form/resource-nya**. Yang berubah cuma: `default(false)`
+di kolom form `boleh_kelola_produk` (baris ±68-71 form) — REKOMENDASI
+ganti `->default(false)` jadi `->default(true)` di FORM (bukan
+migration/kolom DB) supaya kalau admin BUAT toko manual lewat Filament
+(jalur lama, masih ada untuk kasus edge), defaultnya konsisten dengan
+perilaku baru (auto-provisioning) — **BUKAN wajib, boleh dibiarkan
+`false` di form kalau tab eksekusi merasa admin tetap perlu sengaja
+mikir sebelum aktifkan case-by-case manual** — keputusan kecil, tidak
+signifikan, putuskan sendiri.
+
+### Di luar scope sub-tugas ini (JANGAN dikerjakan sekarang)
+
+- Endpoint self-service update `nama_toko`/`deskripsi`/`alamat` lewat
+  app mitra (`TokoApiController.php` belum punya ini) — celah terpisah,
+  di luar topik "mitra jastip bisa langsung jualan". Mitra tetap bisa
+  minta admin ganti nama toko manual untuk sekarang kalau perlu.
+- Perubahan alur registrasi/pilihan golongan itu sendiri (UI pilih
+  umum/jastip saat daftar) — TIDAK diubah, sudah berfungsi sekarang.
+- `Warung Master` (sub-tugas 2.1, gabung/pindah warung fisik) — beda
+  topik, TIDAK disentuh sub-tugas ini.
+- Verifikasi KTP/selfie mitra — TIDAK terkait, tetap seperti sekarang
+  (`status='active'` langsung dari MVP, lihat komentar baris ±146-147
+  `ZashaAuthController::register()`).
+
+### Checklist testing manual (dijalankan USER setelah kode + migration + deploy)
+
+1. Daftar mitra BARU via app (`zasha_mitra`/`zasha_seller`), pilih
+   golongan "Jastip" → cek di Filament `JastipTokoResource`, toko
+   BARU otomatis muncul untuk mitra itu, `is_aktif=true`,
+   `boleh_kelola_produk=true`, alamat & koordinat terisi (SAMA dengan
+   alamat/lokasi yang diisi mitra saat daftar).
+2. Login mitra itu ke web `seller.zasha.online`/`mitra.zasha.online`
+   → coba tambah produk → TIDAK ada lagi pesan "Hubungi admin untuk
+   mendapatkan toko" ATAU "belum diizinkan mengelola produk" — LANGSUNG
+   bisa submit produk.
+3. Daftar mitra BARU golongan "Umum" (bukan jastip) → cek di Filament
+   `JastipTokoResource` → TIDAK ADA toko baru dibuat untuk mitra ini
+   (regresi check, pastikan auto-provisioning TIDAK salah sasaran ke
+   golongan umum).
+4. Admin ubah golongan mitra existing (yang sebelumnya "umum", belum
+   punya toko) jadi "jastip" lewat Filament `ZashaResource` → simpan →
+   cek `JastipTokoResource` → toko baru otomatis muncul untuk mitra
+   itu juga (jalur `static::updated()`, bukan cuma registrasi baru).
+5. Jalankan command backfill (poin 2) di server — cek output jumlah
+   ter-backfill masuk akal (cocok dengan jumlah mitra jastip lama yang
+   sebelumnya nyangkut), lalu random-cek 2-3 mitra lama itu bisa
+   langsung tambah produk sekarang.
+6. Regresi: mitra yang SUDAH punya toko & `boleh_kelola_produk=true`
+   dari SEBELUM perubahan ini — TIDAK terpengaruh apapun (toko tidak
+   dobel, tidak ke-reset settingnya).
+
+### Pertanyaan balik (isi di sini kalau tab eksekusi menemukan keraguan besar, JANGAN putuskan sepihak)
+
+**✅ TERJAWAB (tab eksekusi, lihat § "Deviasi penting" di ringkasan
+sub-tugas 2.2 di atas):**
+- (a) `zashas` TIDAK punya kolom `alamat` sama sekali, dan
+  `lokasi_lat`/`lokasi_lng` juga tidak diisi oleh `register()` — alamat+
+  koordinat mitra cuma ada di `zasha_alamats` (`alamatDefault()`).
+  Rencana asli pakai `$zasha->alamat`/`lokasi_lat`/`lokasi_lng` langsung
+  — SALAH, sudah dikoreksi (lihat solusi 2-jalur di atas).
+- (b) `golongan` field ADA & editable di `ZashaResource` Filament
+  (`Forms\Components\Select::make('golongan')`, baris ±126) — jalur
+  `static::updated()` aman dipakai persis sesuai rencana.

@@ -138,6 +138,7 @@ ada lanjutan/revisi, jangan bikin file baru.
 | 2 | Rencana refactor Jastip (Produk & Toko) | BERJALAN | ✅ | — | — |
 | 3 | Detail Produk | BERJALAN | ✅ | — | — |
 | 4 | Arsitektur 4 aplikasi (driver/seller/mitra/pelanggan) | BERJALAN | ✅ | — | — |
+| 5 | Rombak tampilan zasha_mobile — beranda jadi katalog gaya Shopee | SELESAI (belum dicoba di device) | — | ✅ | — |
 
 ## Index `sub/` (split kerja sementara, lihat aturan poin 6)
 
@@ -147,6 +148,7 @@ ada lanjutan/revisi, jangan bikin file baru.
 | 1.2 | PPOB Digiflazz.md | [[case-1-bersih-bersih-dokumentasi-lama]] | — |
 | 1.3 | Review aturan §7 dokumentasi | [[case-1-bersih-bersih-dokumentasi-lama]] | — |
 | 2.1 | Warung Master — backend (skema DB + endpoint search/gabung/undang/transfer) | [[case-2-rencana-refactor-jastip]] | SELESAI |
+| 2.2 | Mitra golongan jastip auto dapat toko + boleh jualan (hapus 2 gerbang admin) | [[case-2-rencana-refactor-jastip]] | BELUM |
 | 3.1 | Produk Master — UI di `zasha_seller` (scan/cari master) | [[case-3-detail-produk]] | SELESAI |
 | 3.2 | Migration `produk_master_barcodes` di production | [[case-3-detail-produk]] | SELESAI |
 | 3.3 | Produk (CRUD mandiri + Produk Master) versi web di `seller.zasha.online` | [[case-3-detail-produk]] | SELESAI (belum verifikasi manual user) |
@@ -155,3 +157,4 @@ ada lanjutan/revisi, jangan bikin file baru.
 | 3.6 | Bulk upload Excel untuk Merek & Produk Master di Filament admin | [[case-3-detail-produk]] | SELESAI (belum verifikasi manual user) |
 | 3.7 | Peringatan "nama mirip" di form usul Produk Master seller | [[case-3-detail-produk]] | SELESAI (belum verifikasi manual user) |
 | 3.8 | Logo untuk Merek (admin saja) | [[case-3-detail-produk]] | SELESAI (belum verifikasi manual user) |
+| 3.9 | Kategori Produk bertingkat + Merek per-kategori (many-to-many), admin saja | [[case-3-detail-produk]] | SELESAI (belum di-migrate/commit/push) |

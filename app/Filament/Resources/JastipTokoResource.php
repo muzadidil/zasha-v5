@@ -67,8 +67,8 @@ class JastipTokoResource extends Resource
 
                     Forms\Components\Toggle::make('boleh_kelola_produk')
                         ->label('Boleh kelola produk sendiri')
-                        ->default(false)
-                        ->helperText('Kalau aktif, pemilik toko bisa login web & upload produk sendiri.'),
+                        ->default(true)
+                        ->helperText('Kalau aktif, pemilik toko bisa login web & upload produk sendiri. Default aktif sejak sub-tugas 2.2 (mitra jastip auto-provisioning), konsisten dengan perilaku otomatis — toko dibuat manual lewat sini tetap boleh dimatikan case-by-case.'),
                 ]),
 
             Forms\Components\Section::make('Profil Toko')
