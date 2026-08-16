@@ -1,4 +1,4 @@
-@extends('layouts.mitra')
+@extends($layout ?? 'layouts.mitra')
 
 @section('title', 'Import Produk — Zasha Mitra')
 
@@ -8,9 +8,9 @@
 
         {{-- Breadcrumb --}}
         <nav class="flex items-center gap-1.5 text-xs text-slate-500 mb-5">
-            <a href="{{ route('mitra.beranda') }}" class="hover:text-emerald-700 transition">Beranda</a>
+            <a href="{{ route($prefix.'.beranda') }}" class="hover:text-emerald-700 transition">Beranda</a>
             <span>/</span>
-            <a href="{{ route('mitra.produk.index') }}" class="hover:text-emerald-700 transition">Produk Saya</a>
+            <a href="{{ route($prefix.'.produk.index') }}" class="hover:text-emerald-700 transition">Produk Saya</a>
             <span>/</span>
             <span class="text-slate-700 font-semibold">Import Produk</span>
         </nav>
@@ -66,7 +66,7 @@
                         "normal"/"gratis"/"potongan" (default normal). <strong>ongkir_potongan_persen</strong>
                         — angka 1-99, cuma dipakai kalau ongkir_mode diisi "potongan".
                     </p>
-                    <a href="{{ route('mitra.produk.import.template') }}"
+                    <a href="{{ route($prefix.'.produk.import.template') }}"
                        class="inline-flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold px-4 py-2.5 rounded-lg transition">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 12m0 0l4.5-4.5M12 12V3"/></svg>
                         Unduh Template
@@ -83,7 +83,7 @@
                     <h2 class="text-sm font-bold text-slate-900 mb-1">Upload file yang sudah diisi</h2>
                     <p class="text-xs text-slate-500 mb-4">Format .xlsx atau .xls — maksimal 5 MB.</p>
 
-                    <form method="POST" action="{{ route('mitra.produk.import.store') }}" enctype="multipart/form-data">
+                    <form method="POST" action="{{ route($prefix.'.produk.import.store') }}" enctype="multipart/form-data">
                         @csrf
                         <input type="file" name="file" accept=".xlsx,.xls" required
                                class="block w-full text-sm text-slate-700 mb-4
@@ -99,7 +99,7 @@
                                     class="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold px-4 py-2.5 rounded-lg shadow-sm transition">
                                 Import Produk
                             </button>
-                            <a href="{{ route('mitra.produk.index') }}" class="text-sm text-slate-500 hover:text-slate-700 transition">Batal</a>
+                            <a href="{{ route($prefix.'.produk.index') }}" class="text-sm text-slate-500 hover:text-slate-700 transition">Batal</a>
                         </div>
                     </form>
                 </div>
@@ -117,7 +117,7 @@
                         banyak produk sekaligus lewat halaman terpisah — nama file foto harus persis
                         sama dengan nama produk.
                     </p>
-                    <a href="{{ route('mitra.produk.foto.massal.form') }}"
+                    <a href="{{ route($prefix.'.produk.foto.massal.form') }}"
                        class="inline-flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold px-4 py-2.5 rounded-lg transition">
                         Upload Foto Massal
                     </a>

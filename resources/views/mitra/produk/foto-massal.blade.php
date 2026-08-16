@@ -1,4 +1,4 @@
-@extends('layouts.mitra')
+@extends($layout ?? 'layouts.mitra')
 
 @section('title', 'Upload Foto Massal — Zasha Mitra')
 
@@ -8,9 +8,9 @@
 
         {{-- Breadcrumb --}}
         <nav class="flex items-center gap-1.5 text-xs text-slate-500 mb-5">
-            <a href="{{ route('mitra.beranda') }}" class="hover:text-emerald-700 transition">Beranda</a>
+            <a href="{{ route($prefix.'.beranda') }}" class="hover:text-emerald-700 transition">Beranda</a>
             <span>/</span>
-            <a href="{{ route('mitra.produk.index') }}" class="hover:text-emerald-700 transition">Produk Saya</a>
+            <a href="{{ route($prefix.'.produk.index') }}" class="hover:text-emerald-700 transition">Produk Saya</a>
             <span>/</span>
             <span class="text-slate-700 font-semibold">Upload Foto Massal</span>
         </nav>
@@ -103,7 +103,7 @@
                     <h2 class="text-sm font-bold text-slate-900 mb-1">Pilih atau seret banyak foto sekaligus</h2>
                     <p class="text-xs text-slate-500 mb-4">Bisa pilih banyak file langsung dari galeri/file explorer.</p>
 
-                    <form method="POST" action="{{ route('mitra.produk.foto.massal.store') }}" enctype="multipart/form-data">
+                    <form method="POST" action="{{ route($prefix.'.produk.foto.massal.store') }}" enctype="multipart/form-data">
                         @csrf
 
                         <label
@@ -145,7 +145,7 @@
                                     class="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-semibold px-4 py-2.5 rounded-lg shadow-sm transition">
                                 Upload &amp; Pasang Foto
                             </button>
-                            <a href="{{ route('mitra.produk.index') }}" class="text-sm text-slate-500 hover:text-slate-700 transition">Batal</a>
+                            <a href="{{ route($prefix.'.produk.index') }}" class="text-sm text-slate-500 hover:text-slate-700 transition">Batal</a>
                         </div>
                     </form>
                 </div>

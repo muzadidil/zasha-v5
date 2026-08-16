@@ -27,9 +27,34 @@ use Maatwebsite\Excel\Facades\Excel;
  *  1. Belum punya toko → pesan "belum punya toko"
  *  2. Punya toko tapi boleh_kelola_produk=false → pesan "belum diizinkan"
  *  3. Punya toko + diizinkan → akses penuh (hanya toko sendiri)
+ *
+ * DIPAKAI DUA DOMAIN (sub-tugas 3.3): `mitra.zasha.online/produk` DAN
+ * `seller.zasha.online/produk` reuse controller yang SAMA PERSIS — pola
+ * domain-aware sama seperti WarungController (lihat docblock kelas itu),
+ * TIDAK PERNAH hardcode 'mitra.produk.xxx', selalu lewat routeName().
  */
 class ProdukController extends Controller
 {
+    /**
+     * 'mitra' atau 'seller' — dideteksi dari nama route saat ini.
+     */
+    private function domainPrefix(): string
+    {
+        return request()->routeIs('seller.*') ? 'seller' : 'mitra';
+    }
+
+    /** Bangun nama route lengkap sesuai domain aktif, mis. routeName('produk.index'). */
+    private function routeName(string $suffix): string
+    {
+        return $this->domainPrefix() . '.' . $suffix;
+    }
+
+    /** Layout Blade sesuai domain aktif — dikirim ke view sebagai $layout. */
+    private function layoutName(): string
+    {
+        return 'layouts.' . $this->domainPrefix();
+    }
+
     /**
      * Resolve toko milik mitra login dan cek izin.
      * Return array ['toko' => JastipToko] kalau lolos, atau Response redirect kalau tidak.
@@ -43,12 +68,12 @@ class ProdukController extends Controller
             ->first();
 
         if (! $toko) {
-            return redirect()->route('mitra.produk.index')
+            return redirect()->route($this->routeName('produk.index'))
                 ->with('info', 'Anda belum punya toko. Hubungi admin untuk mendapatkan toko.');
         }
 
         if (! $toko->boleh_kelola_produk) {
-            return redirect()->route('mitra.produk.index')
+            return redirect()->route($this->routeName('produk.index'))
                 ->with('warning', 'Toko Anda belum diizinkan mengelola produk. Hubungi admin.');
         }
 
@@ -73,7 +98,10 @@ class ProdukController extends Controller
                 ->get();
         }
 
-        return view('mitra.produk.index', compact('toko', 'produks'));
+        return view('mitra.produk.index', compact('toko', 'produks'), [
+            'prefix' => $this->domainPrefix(),
+            'layout' => $this->layoutName(),
+        ]);
     }
 
     /* =========================================================================
@@ -90,7 +118,10 @@ class ProdukController extends Controller
         $satuans = SatuanProduk::ordered()->get();
         $warungs = $toko->warungs()->get();
 
-        return view('mitra.produk.create', compact('toko', 'kategoris', 'satuans', 'warungs'));
+        return view('mitra.produk.create', compact('toko', 'kategoris', 'satuans', 'warungs'), [
+            'prefix' => $this->domainPrefix(),
+            'layout' => $this->layoutName(),
+        ]);
     }
 
     /* =========================================================================
@@ -183,7 +214,7 @@ class ProdukController extends Controller
 
         $this->syncVarianGroups($produk, $request->input('varian_groups', []));
 
-        return redirect()->route('mitra.produk.index')
+        return redirect()->route($this->routeName('produk.index'))
             ->with('success', 'Produk berhasil ditambahkan.');
     }
 
@@ -205,7 +236,10 @@ class ProdukController extends Controller
         $satuans = SatuanProduk::ordered()->get();
         $warungs = $toko->warungs()->get();
 
-        return view('mitra.produk.edit', compact('toko', 'produk', 'kategoris', 'satuans', 'warungs'));
+        return view('mitra.produk.edit', compact('toko', 'produk', 'kategoris', 'satuans', 'warungs'), [
+            'prefix' => $this->domainPrefix(),
+            'layout' => $this->layoutName(),
+        ]);
     }
 
     /* =========================================================================
@@ -292,7 +326,7 @@ class ProdukController extends Controller
 
         $this->syncVarianGroups($produk, $request->input('varian_groups', []));
 
-        return redirect()->route('mitra.produk.index')
+        return redirect()->route($this->routeName('produk.index'))
             ->with('success', 'Produk berhasil diperbarui.');
     }
 
@@ -310,7 +344,7 @@ class ProdukController extends Controller
         $produk = $toko->produks()->findOrFail($id);
         $produk->delete(); // soft delete (JastipProduk pakai SoftDeletes)
 
-        return redirect()->route('mitra.produk.index')
+        return redirect()->route($this->routeName('produk.index'))
             ->with('success', 'Produk berhasil dihapus.');
     }
 
@@ -324,7 +358,10 @@ class ProdukController extends Controller
             return $toko;
         }
 
-        return view('mitra.produk.import', compact('toko'));
+        return view('mitra.produk.import', compact('toko'), [
+            'prefix' => $this->domainPrefix(),
+            'layout' => $this->layoutName(),
+        ]);
     }
 
     /* =========================================================================
@@ -362,7 +399,7 @@ class ProdukController extends Controller
         Excel::import($import, $request->file('file'));
 
         if ($import->jumlahBerhasil === 0 && ! empty($import->errors)) {
-            return redirect()->route('mitra.produk.import.form')
+            return redirect()->route($this->routeName('produk.import.form'))
                 ->with('warning', 'Tidak ada produk yang berhasil diimpor. Periksa kembali file Anda.')
                 ->with('import_errors', $import->errors);
         }
@@ -372,7 +409,7 @@ class ProdukController extends Controller
             $pesan .= ' '.count($import->errors).' baris dilewati karena tidak valid.';
         }
 
-        return redirect()->route('mitra.produk.index')
+        return redirect()->route($this->routeName('produk.index'))
             ->with('success', $pesan)
             ->with('import_errors', $import->errors);
     }
@@ -389,7 +426,10 @@ class ProdukController extends Controller
 
         $tanpaFoto = $toko->produks()->whereNull('foto')->orderBy('nama')->pluck('nama');
 
-        return view('mitra.produk.foto-massal', compact('toko', 'tanpaFoto'));
+        return view('mitra.produk.foto-massal', compact('toko', 'tanpaFoto'), [
+            'prefix' => $this->domainPrefix(),
+            'layout' => $this->layoutName(),
+        ]);
     }
 
     /* =========================================================================
@@ -441,7 +481,7 @@ class ProdukController extends Controller
         }
 
         if ($berhasil === 0 && ! empty($gagal)) {
-            return redirect()->route('mitra.produk.foto.massal.form')
+            return redirect()->route($this->routeName('produk.foto.massal.form'))
                 ->with('warning', 'Tidak ada foto yang berhasil dipasang. Cek nama file harus PERSIS sama dengan nama produk.')
                 ->with('foto_errors', $gagal);
         }
@@ -451,7 +491,7 @@ class ProdukController extends Controller
             $pesan .= ' '.count($gagal).' file dilewati karena nama tidak cocok produk manapun.';
         }
 
-        return redirect()->route('mitra.produk.index')
+        return redirect()->route($this->routeName('produk.index'))
             ->with('success', $pesan)
             ->with('foto_errors', $gagal);
     }

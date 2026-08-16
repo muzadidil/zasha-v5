@@ -1,4 +1,4 @@
-@extends('layouts.mitra')
+@extends($layout ?? 'layouts.mitra')
 
 @section('title', 'Produk Saya — Zasha Mitra')
 
@@ -8,7 +8,7 @@
 
         {{-- Breadcrumb --}}
         <nav class="flex items-center gap-1.5 text-xs text-slate-500 mb-5">
-            <a href="{{ route('mitra.beranda') }}" class="hover:text-emerald-700 transition">Beranda</a>
+            <a href="{{ route($prefix.'.beranda') }}" class="hover:text-emerald-700 transition">Beranda</a>
             <span>/</span>
             <span class="text-slate-700 font-semibold">Produk Saya</span>
         </nav>
@@ -70,22 +70,22 @@
                     <p class="text-sm font-bold text-slate-900">{{ $toko->nama_toko }}</p>
                 </div>
                 <div class="flex items-center gap-2">
-                    <a href="{{ route('mitra.warung.index') }}"
+                    <a href="{{ route($prefix.'.warung.index') }}"
                        class="inline-flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold px-4 py-2.5 rounded-lg transition">
                         <x-zicon name="map-pin" class="w-4 h-4"/>
                         Kelola Warung
                     </a>
-                    <a href="{{ route('mitra.produk.import.form') }}"
+                    <a href="{{ route($prefix.'.produk.import.form') }}"
                        class="inline-flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold px-4 py-2.5 rounded-lg transition">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 12m0 0l4.5-4.5M12 12V3"/></svg>
                         Import Excel
                     </a>
-                    <a href="{{ route('mitra.produk.foto.massal.form') }}"
+                    <a href="{{ route($prefix.'.produk.foto.massal.form') }}"
                        class="inline-flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold px-4 py-2.5 rounded-lg transition">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 16.5V9.75m0 0l-3.75 3.75M12 9.75l3.75 3.75M6.75 19.5a4.5 4.5 0 01-1.41-8.775 5.25 5.25 0 0110.233-2.33 3 3 0 013.758 3.848A3.752 3.752 0 0118 19.5H6.75z"/></svg>
                         Foto Massal
                     </a>
-                    <a href="{{ route('mitra.produk.create') }}"
+                    <a href="{{ route($prefix.'.produk.create') }}"
                        class="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold px-4 py-2.5 rounded-lg shadow-sm transition">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
                         Tambah Produk
@@ -185,12 +185,12 @@
                                                     Link disalin
                                                 </div>
                                             </div>
-                                            <a href="{{ route('mitra.produk.edit', $produk->id) }}"
+                                            <a href="{{ route($prefix.'.produk.edit', $produk->id) }}"
                                                class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
                                                title="Edit produk">
                                                 <x-zicon name="pencil" class="w-4 h-4"/>
                                             </a>
-                                            <form method="POST" action="{{ route('mitra.produk.destroy', $produk->id) }}"
+                                            <form method="POST" action="{{ route($prefix.'.produk.destroy', $produk->id) }}"
                                                   onsubmit="return confirm('Hapus produk \'{{ addslashes($produk->nama) }}\'? Tindakan ini tidak bisa dibatalkan.')">
                                                 @csrf
                                                 @method('DELETE')
@@ -270,12 +270,12 @@
                                         Link disalin
                                     </div>
                                 </div>
-                                <a href="{{ route('mitra.produk.edit', $produk->id) }}"
+                                <a href="{{ route($prefix.'.produk.edit', $produk->id) }}"
                                    class="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
                                    title="Edit produk">
                                     <x-zicon name="pencil" class="w-4 h-4"/>
                                 </a>
-                                <form method="POST" action="{{ route('mitra.produk.destroy', $produk->id) }}"
+                                <form method="POST" action="{{ route($prefix.'.produk.destroy', $produk->id) }}"
                                       onsubmit="return confirm('Hapus produk \'{{ addslashes($produk->nama) }}\'? Tindakan ini tidak bisa dibatalkan.')">
                                     @csrf
                                     @method('DELETE')

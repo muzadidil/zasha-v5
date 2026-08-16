@@ -17,6 +17,7 @@ use App\Http\Controllers\Mitra\NotifikasiController as MitraNotifikasiController
 use App\Http\Controllers\Mitra\OrderController as MitraOrderController;
 use App\Http\Controllers\Mitra\ProfileController as MitraProfileController;
 use App\Http\Controllers\Mitra\ProdukController as MitraProdukController;
+use App\Http\Controllers\Mitra\ProdukMasterWebController as MitraProdukMasterWebController;
 use App\Http\Controllers\Mitra\TopupController as MitraTopupController;
 use App\Http\Controllers\Mitra\WarungController as MitraWarungController;
 use App\Http\Controllers\OrderController;
@@ -205,6 +206,13 @@ $mitraGroup = function (): void {
         // dipakai berulang kapan saja setelah produk sudah ada.
         Route::get('/produk/foto-massal',  [MitraProdukController::class, 'fotoBulkForm'])->name('produk.foto.massal.form');
         Route::post('/produk/foto-massal', [MitraProdukController::class, 'fotoBulkStore'])->name('produk.foto.massal.store');
+
+        // Produk Master (sub-tugas 3.3 bagian C) — versi web (guard zasha
+        // session) dari ProdukMasterApiController (guard sanctum_zasha).
+        // /produk/master/cari HARUS sebelum /produk/{id} tidak relevan di
+        // sini (prefix beda), tapi tetap taruh dekat rute produk lain.
+        Route::get('/produk/master/cari',        [MitraProdukMasterWebController::class, 'cariMaster'])->name('produk.master.cari');
+        Route::post('/produk/master/{id}/pakai', [MitraProdukMasterWebController::class, 'pakaiMaster'])->name('produk.master.pakai')->whereNumber('id');
     });
 
     // Kelola warung (sub-toko fisik) — mirror pola produk (Case 37).
@@ -305,6 +313,29 @@ $sellerGroup = function (): void {
     Route::get('/beranda', function () {
         return redirect()->route('seller.warung.index');
     })->name('beranda')->middleware('auth:zasha');
+
+    // Kelola produk — SAMA PERSIS logic/kontrak dengan grup mitra
+    // (ProdukController reused, domain-aware — lihat docblock kelas itu).
+    // /produk/tambah & /produk/import HARUS sebelum /produk/{id}.
+    Route::middleware('auth:zasha')->group(function () {
+        Route::get('/produk',              [MitraProdukController::class, 'index'])->name('produk.index');
+        Route::get('/produk/tambah',       [MitraProdukController::class, 'create'])->name('produk.create');
+        Route::post('/produk',             [MitraProdukController::class, 'store'])->name('produk.store');
+        Route::get('/produk/{id}/edit',    [MitraProdukController::class, 'edit'])->name('produk.edit')->whereNumber('id');
+        Route::put('/produk/{id}',         [MitraProdukController::class, 'update'])->name('produk.update')->whereNumber('id');
+        Route::delete('/produk/{id}',      [MitraProdukController::class, 'destroy'])->name('produk.destroy')->whereNumber('id');
+
+        Route::get('/produk/import',          [MitraProdukController::class, 'importForm'])->name('produk.import.form');
+        Route::get('/produk/import/template', [MitraProdukController::class, 'importTemplate'])->name('produk.import.template');
+        Route::post('/produk/import',         [MitraProdukController::class, 'importStore'])->name('produk.import.store');
+
+        Route::get('/produk/foto-massal',  [MitraProdukController::class, 'fotoBulkForm'])->name('produk.foto.massal.form');
+        Route::post('/produk/foto-massal', [MitraProdukController::class, 'fotoBulkStore'])->name('produk.foto.massal.store');
+
+        // Produk Master (sub-tugas 3.3 bagian C) — reuse controller yang sama.
+        Route::get('/produk/master/cari',        [MitraProdukMasterWebController::class, 'cariMaster'])->name('produk.master.cari');
+        Route::post('/produk/master/{id}/pakai', [MitraProdukMasterWebController::class, 'pakaiMaster'])->name('produk.master.pakai')->whereNumber('id');
+    });
 
     // Kelola warung — SAMA PERSIS logic/kontrak dengan grup mitra
     // (WarungController reused, bukan controller baru — lihat docblock

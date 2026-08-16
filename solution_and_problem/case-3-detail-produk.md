@@ -1258,3 +1258,65 @@ kontak agresif atau mekanisme hukuman user.
 TIDAK ADA" di master spec (`.claude/CLAUDE.md` § 14) — chat per-ORDER
 yang sudah ada tetap jalan, tapi chat PRA-BELI di halaman produk
 memang sengaja tidak diadakan.
+
+## ✅ Sub-tugas 3.3 SELESAI — Produk web di seller.zasha.online (16 Agustus 2026)
+
+Rangkuman dari `solution_and_problem/sub/3.3-produk-web-seller.md` (file
+kerja sub-tugas sudah bisa dianggap tuntas, JANGAN re-kerjakan dari nol
+tanpa baca ini dulu).
+
+**Catatan lokasi root:** dokumen sub-tugas menyebut root
+`c:\xampp\htdocs\zasha.online\zasha-app`, tapi di environment tab
+eksekusi kode aktual root-nya adalah
+`c:\Users\CSONLINE\Downloads\zasha.online\zasha.online\zasha-app` — semua
+path di bawah pakai root yang aktual ini.
+
+**Bagian A — `ProdukController` domain-aware:** SELESAI. Ditambah
+`domainPrefix()`/`routeName()`/`layoutName()` (pola persis
+`WarungController`). Semua `route('mitra.produk.xxx')` di controller
+diganti `route($this->routeName('produk.xxx'))`. Semua `view(...)`
+sekarang ikut kirim `$prefix`/`$layout`. Semua 5 view di
+`resources/views/mitra/produk/*.blade.php` diubah
+`@extends($layout ?? 'layouts.mitra')` + semua `route('mitra.produk.xxx')`/
+`route('mitra.warung.xxx')`/`route('mitra.beranda')` di dalamnya diganti
+`route($prefix.'.produk.xxx')` dst.
+
+**Bagian B — Route seller + sidebar:** SELESAI. 11 route produk
+didaftarkan ke `$sellerGroup` di `routes/web.php` (reuse
+`MitraProdukController`, alias sudah ada). Menu "Kelola Produk" di
+`resources/views/components/nav/seller-sidebar.blade.php` sudah aktif
+(comment placeholder dihapus, bukan cuma di-uncomment).
+
+**Bagian C — Produk Master web:** SELESAI, controller baru dipilih
+(bukan menumpuk di `ProdukController`):
+`app/Http/Controllers/Mitra/ProdukMasterWebController.php`
+(`cariMaster()` AJAX JSON, `pakaiMaster()` form submit biasa) — guard
+`zasha` session, domain-aware sama seperti `ProdukController`. Logic
+`pakaiMaster()` SENGAJA duplikat manual dari
+`ProdukMasterApiController::pakai()` (bukan ekstrak ke Service) karena
+keduanya masih kecil — kalau nanti keduanya berkembang beda, PERTIMBANGKAN
+ekstrak ke Service saat itu, jangan sekarang. Route baru
+(`produk.master.cari`, `produk.master.pakai`) masuk ke `$mitraGroup` DAN
+`$sellerGroup`. Entry point: panel "Tambah dari Produk Master" (Alpine.js,
+collapsible) ditambahkan di
+`resources/views/mitra/produk/create.blade.php` SEBELUM form manual —
+cari by nama/merek atau barcode (input teks, TIDAK ada scan kamera —
+sesuai rekomendasi fase awal di sub-tugas), hasil list → pilih → panel
+harga+stok read-only nama/foto/berat dari master → submit form biasa ke
+`pakaiMaster()`. Form manual tetap utuh di bawahnya, tidak wajib cari
+master dulu.
+
+**Yang BELUM/tidak dikerjakan (sesuai scope sub-tugas, jangan dianggap
+kurang):** scan kamera browser (opsional, bukan wajib fase awal), folder
+`produk-master/` terpisah (view digabung ke `create.blade.php` langsung,
+dirasa cukup untuk 1 panel), ekstrak Service bersama API/web (lihat
+alasan di atas).
+
+**BELUM diverifikasi otomatis** (tidak ada akses PHP CLI/browser di tab
+eksekusi) — checklist manual di `sub/3.3-produk-web-seller.md` bagian
+"Checklist testing manual" masih perlu dijalankan USER, termasuk cek
+route caching (`php artisan route:clear` kalau route baru tidak
+terdeteksi) dan pastikan `resources/views/mitra/produk/create.blade.php`
+tidak bentrok Alpine `x-data` root lain di halaman yang sama (panel
+Produk Master pakai `x-data` sendiri, terpisah dari `x-data` di tag
+`<form>` manual).

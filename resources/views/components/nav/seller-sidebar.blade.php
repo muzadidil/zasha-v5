@@ -39,17 +39,12 @@
             Kelola Warung
         </a>
 
-        {{-- Kelola Produk belum ada versi seller (cuma di app Flutter
-             zasha_seller / mitra.zasha.online sisi mitra) — tautan
-             disiapkan untuk saat fiturnya dibangun, dikomentari dulu
-             supaya tidak 404.
         <a href="{{ route('seller.produk.index') }}"
            class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-semibold transition
                   {{ request()->routeIs('seller.produk.*') ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-slate-50' }}">
             <x-zicon name="shopping-bag" class="w-5 h-5"/>
-            Produk Saya
+            Kelola Produk
         </a>
-        --}}
     </nav>
 
     {{-- User + logout --}}

@@ -1,4 +1,4 @@
-@extends('layouts.mitra')
+@extends($layout ?? 'layouts.mitra')
 
 @section('title', 'Tambah Produk — Zasha Mitra')
 
@@ -8,9 +8,9 @@
 
         {{-- Breadcrumb --}}
         <nav class="flex items-center gap-1.5 text-xs text-slate-500 mb-5">
-            <a href="{{ route('mitra.beranda') }}" class="hover:text-emerald-700 transition">Beranda</a>
+            <a href="{{ route($prefix.'.beranda') }}" class="hover:text-emerald-700 transition">Beranda</a>
             <span>/</span>
-            <a href="{{ route('mitra.produk.index') }}" class="hover:text-emerald-700 transition">Produk Saya</a>
+            <a href="{{ route($prefix.'.produk.index') }}" class="hover:text-emerald-700 transition">Produk Saya</a>
             <span>/</span>
             <span class="text-slate-700 font-semibold">Tambah Produk</span>
         </nav>
@@ -33,8 +33,104 @@
             </div>
         @endif
 
+        {{-- Produk Master — cari & pakai (opsional, di SAMPING form manual
+             di bawah, BUKAN menggantikan — user tetap bisa langsung isi
+             form manual tanpa cari master dulu). Lihat sub-tugas 3.3
+             bagian C, ProdukMasterWebController. --}}
+        <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-6 mb-5"
+             x-data="produkMasterCari('{{ route($prefix.'.produk.master.cari') }}')">
+            <button type="button" @click="open = !open"
+                    class="w-full flex items-center justify-between text-left">
+                <span class="flex items-center gap-2">
+                    <x-zicon name="magnifying-glass" class="w-5 h-5 text-emerald-700"/>
+                    <span class="text-sm font-semibold text-navy-800">Tambah dari Produk Master</span>
+                </span>
+                <span class="text-xs font-semibold text-emerald-700" x-text="open ? 'Tutup' : 'Buka'"></span>
+            </button>
+
+            <div x-show="open" x-cloak class="mt-4 space-y-4" x-transition>
+                <p class="text-xs text-slate-500">Cari produk dari katalog master (dikurasi admin) — nama, foto, dan berat otomatis terisi, kamu cuma isi harga &amp; stok toko sendiri.</p>
+
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <input type="text" x-model="q" @keydown.enter.prevent="cari()"
+                           placeholder="Cari nama atau merek produk..."
+                           class="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition">
+                    <input type="text" x-model="barcode" @keydown.enter.prevent="cari()"
+                           inputmode="numeric" placeholder="Atau scan/ketik barcode"
+                           class="sm:w-56 px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition">
+                    <button type="button" @click="cari()" :disabled="loading"
+                            class="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-sm font-semibold py-2.5 px-5 rounded-xl transition shrink-0">
+                        <span x-show="!loading">Cari</span>
+                        <span x-show="loading">Mencari...</span>
+                    </button>
+                </div>
+
+                <p x-show="searched && !loading && hasil.length === 0" x-cloak class="text-sm text-slate-500">
+                    Tidak ketemu di Produk Master — lanjutkan isi form manual di bawah.
+                </p>
+
+                <div x-show="hasil.length > 0" x-cloak class="space-y-2 max-h-80 overflow-y-auto">
+                    <template x-for="m in hasil" :key="m.id">
+                        <button type="button" @click="pilih(m)"
+                                class="w-full flex items-center gap-3 p-3 rounded-xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/40 transition text-left">
+                            <img x-show="m.foto_url" :src="m.foto_url" class="w-12 h-12 rounded-lg object-cover bg-slate-100 shrink-0">
+                            <div x-show="!m.foto_url" class="w-12 h-12 rounded-lg bg-slate-100 shrink-0"></div>
+                            <span class="min-w-0 flex-1">
+                                <span class="block text-sm font-semibold text-navy-800 truncate" x-text="m.nama"></span>
+                                <span class="block text-xs text-slate-500 truncate" x-text="[m.merek_nama, m.kategori_nama].filter(Boolean).join(' · ') || '—'"></span>
+                            </span>
+                        </button>
+                    </template>
+                </div>
+
+                {{-- Panel pilih master: read-only info + form harga/stok --}}
+                <div x-show="dipilih" x-cloak class="border-t border-slate-100 pt-4 mt-2">
+                    <div class="flex items-start gap-3 mb-4">
+                        <img x-show="dipilih?.foto_url" :src="dipilih?.foto_url" class="w-16 h-16 rounded-xl object-cover bg-slate-100 shrink-0">
+                        <div x-show="!dipilih?.foto_url" class="w-16 h-16 rounded-xl bg-slate-100 shrink-0"></div>
+                        <div class="min-w-0">
+                            <p class="text-sm font-bold text-navy-800" x-text="dipilih?.nama"></p>
+                            <p class="text-xs text-slate-500" x-text="dipilih?.deskripsi || 'Tidak ada deskripsi.'"></p>
+                            <p class="text-xs text-slate-400 mt-0.5">
+                                <span x-show="dipilih?.berat">Berat: <span x-text="dipilih?.berat"></span> g · </span>
+                                <span x-text="dipilih?.satuan_nama"></span>
+                            </p>
+                        </div>
+                    </div>
+
+                    <form method="POST" :action="pakaiUrlTemplate.replace('__ID__', dipilih?.id)">
+                        @csrf
+                        <div class="grid grid-cols-2 gap-3 mb-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-navy-800 mb-1">Harga Jual (Rp)</label>
+                                <input type="number" name="harga" min="0" required
+                                       class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-navy-800 mb-1">Stok</label>
+                                <input type="number" name="stok" min="0" required
+                                       class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition">
+                            </div>
+                        </div>
+                        <div class="flex gap-2">
+                            <button type="submit"
+                                    class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold py-2.5 px-5 rounded-xl transition">
+                                Tambahkan Produk Ini
+                            </button>
+                            <button type="button" @click="dipilih = null"
+                                    class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold py-2.5 px-5 rounded-xl transition">
+                                Batal
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <p class="text-xs text-slate-400 mb-5 -mt-2">Atau isi form manual di bawah ini langsung (tanpa Produk Master):</p>
+
         {{-- Form --}}
-        <form method="POST" action="{{ route('mitra.produk.store') }}" enctype="multipart/form-data"
+        <form method="POST" action="{{ route($prefix.'.produk.store') }}" enctype="multipart/form-data"
               x-data="{
                   ongkirMode: '{{ old('ongkir_mode', 'normal') }}',
                   isPromo: {{ old('is_promo') ? 'true' : 'false' }},
@@ -291,7 +387,7 @@
                         class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold py-3 px-6 rounded-xl shadow-sm shadow-emerald-600/20 transition">
                     Simpan Produk
                 </button>
-                <a href="{{ route('mitra.produk.index') }}"
+                <a href="{{ route($prefix.'.produk.index') }}"
                    class="flex-1 text-center bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold py-3 px-6 rounded-xl transition">
                     Batal
                 </a>
@@ -302,4 +398,49 @@
 </section>
 
 @include('mitra.produk._varian-script')
+
+<script>
+document.addEventListener('alpine:init', () => {
+    Alpine.data('produkMasterCari', (cariUrl) => ({
+        open: false,
+        q: '',
+        barcode: '',
+        loading: false,
+        searched: false,
+        hasil: [],
+        dipilih: null,
+        pakaiUrlTemplate: '{{ route($prefix.'.produk.master.pakai', ['id' => '__ID__']) }}',
+
+        async cari() {
+            const q = this.q.trim();
+            const barcode = this.barcode.trim();
+            if (q === '' && barcode === '') return;
+
+            this.loading = true;
+            this.searched = true;
+            this.dipilih = null;
+
+            const params = new URLSearchParams();
+            if (barcode !== '') params.set('barcode', barcode);
+            else params.set('q', q);
+
+            try {
+                const res = await fetch(cariUrl + '?' + params.toString(), {
+                    headers: { 'Accept': 'application/json' },
+                });
+                const data = await res.json();
+                this.hasil = data.master ? [data.master] : (data.masters ?? []);
+            } catch (e) {
+                this.hasil = [];
+            } finally {
+                this.loading = false;
+            }
+        },
+
+        pilih(m) {
+            this.dipilih = m;
+        },
+    }));
+});
+</script>
 @endsection

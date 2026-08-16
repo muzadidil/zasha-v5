@@ -1,4 +1,4 @@
-@extends('layouts.mitra')
+@extends($layout ?? 'layouts.mitra')
 
 @section('title', 'Edit Produk — Zasha Mitra')
 
@@ -8,9 +8,9 @@
 
         {{-- Breadcrumb --}}
         <nav class="flex items-center gap-1.5 text-xs text-slate-500 mb-5">
-            <a href="{{ route('mitra.beranda') }}" class="hover:text-emerald-700 transition">Beranda</a>
+            <a href="{{ route($prefix.'.beranda') }}" class="hover:text-emerald-700 transition">Beranda</a>
             <span>/</span>
-            <a href="{{ route('mitra.produk.index') }}" class="hover:text-emerald-700 transition">Produk Saya</a>
+            <a href="{{ route($prefix.'.produk.index') }}" class="hover:text-emerald-700 transition">Produk Saya</a>
             <span>/</span>
             <span class="text-slate-700 font-semibold">Edit Produk</span>
         </nav>
@@ -34,7 +34,7 @@
         @endif
 
         {{-- Form --}}
-        <form method="POST" action="{{ route('mitra.produk.update', $produk->id) }}" enctype="multipart/form-data"
+        <form method="POST" action="{{ route($prefix.'.produk.update', $produk->id) }}" enctype="multipart/form-data"
               x-data="{
                   ongkirMode: '{{ old('ongkir_mode', $produk->ongkir_mode ?? 'normal') }}',
                   isPromo: {{ old('is_promo', $produk->is_promo) ? 'true' : 'false' }},
@@ -302,7 +302,7 @@
                         class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold py-3 px-6 rounded-xl shadow-sm shadow-emerald-600/20 transition">
                     Simpan Perubahan
                 </button>
-                <a href="{{ route('mitra.produk.index') }}"
+                <a href="{{ route($prefix.'.produk.index') }}"
                    class="flex-1 text-center bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold py-3 px-6 rounded-xl transition">
                     Batal
                 </a>
