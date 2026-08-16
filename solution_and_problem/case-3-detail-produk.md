@@ -297,11 +297,22 @@ master (mis. pakan kucing, Sabun Giv).
     kolom barcode + indikator tertaut-master — antrean kerja admin
     sesuai § C.
 
-**PENTING sebelum push lagi:** migration `produk_master_barcodes`
-(langkah 8) BELUM dijalankan di production — kolom `barcode` lama di
-`produk_masters` (langkah 2, sudah live) perlu di-drop lewat migration
-baru ini. Jalankan migration setelah push berikutnya, JANGAN lupa
-langkah ini kalau admin sudah sempat isi barcode lewat UI lama.
+**✅ SELESAI — migration `produk_master_barcodes` LIVE di production
+(16 Agustus 2026).** Dijalankan bersamaan dengan migration Warung
+Master (`jastip_toko_warung_pivot`, lihat [[case-2-rencana-refactor-jastip]])
+dalam 1 sesi `php artisan migrate --force`, keduanya sukses. Kolom
+`barcode` tunggal lama di `produk_masters` sudah ter-drop, data
+(0 baris — belum ada yang diisi admin, tidak ada yang hilang)
+terverifikasi aman. Detail lengkap verifikasi (row count sebelum/
+sesudah, daftar kolom) ada di
+`zasha-app/solution_and_problem/sub/3.2-migration-produk-master-barcodes.md`
+bagian "✅ SELESAI".
+
+Backend Produk Master (barcode 1:banyak) sekarang **100% live**,
+selaras dengan status backend inti (langkah 1-6) yang sudah live
+lebih dulu. Blocker satu-satunya sebelum fitur ini benar-benar
+dipakai sekarang murni **UI `zasha_seller`** (lihat sub-tugas 3.1,
+belum dikerjakan).
 
 **BELUM dikerjakan (di luar backend Laravel):**
 - UI `zasha_seller` (Flutter): tombol scan (`mobile_scanner`), layar
