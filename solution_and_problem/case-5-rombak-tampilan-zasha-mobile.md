@@ -520,3 +520,225 @@ yang memang milik user:**
   itu bakal menumpuk beranda di atas beranda — diubah jadi
   `context.go('/home')` (tab-switch). Perilaku user-facing sama ("lihat
   katalog"), cuma tidak bikin stack aneh.
+
+---
+
+## Sub-tugas 5.1 — Baris "toko/seller" di beranda seharusnya WARUNG, bukan campur semua toko
+[SELESAI — 17 Agustus 2026, belum di-commit/push, belum dicoba di device]
+
+**Eksekusi:** ditambah `->whereHas('produks')` ke query `tokoList()` di
+`JastipApiController.php` (baris ±101-105) — 1 baris, sesuai keputusan user
+(tidak perlu kolom/migration baru). `JastipToko::produks()` (relasi
+`HasMany`, sudah ada, tanpa constraint tambahan) dipakai apa adanya, jadi
+filter cukup "punya minimal 1 produk" tanpa syarat `is_tersedia`, sesuai
+teks keputusan. Sort by jarak (poin opsional di rencana) TIDAK dikerjakan —
+filter produk-kosong saja sudah menjawab keluhan utama "amburadul"; sort
+jarak dicatat sebagai potensi lanjutan kalau user masih merasa kurang
+setelah filter ini.
+
+Tidak ada perubahan Flutter (`JastipTokoRingkas`/`jastip_repository.dart`
+tidak disentuh, sesuai rencana poin 4). Belum dites — user perlu cek baris
+toko di beranda pelanggan setelah deploy backend, pastikan toko
+auto-provision kosong (driver/mitra non-warung) tidak lagi nongol.
+
+**Keputusan user (17 Agustus 2026):** TIDAK perlu kolom/migration baru.
+Cukup filter toko yang **punya minimal 1 produk** (`whereHas('produks')`
+atau setara) — toko yang baru auto-provision dari mitra jastip (lihat
+[[case-2-rencana-refactor-jastip]] sub-tugas 2.2) otomatis tidak muncul
+di baris ini selama belum diisi produk, karena warung sungguhan pasti
+sudah isi produk dulu sebelum layak ditampilkan. Filter ini SUDAH cukup
+untuk masalah "amburadul" — tidak perlu kolom `jenis_usaha` terpisah.
+
+**Laporan user (17 Agustus 2026, dari screenshot beranda pelanggan):**
+Baris avatar bulat di bawah "Kategori" (nama-nama seperti AKBAR, ALI
+SETIA, ANIS MAS, FAMILIA, HARYADI, KLATEN...) sumbernya adalah SEMUA
+`JastipToko` yang aktif (lihat `tokoList()` di
+`c:\xampp\htdocs\zasha.online\zasha_mobile\lib\features\pelanggan\jastip\data\jastip_repository.dart`
+baris 57-60, dan endpoint backend
+`c:\xampp\htdocs\zasha.online\zasha-app\app\Http\Controllers\Api\Jastip\JastipApiController.php`).
+
+**Masalah:** Karena mitra golongan jastip SEKARANG otomatis dapat
+`JastipToko` (lihat [[case-2-rencana-refactor-jastip]] sub-tugas 2.2 —
+`Zasha::provisionJastipTokoJikaPerlu()`), toko yang muncul di baris ini
+JADI CAMPUR: warung sungguhan DAN akun driver/mitra lain yang kebetulan
+golongan jastip tapi sebenarnya bukan warung. Baris ini tidak
+dikelompokkan/difilter berdasarkan jenis usaha, jarak, atau kategori yang
+relevan — user menilai ini bikin tampilan "amburadul".
+
+**Yang perlu diinvestigasi/didesain tab eksekusi sebelum ngoding (BUKAN
+keputusan sepihak, minta konfirmasi user dulu kalau ambigu):**
+1. Apakah `JastipToko` punya kolom/flag pembeda "ini warung sungguhan" vs
+   "toko otomatis dari mitra non-warung"? Cek model
+   `c:\xampp\htdocs\zasha.online\zasha-app\app\Models\JastipToko.php` —
+   kalau belum ada, mungkin perlu kolom baru (mis. `jenis_usaha` atau
+   pakai `zasha.golongan` by-relation) supaya baris ini bisa filter hanya
+   toko yang benar "warung", bukan seluruh mitra jastip.
+2. Endpoint `tokoList()` (backend method yang di-hit
+   `ApiEndpoints.jastipToko` atau sejenis, cari di
+   `JastipApiController.php`) saat ini tidak sort/filter jarak — user
+   menyinggung "dari segi jarak dan kategori" juga amburadul, artinya
+   idealnya baris ini di-sort by jarak (Haversine, sudah ada helper di
+   backend, lihat §12.4 CLAUDE.md) dan/atau filter kategori seperti
+   `JastipCategoryRow` di sebelahnya.
+3. **Jangan langsung asumsi solusinya "tambah kolom baru"** — investigasi
+   dulu apakah cukup pakai data yang sudah ada (mis. filter
+   `zasha.golongan === 'jastip'` AND toko punya minimal N produk, supaya
+   toko kosong/baru-provision otomatis tidak nongol dulu).
+
+**Yang perlu dikerjakan tab eksekusi:**
+1. Cari method backend yang menyuplai baris toko ini (kemungkinan
+   `tokoList()` atau sejenis di
+   `c:\xampp\htdocs\zasha.online\zasha-app\app\Http\Controllers\Api\Jastip\JastipApiController.php`,
+   dipanggil dari `ApiEndpoints.jastipToko` di sisi Flutter — cocokkan
+   dengan `JastipRepository.tokoList()` di
+   `c:\xampp\htdocs\zasha.online\zasha_mobile\lib\features\pelanggan\jastip\data\jastip_repository.dart`
+   baris 57-60).
+2. Tambah filter `whereHas('produks')` (relasi `JastipToko::produks()` —
+   cek nama relasi asli di model, mungkin perlu tambah kalau belum ada)
+   ke query yang jadi sumber baris ini, supaya toko kosong (baru
+   auto-provision, belum isi produk) tidak muncul.
+3. Opsional tapi direkomendasikan (masih dalam scope keputusan user):
+   kalau ada waktu, sekalian sort by jarak (Haversine, helper backend
+   sudah ada, lihat §12.4 CLAUDE.md) — TAPI ini BUKAN syarat wajib,
+   filter produk-kosong saja sudah menjawab keluhan "amburadul" utama.
+4. Tidak ada migration, tidak ada kolom baru, tidak ada perubahan model
+   Flutter (`JastipTokoRingkas` di `jastip_models.dart` tidak perlu field
+   baru) — murni tambah 1 filter query di backend.
+
+---
+
+## Sub-tugas 5.2 — Kategori produk jastip di beranda harus bertingkat (drill-down), bukan flat
+[BELUM]
+
+**Laporan user (17 Agustus 2026):** Baris "Kategori" di beranda (chip
+Semua/Makanan/Minuman/Snack/Sembako/Accessories, widget
+`JastipCategoryRow` di
+`c:\xampp\htdocs\zasha.online\zasha_mobile\lib\features\pelanggan\jastip\widgets\jastip_category_row.dart`)
+saat ini FLAT — tap kategori cuma filter produk di bawahnya, barisan
+chip-nya sendiri tidak pernah berubah.
+
+**Yang diminta user (perilaku drill-down):**
+- Tap kategori A (yang punya anak B, C, D, E) → **baris chip berubah**
+  jadi tampilkan anak-anaknya (B, C, D, E) menggantikan seluruh baris
+  sebelumnya, KECUALI tombol "Semua" yang tetap ada (fungsinya reset ke
+  tampilan kategori root/awal).
+- Tap B (yang punya anak F, G, H, I, J) → baris berubah lagi jadi
+  (F, G, H, I, J) + "Semua".
+- Produk di bawahnya ikut ke-filter sesuai kategori yang sedang aktif
+  (baik itu A, B, atau salah satu anaknya) — perilaku filter produk yang
+  SUDAH ADA (`produk_kategori_id` query param) TIDAK berubah, cuma UI
+  chip-nya yang harus jadi drill-down.
+- "Semua" = reset total ke baris kategori ROOT (`parent_id IS NULL`), BUKAN
+  reset ke induk langsung (bukan "back 1 level", tapi "kembali ke awal").
+
+**Kabar baik — backend SUDAH SIAP, ini murni gap wiring:**
+Hierarki kategori (`parent_id`, relasi `parent()`/`children()`, scope
+`scopeRoots()`) SUDAH ada dari [[case-3-detail-produk]] sub-tugas 3.9, di
+`c:\xampp\htdocs\zasha.online\zasha-app\app\Models\ProdukKategori.php`
+baris 82-125. **Yang belum pakai hierarki ini:**
+1. Endpoint `GET /v1/jastip/kategoris` →
+   `JastipApiController::kategoriList()` (baris 234-247,
+   `c:\xampp\htdocs\zasha.online\zasha-app\app\Http\Controllers\Api\Jastip\JastipApiController.php`)
+   — saat ini `ProdukKategori::active()->ordered()->get()` (SEMUA
+   kategori flat, root+anak+cucu campur jadi satu list). Perlu:
+   - Terima query param opsional (mis. `?parent_id=` — kosong/null berarti
+     root, atau `?parent_id=5` untuk anak dari kategori id 5). Pakai
+     `scopeRoots()` kalau param kosong, atau `where('parent_id', $id)`
+     kalau diisi.
+   - Response tiap item sebaiknya tambah field `has_children` (boolean,
+     `$k->children()->exists()`) supaya Flutter tahu chip mana yang perlu
+     trigger drill-down vs langsung filter produk saja (kategori daun/leaf
+     tanpa anak = tap langsung filter, tidak drill lagi).
+2. Model Flutter `JastipKategoriItem`
+   (`c:\xampp\htdocs\zasha.online\zasha_mobile\lib\features\pelanggan\jastip\domain\jastip_models.dart`
+   baris 365-391) — tambah field `hasChildren` (dari `has_children`
+   response backend, poin 1).
+3. `JastipRepository.kategoriList()`
+   (`c:\xampp\htdocs\zasha.online\zasha_mobile\lib\features\pelanggan\jastip\data\jastip_repository.dart`
+   baris 44-55) — tambah parameter opsional `int? parentId` diteruskan
+   sebagai query param ke endpoint.
+4. State kategori (cari provider yang pegang `jastipKategoriListProvider`
+   — kemungkinan di
+   `c:\xampp\htdocs\zasha.online\zasha_mobile\lib\features\pelanggan\jastip\state\jastip_beranda_notifier.dart`
+   atau provider terpisah) — perlu state baru untuk "kategori path yang
+   sedang di-drill" (list breadcrumb id, atau cukup simpan
+   `currentParentId` + `activeKategori` untuk filter produk). Tap chip:
+   - Kalau chip itu `hasChildren == true` → fetch ulang kategoriList dengan
+     `parentId = chip.id`, JANGAN filter produk dulu (atau filter produk
+     DAN drill sekaligus — putuskan sesuai UX yang paling natural, cek ke
+     user kalau ragu apakah tap kategori berAnak juga langsung filter
+     produk ke kategori itu atau cuma drill tanpa filter).
+   - Kalau chip itu `hasChildren == false` (daun) → filter produk seperti
+     sekarang, baris chip TIDAK berubah lagi (tidak ada anak untuk
+     di-drill).
+   - Tap "Semua" → reset `currentParentId = null`, refetch kategoriList
+     root, DAN reset filter produk (`kategori: null`).
+5. `JastipCategoryRow` widget
+   (`c:\xampp\htdocs\zasha.online\zasha_mobile\lib\features\pelanggan\jastip\widgets\jastip_category_row.dart`)
+   — sudah cukup generic (render dari list yang di-watch), kemungkinan
+   TIDAK perlu banyak berubah selain terima list kategori yang sekarang
+   dinamis per-level dari provider, bukan list statis "semua kategori".
+
+**Constraint dari CLAUDE.md §7.1.1 relevan sebagai referensi pola** (data-driven
+via Filament, bukan hardcode) — tapi ini beda: 7.1.1 soal
+`kategoris.butuh_lokasi_tujuan` (kategori ORDER/jasa), sub-tugas ini soal
+`produk_kategoris` (kategori PRODUK jastip) — dua tabel berbeda, JANGAN
+tertukar (lihat komentar di `ProdukKategori.php` baris 18-25).
+
+**Belum ada implementasi kode apa pun untuk 5.1/5.2** — murni laporan
+bug + analisis tab otak, siap dikerjakan tab eksekusi setelah user
+konfirmasi poin ambigu di atas (terutama 5.2 poin 4: tap kategori berAnak
+apakah sekaligus filter produk atau cuma drill).
+
+---
+
+## Sub-tugas 5.3 — Foto produk kepotong di halaman Detail Produk
+[BELUM — root cause ketemu, siap eksekusi]
+
+**Laporan user (17 Agustus 2026, screenshot "Cireng Mas anton"):** Foto
+bagus di katalog/grid, tapi begitu masuk halaman Detail Produk, foto yang
+sama kelihatan terpotong (bagian atas/bawah dumpling hilang).
+
+**Root cause (dikonfirmasi baca kode langsung, BUKAN dugaan):** Dua
+tempat pakai rasio crop BEDA, sama-sama `BoxFit.cover`:
+- **Katalog/grid** — `AspectRatio(aspectRatio: 1)` (kotak 1:1), di
+  `c:\xampp\htdocs\zasha.online\zasha_mobile\lib\features\pelanggan\jastip\widgets\jastip_produk_grid.dart`
+  baris 148-149.
+- **Detail Produk (`_HeroGallery._image`)** — lebar penuh layar ×
+  **tinggi tetap 260px** (rasio ≈ 2.2-2.3:1, pita lebar-pendek), di
+  `c:\xampp\htdocs\zasha.online\zasha_mobile\lib\features\pelanggan\jastip\detail_produk_screen.dart`
+  baris 529-555 (`_fallback()` height 260, `_image()` height 260).
+
+Untuk foto yang aslinya proporsi wajar (mis. 4:3 atau 1:1), dipaksa masuk
+rasio pita 2.3:1 dengan `BoxFit.cover` otomatis motong porsi
+atas+bawah foto cukup besar supaya bisa mengisi lebar penuh. Ini bukan
+bug loading/cache — murni pilihan layout rasio yang terlalu ekstrem
+untuk foto produk makanan (biasanya lebih persegi).
+
+**Keputusan user (17 Agustus 2026): opsi 3 — Contain + background blur.**
+Pertahankan tinggi hero 260 (biar tetap besar/menonjol, tidak berubah dari
+tampilan sekarang), TAPI:
+- Foto utama pakai `BoxFit.contain` (foto utuh, tidak terpotong sama
+  sekali) di tengah.
+- Di belakangnya, isi area kosong kiri-kanan/atas-bawah dengan **versi
+  blur dari foto yang sama** (`ImageFiltered` + `ColorFilter.blur` atau
+  `BackdropFilter`, sumber gambar SAMA — bukan gambar/warna solid lain),
+  gaya Spotify/Shopee untuk foto yang tidak match rasio wadah.
+- Berlaku untuk SEMUA case: `_fallback()` (tanpa foto, tetap ikon
+  placeholder biasa, tidak perlu blur), `_image()` 1-foto, dan tiap slide
+  di `PageView.builder` (2+ foto) — tiap slide dapat blur background
+  dari fotonya sendiri-sendiri (bukan 1 blur statis untuk semua slide).
+- Teknis: render `Stack` per-slide → layer 1 = foto sama dengan
+  `BoxFit.cover` diberi `ImageFiltered(imageFilter: ImageFilter.blur(...))`
+  + overlay gelap tipis (supaya dot indikator/teks di atasnya tetap
+  kebaca), layer 2 = foto asli `BoxFit.contain` di atasnya.
+- **Effort lebih besar dari opsi 1/2 (dua kali render CachedNetworkImage
+  per slide)** — user sudah eksplisit pilih ini, jangan downgrade ke opsi
+  lain tanpa tanya ulang.
+
+**Scope perbaikan:** HANYA `_HeroGallery` di `detail_produk_screen.dart`
+(fungsi `_fallback()` dan `_image()`, baris ±529-555) — TIDAK menyentuh
+katalog/grid (`jastip_produk_grid.dart`) yang sudah benar (rasio 1:1
+dikonfirmasi user "bagus"). Kalau pilih opsi 1, sesuaikan juga
+`SizedBox`/`Stack` height di sekitar baris 563-565 (multi-foto/PageView
+case) supaya konsisten dengan `_image()`.

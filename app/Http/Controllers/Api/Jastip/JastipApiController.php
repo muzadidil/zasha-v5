@@ -101,6 +101,7 @@ class JastipApiController extends Controller
         $tokos = JastipToko::query()
             ->where('is_aktif', true)
             ->whereNull('deleted_at')
+            ->whereHas('produks')
             ->orderBy('nama_toko')
             ->get(['id', 'nama_toko', 'foto', 'jam_buka', 'jam_tutup']);
 
