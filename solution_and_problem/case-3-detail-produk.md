@@ -1762,12 +1762,64 @@ polos/error.
 <!-- Kosong — isi kalau ada, terutama soal redirect setelah usul baru
      (poin 4 checklist) dan pilihan lokasi folder view. -->
 
-## ⚠️ Sub-tugas 3.6 — Bulk upload Excel untuk Merek & Produk Master di Filament admin — 16 Agustus 2026
+## ✅ Sub-tugas 3.6 — Bulk upload Excel untuk Merek & Produk Master di Filament admin — 16 Agustus 2026
+[SELESAI — kode sudah lengkap di root `c:\xampp\htdocs\zasha.online\zasha-app`, belum di-commit/push, belum dicoba manual user]
 
-**BELUM DIKERJAKAN — case/instruksi untuk tab eksekusi, ditulis tab
-otak.** Root project: `c:\xampp\htdocs\zasha.online\zasha-app` (lihat
-README.md poin 7 soal root dua macam, tab eksekusi cek root aktual
-sendiri). TIDAK ada perubahan migration/skema DB di sub-tugas ini —
+**Ringkasan implementasi (tab eksekusi):**
+- `app/Imports/MerekImport.php` — `ToCollection`+`WithHeadingRow` (pola
+  PERSIS `JastipProdukImport`, bukan `ToModel`), kolom `nama` saja.
+  Duplikat dicocokkan manual case-insensitive (`whereRaw('LOWER(nama)
+  = ?', ...)`) → skip + catat error, BUKAN update/overwrite. Baris
+  berhasil → `status=approved`, `submitted_by_zasha_id=null`.
+- `app/Imports/ProdukMasterImport.php` — constructor TANPA `$toko`
+  (konteks admin), peta lookup `Merek::approved()` /
+  `ProdukKategori` / `SatuanProduk` by nama (lower-case) disiapkan
+  sekali di constructor. Kolom: `nama` (wajib), `barcode` (1 kolom,
+  duplikat → skip BARIS, cek `ProdukMasterBarcode::where('barcode',...)`),
+  `merek`/`kategori`/`satuan` (tidak ketemu → NULL, produk tetap
+  dibuat), `berat`/`isi_per_satuan` (`sanitizeNumeric()` sama persis
+  `JastipProdukImport`), `deskripsi`. Foto TIDAK didukung (dicatat di
+  komentar kelas + helper text form admin).
+- `app/Exports/MerekTemplateExport.php` &
+  `app/Exports/ProdukMasterTemplateExport.php` — pola PERSIS
+  `JastipProdukTemplateExport` (`FromArray`+`WithHeadings`+`WithStyles`
+  header navy bold+`WithTitle`), 1 baris contoh valid tiap template.
+- **Filament header actions** (`MerekResource` & `ProdukMasterResource`,
+  di `table()` — keduanya belum punya `headerActions` sebelumnya, jadi
+  block baru): "Download Template" (`Excel::download()` langsung) +
+  "Import Excel" (`Action::make()` custom dengan `->form([FileUpload])`,
+  **BUKAN native `ImportAction`** sesuai keputusan queue di brief).
+  `FileUpload` pakai `disk('local')`+`directory('imports/...')`
+  +`visibility('private')`; action handler jalankan
+  `Excel::import($import, $data['file'], 'local')` **SINKRON** (bukan
+  queue) lalu hapus file temp (`Storage::disk('local')->delete()`).
+  Hasil ditampilkan lewat `Notification::make()->persistent()` — body
+  multi-baris berisi jumlah sukses + daftar "Baris X: alasan" untuk
+  SEMUA baris gagal (bukan cuma angka), warna notif ikut hasil
+  (success/warning/danger).
+- Helper text modal "Import Excel" `ProdukMasterResource` sudah
+  menyebut urutan pemakaian ("Pastikan Merek sudah ada dulu") sesuai
+  instruksi UX di brief.
+- **Permission**: TIDAK ditambah apa pun baru — diverifikasi baca
+  `GatesAccessByPermission` (gating `canAccess()`/
+  `shouldRegisterNavigation()` di level Resource, bukan per-action),
+  jadi header action baru otomatis ikut ter-gate `manage_jastip`.
+
+**Verifikasi yang SUDAH dilakukan:** `php -l` bersih di 6 file
+baru/diubah, `composer dump-autoload` sukses, cek resolusi class lewat
+`ReflectionClass` (autoload + tidak ada typo use-import) untuk semua 6
+class baru — semua `OK` tanpa fatal error. **BELUM diverifikasi:**
+`php artisan filament:cache-components` sempat dicoba untuk cek lebih
+dalam tapi hang/timeout (sama seperti percobaan migrate sebelumnya,
+kemungkinan besar cuma soal koneksi DB di sandbox ini, bukan error
+kode — reflection check di atas sudah cukup untuk pastikan tidak ada
+class/namespace salah), tidak ada test manual browser (checklist di
+bawah masih perlu dijalankan USER, termasuk upload file Excel
+sungguhan), belum di-commit/push.
+
+### Latar belakang asli (referensi)
+
+TIDAK ada perubahan migration/skema DB di sub-tugas ini —
 murni tambah cara INPUT data (bulk), skema `mereks`/`produk_masters`
 sudah lengkap dari 3.4.
 

@@ -2,14 +2,19 @@
 
 namespace App\Filament\Resources;
 
+use App\Exports\MerekTemplateExport;
 use App\Filament\Concerns\GatesAccessByPermission;
 use App\Filament\Resources\MerekResource\Pages;
+use App\Imports\MerekImport;
 use App\Models\Merek;
 use Filament\Forms;
 use Filament\Forms\Form;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\Storage;
+use Maatwebsite\Excel\Facades\Excel;
 
 /**
  * Filament Resource: Merek (master merek produk — case-3).
@@ -96,6 +101,50 @@ class MerekResource extends Resource
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->defaultSort('nama')
+            ->headerActions([
+                Tables\Actions\Action::make('downloadTemplate')
+                    ->label('Download Template')
+                    ->icon('heroicon-o-arrow-down-tray')
+                    ->color('gray')
+                    ->action(fn () => Excel::download(new MerekTemplateExport, 'template-merek.xlsx')),
+
+                Tables\Actions\Action::make('importExcel')
+                    ->label('Import Excel')
+                    ->icon('heroicon-o-arrow-up-tray')
+                    ->form([
+                        Forms\Components\FileUpload::make('file')
+                            ->label('File Excel')
+                            ->acceptedFileTypes([
+                                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                                'application/vnd.ms-excel',
+                            ])
+                            ->disk('local')
+                            ->directory('imports/mereks')
+                            ->visibility('private')
+                            ->required()
+                            ->helperText('Kolom wajib: nama. Download template dulu kalau belum punya.'),
+                    ])
+                    ->action(function (array $data) {
+                        $import = new MerekImport;
+                        Excel::import($import, $data['file'], 'local');
+                        Storage::disk('local')->delete($data['file']);
+
+                        $body = "{$import->jumlahBerhasil} merek berhasil diimpor.";
+                        if (! empty($import->errors)) {
+                            $detail = collect($import->errors)
+                                ->map(fn ($pesan, $baris) => "Baris {$baris}: {$pesan}")
+                                ->implode("\n");
+                            $body .= ' ' . count($import->errors) . ' baris dilewati:' . "\n" . $detail;
+                        }
+
+                        Notification::make()
+                            ->title('Import Merek selesai')
+                            ->body($body)
+                            ->color(empty($import->errors) ? 'success' : ($import->jumlahBerhasil > 0 ? 'warning' : 'danger'))
+                            ->persistent()
+                            ->send();
+                    }),
+            ])
             ->filters([
                 Tables\Filters\SelectFilter::make('status')
                     ->options([

@@ -2,19 +2,24 @@
 
 namespace App\Filament\Resources;
 
+use App\Exports\ProdukMasterTemplateExport;
 use App\Filament\Concerns\GatesAccessByPermission;
 use App\Filament\Resources\ProdukMasterResource\Pages;
+use App\Imports\ProdukMasterImport;
 use App\Models\ProdukMaster;
 use Filament\Forms;
 use Filament\Forms\Components\SpatieMediaLibraryFileUpload;
 use Filament\Forms\Form;
 use Filament\Forms\Get;
 use Filament\Forms\Set;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Illuminate\Support\Facades\Storage;
+use Maatwebsite\Excel\Facades\Excel;
 
 /**
  * Filament Resource: ProdukMaster (case-3 "Produk Master").
@@ -242,6 +247,50 @@ class ProdukMasterResource extends Resource
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->defaultSort('nama')
+            ->headerActions([
+                Tables\Actions\Action::make('downloadTemplate')
+                    ->label('Download Template')
+                    ->icon('heroicon-o-arrow-down-tray')
+                    ->color('gray')
+                    ->action(fn () => Excel::download(new ProdukMasterTemplateExport, 'template-produk-master.xlsx')),
+
+                Tables\Actions\Action::make('importExcel')
+                    ->label('Import Excel')
+                    ->icon('heroicon-o-arrow-up-tray')
+                    ->form([
+                        Forms\Components\FileUpload::make('file')
+                            ->label('File Excel')
+                            ->acceptedFileTypes([
+                                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                                'application/vnd.ms-excel',
+                            ])
+                            ->disk('local')
+                            ->directory('imports/produk-masters')
+                            ->visibility('private')
+                            ->required()
+                            ->helperText('Kolom: nama (wajib), barcode, merek, kategori, satuan, berat, isi_per_satuan, deskripsi. Pastikan Merek sudah ada dulu — import lewat menu Merek kalau belum. Foto TIDAK ikut bulk import, tambahkan manual lewat edit satu-satu.'),
+                    ])
+                    ->action(function (array $data) {
+                        $import = new ProdukMasterImport;
+                        Excel::import($import, $data['file'], 'local');
+                        Storage::disk('local')->delete($data['file']);
+
+                        $body = "{$import->jumlahBerhasil} produk master berhasil diimpor.";
+                        if (! empty($import->errors)) {
+                            $detail = collect($import->errors)
+                                ->map(fn ($pesan, $baris) => "Baris {$baris}: {$pesan}")
+                                ->implode("\n");
+                            $body .= ' ' . count($import->errors) . ' baris dilewati:' . "\n" . $detail;
+                        }
+
+                        Notification::make()
+                            ->title('Import Produk Master selesai')
+                            ->body($body)
+                            ->color(empty($import->errors) ? 'success' : ($import->jumlahBerhasil > 0 ? 'warning' : 'danger'))
+                            ->persistent()
+                            ->send();
+                    }),
+            ])
             ->filters([
                 Tables\Filters\TernaryFilter::make('is_active')->label('Aktif'),
                 Tables\Filters\SelectFilter::make('status')
