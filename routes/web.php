@@ -207,14 +207,20 @@ $mitraGroup = function (): void {
     });
 
     // Kelola warung (sub-toko fisik) — mirror pola produk (Case 37).
-    // /warung/tambah HARUS sebelum /warung/{id}.
+    // /warung/tambah & /warung/cari HARUS sebelum /warung/{id}.
+    // Warung Master: search/gabung/undang/transfer (18 Agustus 2026, versi
+    // web dari WarungApiController — lihat docblock WarungController).
     Route::middleware('auth:zasha')->group(function () {
-        Route::get('/warung',           [MitraWarungController::class, 'index'])->name('warung.index');
-        Route::get('/warung/tambah',    [MitraWarungController::class, 'create'])->name('warung.create');
-        Route::post('/warung',          [MitraWarungController::class, 'store'])->name('warung.store');
-        Route::get('/warung/{id}/edit', [MitraWarungController::class, 'edit'])->name('warung.edit')->whereNumber('id');
-        Route::put('/warung/{id}',      [MitraWarungController::class, 'update'])->name('warung.update')->whereNumber('id');
-        Route::delete('/warung/{id}',   [MitraWarungController::class, 'destroy'])->name('warung.destroy')->whereNumber('id');
+        Route::get('/warung',                  [MitraWarungController::class, 'index'])->name('warung.index');
+        Route::get('/warung/tambah',           [MitraWarungController::class, 'create'])->name('warung.create');
+        Route::get('/warung/cari',             [MitraWarungController::class, 'search'])->name('warung.search');
+        Route::post('/warung',                 [MitraWarungController::class, 'store'])->name('warung.store');
+        Route::post('/warung/{id}/gabung',         [MitraWarungController::class, 'join'])->name('warung.join')->whereNumber('id');
+        Route::post('/warung/{id}/undang',         [MitraWarungController::class, 'invite'])->name('warung.invite')->whereNumber('id');
+        Route::post('/warung/{id}/transfer-owner', [MitraWarungController::class, 'transferOwner'])->name('warung.transfer-owner')->whereNumber('id');
+        Route::get('/warung/{id}/edit',        [MitraWarungController::class, 'edit'])->name('warung.edit')->whereNumber('id');
+        Route::put('/warung/{id}',             [MitraWarungController::class, 'update'])->name('warung.update')->whereNumber('id');
+        Route::delete('/warung/{id}',          [MitraWarungController::class, 'destroy'])->name('warung.destroy')->whereNumber('id');
     });
 
     Route::get('/dashboard',             fn () => redirect('/#download'))->name('dashboard');

@@ -118,6 +118,7 @@
                                 <th class="text-left font-semibold text-slate-500 text-xs uppercase tracking-wide px-4 py-3">Warung</th>
                                 <th class="text-left font-semibold text-slate-500 text-xs uppercase tracking-wide px-4 py-3">Jam Operasional</th>
                                 <th class="text-left font-semibold text-slate-500 text-xs uppercase tracking-wide px-4 py-3">Status</th>
+                                <th class="text-left font-semibold text-slate-500 text-xs uppercase tracking-wide px-4 py-3">Peran Saya</th>
                                 <th class="text-right font-semibold text-slate-500 text-xs uppercase tracking-wide px-4 py-3">Aksi</th>
                             </tr>
                         </thead>
@@ -150,7 +151,18 @@
                                         @endif
                                     </td>
                                     <td class="px-4 py-3">
+                                        @include('mitra.warung.partials.role-badge', ['role' => $warung->pivot->role])
+                                    </td>
+                                    <td class="px-4 py-3">
                                         <div class="flex items-center justify-end gap-2">
+                                            @if ($warung->pivot->role === 'owner')
+                                                <button type="button"
+                                                        @@click="$dispatch('open-warung-modal', { id: {{ $warung->id }}, nama: {{ Js::from($warung->nama) }}, kontributor: {{ Js::from($kontributorPerWarung[$warung->id] ?? []) }} })"
+                                                        class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-navy-50 hover:bg-navy-100 text-navy-700 transition"
+                                                        title="Undang / pindahkan kepemilikan">
+                                                    <x-zicon name="user-plus" class="w-4 h-4"/>
+                                                </button>
+                                            @endif
                                             @if (in_array($warung->pivot->role, ['owner', 'kontributor'], true))
                                                 <a href="{{ route('mitra.warung.edit', $warung->id) }}"
                                                    class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
@@ -194,7 +206,7 @@
                                         Buka 24 jam
                                     @endif
                                 </p>
-                                <div class="mt-1.5">
+                                <div class="mt-1.5 flex items-center gap-1.5">
                                     @if ($warung->is_aktif)
                                         <span class="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
                                             <span class="w-1.5 h-1.5 bg-emerald-500 rounded-full"></span>Aktif
@@ -204,10 +216,19 @@
                                             <span class="w-1.5 h-1.5 bg-slate-400 rounded-full"></span>Nonaktif
                                         </span>
                                     @endif
+                                    @include('mitra.warung.partials.role-badge', ['role' => $warung->pivot->role])
                                 </div>
                             </div>
 
                             <div class="shrink-0 flex items-center gap-2">
+                                @if ($warung->pivot->role === 'owner')
+                                    <button type="button"
+                                            @@click="$dispatch('open-warung-modal', { id: {{ $warung->id }}, nama: {{ Js::from($warung->nama) }}, kontributor: {{ Js::from($kontributorPerWarung[$warung->id] ?? []) }} })"
+                                            class="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-navy-50 hover:bg-navy-100 text-navy-700 transition"
+                                            title="Undang / pindahkan kepemilikan">
+                                        <x-zicon name="user-plus" class="w-4 h-4"/>
+                                    </button>
+                                @endif
                                 @if (in_array($warung->pivot->role, ['owner', 'kontributor'], true))
                                     <a href="{{ route('mitra.warung.edit', $warung->id) }}"
                                        class="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
@@ -234,5 +255,105 @@
         @endif
 
     </div>
+
+    {{-- ================================================================
+         Modal undang kontributor / transfer kepemilikan — dipicu tombol
+         "user-plus" di baris warung dengan role owner (lihat @@click di
+         atas). x-data terpisah dari wrapper search tabel (baris 86) biar
+         tidak mengganggu state yang sudah ada, komunikasi lewat window
+         event `open-warung-modal`.
+         ================================================================ --}}
+    <div x-data="warungOwnerModal()" @@open-warung-modal.window="open($event.detail)">
+        <div x-show="show" x-cloak
+             class="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+             @@keydown.escape.window="show = false">
+            <div class="bg-white rounded-2xl w-full max-w-md p-6" @@click.outside="show = false">
+                <div class="flex items-center justify-between mb-1">
+                    <h3 class="font-bold text-navy-800">Kelola Kontributor</h3>
+                    <button type="button" @@click="show = false" class="p-1.5 hover:bg-slate-100 rounded-lg">
+                        <x-zicon name="x-mark" class="w-4 h-4 text-slate-500"/>
+                    </button>
+                </div>
+                <p class="text-xs text-slate-500 mb-5" x-text="'Warung: ' + nama"></p>
+
+                {{-- Undang kontributor baru --}}
+                <div class="mb-5">
+                    <p class="text-xs font-semibold uppercase tracking-wide text-slate-400 mb-2">Undang Kontributor</p>
+                    <form method="POST" :action="inviteUrl(warungId)" class="flex gap-2">
+                        @csrf
+                        <input type="text" name="hp" placeholder="Nomor HP mitra, mis. 0812xxxxxxxx" required
+                               class="flex-1 px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition">
+                        <button type="submit"
+                                class="shrink-0 bg-navy-700 hover:bg-navy-800 text-white text-xs font-semibold px-4 rounded-xl transition">
+                            Undang
+                        </button>
+                    </form>
+                    <p class="text-xs text-slate-400 mt-1.5">
+                        Kontributor bisa ikut edit data warung ini (nama, lokasi, jam), tapi tidak bisa mengundang/memindahkan kepemilikan.
+                    </p>
+                </div>
+
+                {{-- Pindahkan kepemilikan — dropdown dari kontributor existing
+                     (bukan input ID mentah, mitra tidak perlu tahu angka ID). --}}
+                <div class="pt-4 border-t border-slate-100">
+                    <p class="text-xs font-semibold uppercase tracking-wide text-slate-400 mb-2">Pindahkan Kepemilikan</p>
+                    <template x-if="kontributor.length === 0">
+                        <p class="text-xs text-slate-400 py-2">Belum ada kontributor — undang dulu di atas sebelum bisa transfer.</p>
+                    </template>
+                    <template x-if="kontributor.length > 0">
+                        <form method="POST" :action="transferUrl(warungId)"
+                              onsubmit="return confirm('Yakin pindahkan kepemilikan warung ini? Kamu akan jadi kontributor biasa setelahnya.')"
+                              class="flex gap-2">
+                            @csrf
+                            <select name="toko_id" required
+                                    class="flex-1 px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-red-400 focus:ring-2 focus:ring-red-100 outline-none transition">
+                                <template x-for="k in kontributor" :key="k.id">
+                                    <option :value="k.id" x-text="k.nama"></option>
+                                </template>
+                            </select>
+                            <button type="submit"
+                                    class="shrink-0 bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold px-4 rounded-xl transition">
+                                Transfer
+                            </button>
+                        </form>
+                    </template>
+                    <p class="text-xs text-slate-400 mt-1.5">
+                        Setelah transfer, kamu jadi kontributor biasa — bukan owner lagi.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
 </section>
+
+@push('scripts')
+<script>
+function warungOwnerModal() {
+    return {
+        show: false,
+        warungId: null,
+        nama: '',
+        kontributor: [],
+        open(detail) {
+            this.warungId = detail.id;
+            this.nama = detail.nama;
+            this.kontributor = detail.kontributor || [];
+            this.show = true;
+        },
+
+        // Route Laravel domain-aware (mitra.zasha.online tanpa prefix /mitra
+        // di production) — sama pola dengan create.blade.php (lihat komentar
+        // di sana), placeholder diganti id sungguhan di JS.
+        inviteUrlTemplate: '{{ route('mitra.warung.invite', ['id' => '999999999']) }}',
+        transferUrlTemplate: '{{ route('mitra.warung.transfer-owner', ['id' => '999999999']) }}',
+        inviteUrl(id) {
+            return this.inviteUrlTemplate.replace('999999999', id);
+        },
+        transferUrl(id) {
+            return this.transferUrlTemplate.replace('999999999', id);
+        },
+    };
+}
+</script>
+@endpush
 @endsection
