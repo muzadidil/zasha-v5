@@ -5,8 +5,10 @@ namespace App\Filament\Resources;
 use App\Filament\Concerns\GatesAccessByPermission;
 use App\Filament\Resources\ZashaResource\Pages;
 use App\Filament\Resources\ZashaResource\RelationManagers\DownlinesRelationManager;
+use App\Events\NotifikasiBaruZasha;
 use App\Models\Zasha;
 use App\Services\AdminWalletService;
+use App\Services\FcmService;
 use Filament\Forms;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\SpatieMediaLibraryFileUpload;
@@ -194,11 +196,20 @@ class ZashaResource extends Resource
                         ->helperText('Info: di-set otomatis oleh action "Approve Verifikasi". Bonus tidak ada expiry (Batch 4).'),
 
                     Forms\Components\Textarea::make('suspended_reason')
-                        ->label('Alasan Suspend')
+                        ->label('Alasan Suspend/Blacklist')
                         ->rows(3)
                         ->maxLength(1000)
                         ->columnSpanFull()
-                        ->visible(fn (Forms\Get $get): bool => $get('status') === 'suspended'),
+                        ->visible(fn (Forms\Get $get): bool => in_array($get('status'), ['suspended', 'blacklisted'], true)),
+
+                    Forms\Components\Textarea::make('rejection_reason')
+                        ->label('Alasan Reject Terakhir')
+                        ->rows(3)
+                        ->maxLength(1000)
+                        ->columnSpanFull()
+                        ->disabled()
+                        ->helperText('Diisi otomatis oleh action "Reject". Kosong lagi otomatis saat di-Approve.')
+                        ->visible(fn (Forms\Get $get): bool => $get('status') === 'pending'),
 
                     Forms\Components\DateTimePicker::make('verified_at')
                         ->label('Verified At')
@@ -359,7 +370,7 @@ class ZashaResource extends Resource
                     ->modalDescription('Akan mengaktifkan akun + deposit welcome bonus Rp 25.000 (tanpa expiry).')
                     ->action(fn (Zasha $record) => static::approveZasha($record)),
 
-                /* --- Custom action: Reject ----------------------------------*/
+                /* --- Custom action: Reject (§5.3 — reason + boleh upload ulang) ---*/
                 Tables\Actions\Action::make('reject')
                     ->label('Reject')
                     ->icon('heroicon-o-x-circle')
@@ -373,9 +384,27 @@ class ZashaResource extends Resource
                             ->maxLength(1000),
                     ])
                     ->requiresConfirmation()
-                    ->modalHeading('Tolak & Blacklist Zasha?')
-                    ->modalDescription('NIK akan di-blacklist permanen (tidak bisa daftar ulang).')
+                    ->modalHeading('Tolak Verifikasi Zasha?')
+                    ->modalDescription('Status tetap pending + alasan tersimpan — mitra bisa upload ulang KTP/selfie.')
                     ->action(fn (Zasha $record, array $data) => static::rejectZasha($record, $data['reason'])),
+
+                /* --- Custom action: Blacklist (khusus fraud, permanen) -----*/
+                Tables\Actions\Action::make('blacklist')
+                    ->label('Blacklist')
+                    ->icon('heroicon-o-no-symbol')
+                    ->color('gray')
+                    ->visible(fn (Zasha $record): bool => $record->isPending() || $record->isSuspended())
+                    ->form([
+                        Forms\Components\Textarea::make('reason')
+                            ->label('Alasan Blacklist')
+                            ->required()
+                            ->rows(3)
+                            ->maxLength(1000),
+                    ])
+                    ->requiresConfirmation()
+                    ->modalHeading('Blacklist Permanen Zasha?')
+                    ->modalDescription('NIK di-blacklist permanen — tidak bisa daftar ulang. Beda dengan Reject (yang masih bisa upload ulang).')
+                    ->action(fn (Zasha $record, array $data) => static::blacklistZasha($record, $data['reason'])),
 
                 /* --- Custom action: Suspend ---------------------------------*/
                 Tables\Actions\Action::make('suspend')
@@ -480,6 +509,7 @@ class ZashaResource extends Resource
             'verified_at'      => now(),
             'verified_by'      => Auth::id(),
             'bonus_aktif'      => true,
+            'rejection_reason' => null,
         ])->save();
 
         // Deposit welcome bonus ke walletKomisi (BUKAN walletUtama).
@@ -490,6 +520,12 @@ class ZashaResource extends Resource
             'verified_by' => Auth::id(),
         ]);
 
+        static::notifyZasha(
+            $record,
+            'Verifikasi disetujui',
+            'Akun kamu sudah aktif + welcome bonus Rp 25.000 sudah masuk. Yuk mulai ambil order!',
+        );
+
         Notification::make()
             ->title('Zasha disetujui')
             ->body('Welcome bonus Rp 25.000 telah di-deposit ke wallet.')
@@ -498,10 +534,35 @@ class ZashaResource extends Resource
     }
 
     /**
-     * Tolak Zasha — set status blacklisted + simpan alasan.
-     * NIK otomatis "blacklisted" karena unique constraint di DB.
+     * Tolak verifikasi (§5.3) — status TETAP pending + simpan alasan,
+     * mitra bisa upload ulang KTP/selfie (beda dengan Blacklist yang permanen).
      */
     protected static function rejectZasha(Zasha $record, string $reason): void
+    {
+        $record->forceFill([
+            'status'           => 'pending',
+            'rejection_reason' => $reason,
+        ])->save();
+
+        static::notifyZasha(
+            $record,
+            'Verifikasi ditolak',
+            'Alasan: '.$reason.'. Silakan upload ulang foto KTP & selfie.',
+        );
+
+        Notification::make()
+            ->title('Zasha ditolak — bisa upload ulang')
+            ->body('Alasan tersimpan, mitra bisa upload ulang KTP/selfie.')
+            ->warning()
+            ->send();
+    }
+
+    /**
+     * Blacklist permanen (fraud) — NIK tidak bisa daftar ulang.
+     * Terpisah dari Reject supaya penolakan dokumen kurang jelas TIDAK
+     * otomatis mengunci NIK selamanya.
+     */
+    protected static function blacklistZasha(Zasha $record, string $reason): void
     {
         $record->forceFill([
             'status'           => 'blacklisted',
@@ -509,10 +570,34 @@ class ZashaResource extends Resource
             'suspended_at'     => now(),
         ])->save();
 
+        static::notifyZasha(
+            $record,
+            'Akun diblokir',
+            'Alasan: '.$reason,
+        );
+
         Notification::make()
-            ->title('Zasha ditolak & di-blacklist')
+            ->title('Zasha di-blacklist permanen')
             ->warning()
             ->send();
+    }
+
+    /**
+     * Kirim notifikasi ke mitra (push FCM + in-app bell) hasil review
+     * verifikasi. Reuse pola sendFcmKoreksiHarga() di MitraOrderApiController —
+     * gagal kirim TIDAK boleh gagalkan action admin (best-effort).
+     */
+    protected static function notifyZasha(Zasha $record, string $title, string $body): void
+    {
+        try {
+            if (filled($record->fcm_token)) {
+                FcmService::send($record->fcm_token, $title, $body, [], 'zasha_notif');
+            }
+
+            event(new NotifikasiBaruZasha($record->id, $title, $body, null, 'verifikasi'));
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 
     /**

@@ -52,6 +52,7 @@ use Spatie\MediaLibrary\InteractsWithMedia;
  * @property string   $golongan       umum|jastip (nav app mitra, lihat GOLONGAN_OPTIONS)
  * @property ?string  $suspended_reason
  * @property ?\Illuminate\Support\Carbon $suspended_at
+ * @property ?string  $rejection_reason  Alasan reject terakhir (§5.3) — status kembali ke pending, mitra bisa upload ulang
  * @property ?\Illuminate\Support\Carbon $verified_at
  * @property ?int     $verified_by
  * @property ?string  $referral_code  Kode unik milik mitra ini, untuk ngundang downline
@@ -122,6 +123,7 @@ class Zasha extends Authenticatable implements HasMedia, Wallet
         'is_online',
         'suspended_reason',
         'suspended_at',
+        'rejection_reason',
         'verified_at',
         'verified_by',
         'lokasi_lat',
@@ -403,6 +405,15 @@ class Zasha extends Authenticatable implements HasMedia, Wallet
         return $this->status === 'blacklisted';
     }
 
+    /**
+     * True kalau verifikasi pernah ditolak dan belum upload ulang
+     * (status masih pending + rejection_reason terisi, §5.3).
+     */
+    public function isRejected(): bool
+    {
+        return $this->isPending() && filled($this->rejection_reason);
+    }
+
     public function isGolonganJastip(): bool
     {
         return $this->golongan === self::GOLONGAN_JASTIP;
@@ -493,6 +504,7 @@ class Zasha extends Authenticatable implements HasMedia, Wallet
                 'status',
                 'suspended_reason',
                 'suspended_at',
+                'rejection_reason',
                 'verified_at',
                 'verified_by',
                 'bonus_aktif',

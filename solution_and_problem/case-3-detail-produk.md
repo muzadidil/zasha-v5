@@ -2540,6 +2540,30 @@ independen. **Perlu diubah jadi reaktif**:
   untuk reactive filtering — LEBIH BESAR dari sekadar ubah Filament.
   Kalau user mau ini juga, tulis sebagai sub-tugas lanjutan terpisah
   (mis. 3.10) SETELAH 3.9 ini selesai & dipakai admin dulu.
+### ⚠️ Verifikasi ulang tab otak (17 Agustus 2026) — kode 100% ada, status deploy BELUM DIPASTIKAN
+
+Dicek ulang langsung di disk, semua bagian kode memang lengkap:
+migration `add_parent_id_to_produk_kategoris_table` +
+`create_kategori_merek_table`, `ProdukKategori::parent()/children()/
+mereks()/scopeRoots()/breadcrumbLabel()`, `Merek::kategoris()`, field
+`parent_id` di `ProdukKategoriResource`, field `kategoris` (multiple) di
+`MerekResource`, `produk_kategori_id`+`merek_id` reaktif di
+`ProdukMasterResource`.
+
+**TAPI belum bisa dipastikan dari tab manapun sejauh ini:**
+1. Migration sudah benar-benar dijalankan (`php artisan migrate`) di
+   server produksi — percobaan cek `migrate:status` gagal karena akses
+   DB produksi ditolak (`Access denied for user
+   'u607709216_zasha_v5'`) dari environment tab eksekusi.
+2. Kode sudah di-commit + push ke repo.
+3. Sudah dites manual oleh user langsung di Filament admin (buat
+   kategori anak, assign merek ke kategori, cek dropdown Merek di
+   ProdukMaster mengerucut sesuai kategori terpilih).
+
+**Kesimpulan:** JANGAN anggap 3.9 aktif di produksi sampai ketiga poin
+di atas dikonfirmasi (commit/push, migrate server, tes manual). Kode di
+disk lokal sudah benar, tapi itu tidak sama dengan "sudah bisa dipakai".
+
 - **Form manual produk seller** (`mitra/produk/create.blade.php`,
   kategori JastipProduk langsung, BUKAN Produk Master) — tidak
   disentuh, di luar topik "Produk Master" yang dibahas sejak awal

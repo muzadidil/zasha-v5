@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Zasha;
 use App\Models\ZashaAlamat;
 use App\Services\AvatarService;
+use App\Services\KtpImageService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -21,11 +22,9 @@ use Illuminate\Validation\Rule;
  * di route middleware memastikan token issued ke zasha tidak bisa dipakai
  * sebagai pelanggan (provider berbeda → reject otomatis).
  *
- * Register MVP (mobile Flutter): collect NIK + alamat default sekaligus,
- * status langsung `active` + `hp_verified_at` = now (skip OTP, Phase 2
- * akan revive). Upload KTP + selfie pegang KTP + admin approve manual
- * DEFER ke Phase 2 — admin Filament tetap bisa flag/blacklist by NIK
- * untuk anti-fraud sementara.
+ * Register (mobile Flutter): collect NIK + alamat default + upload
+ * KTP/selfie sekaligus, status `pending` sampai admin approve via Filament
+ * (CLAUDE.md §5.1/§5.3). Skip OTP tetap berlaku — `hp_verified_at` = now.
  */
 class ZashaAuthController extends Controller
 {
@@ -54,12 +53,13 @@ class ZashaAuthController extends Controller
             return response()->json(['message' => 'Akun mitra ditangguhkan. Hubungi admin.'], 403);
         }
 
-        if ($zasha->isPending() || ! $zasha->isActive()) {
-            return response()->json([
-                'message' => 'Akun mitra belum aktif. Tunggu verifikasi admin (KTP & selfie).',
-            ], 403);
+        if ($zasha->isBlacklisted()) {
+            return response()->json(['message' => 'Akun mitra diblokir. Hubungi admin.'], 403);
         }
 
+        // Pending (termasuk rejected, §5.3) TETAP boleh login — supaya app
+        // bisa tampilkan layar "menunggu review" atau "upload ulang dokumen"
+        // (endpoint dokumenUlang di bawah), bukan mentok di 403.
         $token = $zasha->createToken(
             (string) $request->input('device_name', 'mobile'),
             ['role:zasha']
@@ -72,21 +72,21 @@ class ZashaAuthController extends Controller
     }
 
     /**
-     * Register mitra mobile (MVP). Mirror PelangganAuthController::register.
+     * Register mitra mobile. Mirror PelangganAuthController::register +
+     * RegisterController::uploadDokumen (web flow) digabung jadi satu call —
+     * app Flutter kirim semua field termasuk ktp_foto/selfie_foto sekaligus.
      *
-     * Skip OTP + skip upload KTP/selfie — tapi tetap collect NIK upfront
-     * (anti-fraud CLAUDE.md §5.1: NIK unique = 1 KTP per akun, enforce di DB
-     * level). Photo evidence + admin approve DEFER ke Phase 2.
+     * KTP + selfie WAJIB diupload (CLAUDE.md §5.1/§5.3: verifikasi manual
+     * admin). Status dibuat `pending` — SAMA seperti web flow, admin approve
+     * via Filament sebelum mitra bisa ambil order (welcome bonus juga ikut
+     * diaktifkan admin saat approve).
      *
      * Atomic: Zasha + ZashaAlamat default di-create dalam DB::transaction.
      * Kalau alamat fail, zasha gak ke-create (cegah orphan account tanpa
      * alamat — yang akan crash di Bidding offer presenter pas `alamatDefault`
      * dipakai untuk hitung jarak_km).
-     *
-     * Status `active` + `hp_verified_at` di-set langsung — supaya login
-     * subsequent lolos guard di ::login() (`isPending() || !isActive()`).
      */
-    public function register(Request $request): JsonResponse
+    public function register(Request $request, KtpImageService $ktpImageService): JsonResponse
     {
         $validator = Validator::make($request->all(), [
             'nama'        => ['required', 'string', 'min:3', 'max:100'],
@@ -105,6 +105,8 @@ class ZashaAuthController extends Controller
                 'regex:/^[0-9]+$/',
                 Rule::unique('zashas', 'ktp_nik')->whereNull('deleted_at'),
             ],
+            'ktp_foto'    => ['required', 'image', 'mimes:jpeg,jpg,png,webp', 'max:10240'],
+            'selfie_foto' => ['required', 'image', 'mimes:jpeg,jpg,png,webp', 'max:10240'],
             'alamat'      => ['required', 'string', 'min:5', 'max:255'],
             'lokasi_lat'  => ['required', 'numeric', 'between:-90,90'],
             'lokasi_lng'  => ['required', 'numeric', 'between:-180,180'],
@@ -123,6 +125,14 @@ class ZashaAuthController extends Controller
             'ktp_nik.size'        => 'NIK harus 16 digit.',
             'ktp_nik.regex'       => 'NIK hanya boleh angka.',
             'ktp_nik.unique'      => 'NIK ini sudah terdaftar. 1 KTP = 1 akun mitra.',
+            'ktp_foto.required'    => 'Foto KTP wajib diupload.',
+            'ktp_foto.image'       => 'Foto KTP harus berupa gambar.',
+            'ktp_foto.mimes'       => 'Format KTP: JPG/PNG/WEBP.',
+            'ktp_foto.max'         => 'Foto KTP maksimal 10 MB.',
+            'selfie_foto.required' => 'Foto selfie pegang KTP wajib diupload.',
+            'selfie_foto.image'    => 'Foto selfie harus berupa gambar.',
+            'selfie_foto.mimes'    => 'Format selfie: JPG/PNG/WEBP.',
+            'selfie_foto.max'      => 'Foto selfie maksimal 10 MB.',
             'alamat.required'     => 'Alamat wajib diisi.',
             'alamat.min'          => 'Alamat minimal 5 karakter.',
             'lokasi_lat.required' => 'Koordinat lokasi wajib diisi (latitude).',
@@ -137,22 +147,21 @@ class ZashaAuthController extends Controller
         }
 
         try {
-        $zasha = DB::transaction(function () use ($request) {
+        $zasha = DB::transaction(function () use ($request, $ktpImageService) {
             $zasha = Zasha::create([
                 'nama'           => (string) $request->input('nama'),
                 'hp'             => (string) $request->input('hp'),
                 'ktp_nik'        => (string) $request->input('ktp_nik'),
                 'password'       => Hash::make((string) $request->input('password')),
-                // MVP skip admin approve — langsung active. Phase 2: balik ke
-                // 'pending' + flow upload KTP/selfie + admin Filament approve.
-                'status'         => 'active',
+                // Sama seperti web flow: status pending sampai admin approve
+                // KTP + selfie via Filament (CLAUDE.md §5.1/§5.3).
+                'status'         => 'pending',
                 // Pilihan mitra saat daftar (lihat Zasha::GOLONGAN_OPTIONS).
                 // Default 'umum' dari kolom DB kalau field tidak dikirim
                 // (klien lama/belum update). Admin tetap bisa override
                 // manual di Filament ZashaResource kapan saja.
                 'golongan'       => (string) $request->input('golongan', Zasha::GOLONGAN_UMUM),
                 'hp_verified_at' => now(),
-                'verified_at'    => now(),
                 'last_login_at'  => now(),
                 // null kalau referral_code kosong/invalid → KomisiPayoutService
                 // fallback ke systemUplineId (env SYSTEM_UPLINE_ZASHA_ID).
@@ -170,6 +179,16 @@ class ZashaAuthController extends Controller
                 'lokasi_lng' => (float) $request->input('lokasi_lng'),
                 'is_default' => true,
             ]);
+
+            // Sama seperti RegisterController::uploadDokumen (web) — simpan
+            // via medialibrary, compress ke webp.
+            $zasha->addMediaFromString($ktpImageService->compress($request->file('ktp_foto')))
+                ->usingFileName('ktp-' . $zasha->uuid . '.webp')
+                ->toMediaCollection('ktp');
+
+            $zasha->addMediaFromString($ktpImageService->compress($request->file('selfie_foto')))
+                ->usingFileName('selfie-' . $zasha->uuid . '.webp')
+                ->toMediaCollection('selfie');
 
             return $zasha;
         });
@@ -199,10 +218,69 @@ class ZashaAuthController extends Controller
         )->plainTextToken;
 
         return response()->json([
-            'message' => 'Registrasi mitra berhasil',
+            'message' => 'Pendaftaran berhasil! Dokumen kamu sedang direview admin. Maks 1x24 jam.',
             'token'   => $token,
             'user'    => $this->presentUser($zasha),
         ], 201);
+    }
+
+    /**
+     * POST /v1/zasha/dokumen — upload ulang KTP + selfie setelah ditolak
+     * admin (§5.3: "Reject → Beri alasan + mitra bisa upload ulang").
+     * Auth wajib (sanctum_zasha) — dipanggil dari layar "Upload Ulang
+     * Dokumen" yang app tampilkan saat `presentUser()` mengembalikan
+     * `rejection_reason` terisi.
+     */
+    public function dokumenUlang(Request $request, KtpImageService $ktpImageService): JsonResponse
+    {
+        /** @var Zasha $zasha */
+        $zasha = $request->user();
+
+        if (! $zasha->isRejected()) {
+            return response()->json([
+                'message' => 'Upload ulang cuma untuk akun yang ditolak verifikasinya.',
+            ], 403);
+        }
+
+        $validator = Validator::make($request->all(), [
+            'ktp_foto'    => ['required', 'image', 'mimes:jpeg,jpg,png,webp', 'max:10240'],
+            'selfie_foto' => ['required', 'image', 'mimes:jpeg,jpg,png,webp', 'max:10240'],
+        ], [
+            'ktp_foto.required'    => 'Foto KTP wajib diupload.',
+            'ktp_foto.image'       => 'Foto KTP harus berupa gambar.',
+            'ktp_foto.mimes'       => 'Format KTP: JPG/PNG/WEBP.',
+            'ktp_foto.max'         => 'Foto KTP maksimal 10 MB.',
+            'selfie_foto.required' => 'Foto selfie pegang KTP wajib diupload.',
+            'selfie_foto.image'    => 'Foto selfie harus berupa gambar.',
+            'selfie_foto.mimes'    => 'Format selfie: JPG/PNG/WEBP.',
+            'selfie_foto.max'      => 'Foto selfie maksimal 10 MB.',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'message' => 'Validasi gagal',
+                'errors'  => $validator->errors(),
+            ], 422);
+        }
+
+        $zasha->clearMediaCollection('ktp');
+        $zasha->addMediaFromString($ktpImageService->compress($request->file('ktp_foto')))
+            ->usingFileName('ktp-' . $zasha->uuid . '.webp')
+            ->toMediaCollection('ktp');
+
+        $zasha->clearMediaCollection('selfie');
+        $zasha->addMediaFromString($ktpImageService->compress($request->file('selfie_foto')))
+            ->usingFileName('selfie-' . $zasha->uuid . '.webp')
+            ->toMediaCollection('selfie');
+
+        // Kosongkan rejection_reason — balik ke antrian pending polos,
+        // masuk lagi ke PendingZashaTable admin untuk direview ulang.
+        $zasha->update(['rejection_reason' => null]);
+
+        return response()->json([
+            'message' => 'Dokumen berhasil diupload ulang. Menunggu review admin.',
+            'user'    => $this->presentUser($zasha->fresh()),
+        ]);
     }
 
     public function profile(Request $request): JsonResponse
@@ -343,6 +421,12 @@ class ZashaAuthController extends Controller
             'rating_avg'   => (float) ($zasha->rating_avg ?? 0),
             'total_order'  => (int) ($zasha->total_order ?? 0),
             'role'         => 'zasha',
+            // Status verifikasi (§5.3) — app pakai ini untuk routing layar:
+            // active → normal; pending tanpa rejection_reason → "menunggu
+            // review"; pending dengan rejection_reason (isRejected()) →
+            // layar upload ulang dokumen, tampilkan reason-nya.
+            'status'          => $zasha->status,
+            'rejection_reason' => $zasha->isRejected() ? $zasha->rejection_reason : null,
             // Golongan mitra (umum|jastip) — app zasha_mitra pakai ini SEKALI
             // saat login untuk pilih root nav mana yang dipakai (papan+tab
             // beda total per golongan, lihat Zasha::GOLONGAN_OPTIONS).

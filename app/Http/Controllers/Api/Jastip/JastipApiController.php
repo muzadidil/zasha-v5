@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Jastip;
 use App\Http\Controllers\Controller;
 use App\Models\JastipProduk;
 use App\Models\JastipToko;
+use App\Models\Merek;
 use App\Models\ProdukKategori;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -22,6 +23,7 @@ use Illuminate\Support\Facades\Storage;
  *  GET /api/v1/jastip/toko/{id}        → detail toko + daftar produk
  *  GET /api/v1/jastip/produk/{id}      → detail 1 produk + info toko
  *  GET /api/v1/jastip/kategoris        → list kategori produk aktif (master baru)
+ *  GET /api/v1/jastip/mereks           → list merek approved, opsional filter produk_kategori_id
  *
  * Backward-compat: kolom string `kategori` (snapshot) TETAP ada di response
  * produk, di samping `produk_kategori_id` (FK baru) — app pelanggan versi
@@ -243,6 +245,32 @@ class JastipApiController extends Controller
                 'nama'           => $k->nama,
                 'icon'           => $k->icon,
                 'icon_image_url' => $k->icon_image_url,
+            ])->all(),
+        ]);
+    }
+
+    /* =========================================================================
+     | GET /api/v1/jastip/mereks?produk_kategori_id=
+     | List merek approved, opsional filter by kategori aktif (sub-tugas 5.4).
+     | produk_kategori_id kosong → semua merek approved (baris Brand di
+     | client sengaja disembunyikan sampai kategori spesifik dipilih, lihat
+     | case-5 sub-tugas 5.4 — endpoint tetap dukung "semua" untuk fleksibilitas).
+     | =======================================================================*/
+    public function merekList(Request $request): JsonResponse
+    {
+        $mereks = Merek::approved()
+            ->when($request->filled('produk_kategori_id'), fn ($q) => $q->whereHas(
+                'kategoris',
+                fn ($q2) => $q2->where('produk_kategoris.id', $request->input('produk_kategori_id'))
+            ))
+            ->ordered()
+            ->get();
+
+        return response()->json([
+            'items' => $mereks->map(fn (Merek $m) => [
+                'id'       => $m->id,
+                'nama'     => $m->nama,
+                'logo_url' => $m->logo_url,
             ])->all(),
         ]);
     }

@@ -739,6 +739,230 @@ tampilan sekarang), TAPI:
 **Scope perbaikan:** HANYA `_HeroGallery` di `detail_produk_screen.dart`
 (fungsi `_fallback()` dan `_image()`, baris ±529-555) — TIDAK menyentuh
 katalog/grid (`jastip_produk_grid.dart`) yang sudah benar (rasio 1:1
-dikonfirmasi user "bagus"). Kalau pilih opsi 1, sesuaikan juga
-`SizedBox`/`Stack` height di sekitar baris 563-565 (multi-foto/PageView
-case) supaya konsisten dengan `_image()`.
+dikonfirmasi user "bagus").
+
+---
+
+## Sub-tugas 5.4 — Baris "Brand" baru di beranda (mengikuti kategori aktif) + reposisi baris Warung
+[SELESAI — 17 Agustus 2026, `flutter analyze` bersih, belum di-commit/push, belum dicoba di device]
+
+**Catatan penting: dikerjakan TANPA 5.2** (5.2 masih [BELUM]). Doc ini sendiri
+mengizinkan fallback itu — "kategori aktif" dipakai adalah
+`jastipBerandaProvider.state.kategori` (kategori ROOT yang dipilih di baris
+Kategori sekarang, flat, belum drill-down). Begitu 5.2 jalan, sumber ini
+otomatis ikut jadi lebih granular tanpa perlu ubah 5.4 (satu state, sesuai
+peringatan doc "JANGAN bikin 2 state kategori-aktif berbeda").
+
+**Backend:**
+- `JastipApiController::merekList()` baru (dekat `kategoriList()`) — GET
+  `/v1/jastip/mereks?produk_kategori_id=`, `Merek::approved()->when(...)->ordered()`.
+  Filter kategori via `whereHas('kategoris', ...)` (relasi many-to-many
+  `kategori_merek` dari case-3 sub-tugas 3.9). Route didaftarkan di
+  `routes/api.php` grup `jastip_read` (throttle 120/menit, sama seperti
+  `/kategoris`).
+- `produk_kategori_id` kosong → **backend tetap kembalikan SEMUA merek
+  approved** (endpoint generik, tidak memutuskan sembunyi/tampil) — keputusan
+  "sembunyikan saat Semua aktif" diimplementasikan di sisi **client**
+  (`JastipBrandRow`), bukan backend, supaya endpoint tetap reusable.
+
+**Flutter:**
+- Model `JastipMerekItem` baru (`jastip_models.dart`) — `id`, `nama`, `logoUrl`.
+- `JastipRepository.merekList({kategoriId})` baru.
+- Provider `jastipMerekListProvider` (family `int?`) baru di
+  `jastip_beranda_notifier.dart`, langsung setelah provider lain — key-nya
+  `kategoriId` dari state notifier yang sama dipakai filter produk.
+- Widget baru `jastip_brand_row.dart` (`JastipBrandRow`) — pola sama
+  `JastipTokoRow` (horizontal scroll, circle avatar + fallback inisial kalau
+  `logoUrl` null, silent-hide kalau kosong/gagal/loading). **`kategoriId ==
+  null` → widget return `SizedBox.shrink()` sebelum sempat fetch** (default
+  rekomendasi doc: sembunyikan saat "Semua" aktif).
+- `home_screen.dart` — urutan section diubah jadi: top bar → Kategori →
+  **Brand** (baru, posisi lama Warung) → Promo → **Warung** (dipindah ke sini)
+  → header "Semua Produk" + toggle → grid. Comment docblock kelas diupdate.
+
+**Verifikasi:** `flutter analyze` di `zasha_mobile` → 4 issues, semua `info`
+baseline lama (sama seperti sebelumnya), 0 error/warning baru. `php -l` bersih
+untuk `JastipApiController.php` dan `routes/api.php`.
+
+**BELUM dites:** `flutter build`/run di device, dan endpoint backend belum
+di-hit langsung (butuh deploy). User perlu cek: (1) baris Brand muncul begitu
+kategori spesifik dipilih dan berisi merek yang memang ter-assign ke kategori
+itu, (2) baris Brand hilang saat "Semua" dipilih, (3) baris Warung sekarang
+tampil setelah Promo bukan di bawah Kategori, (4) fallback inisial tampil
+kalau merek belum ada logo (admin belum upload).
+
+**Laporan/ide user (17 Agustus 2026):** Baris Kategori dan baris Warung
+sekarang terlalu berdempet (lihat urutan sekarang di
+`home_screen.dart`: Kategori → Warung → Promo → Semua Produk). Usul:
+1. **Tambah baris "Brand" baru, tepat di bawah baris Kategori** (di
+   antara Kategori dan Promo) — isinya logo/nama Merek (`Merek` model,
+   `c:\xampp\htdocs\zasha.online\zasha-app\app\Models\Merek.php`).
+2. **Baris Brand ikut kategori yang sedang aktif** (keputusan user):
+   saat pelanggan pilih/drill kategori "Makanan" (lihat sub-tugas 5.2),
+   baris Brand otomatis reload nampilin HANYA merek yang ter-assign ke
+   kategori itu — pakai relasi `Merek::kategoris()` (many-to-many via
+   `kategori_merek`, sudah ada dari [[case-3-detail-produk]] sub-tugas
+   3.9) + `Merek::scopeApproved()` (jangan tampilkan merek usulan
+   seller yang masih pending). **Sub-tugas ini SECARA LOGIS menyambung
+   ke 5.2** — kalau 5.2 (drill-down kategori) belum jalan, baris Brand
+   tetap bisa jalan dengan sumber filter "kategori ROOT yang aktif" saja
+   (tanpa drill anak), tapi idealnya dikerjakan SETELAH/BERSAMA 5.2 biar
+   "kategori aktif" konsisten sumbernya (satu state, bukan 2 state
+   terpisah yang bisa desync).
+3. **Baris Warung dipindah** (keputusan user): urutan beranda baru jadi
+   **Kategori → Brand → Promo → Warung → Semua Produk** (bukan lagi
+   nempel langsung di bawah Kategori).
+
+**Yang perlu dikerjakan tab eksekusi:**
+
+*Backend:*
+1. Endpoint publik baru, mis. `GET /v1/jastip/mereks?produk_kategori_id=`
+   (nama bebas ikut pola existing, tambahkan di
+   `c:\xampp\htdocs\zasha.online\zasha-app\app\Http\Controllers\Api\Jastip\JastipApiController.php`
+   dekat `kategoriList()` baris 234-247, daftar di
+   `c:\xampp\htdocs\zasha.online\zasha-app\routes\api.php` baris ±183
+   grup jastip).
+2. Query: `Merek::approved()->when($kategoriId, fn($q) => $q->whereHas('kategoris', fn($q2) => $q2->where('produk_kategoris.id', $kategoriId)))->orderBy('nama')->get()`.
+   Kalau `produk_kategori_id` kosong (root/"Semua" aktif) → putuskan:
+   tampilkan SEMUA merek approved, ATAU sembunyikan baris Brand sama
+   sekali sampai user pilih kategori spesifik (lebih aman scope-nya,
+   hindari daftar merek kepanjangan tak terkurasi) — **cek ke user kalau
+   ragu, tapi default rekomendasi: sembunyikan/collapse saat "Semua"
+   aktif, baris Brand baru muncul begitu kategori spesifik dipilih**.
+3. Response tiap item: `id`, `nama`, `logo_url` (`$merek->logo_url`,
+   sudah ada dari sub-tugas 3.8).
+
+*Flutter:*
+4. Model baru `JastipMerekItem` (pola sama `JastipKategoriItem`, di
+   `c:\xampp\htdocs\zasha.online\zasha_mobile\lib\features\pelanggan\jastip\domain\jastip_models.dart`)
+   — field `id`, `nama`, `logoUrl`.
+5. `JastipRepository` — method baru `merekList({int? produkKategoriId})`
+   hit endpoint baru (poin 1).
+6. Provider/state — baris Brand refetch tiap kali "kategori aktif" (state
+   dari 5.2) berubah. Kalau 5.2 belum ada state itu, buat provider
+   sederhana dulu yang nampung `activeProdukKategoriId` (dipakai bareng
+   5.2 nantinya, JANGAN bikin 2 state kategori-aktif yang beda-beda).
+7. Widget baru `JastipBrandRow` (pola sama `JastipCategoryRow`, circle
+   tile + logo, horizontal scroll) — taruh di `home_screen.dart` persis
+   di bawah baris Kategori.
+8. `home_screen.dart` — pindahkan baris `JastipTokoRow`/warung (lihat
+   sub-tugas 5.1, sekarang sudah difilter toko-berisi-produk) dari
+   posisi sekarang (langsung di bawah Kategori) ke SETELAH section Promo,
+   SEBELUM header "Semua Produk". Sisipkan `JastipBrandRow` baru (poin 7)
+   di posisi lama Warung (di bawah Kategori).
+
+**Kalau merek belum punya logo (admin belum upload)** — fallback tampilan
+generik (inisial huruf pertama nama merek dalam lingkaran, atau ikon
+default), pola sama seperti `JastipCategoryRow` fallback icon per-slug
+(baris 114-116 di `jastip_category_row.dart`) — JANGAN crash/kosong kalau
+`logoUrl` null.
+
+**Urutan pengerjaan disarankan:** 5.2 dulu (drill-down kategori, state
+`activeProdukKategoriId` dibuat di sini), baru 5.4 menumpang state yang
+sama. Kalau mau paralel, minimal SEPAKATI dulu nama/bentuk provider
+`activeProdukKategoriId` di 5.2 supaya 5.4 tidak bikin state duplikat.
+
+---
+
+## Sub-tugas 5.5 — Badge "BEST SELLER" baru + kartu produk kurang menonjol (outline lemah)
+[SELESAI — 17 Agustus 2026, `flutter analyze` bersih, belum di-commit/push, belum dicoba di device]
+
+**Eksekusi, semua di `jastip_produk_grid.dart` (`_ProdukTile`), scope sesuai
+doc (tidak menyentuh `_PromoCard`):**
+
+1. **Badge "TERLARIS"** — pakai `produk.terjual` yang sudah ada (TIDAK ada
+   endpoint/kolom backend baru), threshold absolut `jastipBestSellerThreshold
+   = 50` (konstanta baru di file yang sama). Posisi kanan-atas foto (beda
+   dari badge diskon kiri-atas, tidak tabrakan). Warna `AppColors.gold` +
+   teks navy (bukan merah — beda makna dari diskon). Copy **"TERLARIS"**
+   (Bahasa Indonesia, konsisten dengan "Terjual"/"Tutup"/"Stok Habis" yang
+   sudah ada). Disembunyikan bareng `isUnavailable` sama seperti badge
+   diskon.
+2. **Border kartu** — `Border.all(color: AppColors.slate200, width: compact
+   ? 0.75 : 1)` ditambah ke `BoxDecoration` kartu, shadow lama TIDAK diubah
+   (user minta "garis", bukan bayangan lebih tebal). Berlaku di 2 kolom
+   maupun 4 kolom (mode compact border sedikit lebih tipis).
+
+**Keputusan yang tidak ditanya balik (threshold 50 = pilihan default MVP,
+bukan konfirmasi user)** — kalau user mau top-N per halaman atau ranking
+lintas-toko yang lebih canggih, itu perlu query backend terurut, belum
+dikerjakan di sini (sesuai "mulai dari yang paling sederhana dulu" di doc).
+
+**Verifikasi:** `flutter analyze` → 4 issues, semua baseline lama, 0 baru.
+
+**BELUM dites di device** — user perlu cek: (1) badge TERLARIS muncul di
+produk dengan `terjual >= 50` dan tidak tabrakan visual dengan badge diskon
+saat keduanya aktif, (2) border kartu kelihatan jelas di grid 2 & 4 kolom
+tanpa terasa berlebihan, (3) badge tetap hilang saat produk habis/toko
+tutup.
+
+**Laporan user (17 Agustus 2026):** Dua keluhan terkait tampilan kartu
+produk di grid:
+
+1. **Label "BEST SELLER" belum ada.** Dikonfirmasi user: ini permintaan
+   fitur BARU (bukan bug — memang belum pernah ada di kodebase, sudah
+   dicek `grep` menyeluruh, nol hasil selain "PROMO"). Mau ditambahkan
+   mirip pola badge PROMO yang sudah ada (`jastip_produk_grid.dart`
+   baris 165-195 — badge diskon merah kiri-atas foto) tapi versi
+   "terlaris".
+2. **Outline/batas kartu produk kurang terlihat.** Dikonfirmasi user:
+   maksudnya kartu di grid (`_ProdukTile`/kartu produk,
+   `c:\xampp\htdocs\zasha.online\zasha_mobile\lib\features\pelanggan\jastip\widgets\jastip_produk_grid.dart`
+   baris 118-134) cuma dibatasi `boxShadow` sangat tipis (`AppColors.navy`
+   alpha 0.07, blur 14) tanpa border solid apa pun — di background yang
+   warnanya berdekatan (mis. `slate100`/`AppColors.bg` terang), batas
+   antar-kartu jadi nyaris tidak kelihatan, grid terasa "menyatu"/kurang
+   terstruktur.
+
+**Yang perlu dikerjakan tab eksekusi:**
+
+*Untuk keluhan 1 (badge Best Seller):*
+1. **Sumber data "terlaris" — putuskan dulu (cek ke user kalau ragu):**
+   opsi paling murah tanpa ubah backend: pakai field `terjual` yang
+   SUDAH ADA di `JastipProduk` (`jastip_models.dart`, dipakai baris
+   "Terjual N" di kartu, baris 267-287 `jastip_produk_grid.dart`) — badge
+   muncul kalau `produk.terjual` di atas threshold tertentu (mis. top-N
+   di halaman itu, ATAU angka absolut seperti `>= 50`). **JANGAN bikin
+   endpoint/kolom backend baru** kecuali user eksplisit minta ranking
+   "best seller" yang lebih canggih (mis. real top-N across semua toko,
+   butuh query terurut dari backend) — mulai dari yang paling sederhana
+   dulu.
+2. Tambah badge baru di `jastip_produk_grid.dart`, pola SAMA seperti
+   badge diskon (baris 165-195) tapi:
+   - Posisi: kanan-atas foto (badge diskon sudah pakai kiri-atas, supaya
+     tidak tabrakan kalau produk itu promo DAN best-seller sekaligus).
+   - Warna beda dari diskon (mis. gold/orange `AppColors.gold` atau
+     `warning`, BUKAN merah `danger` — merah sudah dipakai diskon,
+     jangan bikin bingung makna warna).
+   - Teks "BEST SELLER" atau "TERLARIS" (tanya user kalau ragu bahasa
+     Indonesia vs Inggris — cek konsistensi copy lain di app, kebanyakan
+     UI produk pakai bahasa Indonesia seperti "Terjual", "Tutup", "Stok
+     Habis", jadi kemungkinan besar "TERLARIS" lebih konsisten).
+   - Badge ini TIDAK tampil bareng overlay "Stok Habis"/"Tutup" (kalau
+     `isUnavailable`, sembunyikan badge best-seller juga — sama seperti
+     badge diskon yang sudah begitu, `!isUnavailable`, baris 166).
+
+*Untuk keluhan 2 (outline kartu lemah):*
+3. Di `Ink`/`BoxDecoration` kartu (`jastip_produk_grid.dart` baris
+   123-134), tambah `border: Border.all(...)` tipis eksplisit selain
+   shadow yang sudah ada — mis. `Border.all(color: AppColors.slate100,
+   width: 1)` atau warna sedikit lebih gelap dari background
+   (`AppColors.slate200` alpha rendah) supaya kartu punya batas yang
+   jelas kelihatan MESKI di atas background senada, bukan cuma
+   mengandalkan shadow yang gampang "hilang" di kondisi tertentu (mis.
+   default Android tanpa elevation rendering optimal, atau background
+   terang).
+4. **Jangan naikkan opacity/blur shadow terlalu drastis** sebagai
+   pengganti border — user secara spesifik bilang "garis produk" (bukan
+   "bayangan produk"), jadi solusinya BORDER, bukan sekadar shadow lebih
+   tebal.
+5. Terapkan konsisten ke kartu compact (4 kolom) DAN besar (2 kolom) —
+   parameter `radius`/`compact` yang sudah ada di `_ProdukTile`, border
+   width bisa disamakan atau sedikit lebih tipis di mode compact (mis.
+   0.75-1px) supaya tidak berlebihan di kartu kecil.
+
+**Scope:** HANYA `jastip_produk_grid.dart` (`_ProdukTile` class) —
+TIDAK menyentuh `_PromoCard` di `jastip_promo_carousel.dart` (beda
+komponen, beda konteks — promo carousel scope-nya di luar laporan ini
+kecuali user eksplisit minta juga).
+

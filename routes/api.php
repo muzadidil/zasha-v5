@@ -181,6 +181,7 @@ Route::prefix('v1')->group(function () {
             Route::get('/produk',           [\App\Http\Controllers\Api\Jastip\JastipApiController::class, 'produkList']);
             Route::get('/produk/promo',     [\App\Http\Controllers\Api\Jastip\JastipApiController::class, 'produkPromo']);
             Route::get('/kategoris',        [\App\Http\Controllers\Api\Jastip\JastipApiController::class, 'kategoriList']);
+            Route::get('/mereks',           [\App\Http\Controllers\Api\Jastip\JastipApiController::class, 'merekList']);
             Route::get('/produk/{id}',      [\App\Http\Controllers\Api\Jastip\JastipApiController::class, 'produkDetail'])->whereNumber('id');
             // /toko HARUS didaftarkan SEBELUM /toko/{id} agar tidak salah resolve.
             Route::get('/toko',             [\App\Http\Controllers\Api\Jastip\JastipApiController::class, 'tokoList']);
@@ -288,6 +289,8 @@ Route::prefix('v1')->group(function () {
             // Firebase custom token (layer RTDB) — mirror endpoint pelanggan di atas.
             Route::get('/zasha/firebase/token',      [\App\Http\Controllers\Api\FirebaseAuthController::class, 'token']);
             Route::post('/zasha/avatar',             [ZashaAuthController::class, 'uploadAvatar']);
+            // Upload ulang KTP/selfie setelah ditolak admin (§5.3).
+            Route::post('/zasha/dokumen',            [ZashaAuthController::class, 'dokumenUlang']);
             // Toggle online/istirahat mitra. Saat off, mitra dikecualikan dari FCM order baru.
             Route::patch('/zasha/status-online',     [ZashaAuthController::class, 'toggleOnline']);
             // Mitra atur sendiri lokasi operasi (zashas.lokasi_lat/lng) — independen
