@@ -314,14 +314,27 @@ lebih dulu. Blocker satu-satunya sebelum fitur ini benar-benar
 dipakai sekarang murni **UI `zasha_seller`** (lihat sub-tugas 3.1,
 belum dikerjakan).
 
-**BELUM dikerjakan (di luar backend Laravel):**
-- UI `zasha_seller` (Flutter): tombol scan (`mobile_scanner`), layar
-  cari master, form "pakai master" (harga+stok saja), fallback ke form
-  manual existing kalau master tidak ketemu — **INI SEKARANG SATU-
-  SATUNYA BLOCKER** sebelum seller bisa benar-benar memakai fitur ini.
-  Belum dikerjakan karena `zasha_seller` sedang di tengah refactor
-  besar (banyak file uncommitted, migrasi ke `zasha_core`) — menunggu
-  refactor itu stabil dulu.
+**✅ UI `zasha_seller` (Flutter) SELESAI** (sub-tugas 3.1) — scan
+barcode, cari master, form "pakai master" (harga+stok saja), fallback
+form manual, 4 cabang alur semua terpasang, `flutter analyze` bersih.
+
+**BARU (18 Agustus 2026) — versi WEB `seller.zasha.online`, BELUM
+dikerjakan:** user eksplisit minta scope "adaptasi web" yang tadinya
+cuma Warung Master (lihat [[case-2-rencana-refactor-jastip]]) diperluas
+ke Produk juga. Scope dikonfirmasi user: **CRUD produk mandiri +
+Produk Master, lengkap** — bukan cuma cari/pakai master. Investigasi
+(tab otak) menemukan: CRUD produk mandiri versi web SUDAH ADA
+(`app\Http\Controllers\Mitra\ProdukController.php`, lengkap dengan
+import Excel & foto massal) tapi cuma di domain mitra & belum
+domain-aware; Produk Master baru ada sebagai JSON API untuk Flutter
+(`Api\Mitra\ProdukMasterApiController.php`), **tidak ada versi web sama
+sekali**. Brief lengkap untuk tab eksekusi ada di
+`zasha-app/solution_and_problem/sub/3.3-produk-web-seller.md`
+(sub-tugas 3.3) — 3 bagian: (A) domain-aware-kan `ProdukController`
+mengikuti pola `WarungController.php`, (B) daftarkan route produk ke
+`$sellerGroup`, (C) endpoint+view baru untuk cari/pakai Produk Master
+di web (belum ada presedennya, API existing pakai guard sanctum yang
+tidak cocok untuk request browser berbasis session).
 - Fitur bulk-input teks/parser (`nama=harga`) — masih menunggu
   klarifikasi user soal pemetaan ke skema varian (lihat § Fase 1 poin 2)
 - Scanner untuk sisi ADMIN (masih pakai Filament/browser, belum ada
