@@ -341,6 +341,16 @@ untuk apa yang benar-benar dieksekusi & detail deviasinya):**
   `zasha-app/solution_and_problem/sub/2.1-warung-master-backend.md`
   (status file: [SELESAI]).
 
+  **✅ Versi WEB (`mitra.zasha.online/warung`) dikerjakan 18 Agustus
+  2026** — sebelumnya cuma ada versi API (dipakai Flutter), sekarang
+  fitur yang sama (search & gabung, undang kontributor, transfer
+  kepemilikan) lengkap juga di web, satu-satunya jalur yang bisa
+  langsung dipakai dari browser tanpa nunggu build APK. **⚠️ KODE
+  SELESAI, BELUM DITES SAMA SEKALI** — checklist testing manual
+  lengkap (deploy + regresi + 5 skenario) ada di
+  `zasha-app/solution_and_problem/sub/2.1-warung-master-backend.md`
+  bagian "✅ Versi WEB", WAJIB dijalankan sebelum dianggap tuntas.
+
 **4. Dampak ke `JastipProduk`:** tidak ada perubahan skema (`warung_id`
   nullable FK yang sudah ada tetap dipakai apa adanya) — produk tetap
   terikat ke `toko_id` (siapa pemilik produk) + `warung_id` (warung
