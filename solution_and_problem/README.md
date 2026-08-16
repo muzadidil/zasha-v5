@@ -63,6 +63,45 @@
    poin 6) tidak perlu nebak-nebak lokasi file/folder yang dimaksud.
    Berlaku untuk SEMUA case baru ke depan, bukan cuma yang sudah ada.
 
+8. **⚠️ TAB "OTAK" TIDAK MENGEKSEKUSI KODE. TITIK.** Tab yang membuka
+   folder ini untuk diskusi/koordinasi (biasanya tab pertama yang
+   dipakai user untuk ngobrol/brainstorm) adalah **OTAK** — tugasnya
+   cuma: diskusi, investigasi read-only (baca kode untuk paham konteks
+   sebelum nulis instruksi), dan **menulis case/sub-tugas yang jelas &
+   lengkap** untuk dieksekusi tab lain. **Yang menulis/mengedit kode
+   (Controller, route, Blade view, migration, dst) adalah TAB SEBELAH**
+   — tab eksekusi yang dibuka user terpisah, BUKAN tab otak ini.
+   - **Kalau user minta sesuatu dikerjakan** ("kerjakan semua",
+     "bantu selesaikan X") — defaultnya BUKAN "saya (tab otak) langsung
+     buka Edit/Write dan mulai coding". Defaultnya: **tulis case/sub-tugas
+     yang detail & lengkap** (root path, file yang harus dibaca, langkah
+     kerja, apa yang HARUS dan JANGAN dilakukan), simpan di
+     `zasha-app/solution_and_problem/` atau `sub/`, lalu kabari user
+     bahwa instruksinya sudah siap untuk dijalankan di tab sebelah.
+   - **Insiden nyata (18 Agustus 2026) yang memicu aturan ini:** tab
+     otak diminta "kerjakan semua, masukkan dalam case supaya nanti
+     tinggal adaptasi" — TAPI tab otak malah langsung menulis kode
+     sendiri (WarungController.php, layout, sidebar, route) alih-alih
+     menulis case dulu, DAN salah baca instruksi soal domain
+     (`seller.zasha.online` vs `mitra.zasha.online`) karena terburu-buru
+     eksekusi tanpa cross-check instruksi lama dengan teliti. User
+     eksplisit menegur: kerja itu seharusnya milik "tab sebelah", bukan
+     tab otak. Lihat riwayat lengkap di
+     [[case-2-rencana-refactor-jastip]] bagian Warung Master versi web
+     untuk detail insiden (bukan untuk ditiru, untuk dipelajari).
+   - **Pengecualian yang TETAP boleh dilakukan tab otak sendiri (bukan
+     "coding fitur"):** operasi git murni (commit/push/pull) ATAS
+     PERMINTAAN EKSPLISIT user, membaca file untuk riset/investigasi,
+     menjalankan perintah verifikasi read-only (`git status`,
+     `git log`, cek isi migration sebelum kasih instruksi ke tab
+     sebelah). **Menulis/mengedit isi file kode (bukan file
+     dokumentasi `solution_and_problem/`) TETAP TIDAK BOLEH**, bahkan
+     untuk perbaikan kecil — tulis sebagai instruksi case, biar tab
+     sebelah yang eksekusi.
+   - Kalau ragu apakah sesuatu "kode" atau "boleh dikerjakan sendiri" —
+     defaultnya TANYA ke user dulu sebelum Edit/Write ke file kode,
+     JANGAN asumsi boleh.
+
 ## Format 1 case (isi file `case-N-....md`)
 
 ```
