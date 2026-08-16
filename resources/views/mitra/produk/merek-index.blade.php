@@ -82,8 +82,14 @@
             @else
                 <div class="grid sm:grid-cols-3 gap-3">
                     @foreach ($katalog as $m)
-                        <div class="bg-white rounded-xl ring-1 ring-slate-200 p-4 flex items-center gap-2">
-                            <x-zicon name="tag" class="w-4 h-4 text-emerald-600 shrink-0"/>
+                        <div class="bg-white rounded-xl ring-1 ring-slate-200 p-4 flex items-center gap-3">
+                            @if ($m->logo_url)
+                                <img src="{{ $m->logo_url }}" class="w-10 h-10 rounded-lg object-cover bg-slate-100 shrink-0">
+                            @else
+                                <div class="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center shrink-0">
+                                    <x-zicon name="tag" class="w-4 h-4 text-emerald-600"/>
+                                </div>
+                            @endif
                             <p class="text-sm font-semibold text-navy-800 truncate">{{ $m->nama }}</p>
                         </div>
                     @endforeach

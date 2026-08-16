@@ -8,6 +8,7 @@ use App\Filament\Resources\MerekResource\Pages;
 use App\Imports\MerekImport;
 use App\Models\Merek;
 use Filament\Forms;
+use Filament\Forms\Components\SpatieMediaLibraryFileUpload;
 use Filament\Forms\Form;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
@@ -58,6 +59,15 @@ class MerekResource extends Resource
         return $form->schema([
             Forms\Components\Section::make('Merek')
                 ->schema([
+                    SpatieMediaLibraryFileUpload::make('logo_media')
+                        ->label('Logo')
+                        ->collection('logo')
+                        ->image()
+                        ->imageEditor()
+                        ->imageEditorAspectRatios(['1:1'])
+                        ->maxSize(10240)
+                        ->helperText('Opsional. Diupload admin saja — seller yang usul merek baru tidak bisa upload logo.'),
+
                     Forms\Components\TextInput::make('nama')
                         ->required()
                         ->maxLength(100)
@@ -70,6 +80,13 @@ class MerekResource extends Resource
     {
         return $table
             ->columns([
+                Tables\Columns\SpatieMediaLibraryImageColumn::make('logo_media')
+                    ->collection('logo')
+                    ->conversion('thumb')
+                    ->label('Logo')
+                    ->square()
+                    ->toggleable(),
+
                 Tables\Columns\TextColumn::make('nama')
                     ->searchable()
                     ->sortable(),

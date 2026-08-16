@@ -2181,3 +2181,139 @@ Di `master-usul.blade.php`:
 
 <!-- Kosong — isi kalau ada. -->
 
+## ✅ Sub-tugas 3.8 — Logo untuk Merek (admin saja) — 16 Agustus 2026
+[SELESAI — kode sudah lengkap di root `c:\xampp\htdocs\zasha.online\zasha-app`, belum di-commit/push, belum dicoba manual user]
+
+**Ringkasan implementasi (tab eksekusi):**
+- `app/Models/Merek.php` — `implements HasMedia`, `use
+  InteractsWithMedia`, `registerMediaCollections()` (collection `logo`,
+  singleFile, mime jpeg/png/webp — SAMA validasi `ProdukMaster`),
+  `registerMediaConversions()` (`thumb`, `Fit::Contain` 512x512, webp,
+  `nonQueued()`), accessor `getLogoUrlAttribute()`. TIDAK ada migration
+  baru (tabel `media` polymorphic sudah ada, dipakai bersama
+  `ProdukMaster`).
+- `MerekResource.php` form — `SpatieMediaLibraryFileUpload::make('logo_media')`
+  ditaruh SEBELUM field `nama` (logo di atas nama, sesuai rekomendasi
+  urutan visual di brief), `imageEditorAspectRatios(['1:1'])` (logo
+  dianggap persegi, sama seperti brief sarankan). Table — kolom
+  `SpatieMediaLibraryImageColumn::make('logo_media')` ditaruh SEBELUM
+  kolom `nama`, pola persis `ProdukMasterResource::table()`.
+- `merek-index.blade.php` (katalog seller, 3.5) — kartu katalog tampil
+  `$m->logo_url` kalau ada, fallback ke kotak abu-abu + icon `tag`
+  kalau NULL (bukan sekadar kotak kosong seperti `master-index.blade.php`
+  — ditambah icon supaya tidak terlihat seperti gambar rusak, tetap
+  konsisten pola "kotak fallback" yang sama).
+- `MerekImport.php` (3.6) **TIDAK diubah** — diverifikasi hanya
+  `Merek::create(['nama'=>...])`, tidak menyentuh media sama sekali,
+  jadi tambahan `HasMedia`/`InteractsWithMedia` di model tidak
+  mengganggu alur import.
+- Form usul merek seller (`usulMerek()`, `_usul-merek-widget.blade.php`)
+  **TIDAK diubah** sesuai scope — tetap cuma field nama, logo cuma bisa
+  diupload admin.
+
+**Verifikasi yang SUDAH dilakukan:** `php -l` bersih di `Merek.php` &
+`MerekResource.php`, resolusi class lewat `ReflectionClass` (`OK`,
+tidak ada typo use-import/trait), `php artisan view:cache` sukses
+compile SEMUA blade (termasuk `merek-index.blade.php` yang diubah)
+tanpa error lalu di-`view:clear` lagi, dibaca ulang `MerekImport.php`
+untuk pastikan tidak ada regresi (poin 3 checklist).
+
+**BELUM diverifikasi:** tidak ada test manual di browser (checklist di
+bawah masih perlu dijalankan USER — upload logo sungguhan lewat
+Filament, cek tampil di katalog seller), belum di-commit/push.
+
+### Latar belakang asli (referensi)
+
+### Latar belakang
+
+User: *"merk itu ada logonya tapi di fillament tidak ada"* — dicek tab
+otak, BENAR: `app/Models/Merek.php` & `MerekResource.php` TIDAK punya
+field logo sama sekali (beda dari `ProdukMaster` yang sudah punya foto
+via Spatie Media Library, lihat `ProdukMasterResource.php` baris
+±145-153 `SpatieMediaLibraryFileUpload::make('foto_media')`). **Cuma
+admin yang upload logo** (dikonfirmasi user) — form usul merek seller
+(`usulMerek()` AJAX, `_usul-merek-widget.blade.php` dari 3.4/3.5) TIDAK
+diubah sama sekali, tetap cuma field nama.
+
+### Pola yang HARUS ditiru — copy PERSIS dari `ProdukMaster`
+
+`app/Models/ProdukMaster.php` (baris ±32-125): `implements HasMedia`,
+`use InteractsWithMedia`, `registerMediaCollections()` (collection
+`foto`, `singleFile()`, `acceptsMimeTypes(['image/jpeg','image/png',
+'image/webp'])`), `registerMediaConversions()` (`thumb`, `Fit::Contain`
+512x512, format webp, `nonQueued()`), accessor `getFotoUrlAttribute()`.
+**Ganti nama collection ke `logo`** (bukan `foto`, supaya jelas bedanya
+dari foto produk master) — `getLogoUrlAttribute()` sebagai gantinya.
+
+`app/Filament/Resources/ProdukMasterResource.php`:
+- Form (baris ±145-153): `SpatieMediaLibraryFileUpload::make('logo_media')
+  ->collection('logo')->image()->imageEditor()
+  ->imageEditorAspectRatios(['1:1'])->maxSize(10240)` — logo biasanya
+  persegi/rasio tetap (beda dari foto produk yang bebas), TAPI
+  `imageEditorAspectRatios(['1:1'])` boleh disesuaikan sendiri kalau
+  dirasa logo tidak selalu persegi (mis. logo lonjong horizontal) —
+  PUTUSKAN sendiri, bukan hal krusial.
+- Table (baris ±167-172): `SpatieMediaLibraryImageColumn::make('logo_media')
+  ->collection('logo')->conversion('thumb')->label('Logo')->square()`.
+
+### Perubahan yang DIBUTUHKAN
+
+1. `app/Models/Merek.php` — tambah `implements HasMedia`,
+   `use InteractsWithMedia`, `registerMediaCollections()` (collection
+   `logo`, singleFile, mime jpeg/png/webp — SAMA validasi dengan
+   `ProdukMaster`), `registerMediaConversions()` (`thumb`, sama
+   parameter), `getLogoUrlAttribute()`. **TIDAK butuh migration baru**
+   — Spatie Media Library pakai tabel `media` polymorphic yang sudah
+   ada (dipakai `ProdukMaster` juga), cukup tambah trait+method di
+   model.
+2. `app/Filament/Resources/MerekResource.php`:
+   - Form (`Section::make('Merek')`, baris ±41-48) — tambah
+     `SpatieMediaLibraryFileUpload::make('logo_media')` (pola sama
+     persis poin di atas) SETELAH/SEBELUM field `nama` (urutan bebas,
+     logo di atas nama biasanya lebih natural secara visual — putuskan
+     sendiri).
+   - Table (`columns`, baris ±55-70) — tambah
+     `SpatieMediaLibraryImageColumn::make('logo_media')` SEBELUM kolom
+     `nama` (pola urutan foto-dulu-baru-nama sama seperti
+     `ProdukMasterResource::table()`).
+3. **Bulk import Excel (3.6, `MerekImport.php`) — TIDAK diubah.** Logo
+   TETAP tidak didukung lewat bulk import (sama alasan seperti
+   `ProdukMasterImport` — spreadsheet tidak bisa bawa file gambar).
+   Admin upload logo manual lewat edit satu-satu setelah bulk import,
+   ATAU dari awal kalau bikin merek satu-satu lewat form biasa.
+4. **Katalog seller (3.5, `merek-index.blade.php`) — TAMBAH tampilan
+   logo** kalau ada (`$merek->logo_url`, fallback ke placeholder/inisial
+   huruf kalau NULL — SAMA pola fallback yang sudah dipakai di
+   `master-index.blade.php` untuk foto Produk Master, cek dulu pola
+   itu, JANGAN bikin pola fallback baru). Ini KONSEKUENSI wajar dari
+   nambah logo (kalau tidak ditampilkan di katalog, logo yang diupload
+   admin jadi useless untuk seller) — TERMASUK scope sub-tugas ini
+   walau file yang disentuh beda dari 3 poin di atas.
+
+### Yang TIDAK termasuk scope sub-tugas ini
+
+- Upload logo dari sisi seller (form usul merek) — DIPUTUSKAN admin
+  saja, lihat latar belakang.
+- Logo di `_usul-merek-widget.blade.php` / dropdown pilih merek di
+  form Produk Master (`master-usul.blade.php`) — di luar scope, cuma
+  dropdown teks biasa, TIDAK perlu ditambah thumbnail (kecuali user
+  minta lain waktu).
+- Bulk upload logo lewat mekanisme cocok-nama-file (mis. seperti
+  `ProdukController::fotoBulkStore()`) — di luar scope, tidak diminta.
+
+### Checklist testing manual (dijalankan USER setelah kode + deploy)
+
+1. Filament `/muzadidil` → `MerekResource` → create/edit merek → upload
+   logo → simpan → logo tampil di kolom tabel list.
+2. Katalog seller (`seller.zasha.online/merek`) → merek yang punya logo
+   tampil dengan gambarnya, yang tidak punya logo tampil fallback wajar
+   (bukan broken image/kosong aneh).
+3. Import Excel Merek (3.6) tetap jalan normal seperti biasa (regresi
+   check — pastikan tambahan `HasMedia` di model TIDAK mengganggu
+   `MerekImport::collection()` yang cuma `Merek::create(['nama' =>
+   ...])`, harusnya aman karena media itu terpisah dari kolom tabel).
+
+### Pertanyaan balik (isi di sini kalau tab eksekusi menemukan keraguan besar, JANGAN putuskan sepihak)
+
+<!-- Kosong — isi kalau ada. -->
+
