@@ -524,7 +524,7 @@ yang memang milik user:**
 ---
 
 ## Sub-tugas 5.1 — Baris "toko/seller" di beranda seharusnya WARUNG, bukan campur semua toko
-[SELESAI — 17 Agustus 2026, belum di-commit/push, belum dicoba di device]
+[SELESAI — 17 Agustus 2026, commit `adbb0e2`, belum dicoba di device]
 
 **Eksekusi:** ditambah `->whereHas('produks')` ke query `tokoList()` di
 `JastipApiController.php` (baris ±101-105) — 1 baris, sesuai keputusan user
