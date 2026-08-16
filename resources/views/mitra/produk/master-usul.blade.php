@@ -40,15 +40,18 @@
         @endif
 
         <form method="POST" action="{{ route($prefix.'.produk.master.usul.store') }}" enctype="multipart/form-data"
-              x-data="usulMerekPicker({{ Js::from($mereks->map(fn ($m) => ['id' => $m->id, 'nama' => $m->nama])) }}, '{{ route($prefix.'.produk.master.usul-merek') }}')"
+              x-data="usulMerekPicker({{ Js::from($mereks->map(fn ($m) => ['id' => $m->id, 'nama' => $m->nama])) }}, '{{ route($prefix.'.produk.master.usul-merek') }}', '{{ route($prefix.'.produk.master.nama-mirip') }}')"
               class="bg-white rounded-2xl border border-slate-100 shadow-sm p-6 space-y-4">
             @csrf
 
             <div>
                 <label class="block text-xs font-semibold text-navy-800 mb-1">Nama Produk *</label>
-                <input type="text" name="nama" required maxlength="200" value="{{ old('nama') }}"
+                <input type="text" name="nama" required maxlength="200" x-model="nama" @blur="cekNamaMirip()"
                        placeholder="mis. Sabun Giv 100gr"
                        class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition">
+                <p x-show="namaMirip.length > 0" x-cloak class="text-xs text-amber-700 bg-amber-50 rounded-lg p-2 mt-1.5">
+                    ⚠️ Sudah ada yang mirip: <span x-text="namaMirip.join(', ')"></span>. Yakin ini barang berbeda?
+                </p>
             </div>
 
             <div>
@@ -155,13 +158,37 @@
 
 <script>
 document.addEventListener('alpine:init', () => {
-    Alpine.data('usulMerekPicker', (mereksAwal, usulMerekUrl) => ({
+    Alpine.data('usulMerekPicker', (mereksAwal, usulMerekUrl, namaMiripUrl) => ({
         mereks: mereksAwal,
         merekId: '{{ old('merek_id') }}',
         mode: null,
         merekBaru: '',
         loadingMerek: false,
         merekPesan: '',
+
+        // Sub-tugas 3.7 — peringatan lunak "nama mirip" (bukan blokir,
+        // TETAP bisa submit). Dipanggil saat blur field nama, bukan tiap
+        // keystroke, sama filosofi live(onBlur:true) versi admin Filament.
+        nama: '{{ old('nama') }}',
+        namaMirip: [],
+
+        async cekNamaMirip() {
+            const nama = this.nama.trim();
+            if (nama.length < 3) {
+                this.namaMirip = [];
+                return;
+            }
+
+            try {
+                const res = await fetch(namaMiripUrl + '?nama=' + encodeURIComponent(nama), {
+                    headers: { 'Accept': 'application/json' },
+                });
+                const data = await res.json();
+                this.namaMirip = data.mirip ?? [];
+            } catch (e) {
+                this.namaMirip = [];
+            }
+        },
 
         async usulMerek() {
             const nama = this.merekBaru.trim();

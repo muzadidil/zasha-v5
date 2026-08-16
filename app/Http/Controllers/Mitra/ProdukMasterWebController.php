@@ -110,6 +110,37 @@ class ProdukMasterWebController extends Controller
     }
 
     /* =========================================================================
+     | GET /produk/master/nama-mirip — AJAX JSON, peringatan lunak "nama mirip"
+     | di form usul Produk Master seller (sub-tugas 3.7). Versi non-Livewire
+     | dari ProdukMasterResource::cariNamaMirip() (admin, Filament reactive) —
+     | logic query MIRIP, tapi di-return JSON karena form seller Blade+Alpine
+     | biasa (butuh AJAX manual, tidak bisa reuse method Livewire).
+     | =======================================================================*/
+    public function namaMirip(Request $request): JsonResponse
+    {
+        $toko = $this->resolveTokoOrRedirect();
+        if ($toko instanceof \Illuminate\Http\RedirectResponse) {
+            return response()->json(['message' => 'Tidak diizinkan.'], 403);
+        }
+
+        $nama = trim((string) $request->query('nama', ''));
+
+        if (mb_strlen($nama) < 3) {
+            return response()->json(['mirip' => []]);
+        }
+
+        // Cuma approved — data pending seller lain TIDAK boleh bocor ke
+        // pengecekan seller lain (konsisten aturan filter 3.4).
+        $mirip = ProdukMaster::query()
+            ->approved()
+            ->where('nama', 'like', '%' . $nama . '%')
+            ->limit(5)
+            ->pluck('nama');
+
+        return response()->json(['mirip' => $mirip->values()->all()]);
+    }
+
+    /* =========================================================================
      | POST /produk/master/{id}/pakai — form submit biasa, tambah produk toko
      | dari master. Logic sama persis ProdukMasterApiController::pakai().
      | =======================================================================*/

@@ -212,6 +212,7 @@ $mitraGroup = function (): void {
         // /produk/master/cari HARUS sebelum /produk/{id} tidak relevan di
         // sini (prefix beda), tapi tetap taruh dekat rute produk lain.
         Route::get('/produk/master/cari',        [MitraProdukMasterWebController::class, 'cariMaster'])->name('produk.master.cari');
+        Route::get('/produk/master/nama-mirip',  [MitraProdukMasterWebController::class, 'namaMirip'])->name('produk.master.nama-mirip');
         Route::post('/produk/master/{id}/pakai', [MitraProdukMasterWebController::class, 'pakaiMaster'])->name('produk.master.pakai')->whereNumber('id');
 
         // Sub-tugas 3.4 — seller usul Merek/Produk Master baru (masuk
@@ -350,6 +351,7 @@ $sellerGroup = function (): void {
 
         // Produk Master (sub-tugas 3.3 bagian C) — reuse controller yang sama.
         Route::get('/produk/master/cari',        [MitraProdukMasterWebController::class, 'cariMaster'])->name('produk.master.cari');
+        Route::get('/produk/master/nama-mirip',  [MitraProdukMasterWebController::class, 'namaMirip'])->name('produk.master.nama-mirip');
         Route::post('/produk/master/{id}/pakai', [MitraProdukMasterWebController::class, 'pakaiMaster'])->name('produk.master.pakai')->whereNumber('id');
 
         // Sub-tugas 3.4 — seller usul Merek/Produk Master baru (masuk

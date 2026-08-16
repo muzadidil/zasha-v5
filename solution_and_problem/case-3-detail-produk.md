@@ -1980,3 +1980,152 @@ lewat menu Merek kalau belum").
 <!-- Kosong — isi kalau ada, terutama soal UX tampilkan detail error
      baris gagal (notifikasi vs modal) dan kalau ternyata ada bukti
      queue worker aktif di server (pertimbangkan native ImportAction). -->
+
+## ✅ Sub-tugas 3.7 — Peringatan "nama mirip" di form usul Produk Master seller — 16 Agustus 2026
+[SELESAI — kode sudah lengkap di root `c:\xampp\htdocs\zasha.online\zasha-app`, belum di-commit/push, belum dicoba manual user]
+
+**Ringkasan implementasi (tab eksekusi):**
+- Method baru `namaMirip()` di `ProdukMasterWebController.php`
+  (ditaruh setelah `cariMaster()`) — guard `zasha` session lewat
+  `resolveTokoOrRedirect()` (403 JSON kalau gagal, bukan redirect,
+  sesuai instruksi karena dipanggil AJAX), skip kalau `nama` < 3
+  karakter, query `ProdukMaster::approved()->where('nama','like',...)
+  ->limit(5)->pluck('nama')`, return `{"mirip": [...]}`.
+- Route `produk.master.nama-mirip` (GET) ditambah ke `$mitraGroup` DAN
+  `$sellerGroup`, diverifikasi lewat `route:list` — 14 route
+  `produk/master/*` sekarang terdaftar total di kedua domain, tidak
+  bentrok nama.
+- `master-usul.blade.php`: field nama dapat `x-model="nama"` +
+  `@blur="cekNamaMirip()"`, banner peringatan amber di bawah field
+  (`x-show="namaMirip.length > 0"`) menampilkan daftar nama mirip,
+  TIDAK memblokir submit.
+- `Alpine.data('usulMerekPicker', ...)` (komponen yang SAMA dengan
+  widget usul merek, sesuai instruksi REUSE bukan komponen baru) dapat
+  parameter ke-3 `namaMiripUrl`, property baru `nama`/`namaMirip`,
+  method `cekNamaMirip()` (fetch GET, skip kalau <3 karakter — cek di
+  sisi client SEBELUM request dikirim, jadi tidak ada request AJAX
+  untuk input pendek sesuai checklist poin 4).
+
+**Verifikasi yang SUDAH dilakukan:** `php -l` bersih di controller &
+routes, `php artisan route:list --path=produk/master` konfirmasi route
+baru terdaftar di kedua domain, `php artisan view:cache` sukses
+compile semua blade (termasuk `master-usul.blade.php` yang diubah)
+tanpa error lalu di-`view:clear` lagi.
+
+**BELUM diverifikasi:** tidak ada test manual di browser (checklist
+testing manual di bawah masih perlu dijalankan USER — termasuk
+verifikasi visual banner nama-mirip & cek tab Network untuk poin 4),
+belum di-commit/push.
+
+### Latar belakang — celah yang ditemukan tab otak (16 Agustus 2026)
+
+User tanya "apakah ini mendeteksi duplikat?" soal alur usul Merek/Produk
+Master seller (3.4/3.5). Hasil cek kode
+(`app/Http/Controllers/Mitra/ProdukMasterWebController.php`):
+
+| Field | Deteksi duplikat? |
+|---|---|
+| Usul Merek — `nama` | ✅ Ada — validasi `unique:mereks,nama` di `usulMerek()` (baris ±173), langsung ditolak. |
+| Usul Produk Master — `barcode` | ✅ Ada — validasi `unique:produk_master_barcodes,barcode` di `usulProdukMasterStore()` (baris ±232). |
+| Usul Produk Master — `nama` | ❌ **TIDAK ADA** — seller bisa usul "Sabun Giv 100gr" berkali-kali tanpa peringatan apa pun. |
+
+Bandingkan dengan form **admin** Filament
+(`app/Filament/Resources/ProdukMasterResource.php`, method
+`cariNamaMirip()` baris ±275-293) yang SUDAH punya peringatan LUNAK
+(bukan blokir keras — nama mirip BOLEH tetap disimpan, kadang memang
+beda barang mis. "100gr" vs "250gr") saat admin mengetik nama produk
+master baru. Sub-tugas ini **menambahkan peringatan setara di sisi
+seller** (`master-usul.blade.php`, dari sub-tugas 3.4).
+
+### Kenapa TIDAK bisa copy-paste `cariNamaMirip()` mentah-mentah
+
+`cariNamaMirip()` di admin jalan lewat **Livewire reaktif** (Filament
+`Forms\Components\TextInput::make('nama')->live(onBlur: true)
+->afterStateUpdated(...)` — server-side, otomatis re-render tanpa AJAX
+manual). Form seller (`master-usul.blade.php`) adalah **Blade + Alpine.js
+biasa** (bukan Livewire component, sudah ada preseden AJAX manual di
+form yang sama untuk "usul merek baru", lihat `usulMerekPicker()` di
+`<script>` bawah file, baris ±156-196) — jadi butuh **endpoint AJAX
+baru**, bukan reuse method Livewire yang tidak bisa dipanggil dari
+Blade polos.
+
+### 1. Endpoint AJAX baru
+
+Method baru di `ProdukMasterWebController.php` (tempatkan dekat
+`cariMaster()`, logic query MIRIP `cariNamaMirip()` admin tapi
+di-return sebagai JSON, bukan string HTML):
+
+```
+GET /produk/master/nama-mirip?nama=... → nameMirip.form  (nama route: produk.master.nama-mirip)
+```
+
+- Guard `zasha` session (pola sama `cariMaster()` — pakai
+  `resolveTokoOrRedirect()`, kalau gagal return JSON 403 seperti
+  `cariMaster()`, JANGAN redirect karena ini dipanggil AJAX).
+- Query: `ProdukMaster::approved()->where('nama', 'like',
+  "%{$nama}%")->limit(5)->pluck('nama')`. **Skip kalau
+  `mb_strlen(trim($nama)) < 3`** (sama seperti admin, hindari query
+  berat untuk 1-2 karakter).
+- **Kenapa cuma `approved()`, TIDAK termasuk pending/rejected milik
+  seller lain**: konsisten dengan aturan 3.4 — data pending seller lain
+  tidak boleh bocor ke pencarian/pengecekan seller lain. Peringatan
+  "mirip" HANYA relevan untuk master yang sudah nyata ada (approved),
+  bukan usulan orang lain yang belum tentu disetujui.
+- Response: `{"mirip": ["Sabun Giv 100gr", "Sabun Giv 100gr Refill"]}`
+  (array kosong kalau tidak ada yang mirip).
+
+Route ditambah ke `$mitraGroup` DAN `$sellerGroup` (pola sama semua
+route `produk.master.*` lain).
+
+### 2. Frontend — Alpine, panggil endpoint saat blur/input nama
+
+Di `master-usul.blade.php`:
+- Field "Nama Produk *" (baris ±47-52) — tambah `x-model="nama"` +
+  `@blur="cekNamaMirip()"` (blur, BUKAN tiap keystroke — hindari
+  spam request, sama filosofi "live(onBlur: true)" versi admin).
+- Tambah state baru di `Alpine.data('usulMerekPicker', ...)` (REUSE
+  komponen Alpine yang sudah ada di file yang sama, JANGAN bikin
+  komponen Alpine terpisah untuk 1 field — cukup tambah
+  property+method baru: `nama: '{{ old('nama') }}'`, `mirip: []`,
+  `async cekNamaMirip() { ... fetch GET ke
+  route('{{ $prefix }}.produk.master.nama-mirip') + '?nama=' +
+  encodeURIComponent(this.nama) ... this.mirip = data.mirip ... }`).
+- Tampilkan banner PERINGATAN LUNAK (bukan blokir — TETAP bisa submit
+  form) di bawah field nama, mis.:
+  `<p x-show="mirip.length > 0" x-cloak class="text-xs text-amber-700 ...">
+  ⚠️ Sudah ada yang mirip: <span x-text="mirip.join(', ')"></span>.
+  Yakin ini barang berbeda?</p>` — styling warna amber/kuning (beda
+  dari `merekPesan` yang emerald, supaya jelas ini PERINGATAN bukan
+  konfirmasi sukses).
+
+### Yang TIDAK termasuk scope sub-tugas ini
+
+- TIDAK mengubah `usulProdukMasterStore()` (backend tetap terima
+  submit apa adanya, peringatan ini PURE UX di frontend, bukan
+  validasi block) — nama mirip TETAP boleh tersimpan sebagai usulan
+  baru, sama filosofi dengan admin.
+- TIDAK menambah peringatan serupa ke form ADMIN — itu sudah ada
+  (`cariNamaMirip()`), di luar scope (cuma sisi seller yang kurang).
+- TIDAK mengubah alur Merek (`usulMerek()`) — itu SUDAH pakai validasi
+  keras `unique`, tidak butuh soft-warning tambahan (kasusnya beda:
+  merek nama HARUS unik persis, produk master nama BOLEH mirip/sama
+  asal beda varian).
+
+### Checklist testing manual (dijalankan USER setelah kode + deploy)
+
+1. Login seller → buka form "Usul Produk Master Baru" → ketik nama
+   yang SUDAH ada di katalog approved (mis. nama yang sebelumnya
+   sukses di-approve admin saat testing 3.4/3.5) → blur dari field →
+   banner kuning muncul menyebutkan nama yang mirip.
+2. Ketik nama yang BENAR-BENAR baru (belum ada sama sekali) → blur →
+   TIDAK ada banner muncul.
+3. Submit form WALAU banner muncul (sengaja abaikan peringatan) →
+   TETAP berhasil submit seperti biasa (BUKAN diblokir) — usulan masuk
+   status pending seperti biasa.
+4. Ketik <3 karakter → blur → TIDAK ada request AJAX terkirim (cek tab
+   Network browser, hemat query untuk input terlalu pendek).
+
+### Pertanyaan balik (isi di sini kalau tab eksekusi menemukan keraguan besar, JANGAN putuskan sepihak)
+
+<!-- Kosong — isi kalau ada. -->
+
