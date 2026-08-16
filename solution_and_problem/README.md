@@ -85,3 +85,14 @@ ada lanjutan/revisi, jangan bikin file baru.
 | 2 | Rencana refactor Jastip (Produk & Toko) | BERJALAN | ✅ | — | — |
 | 3 | Detail Produk | BERJALAN | ✅ | — | — |
 | 4 | Arsitektur 4 aplikasi (driver/seller/mitra/pelanggan) | BERJALAN | ✅ | — | — |
+
+## Index `sub/` (split kerja sementara, lihat aturan poin 6)
+
+| # | Judul | Case induk | Status |
+|---|---|---|---|
+| 1.1 | Review BUGS.md | [[case-1-bersih-bersih-dokumentasi-lama]] | — |
+| 1.2 | PPOB Digiflazz.md | [[case-1-bersih-bersih-dokumentasi-lama]] | — |
+| 1.3 | Review aturan §7 dokumentasi | [[case-1-bersih-bersih-dokumentasi-lama]] | — |
+| 2.1 | Warung Master — backend (skema DB + endpoint search/gabung) | [[case-2-rencana-refactor-jastip]] | BERJALAN |
+| 3.1 | Produk Master — UI di `zasha_seller` (scan/cari master) | [[case-3-detail-produk]] | BERJALAN |
+| 3.2 | Migration `produk_master_barcodes` di production | [[case-3-detail-produk]] | BERJALAN |

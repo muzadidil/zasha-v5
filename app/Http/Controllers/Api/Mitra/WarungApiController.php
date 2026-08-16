@@ -4,25 +4,37 @@ namespace App\Http\Controllers\Api\Mitra;
 
 use App\Http\Controllers\Controller;
 use App\Models\JastipWarung;
+use App\Services\DistanceService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 
 /**
- * CRUD warung (sub-toko fisik) milik toko jastip mitra — API Flutter
- * (auth:sanctum_zasha). Mirror pola Api\Mitra\AlamatApiController.
+ * CRUD + search/gabung Warung Master — API Flutter (auth:sanctum_zasha).
+ * Mirror pola Api\Mitra\AlamatApiController.
  *
- * Konteks bisnis: 1 mitra bisa reselling dari BEBERAPA warung fisik berbeda
- * (mis. "Toko Mas Anton" buka 09.00-15.00, "Makki Qohwah" buka 18.00-21.00),
- * masing-masing punya lokasi + jam operasional sendiri. Produk pilih warung
- * asalnya (nullable — kosong = pakai lokasi/jam toko langsung).
+ * Konteks bisnis (refactor 16 Agustus 2026 — lihat
+ * solution_and_problem/sub/2.1-warung-master-backend.md): warung fisik
+ * adalah data SHARED antar mitra (many-to-many via jastip_toko_warung),
+ * bukan lagi milik eksklusif 1 toko. Alur wajib: cari & pilih warung
+ * existing dulu (search()), baru "gabung" (join()) atau "buat baru"
+ * (store() — otomatis jadi anggota pertama). Produk boleh sama persis
+ * antar warung berbeda, yang tidak boleh duplikat cuma DATA warungnya.
  *
- * Lihat docs/fitur/warung-per-produk.md untuk aturan bisnis lengkap.
+ * Lihat docs/fitur/warung-per-produk.md untuk aturan bisnis produk.
  */
 class WarungApiController extends Controller
 {
     /** Batas warung per toko (anti-abuse storage, generous — bisa direvisi). */
     public const MAX_WARUNG = 1000;
+
+    /**
+     * Radius (meter) untuk anggap warung existing "sama" saat search —
+     * default masuk akal (belum keputusan final user, lihat bagian
+     * "Pertanyaan balik" di file sub-tugas 2.1). Dipakai bareng LIKE nama
+     * supaya tidak match nama sama tapi beda kota.
+     */
+    private const SEARCH_RADIUS_METER = 100;
 
     /* =========================================================================
      | GET /api/v1/zasha/toko/warungs
@@ -44,7 +56,92 @@ class WarungApiController extends Controller
     }
 
     /* =========================================================================
+     | GET /api/v1/zasha/warungs/search?nama=...&lat=...&lng=...
+     |
+     | Alur "cari & pilih dulu, baru isi produk" — dipanggil SEBELUM store()
+     | supaya mitra tidak bikin baris warung baru untuk warung fisik yang
+     | sudah ada. Filter nama (LIKE) DAN radius lokasi sekaligus supaya
+     | tidak match nama sama tapi beda kota (mis. dua "Warung Bu Asri" di
+     | kota berbeda).
+     | =======================================================================*/
+    public function search(Request $request): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'nama' => ['required', 'string', 'max:150'],
+            'lat'  => ['required', 'numeric', 'between:-90,90'],
+            'lng'  => ['required', 'numeric', 'between:-180,180'],
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'message' => 'Validasi gagal',
+                'errors'  => $validator->errors(),
+            ], 422);
+        }
+
+        $nama = (string) $request->input('nama');
+        $lat  = (float) $request->input('lat');
+        $lng  = (float) $request->input('lng');
+
+        $distance = app(DistanceService::class);
+
+        $kandidat = JastipWarung::query()
+            ->where('nama', 'like', '%' . $nama . '%')
+            ->whereNotNull('lat')
+            ->whereNotNull('lng')
+            ->get();
+
+        $hasil = $kandidat
+            ->filter(function (JastipWarung $w) use ($distance, $lat, $lng) {
+                $meter = $distance->haversineKm($lat, $lng, (float) $w->lat, (float) $w->lng) * 1000;
+
+                return $meter <= self::SEARCH_RADIUS_METER;
+            })
+            ->values();
+
+        return response()->json([
+            'warungs' => $hasil->map(fn (JastipWarung $w) => $this->present($w))->all(),
+            'radius_meter' => self::SEARCH_RADIUS_METER,
+        ]);
+    }
+
+    /* =========================================================================
+     | POST /api/v1/zasha/warungs/{id}/gabung — "gabung" ke warung existing.
+     |
+     | TIDAK membuat row jastip_warung baru — cuma insert pivot
+     | jastip_toko_warung (toko ini + warung yang dipilih).
+     | =======================================================================*/
+    public function join(Request $request, int $id): JsonResponse
+    {
+        $toko = $request->user()->jastipToko;
+        if ($toko === null) {
+            return response()->json(['message' => 'Anda tidak memiliki toko jastip.'], 403);
+        }
+
+        $warung = JastipWarung::find($id);
+        if ($warung === null) {
+            return response()->json(['message' => 'Warung tidak ditemukan.'], 404);
+        }
+
+        if ($toko->warungs()->count() >= self::MAX_WARUNG) {
+            return response()->json([
+                'message' => 'Maksimal ' . self::MAX_WARUNG . ' warung. Hapus yang tidak terpakai dulu.',
+            ], 422);
+        }
+
+        $toko->warungs()->syncWithoutDetaching([$warung->id]);
+
+        return response()->json([
+            'message' => 'Berhasil gabung ke warung "' . $warung->nama . '".',
+            'warung'  => $this->present($warung),
+        ]);
+    }
+
+    /* =========================================================================
      | POST /api/v1/zasha/toko/warungs
+     |
+     | "Buat baru" — flow dipakai kalau search() tidak menemukan warung yang
+     | cocok. Toko pembuat otomatis jadi anggota pertama (pivot) warung itu.
      | =======================================================================*/
     public function store(Request $request): JsonResponse
     {
@@ -66,7 +163,6 @@ class WarungApiController extends Controller
         $data = $request->only(['nama', 'alamat', 'lat', 'lng', 'jam_buka', 'jam_tutup', 'is_aktif']);
 
         $warung = JastipWarung::create([
-            'jastip_toko_id' => $toko->id,
             'nama'           => $data['nama'],
             'alamat'         => $data['alamat'] ?? null,
             'lat'            => $data['lat'] ?? null,
@@ -75,6 +171,8 @@ class WarungApiController extends Controller
             'jam_tutup'      => $data['jam_tutup'] ?? null,
             'is_aktif'       => $data['is_aktif'] ?? true,
         ]);
+
+        $toko->warungs()->attach($warung->id);
 
         return response()->json([
             'message' => 'Warung "' . $warung->nama . '" berhasil disimpan.',
@@ -117,6 +215,11 @@ class WarungApiController extends Controller
 
     /* =========================================================================
      | DELETE /api/v1/zasha/toko/warungs/{id}
+     |
+     | Warung sekarang shared antar toko — "hapus" dari sisi 1 toko berarti
+     | LEPAS (detach pivot), bukan hapus datanya warung, KECUALI toko ini
+     | anggota terakhir (baru soft-delete row jastip_warung-nya juga, biar
+     | tidak ada warung yatim di database).
      | =======================================================================*/
     public function destroy(Request $request, int $id): JsonResponse
     {
@@ -126,10 +229,14 @@ class WarungApiController extends Controller
             return response()->json(['message' => 'Warung tidak ditemukan.'], 404);
         }
 
-        // Produk yang masih assign ke warung ini otomatis warung_id -> null
-        // (FK nullOnDelete di migration) — fallback ke lokasi/jam toko
-        // langsung, TIDAK ikut terhapus.
-        $warung->delete();
+        $toko->warungs()->detach($warung->id);
+
+        if ($warung->tokos()->count() === 0) {
+            // Produk yang masih assign ke warung ini otomatis warung_id ->
+            // null (FK nullOnDelete di migration) — fallback ke lokasi/jam
+            // toko langsung, TIDAK ikut terhapus.
+            $warung->delete();
+        }
 
         return response()->json(['message' => 'Warung berhasil dihapus.']);
     }
@@ -168,12 +275,15 @@ class WarungApiController extends Controller
         return null;
     }
 
+    /**
+     * "Owned" sekarang berarti "toko ini anggota warung itu" (pivot), bukan
+     * lagi pemilik eksklusif — siapa saja yang gabung boleh update/delete
+     * untuk saat ini (lihat bagian 3 "Siapa boleh edit" di file sub-tugas
+     * 2.1 — permission granular BELUM diputuskan user).
+     */
     private function findOwnedOr404($toko, int $id): ?JastipWarung
     {
-        return JastipWarung::query()
-            ->where('id', $id)
-            ->where('jastip_toko_id', $toko->id)
-            ->first();
+        return $toko->warungs()->where('jastip_warung.id', $id)->first();
     }
 
     private function present(JastipWarung $warung): array

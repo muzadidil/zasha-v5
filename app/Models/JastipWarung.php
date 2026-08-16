@@ -5,25 +5,30 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
- * Model JastipWarung — sub-toko fisik di bawah satu JastipToko (akun mitra).
+ * Model JastipWarung — "Warung Master": data warung fisik SHARED antar
+ * mitra (bukan lagi child eksklusif 1 toko sejak 16 Agustus 2026).
  *
- * Satu mitra reselling dari BEBERAPA warung fisik berbeda, masing-masing
- * punya lokasi + jam operasional sendiri (beda dari toko induk & dari
- * warung lain). Produk pilih warung asalnya (nullable — kosong = pakai
- * lokasi/jam toko induk langsung, untuk mitra simple 1-warung).
+ * Konteks bisnis: mitra Jastip adalah reseller, bukan pemilik warung
+ * fisik. Warung fisik yang sama TIDAK boleh punya baris data duplikat —
+ * mitra lain yang jualan dari warung yang sama "gabung" ke data yang
+ * sudah ada (lihat pivot jastip_toko_warung), bukan bikin baris baru.
+ * Produk BOLEH sama persis antar warung berbeda — yang tidak boleh
+ * duplikat cuma datanya warung.
  *
  * Pola method (`latEfektif`/`lngEfektif`/`sedangBuka`) SENGAJA sama persis
- * dengan JastipToko — fallback berantai: Warung -> Toko -> Zasha.
+ * dengan JastipToko, TAPI warung TIDAK fallback ke toko manapun lagi (satu
+ * warung bisa dipakai banyak toko sekaligus, jadi "toko induk" sudah tidak
+ * bermakna) — lat/lng/jam_buka/jam_tutup WAJIB diisi saat warung dibuat.
  *
- * Lihat docs/fitur/warung-per-produk.md untuk aturan bisnis lengkap.
+ * Lihat solution_and_problem/sub/2.1-warung-master-backend.md untuk detail
+ * refactor & docs/fitur/warung-per-produk.md untuk aturan bisnis produk.
  *
  * @property int     $id
- * @property int     $jastip_toko_id
  * @property string  $nama
  * @property ?string $alamat
  * @property ?float  $lat
@@ -39,7 +44,6 @@ class JastipWarung extends Model
     protected $table = 'jastip_warung';
 
     protected $fillable = [
-        'jastip_toko_id',
         'nama',
         'alamat',
         'lat',
@@ -62,9 +66,11 @@ class JastipWarung extends Model
      | Relasi
      | =======================================================================*/
 
-    public function toko(): BelongsTo
+    /** Semua toko (mitra) yang "gabung" jualan dari warung fisik ini. */
+    public function tokos(): BelongsToMany
     {
-        return $this->belongsTo(JastipToko::class, 'jastip_toko_id');
+        return $this->belongsToMany(JastipToko::class, 'jastip_toko_warung', 'jastip_warung_id', 'jastip_toko_id')
+            ->withTimestamps();
     }
 
     public function produks(): HasMany
@@ -82,25 +88,17 @@ class JastipWarung extends Model
     }
 
     /* =========================================================================
-     | Helper — pola sama persis JastipToko, fallback ke toko induk kalau kosong.
+     | Helper — pola sama persis JastipToko, TIDAK ada fallback (lihat docblock kelas).
      | =======================================================================*/
 
     public function latEfektif(): ?float
     {
-        if ($this->lat !== null) {
-            return (float) $this->lat;
-        }
-
-        return $this->toko?->latEfektif();
+        return $this->lat !== null ? (float) $this->lat : null;
     }
 
     public function lngEfektif(): ?float
     {
-        if ($this->lng !== null) {
-            return (float) $this->lng;
-        }
-
-        return $this->toko?->lngEfektif();
+        return $this->lng !== null ? (float) $this->lng : null;
     }
 
     public function sedangBuka(): bool

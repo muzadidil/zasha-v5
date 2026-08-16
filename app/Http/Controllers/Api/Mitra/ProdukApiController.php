@@ -100,6 +100,10 @@ class ProdukApiController extends Controller
             'deskripsi'          => ['nullable', 'string', 'max:1000'],
             'produk_kategori_id' => ['nullable', 'integer', 'exists:produk_kategoris,id'],
             'satuan_produk_id'   => ['nullable', 'integer', 'exists:satuan_produks,id'],
+            // Hasil scan barcode sisi seller (case-3 "Produk Master", jalur
+            // scan-tidak-ketemu-master) — TIDAK unique, murni jejak untuk
+            // admin mencocokkan & mengangkat jadi ProdukMaster nanti.
+            'barcode'            => ['nullable', 'string', 'max:64'],
             // Warung asal produk — kosong = pakai lokasi/jam toko langsung.
             // Rule::exists ikut where jastip_toko_id supaya mitra tidak bisa
             // assign warung milik toko lain.
@@ -165,6 +169,7 @@ class ProdukApiController extends Controller
             'kategori'           => $kategoriNama,
             'produk_kategori_id' => $kategoriId,
             'satuan_produk_id'   => $validated['satuan_produk_id'] ?? null,
+            'barcode'            => $validated['barcode'] ?? null,
             'warung_id'          => $validated['warung_id'] ?? null,
             'harga'              => $validated['harga'],
             'stok'               => (int) $validated['stok'],
@@ -225,6 +230,7 @@ class ProdukApiController extends Controller
             'deskripsi'          => ['nullable', 'string', 'max:1000'],
             'produk_kategori_id' => ['nullable', 'integer', 'exists:produk_kategoris,id'],
             'satuan_produk_id'   => ['nullable', 'integer', 'exists:satuan_produks,id'],
+            'barcode'            => ['nullable', 'string', 'max:64'],
             'warung_id'          => ['nullable', 'integer', Rule::exists('jastip_warung', 'id')->where('jastip_toko_id', $toko->id)],
             'harga'              => ['required', 'numeric', 'min:0'],
             'stok'               => ['required', 'integer', 'min:0'],
@@ -365,6 +371,7 @@ class ProdukApiController extends Controller
             'kategori'           => $kategoriNama,
             'produk_kategori_id' => $kategoriId,
             'satuan_produk_id'   => $validated['satuan_produk_id'] ?? null,
+            'barcode'            => $validated['barcode'] ?? null,
             'warung_id'          => $validated['warung_id'] ?? null,
             'harga'              => $validated['harga'],
             'stok'               => (int) $validated['stok'],
@@ -709,6 +716,8 @@ class ProdukApiController extends Controller
             'varian_groups'     => $varianGroups,
             'kategori_nama'      => $produk->produkKategori?->nama ?? $produk->kategori,
             'produk_kategori_id' => $produk->produk_kategori_id,
+            'produk_master_id'  => $produk->produk_master_id,
+            'barcode'           => $produk->barcode,
             'satuan'            => $produk->satuanProduk?->nama,
             'satuan_produk_id'  => $produk->satuan_produk_id,
             'warung_id'         => $produk->warung_id,

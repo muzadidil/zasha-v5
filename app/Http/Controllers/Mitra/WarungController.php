@@ -8,11 +8,17 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 /**
- * WarungController — kelola warung (sub-toko fisik) milik mitra via web.
+ * WarungController — kelola warung (sub-toko fisik) via web, sisi mitra.
  *
  * Guard: zasha (session). Pola sama persis ProdukController (Case 05).
  * Validasi identik App\Http\Controllers\Api\Mitra\WarungApiController::
  * validateBody() — JANGAN diubah tanpa update keduanya sekaligus.
+ *
+ * Warung Master (16 Agustus 2026): data warung SHARED antar toko via pivot
+ * jastip_toko_warung — lihat solution_and_problem/sub/2.1-warung-master-backend.md.
+ * Alur search/gabung (endpoint API) belum ada versi web — controller ini
+ * masih cuma CRUD dasar (create selalu bikin baris warung baru + attach),
+ * BUKAN scope sub-tugas 2.1 untuk ditambah di sini (fokus API dulu).
  */
 class WarungController extends Controller
 {
@@ -87,7 +93,10 @@ class WarungController extends Controller
 
         $validated = $this->validated($request);
 
-        $toko->warungs()->create([
+        // belongsToMany::create() otomatis attach pivot juga, tapi ditulis
+        // eksplisit di sini biar konsisten dengan WarungApiController::store()
+        // (tidak diam-diam bergantung pada perilaku implisit Eloquent).
+        $warung = \App\Models\JastipWarung::create([
             'nama'      => $validated['nama'],
             'alamat'    => $validated['alamat'] ?? null,
             'lat'       => $validated['lat'],
@@ -96,6 +105,7 @@ class WarungController extends Controller
             'jam_tutup' => $validated['jam_tutup'] ?? null,
             'is_aktif'  => $request->boolean('is_aktif', true),
         ]);
+        $toko->warungs()->attach($warung->id);
 
         return redirect()->route('mitra.warung.index')
             ->with('success', 'Warung berhasil ditambahkan.');
@@ -155,7 +165,14 @@ class WarungController extends Controller
         }
 
         $warung = $toko->warungs()->findOrFail($id);
-        $warung->delete();
+
+        // Warung shared antar toko — lepas (detach) dulu, baru soft-delete
+        // datanya kalau toko ini anggota terakhir. Sama pola dengan
+        // WarungApiController::destroy().
+        $toko->warungs()->detach($warung->id);
+        if ($warung->tokos()->count() === 0) {
+            $warung->delete();
+        }
 
         return redirect()->route('mitra.warung.index')
             ->with('success', 'Warung berhasil dihapus.');

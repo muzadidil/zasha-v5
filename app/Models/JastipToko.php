@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -76,11 +77,13 @@ class JastipToko extends Model
     }
 
     /**
-     * Warung fisik di bawah toko ini — lihat App\Models\JastipWarung.
+     * Warung fisik yang toko ini "gabung" jualan di situ — Warung Master
+     * shared antar toko sejak 16 Agustus 2026, lihat App\Models\JastipWarung.
      */
-    public function warungs(): HasMany
+    public function warungs(): BelongsToMany
     {
-        return $this->hasMany(JastipWarung::class, 'jastip_toko_id');
+        return $this->belongsToMany(JastipWarung::class, 'jastip_toko_warung', 'jastip_toko_id', 'jastip_warung_id')
+            ->withTimestamps();
     }
 
     /** Voucher gratis ongkir milik toko ini. */

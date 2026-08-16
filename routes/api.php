@@ -316,14 +316,22 @@ Route::prefix('v1')->group(function () {
         // Laporan bug dari mitra. Auth-only (sanctum_zasha) → risiko spam rendah.
         Route::middleware('throttle:20,1,bug')->post('/zasha/laporan-bug', [LaporanBugApiController::class, 'store']);
 
-        // CRUD warung (sub-toko fisik) milik toko jastip mitra — lihat
-        // docs/fitur/warung-per-produk.md. Mirror pola AlamatApiController.
+        // Warung Master — data warung fisik SHARED antar toko jastip mitra
+        // (many-to-many sejak 16 Agustus 2026, lihat
+        // solution_and_problem/sub/2.1-warung-master-backend.md +
+        // docs/fitur/warung-per-produk.md). Mirror pola AlamatApiController.
         Route::middleware('throttle:60,1,zasha_warung')->group(function () {
+            // Search dulu (alur "cari & pilih dulu, baru isi produk") —
+            // di luar prefix zasha/toko/warungs karena tidak scoped ke toko
+            // pemanggil, cari across SEMUA warung.
+            Route::get('/zasha/warungs/search', [\App\Http\Controllers\Api\Mitra\WarungApiController::class, 'search']);
+
             Route::prefix('zasha/toko/warungs')->group(function () {
-                Route::get('/',        [\App\Http\Controllers\Api\Mitra\WarungApiController::class, 'index']);
-                Route::post('/',       [\App\Http\Controllers\Api\Mitra\WarungApiController::class, 'store']);
-                Route::put('/{id}',    [\App\Http\Controllers\Api\Mitra\WarungApiController::class, 'update'])->whereNumber('id');
-                Route::delete('/{id}', [\App\Http\Controllers\Api\Mitra\WarungApiController::class, 'destroy'])->whereNumber('id');
+                Route::get('/',              [\App\Http\Controllers\Api\Mitra\WarungApiController::class, 'index']);
+                Route::post('/',             [\App\Http\Controllers\Api\Mitra\WarungApiController::class, 'store']);
+                Route::post('/{id}/gabung',  [\App\Http\Controllers\Api\Mitra\WarungApiController::class, 'join'])->whereNumber('id');
+                Route::put('/{id}',          [\App\Http\Controllers\Api\Mitra\WarungApiController::class, 'update'])->whereNumber('id');
+                Route::delete('/{id}',       [\App\Http\Controllers\Api\Mitra\WarungApiController::class, 'destroy'])->whereNumber('id');
             });
         });
 

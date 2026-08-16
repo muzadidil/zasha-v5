@@ -259,7 +259,21 @@ tertentu), reuse langsung:
 
 #### B. Warung Master (level `JastipWarung`)
 
-**Ini perubahan skema DB + logika, bukan cuma UI.** Rencana teknis:
+**Status: [BERJALAN]** — backend (skema + endpoint search/gabung)
+dieksekusi 16 Agustus 2026, detail lengkap di sub-tugas
+[`sub/2.1-warung-master-backend.md`](sub/2.1-warung-master-backend.md).
+Ringkasan: migration pivot `jastip_toko_warung` + model + controller +
+route SELESAI ditulis, TAPI migration BELUM dijalankan di DB sungguhan
+(environment kerja tidak punya akses `.env`/PHP CLI/DB — user WAJIB
+jalankan `php artisan migrate` sendiri, dan WAJIB jalankan query cek skala
+duplikat dulu sebelum itu, lihat file sub-tugas). UI `zasha_seller` masih
+menyusul terpisah sesuai urutan di bawah. 2 pertanyaan masih terbuka: opsi
+radius search (default 100m dipakai, belum dikonfirmasi) dan siapa boleh
+edit data master (bagian 3 di bawah, sengaja tidak diblokir, catatan lihat
+file sub-tugas bagian "Pertanyaan balik").
+
+**Rencana teknis awal (dipertahankan untuk konteks, lihat file sub-tugas
+untuk apa yang benar-benar dieksekusi & detail deviasinya):**
 
 **1. Migrasi struktur data**
 - `jastip_warung.jastip_toko_id` (FK NOT NULL, child eksklusif 1 toko)

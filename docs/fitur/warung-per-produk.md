@@ -241,3 +241,73 @@ bukan lanjut isi form lengkap dulu baru gagal di validasi backend.
 `php -l` bersih di semua file backend yang diubah. **Belum dicoba end-to-end
 di HP fisik** (buat warung baru → cek ongkir toko itu di app pelanggan) —
 prasyarat sebelum dianggap benar-benar tuntas.
+
+---
+
+## 9. Susulan 16 Agustus 2026 — Warung Master (many-to-many, anti-duplikat)
+
+**Status:** BERJALAN (backend saja — lihat
+`solution_and_problem/sub/2.1-warung-master-backend.md` untuk detail kerja
+& status lengkap; UI Flutter menyusul terpisah).
+
+**Sumber:** Masalah baru ditemukan — §1-§8 di atas mengasumsikan
+`JastipWarung` child EKSKLUSIF 1 `jastip_toko` (1 mitra = pemilik warung
+fisiknya). Ternyata mitra Jastip adalah **reseller**, bukan pemilik warung
+fisik — tiap mitra input warungnya sendiri-sendiri walau warung fisiknya
+sama, menghasilkan data duplikat (1 warung fisik → banyak baris
+`jastip_warung` dimiliki akun berbeda), ongkir tidak akurat (koordinat
+manual berbeda-beda per mitra untuk warung yang sama), rating warung
+terpecah.
+
+**Keputusan user (final, 16 Agustus 2026):** warung fisik yang sama TIDAK
+boleh jadi baris data baru — mitra lain "gabung" ke data yang sudah ada.
+Produk BOLEH duplikat antar warung (bukan masalah), yang tidak boleh
+duplikat cuma DATA warungnya. Alur wajib: cari & pilih dulu, baru isi
+produk (bukan bebas input lalu admin gabungkan manual belakangan). Label
+tetap "Warung" (rename ke "Toko" DIBATALKAN).
+
+**Perubahan struktur:** `jastip_warung.jastip_toko_id` (FK NOT NULL, child
+eksklusif) → relasi **many-to-many** lewat pivot baru `jastip_toko_warung`.
+`JastipWarung` jadi entitas independen (tidak lagi "milik" 1 toko) — field
+`nama`/`alamat`/`lat`/`lng`/`jam_buka`/`jam_tutup` jadi shared antar semua
+toko yang gabung. `jastip_produk.toko_id` (sudah ada) tetap yang menentukan
+pemilik baris produk — TIDAK ada perubahan skema `JastipProduk`.
+
+**Konsekuensi ke fallback chain §2/§8:** `JastipWarung::latEfektif()` TIDAK
+LAGI fallback ke `toko?->latEfektif()` — dengan banyak toko bisa gabung ke
+1 warung, "toko induk" sudah tidak bermakna tunggal. lat/lng warung tetap
+wajib diisi saat dibuat (validasi tidak berubah), jadi secara praktik
+fallback ini jarang ke-trigger sebelumnya. `JastipProduk::lokasiLatEfektif()`
+TIDAK berubah (masih `warung?->latEfektif() ?? toko?->latEfektif()` — pakai
+`toko_id` milik produk itu sendiri, bukan lewat warung, jadi tidak
+terdampak).
+
+**Titik perubahan kode:**
+
+| Area | File | Perubahan |
+|---|---|---|
+| Migration (baru) | `database/migrations/2026_08_16_150000_create_jastip_toko_warung_pivot_table.php` | Tabel pivot `jastip_toko_warung`, backfill 1:1 dari data lama, drop `jastip_warung.jastip_toko_id` |
+| Model | `app/Models/JastipWarung.php` | `toko()` (belongsTo) → `tokos()` (belongsToMany); `latEfektif`/`lngEfektif` tidak fallback lagi |
+| Model | `app/Models/JastipToko.php` | `warungs()` HasMany → BelongsToMany lewat pivot |
+| Controller | `app/Http/Controllers/Api/Mitra/WarungApiController.php` | `search()` (LIKE nama + radius Haversine) & `join()` (endpoint baru); `store()` attach pivot; `destroy()` detach (bukan hard delete kecuali anggota terakhir) |
+| Controller | `app/Http/Controllers/Mitra/WarungController.php` (web) | `store()`/`destroy()` disesuaikan pola pivot yang sama (belum ada search/gabung versi web — di luar scope sub-tugas 2.1, cuma CRUD dasar) |
+| Route | `routes/api.php` | `GET /v1/zasha/warungs/search`, `POST /v1/zasha/toko/warungs/{id}/gabung` |
+
+**Belum diputuskan user (jangan tebak):** siapa boleh edit data master
+warung (siapa saja yang gabung / cuma pembuat pertama / admin-only) — lihat
+bagian 3 file sub-tugas 2.1. Threshold radius search (default 100 meter)
+juga belum keputusan final, cuma default masuk akal.
+
+**Belum dijalankan** (butuh akses DB live, tidak tersedia dari sesi kerja
+yang menulis ini): query cek skala duplikat existing sebelum migrasi data
+jalan di server sungguhan — WAJIB dijalankan & hasilnya dicek dulu sebelum
+`php artisan migrate` migration ini di production, lihat file sub-tugas
+2.1 untuk query-nya. Migration ini AMAN dijalankan (backfill 1:1 murni dari
+struktur lama, tidak ada dedup otomatis) — tapi duplikat data LAMA
+(warung fisik sama, beda baris) TIDAK ikut ter-merge otomatis oleh
+migration ini, itu kerja terpisah (manual/admin atau fuzzy-matcher,
+tergantung skala setelah query dijalankan).
+
+**Belum diverifikasi:** `php -l` (PHP CLI tidak tersedia di lingkungan yang
+menulis kode ini) dan `php artisan migrate` end-to-end — WAJIB dicoba di
+environment dev sebelum dianggap tuntas.
