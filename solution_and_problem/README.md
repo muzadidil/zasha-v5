@@ -148,7 +148,7 @@ ada lanjutan/revisi, jangan bikin file baru.
 | 1.2 | PPOB Digiflazz.md | [[case-1-bersih-bersih-dokumentasi-lama]] | — |
 | 1.3 | Review aturan §7 dokumentasi | [[case-1-bersih-bersih-dokumentasi-lama]] | — |
 | 2.1 | Warung Master — backend (skema DB + endpoint search/gabung/undang/transfer) | [[case-2-rencana-refactor-jastip]] | SELESAI |
-| 2.2 | Mitra golongan jastip auto dapat toko + boleh jualan (hapus 2 gerbang admin) | [[case-2-rencana-refactor-jastip]] | BELUM |
+| 2.2 | Mitra golongan jastip auto dapat toko + boleh jualan (hapus 2 gerbang admin) | [[case-2-rencana-refactor-jastip]] | SELESAI — commit 1c604c4, dikonfirmasi masih utuh & live di server 17 Agustus 2026 (catatan: toko aktif sebelum admin approve KTP, lihat diskusi di case) |
 | 3.1 | Produk Master — UI di `zasha_seller` (scan/cari master) | [[case-3-detail-produk]] | SELESAI |
 | 3.2 | Migration `produk_master_barcodes` di production | [[case-3-detail-produk]] | SELESAI |
 | 3.3 | Produk (CRUD mandiri + Produk Master) versi web di `seller.zasha.online` | [[case-3-detail-produk]] | SELESAI (belum verifikasi manual user) |
@@ -157,9 +157,12 @@ ada lanjutan/revisi, jangan bikin file baru.
 | 3.6 | Bulk upload Excel untuk Merek & Produk Master di Filament admin | [[case-3-detail-produk]] | SELESAI (belum verifikasi manual user) |
 | 3.7 | Peringatan "nama mirip" di form usul Produk Master seller | [[case-3-detail-produk]] | SELESAI (belum verifikasi manual user) |
 | 3.8 | Logo untuk Merek (admin saja) | [[case-3-detail-produk]] | SELESAI (belum verifikasi manual user) |
-| 3.9 | Kategori Produk bertingkat + Merek per-kategori (many-to-many), admin saja | [[case-3-detail-produk]] | KODE SELESAI 100% (diverifikasi ulang 17 Agustus 2026), TAPI belum dipastikan sudah di-migrate di server produksi + belum commit/push + belum tes manual |
-| 5.1 | Baris toko beranda pelanggan campur (warung vs mitra non-warung) — filter toko berisi produk | [[case-5-rombak-tampilan-zasha-mobile]] | SELESAI (belum di-commit/push, belum dicoba di device) |
-| 5.2 | Kategori produk beranda pelanggan jadi drill-down bertingkat (pakai hierarki 3.9) | [[case-5-rombak-tampilan-zasha-mobile]] | SELESAI (`php -l`+`flutter analyze` bersih, belum di-commit/push, belum dicoba di device) |
-| 5.3 | Foto produk kepotong di halaman Detail Produk — fix: contain + blur background | [[case-5-rombak-tampilan-zasha-mobile]] | BELUM (siap eksekusi) |
-| 5.4 | Baris "Brand" baru di beranda (ikut kategori aktif) + reposisi baris Warung | [[case-5-rombak-tampilan-zasha-mobile]] | BELUM (siap eksekusi, disarankan setelah 5.2) |
-| 5.5 | Badge "BEST SELLER" baru + outline kartu produk kurang menonjol | [[case-5-rombak-tampilan-zasha-mobile]] | SELESAI (terverifikasi di kode `jastip_produk_grid.dart`, sudah commit+push, belum dicoba di device) |
+| 3.9 | Kategori Produk bertingkat + Merek per-kategori (many-to-many), admin saja | [[case-3-detail-produk]] | SELESAI — commit+push+migrate+deploy server dikonfirmasi 17 Agustus 2026 |
+| 5.1 | Baris toko beranda pelanggan campur (warung vs mitra non-warung) — filter toko berisi produk | [[case-5-rombak-tampilan-zasha-mobile]] | SELESAI — commit+push+deploy server, belum dicoba di device |
+| 5.2 | Kategori produk beranda pelanggan jadi drill-down bertingkat (pakai hierarki 3.9) | [[case-5-rombak-tampilan-zasha-mobile]] | SELESAI — commit 00e17c7 (zasha-app) + 6b01d5b (zasha_mobile), push+deploy server dikonfirmasi, belum dicoba di device |
+| 5.3 | Foto produk kepotong di halaman Detail Produk — fix: contain + blur background | [[case-5-rombak-tampilan-zasha-mobile]] | BELUM (dikonfirmasi 17 Agustus 2026: belum ada `ImageFilter`/blur di `detail_produk_screen.dart`), siap eksekusi |
+| 5.4 | Baris "Brand" baru di beranda (ikut kategori aktif) + reposisi baris Warung | [[case-5-rombak-tampilan-zasha-mobile]] | SELESAI — commit cab84cb (zasha-app) + 2eea9d9 (zasha_mobile), push+deploy server, belum dicoba di device |
+| 5.5 | Badge "BEST SELLER" baru + outline kartu produk kurang menonjol | [[case-5-rombak-tampilan-zasha-mobile]] | SELESAI — sudah commit+push (ikut commit 2eea9d9 zasha_mobile), belum dicoba di device |
+| — | KTP/selfie verification mitra (register + admin review + upload ulang) | [[case-5-rombak-tampilan-zasha-mobile]] (§5.1/§5.3 CLAUDE.md, BUKAN sub-tugas 5.3 case-5) | SELESAI — backend commit cab84cb, zasha_mitra commit 5a73ad3, zasha_core commit e214bfb, semua push+deploy server dikonfirmasi (endpoint `/v1/zasha/dokumen` live, respons 401 bukan 404). APK zasha_mitra BELUM di-build ulang — mitra masih pakai APK lama tanpa UI ini sampai di-build+distribusi. |
+| — | Fix `KategoriSeeder` gagal deploy (slug pernah di-soft-delete tidak idempotent) | — | SELESAI — commit dd14250, sudah deploy server |
+| 5.6 | Banner "Promo Pilihan" Home diganti banner admin (satu sumber dgn tab Jasa, klik ke toko/produk) | [[case-5-rombak-tampilan-zasha-mobile]] | SELESAI (`flutter analyze` bersih, belum di-commit/push, belum dicoba di device) |

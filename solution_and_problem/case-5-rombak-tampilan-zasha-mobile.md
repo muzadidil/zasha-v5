@@ -996,3 +996,108 @@ TIDAK menyentuh `_PromoCard` di `jastip_promo_carousel.dart` (beda
 komponen, beda konteks — promo carousel scope-nya di luar laporan ini
 kecuali user eksplisit minta juga).
 
+---
+
+## Sub-tugas 5.6 — Ganti banner "Promo Pilihan" di Home dengan banner admin dari tab Jasa (satu sumber, dua tab)
+[SELESAI — 17 Agustus 2026, `flutter analyze` bersih (4 issue baseline lama, 0 baru), belum di-commit/push, belum dicoba di device]
+
+**Implementasi:**
+- Widget baru
+  `c:\xampp\htdocs\zasha.online\zasha_mobile\lib\features\pelanggan\dashboard\widgets\jastip_banner_carousel.dart`
+  — `JastipBannerCarousel` (publik, ex-`_JastipBanner`/`_JastipBannerState`)
+  + `_BannerSlide` + `JastipBannerFallback` (publik, ex-`_JastipBannerFallback`),
+  diekstrak persis dari `kategori_jasa_screen.dart` tanpa ubah behavior/styling.
+- `kategori_jasa_screen.dart` — 4 class lama dihapus, import banner-related
+  yang jadi tidak terpakai (`cached_network_image`, `carousel_slider`,
+  `domain/banner.dart`, `data/banner_repository.dart`, `hide Banner` di
+  import material) ikut dibersihkan. Pemanggilan `_JastipBanner()` diganti
+  `JastipBannerCarousel()` dari file baru — posisi/styling/behavior identik.
+- `home_screen.dart` — blok "4. Promo produk" (`JastipPromoSkeleton`/
+  `JastipPromoCarousel` dari `state.promo`) diganti `JastipBannerCarousel()`
+  (dibungkus `Padding` horizontal 16 biar konsisten sama section lain).
+  Import `jastip_promo_carousel.dart` dihapus (tidak dipakai lagi di file
+  ini), `jastip_skeletons.dart` TETAP dipakai (`JastipProdukGridSkeleton`,
+  `JastipLoadMoreSpinner` masih dipakai di bagian lain file yang sama).
+- `bannersProvider` (`data/banner_repository.dart`) sudah generic dari
+  awal (bukan family/autoDispose ter-scope 1 layar) — dipakai apa adanya
+  di kedua tab, tidak perlu provider terpisah.
+
+**Verifikasi dead-code `JastipPromoCarousel`:** MASIH dipakai 1 tempat —
+`beranda_jastip_screen.dart` (`BerandaJastipScreen`, file legacy yang
+SENGAJA tidak di-routing lagi, lihat komentar di
+`c:\xampp\htdocs\zasha.online\zasha_mobile\lib\router\app_router.dart`
+baris ±154). Karena bukan nol match, `JastipPromoCarousel`/
+`JastipPromoSkeleton` TIDAK dihapus dari kodebase — cuma tidak lagi
+dipakai di Home/tab aktif manapun sesuai instruksi awal.
+
+**BELUM dites:** `flutter build`/run di device — user perlu cek: (1) tab
+Home dan tab Jasa nampilin banner PERSIS SAMA (posisi banner beda: Home di
+bawah baris Brand, Jasa di atas overlap header — itu memang by design,
+banner itu sendiri sama), (2) klik banner yang punya `target_route` ke
+toko/produk (kalau admin sudah isi) beneran mengarah kesana, (3) fallback
+gold gradient tetap muncul kalau admin belum upload banner apa pun.
+
+**Laporan/permintaan user (17 Agustus 2026, screenshot beranda):** Banner
+"Promo Pilihan" di tab Home (kotak oranye di screenshot — widget
+`JastipPromoCarousel` dari `jastip_promo_carousel.dart`, isi-nya
+auto-generate dari produk yang punya `harga_promo`, TANPA kontrol admin
+soal gambar/link) **diganti dengan banner yang sudah ada di tab Jasa**
+(widget `_JastipBanner` di
+`c:\xampp\htdocs\zasha.online\zasha_mobile\lib\features\pelanggan\dashboard\kategori_jasa_screen.dart`
+baris 467-529 — banner admin-managed via Filament `BannerResource`,
+`GET /v1/banners`, model `Banner` di
+`c:\xampp\htdocs\zasha.online\zasha_mobile\lib\features\pelanggan\dashboard\domain\banner.dart`).
+
+**Yang diminta user, dikonfirmasi jelas:**
+1. Tab Home dan tab Jasa **pakai banner YANG SAMA** (satu sumber data,
+   `GET /v1/banners`, bukan dua sistem banner terpisah).
+2. Banner bisa diklik untuk mengarah ke **toko tertentu atau produk
+   tertentu** — **backend sudah mendukung ini**: field `target_route`
+   di response `GET /v1/banners` (`Banner.targetRoute`) sudah dipakai
+   `context.push(b.targetRoute!)` di `_BannerSlide` (baris 491-493
+   `kategori_jasa_screen.dart`). Admin tinggal isi `target_route`
+   dengan path yang sudah ada di app, mis. `/jastip/toko/12` atau
+   `/jastip/produk/45` (cek route pattern asli di
+   `c:\xampp\htdocs\zasha.online\zasha_mobile\lib\router\app_router.dart`
+   supaya formatnya persis cocok) — **TIDAK perlu bikin field/endpoint
+   backend baru**, `target_route` sudah generic string, admin cuma perlu
+   tahu format path yang valid.
+
+**Yang perlu dikerjakan tab eksekusi:**
+
+*Flutter (murni, tidak ada perubahan backend):*
+1. Ekstrak `_JastipBanner`, `_JastipBannerState`, `_BannerSlide`,
+   `_JastipBannerFallback` (kategori_jasa_screen.dart baris 467-620-an)
+   jadi widget publik di file baru, mis.
+   `c:\xampp\htdocs\zasha.online\zasha_mobile\lib\features\pelanggan\dashboard\widgets\jastip_banner_carousel.dart`
+   (pola sama seperti ekstraksi `JastipTokoRow`/`JastipBrandRow`
+   sebelumnya di case-5) — supaya bisa dipakai 2 layar tanpa duplikasi
+   kode yang bisa drift.
+2. `home_screen.dart` — ganti blok "4. Promo produk" (baris 145-151, yang
+   sekarang render `JastipPromoSkeleton`/`JastipPromoCarousel`) dengan
+   widget hasil ekstraksi (poin 1). **`JastipPromoCarousel` (produk promo
+   dari `harga_promo`) TIDAK dihapus dari kodebase** — cuma tidak lagi
+   dipakai di Home (masih dipakai di tempat lain? cek dulu — kalau
+   memang sudah tidak dipakai di layar manapun setelah perubahan ini,
+   baru pertimbangkan dibuang, JANGAN hapus sepihak tanpa cek pemakaian
+   lain dulu).
+3. `kategori_jasa_screen.dart` — import dari file baru (poin 1),
+   `_JastipBanner()` di baris 73 diganti pemanggilan widget publik yang
+   sama dipakai `home_screen.dart` — pastikan behavior tab Jasa TIDAK
+   berubah (posisi, ukuran, styling identik seperti sebelumnya, cuma
+   sumber widget-nya sekarang shared).
+4. State/provider `bannersProvider` (sumber `_JastipBannerState`,
+   cari di `data/banner_repository.dart`) — sudah generic (tidak
+   ter-scope ke 1 layar), dipakai apa adanya di kedua tab, TIDAK perlu
+   provider terpisah per-tab.
+
+**Kalau admin belum pernah isi banner apa pun** — `_JastipBannerFallback`
+(banner statis default) tetap berlaku persis seperti sekarang, dipakai
+di KEDUA tab (bukan cuma tab Jasa).
+
+**Verifikasi:** Setelah selesai, cek `grep 'JastipPromoCarousel'` di
+`lib/` — kalau hasilnya nol match tersisa selain deklarasi class-nya
+sendiri, class itu jadi dead code dan BOLEH diusulkan untuk dihapus
+(tulis sebagai catatan terpisah ke user, JANGAN hapus otomatis tanpa
+bilang).
+

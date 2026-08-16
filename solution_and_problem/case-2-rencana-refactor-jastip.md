@@ -1477,3 +1477,25 @@ sub-tugas 2.2 di atas):**
 - (b) `golongan` field ADA & editable di `ZashaResource` Filament
   (`Forms\Components\Select::make('golongan')`, baris ±126) — jalur
   `static::updated()` aman dipakai persis sesuai rencana.
+
+## ⚠️ Verifikasi ulang tab otak (17 Agustus 2026) — 2.2 masih utuh, TAPI 1 catatan interaksi dengan fitur KTP/selfie
+
+Dicek ulang setelah fitur verifikasi KTP/selfie mitra (§5.1/§5.3 CLAUDE.md)
+ditambahkan belakangan (commit `cab84cb`) — `provisionJastipTokoJikaPerlu()`
+di `app/Models/Zasha.php` baris 212-233 TIDAK ke-overwrite, kedua hook
+(`ZashaAlamat::booted()` dan `Zasha::booted()`) masih terpasang benar.
+Sudah dikonfirmasi live di server (commit `1c604c4` ada di
+`~/domains/zasha.online/zasha-app`).
+
+**Catatan (bukan bug, perlu keputusan sadar):** method ini HANYA cek
+`$zasha->golongan === GOLONGAN_JASTIP`, TIDAK cek `status` mitra. Dengan
+alur registrasi baru (status mitra sekarang `pending` sampai admin
+approve KTP+selfie), **mitra jastip dapat `JastipToko` aktif
+(`is_aktif=true`, `boleh_kelola_produk=true`) SEBELUM admin approve
+verifikasinya.** Konsisten dengan niat asli 2.2 ("langsung bisa
+jualan"), tapi berarti secara teori mitra yang belum terverifikasi bisa
+sudah punya toko nampang di beranda pelanggan (meski produk baru bisa
+diisi dia sendiri). Kalau mau digate ke status verified, tinggal tambah
+`&& $zasha->isActive()` di baris 214 — **BELUM dilakukan, tunggu
+keputusan user** (lihat pertanyaan di percakapan tab otak 17 Agustus
+2026).
