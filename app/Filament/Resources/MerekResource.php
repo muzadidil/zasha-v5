@@ -36,6 +36,18 @@ class MerekResource extends Resource
 
     protected static ?int $navigationSort = 64;
 
+    protected static ?string $navigationBadgeColor = 'warning';
+
+    /**
+     * Antrian usul merek dari seller (sub-tugas 3.4) — badge kuning di
+     * navigasi supaya admin lihat ada yang perlu direview, pola sama
+     * dengan ReportResource::getNavigationBadge().
+     */
+    public static function getNavigationBadge(): ?string
+    {
+        return (string) Merek::where('status', Merek::STATUS_PENDING)->count() ?: null;
+    }
+
     public static function form(Form $form): Form
     {
         return $form->schema([
@@ -63,13 +75,59 @@ class MerekResource extends Resource
                     ->alignRight()
                     ->toggleable(),
 
+                Tables\Columns\TextColumn::make('status')
+                    ->badge()
+                    ->color(fn (string $state) => match ($state) {
+                        Merek::STATUS_APPROVED => 'success',
+                        Merek::STATUS_PENDING  => 'warning',
+                        Merek::STATUS_REJECTED => 'danger',
+                        default                => 'gray',
+                    })
+                    ->sortable(),
+
+                Tables\Columns\TextColumn::make('submittedBy.nama')
+                    ->label('Diusulkan oleh')
+                    ->placeholder('-')
+                    ->toggleable(),
+
                 Tables\Columns\TextColumn::make('created_at')
                     ->dateTime('d M Y H:i')
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->defaultSort('nama')
+            ->filters([
+                Tables\Filters\SelectFilter::make('status')
+                    ->options([
+                        Merek::STATUS_APPROVED => 'Approved',
+                        Merek::STATUS_PENDING  => 'Pending',
+                        Merek::STATUS_REJECTED => 'Rejected',
+                    ]),
+            ])
             ->actions([
+                Tables\Actions\Action::make('approve')
+                    ->label('Approve')
+                    ->icon('heroicon-o-check')
+                    ->color('success')
+                    ->requiresConfirmation()
+                    ->visible(fn (Merek $record) => $record->status === Merek::STATUS_PENDING)
+                    ->action(fn (Merek $record) => $record->update(['status' => Merek::STATUS_APPROVED])),
+
+                Tables\Actions\Action::make('reject')
+                    ->label('Tolak')
+                    ->icon('heroicon-o-x-mark')
+                    ->color('danger')
+                    ->visible(fn (Merek $record) => $record->status === Merek::STATUS_PENDING)
+                    ->form([
+                        Forms\Components\Textarea::make('rejected_reason')
+                            ->label('Alasan penolakan')
+                            ->required(),
+                    ])
+                    ->action(fn (Merek $record, array $data) => $record->update([
+                        'status'          => Merek::STATUS_REJECTED,
+                        'rejected_reason' => $data['rejected_reason'],
+                    ])),
+
                 Tables\Actions\EditAction::make(),
                 Tables\Actions\DeleteAction::make()
                     ->requiresConfirmation()

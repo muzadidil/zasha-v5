@@ -59,7 +59,7 @@ class ProdukMasterApiController extends Controller
             ], 422);
         }
 
-        $query = ProdukMaster::active()->with(['merek:id,nama', 'produkKategori:id,nama', 'satuanProduk:id,nama', 'barcodes:id,produk_master_id,barcode']);
+        $query = ProdukMaster::active()->approved()->with(['merek:id,nama', 'produkKategori:id,nama', 'satuanProduk:id,nama', 'barcodes:id,produk_master_id,barcode']);
 
         if ($barcode !== '') {
             // Scan barcode: exact match lewat relasi (1 master bisa punya
@@ -98,7 +98,7 @@ class ProdukMasterApiController extends Controller
             ], 403);
         }
 
-        $master = ProdukMaster::active()->findOrFail($id);
+        $master = ProdukMaster::active()->approved()->findOrFail($id);
 
         $validated = $request->validate([
             'harga' => ['required', 'numeric', 'min:0'],

@@ -44,6 +44,16 @@ class ProdukMasterResource extends Resource
 
     protected static ?int $navigationSort = 65;
 
+    protected static ?string $navigationBadgeColor = 'warning';
+
+    /**
+     * Antrian usul produk master dari seller (sub-tugas 3.4).
+     */
+    public static function getNavigationBadge(): ?string
+    {
+        return (string) ProdukMaster::where('status', ProdukMaster::STATUS_PENDING)->count() ?: null;
+    }
+
     public static function form(Form $form): Form
     {
         return $form->schema([
@@ -211,6 +221,21 @@ class ProdukMasterResource extends Resource
                     ->label('Aktif')
                     ->boolean(),
 
+                Tables\Columns\TextColumn::make('status')
+                    ->badge()
+                    ->color(fn (string $state) => match ($state) {
+                        ProdukMaster::STATUS_APPROVED => 'success',
+                        ProdukMaster::STATUS_PENDING  => 'warning',
+                        ProdukMaster::STATUS_REJECTED => 'danger',
+                        default                        => 'gray',
+                    })
+                    ->sortable(),
+
+                Tables\Columns\TextColumn::make('submittedBy.nama')
+                    ->label('Diusulkan oleh')
+                    ->placeholder('-')
+                    ->toggleable(),
+
                 Tables\Columns\TextColumn::make('created_at')
                     ->dateTime('d M Y H:i')
                     ->sortable()
@@ -219,6 +244,12 @@ class ProdukMasterResource extends Resource
             ->defaultSort('nama')
             ->filters([
                 Tables\Filters\TernaryFilter::make('is_active')->label('Aktif'),
+                Tables\Filters\SelectFilter::make('status')
+                    ->options([
+                        ProdukMaster::STATUS_APPROVED => 'Approved',
+                        ProdukMaster::STATUS_PENDING  => 'Pending',
+                        ProdukMaster::STATUS_REJECTED => 'Rejected',
+                    ]),
                 Tables\Filters\SelectFilter::make('merek_id')
                     ->label('Merek')
                     ->relationship('merek', 'nama')
@@ -232,6 +263,29 @@ class ProdukMasterResource extends Resource
                 Tables\Filters\TrashedFilter::make(),
             ])
             ->actions([
+                Tables\Actions\Action::make('approve')
+                    ->label('Approve')
+                    ->icon('heroicon-o-check')
+                    ->color('success')
+                    ->requiresConfirmation()
+                    ->visible(fn (ProdukMaster $record) => $record->status === ProdukMaster::STATUS_PENDING)
+                    ->action(fn (ProdukMaster $record) => $record->update(['status' => ProdukMaster::STATUS_APPROVED])),
+
+                Tables\Actions\Action::make('reject')
+                    ->label('Tolak')
+                    ->icon('heroicon-o-x-mark')
+                    ->color('danger')
+                    ->visible(fn (ProdukMaster $record) => $record->status === ProdukMaster::STATUS_PENDING)
+                    ->form([
+                        Forms\Components\Textarea::make('rejected_reason')
+                            ->label('Alasan penolakan')
+                            ->required(),
+                    ])
+                    ->action(fn (ProdukMaster $record, array $data) => $record->update([
+                        'status'          => ProdukMaster::STATUS_REJECTED,
+                        'rejected_reason' => $data['rejected_reason'],
+                    ])),
+
                 Tables\Actions\EditAction::make(),
                 Tables\Actions\DeleteAction::make()
                     ->requiresConfirmation()

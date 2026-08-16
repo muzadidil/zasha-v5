@@ -4,10 +4,14 @@ namespace App\Http\Controllers\Mitra;
 
 use App\Http\Controllers\Controller;
 use App\Models\JastipToko;
+use App\Models\Merek;
+use App\Models\ProdukKategori;
 use App\Models\ProdukMaster;
+use App\Models\SatuanProduk;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 
 /**
  * ProdukMasterWebController — versi web (guard `zasha` session) dari
@@ -81,7 +85,7 @@ class ProdukMasterWebController extends Controller
             ], 422);
         }
 
-        $query = ProdukMaster::active()->with(['merek:id,nama', 'produkKategori:id,nama', 'satuanProduk:id,nama', 'barcodes:id,produk_master_id,barcode']);
+        $query = ProdukMaster::active()->approved()->with(['merek:id,nama', 'produkKategori:id,nama', 'satuanProduk:id,nama', 'barcodes:id,produk_master_id,barcode']);
 
         if ($barcode !== '') {
             $master = $query->whereHas('barcodes', fn ($b) => $b->where('barcode', $barcode))->first();
@@ -116,7 +120,7 @@ class ProdukMasterWebController extends Controller
             return $toko;
         }
 
-        $master = ProdukMaster::active()->findOrFail($id);
+        $master = ProdukMaster::active()->approved()->findOrFail($id);
 
         $validated = $request->validate([
             'harga' => ['required', 'numeric', 'min:0'],
@@ -144,6 +148,124 @@ class ProdukMasterWebController extends Controller
 
         return redirect()->route($this->routeName('produk.index'))
             ->with('success', 'Produk "'.$master->nama.'" berhasil ditambahkan dari Produk Master.');
+    }
+
+    /* =========================================================================
+     | Sub-tugas 3.4 — seller USUL Merek/Produk Master baru (masuk antrian
+     | review admin, TIDAK langsung aktif). Lihat
+     | docs/solution_and_problem/case-3-detail-produk.md § 3.4.
+     | =======================================================================*/
+
+    /**
+     * POST /produk/master/usul-merek — AJAX JSON, dipanggil dari form usul
+     * Produk Master (opsi "+ Usul Merek Baru"). Merek baru langsung
+     * `status=pending` — TIDAK otomatis approved/is_active, admin yang
+     * menentukan lewat MerekResource.
+     */
+    public function usulMerek(Request $request): JsonResponse
+    {
+        $toko = $this->resolveTokoOrRedirect();
+        if ($toko instanceof \Illuminate\Http\RedirectResponse) {
+            return response()->json(['message' => 'Tidak diizinkan.'], 403);
+        }
+
+        $validated = $request->validate([
+            'nama' => ['required', 'string', 'max:100', 'unique:mereks,nama'],
+        ], [
+            'nama.required' => 'Nama merek wajib diisi.',
+            'nama.unique'   => 'Merek ini sudah ada (approved atau masih menunggu review).',
+        ]);
+
+        $merek = Merek::create([
+            'nama'                   => $validated['nama'],
+            'status'                 => Merek::STATUS_PENDING,
+            'submitted_by_zasha_id'  => Auth::guard('zasha')->id(),
+        ]);
+
+        return response()->json([
+            'message' => 'Usulan merek "'.$merek->nama.'" terkirim, menunggu review admin.',
+            'merek'   => ['id' => $merek->id, 'nama' => $merek->nama],
+        ], 201);
+    }
+
+    /**
+     * GET /produk/master/usul — form usul Produk Master baru.
+     */
+    public function usulProdukMasterForm()
+    {
+        $toko = $this->resolveTokoOrRedirect();
+        if ($toko instanceof \Illuminate\Http\RedirectResponse) {
+            return $toko;
+        }
+
+        $prefix = $this->domainPrefix();
+        $layout = $prefix === 'seller' ? 'layouts.seller' : 'layouts.mitra';
+
+        return view('mitra.produk.master-usul', [
+            'toko'      => $toko,
+            'prefix'    => $prefix,
+            'layout'    => $layout,
+            'mereks'    => Merek::approved()->ordered()->get(['id', 'nama']),
+            'kategoris' => ProdukKategori::query()->active()->ordered()->get(['id', 'nama']),
+            'satuans'   => SatuanProduk::query()->orderBy('urutan')->get(['id', 'nama']),
+        ]);
+    }
+
+    /**
+     * POST /produk/master/usul — simpan usulan Produk Master baru,
+     * `status=pending`. `is_active` tetap TRUE (default kolom) supaya
+     * begitu di-approve admin langsung aktif tanpa toggle tambahan.
+     *
+     * Field sama seperti form admin ProdukMasterResource::form() —
+     * MINUS Repeater barcode (cukup 1 field untuk MVP seller, lihat
+     * catatan di case-3-detail-produk.md § 3.4 poin 2).
+     */
+    public function usulProdukMasterStore(Request $request)
+    {
+        $toko = $this->resolveTokoOrRedirect();
+        if ($toko instanceof \Illuminate\Http\RedirectResponse) {
+            return $toko;
+        }
+
+        $validated = $request->validate([
+            'nama'               => ['required', 'string', 'max:200'],
+            'barcode'            => ['nullable', 'string', 'max:64', 'unique:produk_master_barcodes,barcode'],
+            'merek_id'           => ['nullable', 'integer', Rule::exists('mereks', 'id')->where('status', Merek::STATUS_APPROVED)],
+            'produk_kategori_id' => ['nullable', 'integer', 'exists:produk_kategoris,id'],
+            'satuan_produk_id'   => ['nullable', 'integer', 'exists:satuan_produks,id'],
+            'isi_per_satuan'     => ['nullable', 'integer', 'min:1'],
+            'berat'              => ['nullable', 'numeric', 'min:0'],
+            'deskripsi'          => ['nullable', 'string', 'max:1000'],
+            'foto'               => ['nullable', 'image', 'max:10240', 'mimes:jpg,jpeg,png,webp'],
+        ], [
+            'nama.required'    => 'Nama produk wajib diisi.',
+            'barcode.unique'   => 'Barcode ini sudah dipakai master lain.',
+            'merek_id.exists'  => 'Merek belum disetujui admin atau tidak ditemukan.',
+        ]);
+
+        $master = ProdukMaster::create([
+            'nama'                  => $validated['nama'],
+            'merek_id'              => $validated['merek_id'] ?? null,
+            'produk_kategori_id'    => $validated['produk_kategori_id'] ?? null,
+            'satuan_produk_id'      => $validated['satuan_produk_id'] ?? null,
+            'isi_per_satuan'        => $validated['isi_per_satuan'] ?? null,
+            'berat'                 => $validated['berat'] ?? null,
+            'deskripsi'             => $validated['deskripsi'] ?? null,
+            'is_active'             => true,
+            'status'                => ProdukMaster::STATUS_PENDING,
+            'submitted_by_zasha_id' => Auth::guard('zasha')->id(),
+        ]);
+
+        if (! empty($validated['barcode'])) {
+            $master->barcodes()->create(['barcode' => $validated['barcode']]);
+        }
+
+        if ($request->hasFile('foto')) {
+            $master->addMediaFromRequest('foto')->toMediaCollection('foto');
+        }
+
+        return redirect()->route($this->routeName('produk.create'))
+            ->with('success', 'Usulan produk master "'.$master->nama.'" terkirim, menunggu review admin. Sambil menunggu, kamu tetap bisa tambahkan produk ini secara manual di bawah.');
     }
 
     /* =========================================================================

@@ -66,7 +66,8 @@
                 </div>
 
                 <p x-show="searched && !loading && hasil.length === 0" x-cloak class="text-sm text-slate-500">
-                    Tidak ketemu di Produk Master — lanjutkan isi form manual di bawah.
+                    Tidak ketemu di Produk Master — lanjutkan isi form manual di bawah, atau
+                    <a href="{{ route($prefix.'.produk.master.usul.form') }}" class="text-emerald-700 font-semibold hover:underline">usulkan produk master baru</a>.
                 </p>
 
                 <div x-show="hasil.length > 0" x-cloak class="space-y-2 max-h-80 overflow-y-auto">

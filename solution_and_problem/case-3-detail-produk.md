@@ -1320,3 +1320,225 @@ terdeteksi) dan pastikan `resources/views/mitra/produk/create.blade.php`
 tidak bentrok Alpine `x-data` root lain di halaman yang sama (panel
 Produk Master pakai `x-data` sendiri, terpisah dari `x-data` di tag
 `<form>` manual).
+
+## ✅ Sub-tugas 3.4 — Seller bisa USUL Merek & Produk Master baru (self-service + review admin) — 16 Agustus 2026
+[SELESAI — kode sudah lengkap di root `c:\xampp\htdocs\zasha.online\zasha-app`, belum di-commit/push, belum dicoba manual user]
+
+**Verifikasi tab eksekusi (16 Agustus 2026):** semua poin di brief di
+bawah sudah ada di kode — migration `add_status_to_mereks_table` &
+`add_status_to_produk_masters_table` (additive, default `approved`
+untuk row lama), kolom `status`/`submitted_by_zasha_id`/
+`rejected_reason` + `scopeApproved()`/`submittedBy()` di `Merek` &
+`ProdukMaster`, `->approved()` sudah dipasang di kedua titik pencarian
+seller (`ProdukMasterApiController::cari/pakai`,
+`ProdukMasterWebController::cariMaster/pakaiMaster` — grep
+`ProdukMaster::`/`Merek::` di `app/` tidak menemukan titik pencarian
+lain yang lolos), field `merek_id` di dropdown admin
+`ProdukMasterResource` sengaja TIDAK difilter (comment sudah ada,
+sesuai spek), badge navigasi + filter status + action approve/reject
+(modal alasan) di `MerekResource` & `ProdukMasterResource`, route
+`produk.master.usul-merek` / `produk.master.usul` (GET+POST) terdaftar
+di grup `mitra` maupun `seller`, view
+`resources/views/mitra/produk/master-usul.blade.php` (Alpine, opsi "+
+Usul Merek Baru" inline), entry point "Tidak ketemu? usulkan produk
+master baru" sudah ada di `produk/create.blade.php`. `php -l` bersih
+di semua file terkait.
+
+**BELUM diverifikasi:** migration belum dijalankan (`php artisan
+migrate`) — baik lokal (MySQL lokal tidak konek dengan kredensial di
+`.env`, yang memang mengarah ke DB production) maupun production.
+Jalankan migration dulu (ikuti pola verifikasi migration di § "SIAP
+DIKERJAKAN — Produk Master" di atas: push → pull di server → cek isi
+migration → `migrate --force` → verifikasi kolom) sebelum fitur ini
+bisa dicoba nyata oleh seller. Juga belum di-commit/push — 8 file
+berubah + 3 file baru, lihat `git status` di root.
+
+**Root project** (notasi baku, lihat README.md poin 7 soal root dua
+macam): `c:\xampp\htdocs\zasha.online\zasha-app` (backend Laravel).
+Root ini **terverifikasi ada isinya** di mesin yang dipakai
+mengerjakan sub-tugas ini — tab eksekusi berikutnya tetap WAJIB cek
+ulang root aktual di mesinnya sendiri sebelum asumsi sama.
+
+### Latar belakang — ini MEMBALIK keputusan sebelumnya, bukan bug
+
+Sebelumnya (lihat § "Master dikurasi ADMIN (user sendiri), bukan
+seller" & komentar di
+`app/Filament/Resources/ProdukMasterResource.php` baris ±19-25,
+`app/Models/ProdukMaster.php` baris ±17-20) diputuskan: **Merek** &
+**Produk Master** cuma dikurasi admin lewat Filament, seller di
+`zasha_seller`/`seller.zasha.online` cuma CARI & PAKAI, tidak pernah
+bikin master sendiri. Alasan waktu itu: cold-start (belum ada data),
+quote user *"santai... ini saya paling banyak ambil alih"*.
+
+User sekarang minta scope diperluas: seller boleh **usul** Merek baru
+dan Produk Master baru sendiri lewat `seller.zasha.online` (web dulu,
+nanti kalau cocok diterapkan juga ke `zasha_seller` Flutter — TIDAK
+termasuk scope sub-tugas ini, Flutter menyusul di sub-tugas terpisah
+setelah web selesai & dicoba user).
+
+**Keputusan alur (dikonfirmasi user 16 Agustus 2026):** usulan seller
+**TIDAK langsung aktif** — masuk antrian review admin dulu, konsisten
+dengan pola moderasi yang sudah ada di project (KTP Zasha, moderasi
+order, lihat `.claude/CLAUDE.md` §5 & §10). Admin approve/reject lewat
+Filament, baru setelah approve jadi master/merek AKTIF yang bisa
+dicari & dipakai seller LAIN.
+
+### Perubahan skema DB yang dibutuhkan (migration baru, additive — TIDAK ubah kolom existing)
+
+1. **`mereks`** (`database/migrations/2026_08_16_100000_create_mereks_table.php`,
+   kolom sekarang cuma `id`, `nama` unique, timestamps) — tambah lewat
+   migration BARU (jangan edit migration lama yang sudah live produksi):
+   - `status` enum/string: `approved` (default, untuk data yang sudah
+     ada & yang dibuat admin langsung) / `pending` / `rejected`.
+   - `submitted_by_zasha_id` — FK nullable ke `zashas.id`,
+     `nullOnDelete()`. NULL = dibuat admin langsung (tetap `approved`
+     otomatis), terisi = usulan dari seller.
+   - `rejected_reason` — text nullable, diisi admin kalau reject
+     (supaya seller tahu alasannya, bukan cuma ditolak diam-diam).
+2. **`produk_masters`** (`database/migrations/2026_08_16_100001_create_produk_masters_table.php`,
+   model `App\Models\ProdukMaster`, sudah punya `is_active`) — tambah
+   kolom serupa: `status` (approved/pending/rejected),
+   `submitted_by_zasha_id` (FK nullable → `zashas.id`,
+   `nullOnDelete()`), `rejected_reason` (text nullable). **Beda dari
+   `is_active`**: `is_active` itu admin sengaja nonaktifkan master yang
+   valid (mis. produk discontinued), `status` itu tahap
+   moderasi/persetujuan — dua konsep berbeda, JANGAN digabung jadi satu
+   kolom.
+3. Default value migration: SEMUA row existing (`mereks`,
+   `produk_masters`) di-set `status = 'approved'` saat migration jalan
+   (data yang sudah ada dibuat admin, otomatis dianggap disetujui) —
+   pastikan migration isi default ini eksplisit untuk row lama, bukan
+   cuma kolom baru kosong.
+
+### Perubahan model
+
+- `App\Models\Merek` & `App\Models\ProdukMaster`: tambah `status`,
+  `submitted_by_zasha_id`, `rejected_reason` ke `$fillable` + cast
+  `status` (kalau pakai native enum PHP, ikuti pola enum lain di
+  project kalau ada; kalau belum ada pola, string biasa dengan
+  constant `STATUS_APPROVED`/`STATUS_PENDING`/`STATUS_REJECTED` juga
+  boleh — JANGAN over-engineer untuk MVP ini).
+- Tambah scope `scopeApproved()` di kedua model (`where('status',
+  'approved')`) — dipakai di SEMUA query pencarian yang diakses
+  seller (lihat bagian "Filter pencarian" di bawah, WAJIB, ini bagian
+  paling gampang lupa & paling berbahaya kalau lupa — data pending
+  bisa bocor ke pencarian seller lain).
+- Relasi `submittedBy()` → `belongsTo(Zasha::class,
+  'submitted_by_zasha_id')` di kedua model, untuk keperluan tampilan
+  admin (siapa yang usul).
+
+### Filter pencarian — WAJIB diperiksa SEMUA titik ini (celah kebocoran data pending kalau lupa satu saja)
+
+1. `app/Http/Controllers/Api/Mitra/ProdukMasterApiController.php`
+   method `cari()` — tambah `->approved()` (scope baru) ke query.
+2. `app/Http/Controllers/Mitra/ProdukMasterWebController.php` method
+   `cariMaster()` — sama, tambah `->approved()`.
+3. Field `Select::make('merek_id')` di
+   `app/Filament/Resources/ProdukMasterResource.php` (relasi merek,
+   dropdown pilih merek) — INI dipakai ADMIN, jadi BOLEH tetap
+   menampilkan merek pending (admin perlu lihat semua) — TIDAK perlu
+   difilter, justru harus BISA lihat semua status supaya admin bisa
+   assign merek pending ke master pending yang sedang di-review
+   bersamaan. Sebutkan eksplisit di kode/PR kalau sengaja tidak
+   difilter, supaya tidak dikira lupa.
+4. Cek ulang apakah ada titik pencarian master LAIN yang belum
+   ketemu di atas (grep `ProdukMaster::` dan `Merek::` di seluruh
+   `app/` sebelum lapor selesai) — JANGAN asumsi cuma 2 titik di atas.
+
+### UI Seller — form usul Merek & Produk Master baru di `seller.zasha.online`
+
+Pola ikuti sub-tugas 3.3 (`ProdukController`/`ProdukMasterWebController`
+domain-aware, guard `zasha` session) — BUKAN endpoint API baru
+`sanctum_zasha` (itu jalur Flutter, di luar scope sub-tugas ini).
+
+1. **Form usul Merek** — sederhana, cuma field `nama` (sama seperti
+   form admin `MerekResource`, tapi versi seller: submit → tersimpan
+   `status=pending`, `submitted_by_zasha_id` = seller yang login).
+   Tempatkan sebagai opsi "+ Usul Merek Baru" di titik mana pun seller
+   perlu pilih merek (mis. dalam form usul Produk Master di bawah, atau
+   berdiri sendiri — putuskan sendiri UX-nya, yang penting seller
+   TIDAK stuck kalau merek yang dicari belum ada).
+2. **Form usul Produk Master** — field yang SAMA seperti form admin di
+   `ProdukMasterResource::form()` (baca dulu form itu, JANGAN menebak
+   field): nama, barcode (opsional, boleh lebih dari satu — cek apakah
+   perlu selengkap Repeater admin atau cukup 1 field untuk MVP seller,
+   putuskan sendiri tapi catat alasannya), merek (dropdown + opsi usul
+   baru dari poin 1), kategori produk, satuan dasar, isi per satuan
+   grosir, berat, deskripsi, foto. Submit → `status=pending`,
+   `submitted_by_zasha_id` = seller yang login, `is_active` tetap
+   `true` (biar begitu di-approve langsung otomatis aktif, tidak perlu
+   admin toggle 2 kali).
+3. **Entry point**: tombol/link baru di panel "Tambah dari Produk
+   Master" yang sudah ada di
+   `resources/views/mitra/produk/create.blade.php` (dari sub-tugas
+   3.3) — kalau hasil pencarian master kosong/tidak ketemu, tawarkan
+   "Tidak ketemu? Usulkan produk master baru" di situ juga (selaras
+   prinsip existing: seller tidak boleh buntu).
+4. **Setelah submit usulan (baik merek maupun produk master)**:
+   **KEPUTUSAN FINAL (dikonfirmasi user 16 Agustus 2026): TIDAK boleh
+   dipakai sama sekali, termasuk untuk toko seller yang mengusulkan
+   sendiri**, sampai admin approve. Analoginya (kutipan user): *"mirip
+   kategori di Facebook supaya tidak ngawur"* — usul dulu, baru boleh
+   dipakai kalau sudah disetujui, TIDAK ADA pengecualian "pakai sendiri
+   duluan" walau itu miliknya sendiri. Jadi seller yang baru usul
+   Produk Master TETAP lanjut isi produknya pakai jalur manual biasa
+   (`master_id` NULL) untuk saat ini — begitu admin approve usulannya,
+   BARU muncul di hasil pencarian master (termasuk buat dirinya
+   sendiri, dia cari & pakai ulang lewat jalur normal seperti seller
+   lain). **Konsekuensi teknis:** field pilih merek di form usul Produk
+   Master (poin 2) — kalau seller baru saja usul Merek baru yang masih
+   `pending` (belum approved), merek itu JANGAN muncul di dropdown
+   pilihan merek untuk form Produk Master manapun (termasuk punya dia
+   sendiri) sampai disetujui — konsisten dengan aturan "tidak boleh
+   dipakai sebelum approved" di atas.
+
+### Sisi ADMIN (Filament) — antrian review
+
+1. `ProdukMasterResource` & `MerekResource`: tambah
+   `Tables\Filters\SelectFilter::make('status')` (approved/pending/
+   rejected) supaya admin bisa filter antrian review dengan cepat.
+   Default filter tabel: TIDAK perlu hide status lain, cukup filter
+   opsional (admin juga perlu lihat riwayat approved/rejected).
+2. Tambah kolom `status` (badge, warna: approved=hijau,
+   pending=kuning, rejected=merah) dan `submittedBy.nama` (placeholder
+   `-` kalau NULL, berarti dibuat admin) di `table()` kedua resource.
+3. **Actions approve/reject** — cara paling simpel: 2
+   `Tables\Actions\Action::make('approve')` /
+   `Action::make('reject')` (custom, bukan generic Edit) yang:
+   - Approve → `update(['status' => 'approved'])`.
+   - Reject → modal minta alasan (`Forms\Components\Textarea` di
+     action form), simpan ke `rejected_reason`, `update(['status' =>
+     'rejected'])`.
+   - Kedua action HANYA muncul/aktif kalau `status === 'pending'`
+     (`->visible(fn ($record) => $record->status === 'pending')`).
+4. **Notifikasi admin ada usulan baru** — CEK DULU apakah project
+   sudah punya pola notifikasi Filament (mis. untuk queue verifikasi
+   KTP Zasha yang disebut di `.claude/CLAUDE.md` §5.3 — cari
+   resource/observer yang menangani itu, tiru polanya kalau ada)
+   sebelum bikin mekanisme baru dari nol. Kalau belum ada pola sama
+   sekali di project, badge count di navigation Filament
+   (`getNavigationBadge()` hitung `where('status', 'pending')->count()`)
+   di kedua resource sudah cukup untuk MVP — JANGAN bangun sistem
+   notifikasi realtime baru untuk ini, di luar scope.
+
+### Yang TIDAK termasuk scope sub-tugas ini
+
+- Penerapan ke Flutter (`zasha_seller`) — menyusul, sub-tugas terpisah
+  setelah versi web ini dicoba & dikonfirmasi cocok oleh user (instruksi
+  eksplisit: "saya akan mulai dari web dulu, nanti kalo cocok tinggal
+  terapin ke flutter").
+- Notifikasi WA/push ke seller saat usulannya di-approve/reject — di
+  luar scope MVP ini, seller cek status manual (lihat poin "Riwayat
+  usulan" di bawah kalau mau tetap ada visibilitas minimal).
+- Riwayat/daftar usulan milik seller sendiri (halaman "Usulan Saya" di
+  seller web, lihat status pending/approved/rejected) — REKOMENDASI
+  kuat untuk ditambahkan supaya seller tidak menebak-nebak nasib
+  usulannya, tapi BUKAN wajib fase awal — putuskan sendiri prioritas,
+  atau tulis balik ke "Pertanyaan balik" kalau ragu.
+- Rate-limit/anti-spam usulan (mis. batas berapa usulan per hari per
+  seller) — di luar scope, tidak diminta, jangan tambah sendiri.
+
+### Pertanyaan balik (isi di sini kalau tab eksekusi menemukan keraguan besar, JANGAN putuskan sepihak)
+
+<!-- Kosong — isi kalau ada. Poin 4 "Setelah submit usulan" SUDAH
+     diputuskan final (lihat di atas), tidak perlu ditanyakan ulang. -->

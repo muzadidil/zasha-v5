@@ -213,6 +213,13 @@ $mitraGroup = function (): void {
         // sini (prefix beda), tapi tetap taruh dekat rute produk lain.
         Route::get('/produk/master/cari',        [MitraProdukMasterWebController::class, 'cariMaster'])->name('produk.master.cari');
         Route::post('/produk/master/{id}/pakai', [MitraProdukMasterWebController::class, 'pakaiMaster'])->name('produk.master.pakai')->whereNumber('id');
+
+        // Sub-tugas 3.4 — seller usul Merek/Produk Master baru (masuk
+        // antrian review admin). /produk/master/usul HARUS sebelum
+        // /produk/master/{id}/pakai tidak bentrok (prefix beda literal).
+        Route::post('/produk/master/usul-merek', [MitraProdukMasterWebController::class, 'usulMerek'])->name('produk.master.usul-merek');
+        Route::get('/produk/master/usul',        [MitraProdukMasterWebController::class, 'usulProdukMasterForm'])->name('produk.master.usul.form');
+        Route::post('/produk/master/usul',       [MitraProdukMasterWebController::class, 'usulProdukMasterStore'])->name('produk.master.usul.store');
     });
 
     // Kelola warung (sub-toko fisik) — mirror pola produk (Case 37).
@@ -335,6 +342,13 @@ $sellerGroup = function (): void {
         // Produk Master (sub-tugas 3.3 bagian C) — reuse controller yang sama.
         Route::get('/produk/master/cari',        [MitraProdukMasterWebController::class, 'cariMaster'])->name('produk.master.cari');
         Route::post('/produk/master/{id}/pakai', [MitraProdukMasterWebController::class, 'pakaiMaster'])->name('produk.master.pakai')->whereNumber('id');
+
+        // Sub-tugas 3.4 — seller usul Merek/Produk Master baru (masuk
+        // antrian review admin). /produk/master/usul HARUS sebelum
+        // /produk/master/{id}/pakai tidak bentrok (prefix beda literal).
+        Route::post('/produk/master/usul-merek', [MitraProdukMasterWebController::class, 'usulMerek'])->name('produk.master.usul-merek');
+        Route::get('/produk/master/usul',        [MitraProdukMasterWebController::class, 'usulProdukMasterForm'])->name('produk.master.usul.form');
+        Route::post('/produk/master/usul',       [MitraProdukMasterWebController::class, 'usulProdukMasterStore'])->name('produk.master.usul.store');
     });
 
     // Kelola warung — SAMA PERSIS logic/kontrak dengan grup mitra

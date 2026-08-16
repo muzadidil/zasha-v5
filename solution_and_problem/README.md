@@ -63,6 +63,20 @@
    poin 6) tidak perlu nebak-nebak lokasi file/folder yang dimaksud.
    Berlaku untuk SEMUA case baru ke depan, bukan cuma yang sudah ada.
 
+   **⚠️ Root DUA MACAM, tergantung tab mana yang buka:** tab otak
+   (sesi ini) selalu memakai `c:\xampp\htdocs\zasha.online\...` sebagai
+   root — SEMUA path di case/README ditulis dengan root ini. TAPI tab
+   eksekusi (sesi Claude Code lain yang benar-benar ngoding) kadang
+   berjalan di environment/mesin BERBEDA dengan root
+   `c:\Users\CSONLINE\Downloads\zasha.online\zasha.online\...`
+   (struktur folder di bawahnya identik, cuma root-nya beda —
+   dikonfirmasi berulang kali di sub-tugas 2.1, 3.1, 3.3). **Tab
+   eksekusi WAJIB cek dulu root aktual di environment-nya sendiri**
+   (root mana yang benar-benar ada isinya) sebelum mengikuti path
+   persis dari case — path di case ini SELALU pakai root
+   `c:\xampp\htdocs\zasha.online\...` sebagai acuan/notasi baku, bukan
+   jaminan itu root yang aktif di mesin tab eksekusi.
+
 8. **⚠️ TAB "OTAK" TIDAK MENGEKSEKUSI KODE. TITIK.** Tab yang membuka
    folder ini untuk diskusi/koordinasi (biasanya tab pertama yang
    dipakai user untuk ngobrol/brainstorm) adalah **OTAK** — tugasnya
@@ -135,4 +149,5 @@ ada lanjutan/revisi, jangan bikin file baru.
 | 2.1 | Warung Master — backend (skema DB + endpoint search/gabung/undang/transfer) | [[case-2-rencana-refactor-jastip]] | SELESAI |
 | 3.1 | Produk Master — UI di `zasha_seller` (scan/cari master) | [[case-3-detail-produk]] | SELESAI |
 | 3.2 | Migration `produk_master_barcodes` di production | [[case-3-detail-produk]] | SELESAI |
-| 3.3 | Produk (CRUD mandiri + Produk Master) versi web di `seller.zasha.online` | [[case-3-detail-produk]] | BELUM |
+| 3.3 | Produk (CRUD mandiri + Produk Master) versi web di `seller.zasha.online` | [[case-3-detail-produk]] | SELESAI (belum verifikasi manual user) |
+| 3.4 | Seller usul Merek & Produk Master baru (self-service + review admin), web dulu | [[case-3-detail-produk]] | SELESAI (belum verifikasi manual user) |

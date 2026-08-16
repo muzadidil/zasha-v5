@@ -35,6 +35,10 @@ class ProdukMaster extends Model implements HasMedia
     use InteractsWithMedia;
     use SoftDeletes;
 
+    public const STATUS_APPROVED = 'approved';
+    public const STATUS_PENDING = 'pending';
+    public const STATUS_REJECTED = 'rejected';
+
     protected $table = 'produk_masters';
 
     protected $fillable = [
@@ -46,6 +50,9 @@ class ProdukMaster extends Model implements HasMedia
         'isi_per_satuan',
         'deskripsi',
         'is_active',
+        'status',
+        'rejected_reason',
+        'submitted_by_zasha_id',
     ];
 
     protected function casts(): array
@@ -90,6 +97,15 @@ class ProdukMaster extends Model implements HasMedia
         return $this->hasMany(ProdukMasterBarcode::class, 'produk_master_id');
     }
 
+    /**
+     * Seller yang mengusulkan master ini (sub-tugas 3.4). NULL = dibuat
+     * admin langsung.
+     */
+    public function submittedBy(): BelongsTo
+    {
+        return $this->belongsTo(Zasha::class, 'submitted_by_zasha_id');
+    }
+
     /* =========================================================================
      | Scopes
      | =======================================================================*/
@@ -97,6 +113,17 @@ class ProdukMaster extends Model implements HasMedia
     public function scopeActive(Builder $q): Builder
     {
         return $q->where('is_active', true);
+    }
+
+    /**
+     * WAJIB dipakai di semua titik pencarian yang diakses seller (lihat
+     * case-3-detail-produk.md sub-tugas 3.4) — usulan pending TIDAK boleh
+     * bocor ke pencarian seller lain. `is_active` beda konsep (nonaktifkan
+     * master valid), keduanya biasanya dipakai BERSAMA di query seller.
+     */
+    public function scopeApproved(Builder $q): Builder
+    {
+        return $q->where('status', self::STATUS_APPROVED);
     }
 
     /* =========================================================================
