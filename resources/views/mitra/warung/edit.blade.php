@@ -1,4 +1,4 @@
-@extends('layouts.mitra')
+@extends($layout ?? 'layouts.mitra')
 
 @section('title', 'Edit Warung — Zasha Mitra')
 
@@ -8,9 +8,9 @@
 
         {{-- Breadcrumb --}}
         <nav class="flex items-center gap-1.5 text-xs text-slate-500 mb-5">
-            <a href="{{ route('mitra.beranda') }}" class="hover:text-emerald-700 transition">Beranda</a>
+            <a href="{{ route($prefix.'.beranda') }}" class="hover:text-emerald-700 transition">Beranda</a>
             <span>/</span>
-            <a href="{{ route('mitra.warung.index') }}" class="hover:text-emerald-700 transition">Kelola Warung</a>
+            <a href="{{ route($prefix.'.warung.index') }}" class="hover:text-emerald-700 transition">Kelola Warung</a>
             <span>/</span>
             <span class="text-slate-700 font-semibold">Edit Warung</span>
         </nav>
@@ -34,7 +34,7 @@
         @endif
 
         {{-- Form --}}
-        <form method="POST" action="{{ route('mitra.warung.update', $warung->id) }}">
+        <form method="POST" action="{{ route($prefix.'.warung.update', $warung->id) }}">
             @csrf
             @method('PUT')
 
@@ -116,7 +116,7 @@
                         class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold py-3 px-6 rounded-xl shadow-sm shadow-emerald-600/20 transition">
                     Simpan Perubahan
                 </button>
-                <a href="{{ route('mitra.warung.index') }}"
+                <a href="{{ route($prefix.'.warung.index') }}"
                    class="flex-1 text-center bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold py-3 px-6 rounded-xl transition">
                     Batal
                 </a>

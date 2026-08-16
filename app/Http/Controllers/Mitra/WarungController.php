@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
 /**
- * WarungController — kelola warung (sub-toko fisik) via web, sisi mitra.
+ * WarungController — kelola warung (sub-toko fisik) via web.
  *
  * Guard: zasha (session). Pola sama persis ProdukController (Case 05).
  * Validasi identik App\Http\Controllers\Api\Mitra\WarungApiController::
@@ -34,6 +34,18 @@ use Illuminate\Support\Facades\Validator;
  * Permission ala GitHub (owner/kontributor/anggota, lihat docblock
  * WarungApiController) BERLAKU JUGA di sini — `edit`/`update`/`destroy`
  * cuma boleh diakses toko dengan role boleh-edit (owner/kontributor).
+ *
+ * DIPAKAI DUA DOMAIN (18 Agustus 2026): `mitra.zasha.online/warung` DAN
+ * `seller.zasha.online/warung` reuse controller yang SAMA PERSIS (bukan
+ * disalin) — 1 akun zasha bisa berperan mitra dan/atau seller, fiturnya
+ * identik. Supaya redirect/nama route/view selalu mengarah ke domain
+ * yang SEDANG diakses (bukan hardcode `mitra.`), controller ini
+ * "domain-aware" lewat routePrefix()/viewPrefix() — TIDAK PERNAH
+ * hardcode string 'mitra.warung.xxx' atau 'mitra.warung.yyy' langsung,
+ * selalu lewat kedua helper itu. View Blade juga reused (lihat
+ * resources/views/mitra/warung/*.blade.php, dipanggil dari kedua
+ * domain) — kalau nanti view perlu dipecah beda per domain, pindahkan
+ * ke folder terpisah dan sesuaikan viewPrefix().
  */
 class WarungController extends Controller
 {
@@ -46,6 +58,28 @@ class WarungController extends Controller
     private const SEARCH_RADIUS_METER = 100;
 
     /**
+     * 'mitra' atau 'seller' — dideteksi dari nama route saat ini
+     * (`mitra.warung.index` vs `seller.warung.index`). Dipakai
+     * routeName()/viewName() supaya controller ini domain-agnostic.
+     */
+    private function domainPrefix(): string
+    {
+        return request()->routeIs('seller.*') ? 'seller' : 'mitra';
+    }
+
+    /** Bangun nama route lengkap sesuai domain aktif, mis. routeName('warung.index'). */
+    private function routeName(string $suffix): string
+    {
+        return $this->domainPrefix() . '.' . $suffix;
+    }
+
+    /** Layout Blade sesuai domain aktif — dikirim ke view sebagai $layout. */
+    private function layoutName(): string
+    {
+        return 'layouts.' . $this->domainPrefix();
+    }
+
+    /**
      * Resolve toko milik mitra login dan cek izin. Warung adalah sub-fitur
      * produk, jadi pakai gate `boleh_kelola_produk` yang sama.
      */
@@ -56,12 +90,12 @@ class WarungController extends Controller
         $toko = JastipToko::where('zasha_id', $zasha->id)->first();
 
         if (! $toko) {
-            return redirect()->route('mitra.warung.index')
+            return redirect()->route($this->routeName('warung.index'))
                 ->with('info', 'Anda belum punya toko. Hubungi admin untuk mendapatkan toko.');
         }
 
         if (! $toko->boleh_kelola_produk) {
-            return redirect()->route('mitra.warung.index')
+            return redirect()->route($this->routeName('warung.index'))
                 ->with('warning', 'Toko Anda belum diizinkan mengelola warung. Hubungi admin.');
         }
 
@@ -95,7 +129,11 @@ class WarungController extends Controller
             }
         }
 
-        return view('mitra.warung.index', compact('toko', 'warungs', 'kontributorPerWarung'), ['max' => self::MAX_WARUNG]);
+        return view('mitra.warung.index', compact('toko', 'warungs', 'kontributorPerWarung'), [
+            'max'    => self::MAX_WARUNG,
+            'prefix' => $this->domainPrefix(),
+            'layout' => $this->layoutName(),
+        ]);
     }
 
     /* =========================================================================
@@ -108,7 +146,10 @@ class WarungController extends Controller
             return $toko;
         }
 
-        return view('mitra.warung.create', compact('toko'));
+        return view('mitra.warung.create', compact('toko'), [
+            'prefix' => $this->domainPrefix(),
+            'layout' => $this->layoutName(),
+        ]);
     }
 
     /* =========================================================================
@@ -176,17 +217,17 @@ class WarungController extends Controller
 
         $warung = JastipWarung::find($id);
         if ($warung === null) {
-            return redirect()->route('mitra.warung.create')->with('warning', 'Warung tidak ditemukan.');
+            return redirect()->route($this->routeName('warung.create'))->with('warning', 'Warung tidak ditemukan.');
         }
 
         if ($toko->warungs()->count() >= self::MAX_WARUNG) {
-            return redirect()->route('mitra.warung.index')
+            return redirect()->route($this->routeName('warung.index'))
                 ->with('warning', 'Maksimal '.self::MAX_WARUNG.' warung. Hapus yang tidak terpakai dulu.');
         }
 
         $toko->warungs()->syncWithoutDetaching([$warung->id => ['role' => 'anggota']]);
 
-        return redirect()->route('mitra.warung.index')
+        return redirect()->route($this->routeName('warung.index'))
             ->with('success', 'Berhasil gabung ke warung "'.$warung->nama.'".');
     }
 
@@ -203,10 +244,10 @@ class WarungController extends Controller
 
         $warung = $toko->warungs()->where('jastip_warung.id', $id)->first();
         if ($warung === null) {
-            return redirect()->route('mitra.warung.index')->with('warning', 'Warung tidak ditemukan.');
+            return redirect()->route($this->routeName('warung.index'))->with('warning', 'Warung tidak ditemukan.');
         }
         if ($warung->pivot->role !== 'owner') {
-            return redirect()->route('mitra.warung.index')
+            return redirect()->route($this->routeName('warung.index'))
                 ->with('warning', 'Hanya owner warung yang boleh mengundang kontributor.');
         }
 
@@ -218,25 +259,25 @@ class WarungController extends Controller
 
         $targetZasha = Zasha::query()->where('hp', $validated['hp'])->first();
         if ($targetZasha === null) {
-            return redirect()->route('mitra.warung.index')->with('warning', 'Mitra dengan nomor HP itu tidak ditemukan.');
+            return redirect()->route($this->routeName('warung.index'))->with('warning', 'Mitra dengan nomor HP itu tidak ditemukan.');
         }
 
         $targetToko = $targetZasha->jastipToko;
         if ($targetToko === null) {
-            return redirect()->route('mitra.warung.index')->with('warning', 'Mitra itu belum punya toko jastip.');
+            return redirect()->route($this->routeName('warung.index'))->with('warning', 'Mitra itu belum punya toko jastip.');
         }
         if ($targetToko->id === $toko->id) {
-            return redirect()->route('mitra.warung.index')->with('warning', 'Tidak bisa mengundang toko sendiri.');
+            return redirect()->route($this->routeName('warung.index'))->with('warning', 'Tidak bisa mengundang toko sendiri.');
         }
 
         $existingRole = $warung->tokos()->where('jastip_toko.id', $targetToko->id)->first()?->pivot->role;
         if ($existingRole === 'owner') {
-            return redirect()->route('mitra.warung.index')->with('warning', 'Mitra itu sudah menjadi owner warung ini.');
+            return redirect()->route($this->routeName('warung.index'))->with('warning', 'Mitra itu sudah menjadi owner warung ini.');
         }
 
         $warung->tokos()->syncWithoutDetaching([$targetToko->id => ['role' => 'kontributor']]);
 
-        return redirect()->route('mitra.warung.index')
+        return redirect()->route($this->routeName('warung.index'))
             ->with('success', 'Berhasil mengundang "'.$targetToko->nama_toko.'" jadi kontributor warung "'.$warung->nama.'".');
     }
 
@@ -253,10 +294,10 @@ class WarungController extends Controller
 
         $warung = $toko->warungs()->where('jastip_warung.id', $id)->first();
         if ($warung === null) {
-            return redirect()->route('mitra.warung.index')->with('warning', 'Warung tidak ditemukan.');
+            return redirect()->route($this->routeName('warung.index'))->with('warning', 'Warung tidak ditemukan.');
         }
         if ($warung->pivot->role !== 'owner') {
-            return redirect()->route('mitra.warung.index')
+            return redirect()->route($this->routeName('warung.index'))
                 ->with('warning', 'Hanya owner warung yang boleh memindahkan kepemilikan.');
         }
 
@@ -268,7 +309,7 @@ class WarungController extends Controller
         $targetPivot  = $warung->tokos()->where('jastip_toko.id', $targetTokoId)->first();
 
         if ($targetPivot === null || $targetPivot->pivot->role !== 'kontributor') {
-            return redirect()->route('mitra.warung.index')
+            return redirect()->route($this->routeName('warung.index'))
                 ->with('warning', 'Target harus kontributor warung ini dulu (undang dulu sebelum transfer).');
         }
 
@@ -277,7 +318,7 @@ class WarungController extends Controller
             $warung->tokos()->updateExistingPivot($targetTokoId, ['role' => 'owner']);
         });
 
-        return redirect()->route('mitra.warung.index')
+        return redirect()->route($this->routeName('warung.index'))
             ->with('success', 'Kepemilikan warung "'.$warung->nama.'" berhasil dipindahkan.');
     }
 
@@ -292,7 +333,7 @@ class WarungController extends Controller
         }
 
         if ($toko->warungs()->count() >= self::MAX_WARUNG) {
-            return redirect()->route('mitra.warung.index')
+            return redirect()->route($this->routeName('warung.index'))
                 ->with('warning', 'Maksimal '.self::MAX_WARUNG.' warung. Hapus yang tidak terpakai dulu.');
         }
 
@@ -314,7 +355,7 @@ class WarungController extends Controller
         // WarungApiController::store().
         $toko->warungs()->attach($warung->id, ['role' => 'owner']);
 
-        return redirect()->route('mitra.warung.index')
+        return redirect()->route($this->routeName('warung.index'))
             ->with('success', 'Warung berhasil ditambahkan.');
     }
 
@@ -330,7 +371,10 @@ class WarungController extends Controller
 
         $warung = $toko->warungs()->wherePivotIn('role', self::ROLE_BOLEH_EDIT)->findOrFail($id);
 
-        return view('mitra.warung.edit', compact('toko', 'warung'));
+        return view('mitra.warung.edit', compact('toko', 'warung'), [
+            'prefix' => $this->domainPrefix(),
+            'layout' => $this->layoutName(),
+        ]);
     }
 
     /* =========================================================================
@@ -357,7 +401,7 @@ class WarungController extends Controller
             'is_aktif'  => $request->boolean('is_aktif'),
         ]);
 
-        return redirect()->route('mitra.warung.index')
+        return redirect()->route($this->routeName('warung.index'))
             ->with('success', 'Warung berhasil diperbarui.');
     }
 
@@ -380,7 +424,7 @@ class WarungController extends Controller
         $sisaLain = $warung->tokos()->where('jastip_toko.id', '!=', $toko->id)->count();
 
         if ($myRole === 'owner' && $sisaLain > 0) {
-            return redirect()->route('mitra.warung.index')
+            return redirect()->route($this->routeName('warung.index'))
                 ->with('warning', 'Anda owner warung ini dan masih ada mitra lain di dalamnya — pindahkan kepemilikan dulu sebelum keluar (tombol ikon orang+ di baris warung).');
         }
 
@@ -392,7 +436,7 @@ class WarungController extends Controller
             $warung->delete();
         }
 
-        return redirect()->route('mitra.warung.index')
+        return redirect()->route($this->routeName('warung.index'))
             ->with('success', 'Warung berhasil dihapus.');
     }
 

@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\Mitra\ForgotPasswordController as MitraForgotPasswordController;
 use App\Http\Controllers\Auth\Mitra\LoginController as MitraLoginController;
 use App\Http\Controllers\Auth\Mitra\RegisterController as MitraRegisterController;
+use App\Http\Controllers\Auth\Seller\LoginController as SellerLoginController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\LegalPageController;
 use App\Http\Controllers\Mitra\AlamatController as MitraAlamatController;
@@ -282,14 +283,50 @@ $mitraGroup = function (): void {
 | Grup SELLER  (seller.zasha.online di production / /seller/* di local)
 |--------------------------------------------------------------------------
 |
-| Landing + download seller.apk saja — SENGAJA TIDAK reuse $mitraGroup.
-| zasha_seller cuma kelola produk Jastip (lihat case-3-detail-produk.md),
-| tidak ada order/board/topup seperti mitra — kalau $mitraGroup dipakai
-| ulang di sini, fitur yang tidak relevan buat seller ikut ke-expose.
+| SENGAJA TIDAK reuse $mitraGroup mentah-mentah — zasha_seller cuma kelola
+| produk+warung Jastip (lihat case-3-detail-produk.md, case-2-rencana-
+| refactor-jastip.md), tidak ada order/board/topup seperti mitra. Login
+| tetap guard `zasha` yang SAMA (1 akun zasha boleh berperan mitra
+| dan/atau seller sekaligus — lihat case-4-arsitektur-4-aplikasi.md),
+| cuma route/scope fitur yang dipersempit di sini (18 Agustus 2026,
+| Warung Master versi web).
+|
+| Route places proxy (/api/places/*) WAJIB ada juga di sini — dipakai
+| <x-alamat-input> di form warung, sama seperti grup mitra.
 */
 
 $sellerGroup = function (): void {
     Route::get('/', fn () => view('public.seller'))->name('home');
+
+    Route::get('/login',  [SellerLoginController::class, 'showForm'])->name('login');
+    Route::post('/login', [SellerLoginController::class, 'login']);
+    Route::post('/logout', [SellerLoginController::class, 'logout'])->name('logout');
+
+    Route::get('/beranda', function () {
+        return redirect()->route('seller.warung.index');
+    })->name('beranda')->middleware('auth:zasha');
+
+    // Kelola warung — SAMA PERSIS logic/kontrak dengan grup mitra
+    // (WarungController reused, bukan controller baru — lihat docblock
+    // kelas itu). /warung/tambah & /warung/cari HARUS sebelum /warung/{id}.
+    Route::middleware('auth:zasha')->group(function () {
+        Route::get('/warung',                  [MitraWarungController::class, 'index'])->name('warung.index');
+        Route::get('/warung/tambah',           [MitraWarungController::class, 'create'])->name('warung.create');
+        Route::get('/warung/cari',             [MitraWarungController::class, 'search'])->name('warung.search');
+        Route::post('/warung',                 [MitraWarungController::class, 'store'])->name('warung.store');
+        Route::post('/warung/{id}/gabung',         [MitraWarungController::class, 'join'])->name('warung.join')->whereNumber('id');
+        Route::post('/warung/{id}/undang',         [MitraWarungController::class, 'invite'])->name('warung.invite')->whereNumber('id');
+        Route::post('/warung/{id}/transfer-owner', [MitraWarungController::class, 'transferOwner'])->name('warung.transfer-owner')->whereNumber('id');
+        Route::get('/warung/{id}/edit',        [MitraWarungController::class, 'edit'])->name('warung.edit')->whereNumber('id');
+        Route::put('/warung/{id}',             [MitraWarungController::class, 'update'])->name('warung.update')->whereNumber('id');
+        Route::delete('/warung/{id}',          [MitraWarungController::class, 'destroy'])->name('warung.destroy')->whereNumber('id');
+    });
+
+    Route::middleware('auth:zasha')->group(function () {
+        Route::get('/api/places/autocomplete', [PelangganPlacesController::class, 'autocomplete'])->name('places.autocomplete');
+        Route::get('/api/places/details',      [PelangganPlacesController::class, 'details'])->name('places.details');
+        Route::get('/api/places/reverse',      [PelangganPlacesController::class, 'reverse'])->name('places.reverse');
+    });
 };
 
 /*

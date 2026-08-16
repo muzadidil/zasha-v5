@@ -1,4 +1,4 @@
-@extends('layouts.mitra')
+@extends($layout ?? 'layouts.mitra')
 
 @section('title', 'Tambah Warung — Zasha Mitra')
 
@@ -8,9 +8,9 @@
 
         {{-- Breadcrumb --}}
         <nav class="flex items-center gap-1.5 text-xs text-slate-500 mb-5">
-            <a href="{{ route('mitra.beranda') }}" class="hover:text-emerald-700 transition">Beranda</a>
+            <a href="{{ route($prefix.'.beranda') }}" class="hover:text-emerald-700 transition">Beranda</a>
             <span>/</span>
-            <a href="{{ route('mitra.warung.index') }}" class="hover:text-emerald-700 transition">Kelola Warung</a>
+            <a href="{{ route($prefix.'.warung.index') }}" class="hover:text-emerald-700 transition">Kelola Warung</a>
             <span>/</span>
             <span class="text-slate-700 font-semibold">Tambah Warung</span>
         </nav>
@@ -102,7 +102,7 @@
                     <h2 class="text-sm font-bold text-navy-800">Atau Buat Warung Baru</h2>
                 </div>
 
-                <form method="POST" action="{{ route('mitra.warung.store') }}" class="space-y-5 ml-8">
+                <form method="POST" action="{{ route($prefix.'.warung.store') }}" class="space-y-5 ml-8">
                     @csrf
 
                     {{-- Nama --}}
@@ -179,7 +179,7 @@
                                 class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold py-3 px-6 rounded-xl shadow-sm shadow-emerald-600/20 transition">
                             Simpan Warung Baru
                         </button>
-                        <a href="{{ route('mitra.warung.index') }}"
+                        <a href="{{ route($prefix.'.warung.index') }}"
                            class="flex-1 text-center bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold py-3 px-6 rounded-xl transition">
                             Batal
                         </a>
@@ -222,7 +222,7 @@ function warungSearch() {
             this.loading = true;
             try {
                 const params = new URLSearchParams({ nama: this.nama, lat: this.lat, lng: this.lng });
-                const res = await fetch('{{ route('mitra.warung.search') }}?' + params.toString(), {
+                const res = await fetch('{{ route($prefix.'.warung.search') }}?' + params.toString(), {
                     headers: { 'Accept': 'application/json' },
                 });
                 const data = await res.json();
@@ -239,7 +239,7 @@ function warungSearch() {
         // per-item di server (id dinamis dari hasil pencarian JS), jadi
         // ambil template URL dari route() sekali (pakai placeholder angka
         // yang mustahil jadi ID asli), lalu substitusi id sungguhan di JS.
-        joinUrlTemplate: '{{ route('mitra.warung.join', ['id' => '999999999']) }}',
+        joinUrlTemplate: '{{ route($prefix.'.warung.join', ['id' => '999999999']) }}',
         joinUrl(id) {
             return this.joinUrlTemplate.replace('999999999', id);
         },

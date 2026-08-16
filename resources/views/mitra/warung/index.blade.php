@@ -1,4 +1,4 @@
-@extends('layouts.mitra')
+@extends($layout ?? 'layouts.mitra')
 
 @section('title', 'Kelola Warung — Zasha Mitra')
 
@@ -8,7 +8,7 @@
 
         {{-- Breadcrumb --}}
         <nav class="flex items-center gap-1.5 text-xs text-slate-500 mb-5">
-            <a href="{{ route('mitra.beranda') }}" class="hover:text-emerald-700 transition">Beranda</a>
+            <a href="{{ route($prefix.'.beranda') }}" class="hover:text-emerald-700 transition">Beranda</a>
             <span>/</span>
             <span class="text-slate-700 font-semibold">Kelola Warung</span>
         </nav>
@@ -70,7 +70,7 @@
                     <p class="text-sm font-bold text-slate-900">{{ $toko->nama_toko }}</p>
                     <p class="text-xs text-slate-400 mt-0.5">{{ $warungs->count() }} / {{ $max }} warung</p>
                 </div>
-                <a href="{{ route('mitra.warung.create') }}"
+                <a href="{{ route($prefix.'.warung.create') }}"
                    class="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold px-4 py-2.5 rounded-lg shadow-sm transition">
                     <x-zicon name="plus" class="w-4 h-4"/>
                     Tambah Warung
@@ -164,13 +164,13 @@
                                                 </button>
                                             @endif
                                             @if (in_array($warung->pivot->role, ['owner', 'kontributor'], true))
-                                                <a href="{{ route('mitra.warung.edit', $warung->id) }}"
+                                                <a href="{{ route($prefix.'.warung.edit', $warung->id) }}"
                                                    class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
                                                    title="Edit warung">
                                                     <x-zicon name="pencil" class="w-4 h-4"/>
                                                 </a>
                                             @endif
-                                            <form method="POST" action="{{ route('mitra.warung.destroy', $warung->id) }}"
+                                            <form method="POST" action="{{ route($prefix.'.warung.destroy', $warung->id) }}"
                                                   onsubmit="return confirm('Keluar dari warung \'{{ addslashes($warung->nama) }}\'? Tindakan ini tidak bisa dibatalkan.')">
                                                 @csrf
                                                 @method('DELETE')
@@ -230,13 +230,13 @@
                                     </button>
                                 @endif
                                 @if (in_array($warung->pivot->role, ['owner', 'kontributor'], true))
-                                    <a href="{{ route('mitra.warung.edit', $warung->id) }}"
+                                    <a href="{{ route($prefix.'.warung.edit', $warung->id) }}"
                                        class="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
                                        title="Edit warung">
                                         <x-zicon name="pencil" class="w-4 h-4"/>
                                     </a>
                                 @endif
-                                <form method="POST" action="{{ route('mitra.warung.destroy', $warung->id) }}"
+                                <form method="POST" action="{{ route($prefix.'.warung.destroy', $warung->id) }}"
                                       onsubmit="return confirm('Keluar dari warung \'{{ addslashes($warung->nama) }}\'? Tindakan ini tidak bisa dibatalkan.')">
                                     @csrf
                                     @method('DELETE')
@@ -344,8 +344,8 @@ function warungOwnerModal() {
         // Route Laravel domain-aware (mitra.zasha.online tanpa prefix /mitra
         // di production) — sama pola dengan create.blade.php (lihat komentar
         // di sana), placeholder diganti id sungguhan di JS.
-        inviteUrlTemplate: '{{ route('mitra.warung.invite', ['id' => '999999999']) }}',
-        transferUrlTemplate: '{{ route('mitra.warung.transfer-owner', ['id' => '999999999']) }}',
+        inviteUrlTemplate: '{{ route($prefix.'.warung.invite', ['id' => '999999999']) }}',
+        transferUrlTemplate: '{{ route($prefix.'.warung.transfer-owner', ['id' => '999999999']) }}',
         inviteUrl(id) {
             return this.inviteUrlTemplate.replace('999999999', id);
         },

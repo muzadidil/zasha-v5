@@ -31,7 +31,10 @@
 <header class="border-b border-slate-100">
   <div class="max-w-4xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
     <a href="https://seller.zasha.online" class="font-extrabold text-lg text-navy-700">Zasha <span class="gradient-text">Seller</span></a>
-    <a href="https://zasha.online" class="text-xs text-slate-400 hover:text-slate-600">zasha.online &rarr;</a>
+    <div class="flex items-center gap-4">
+      <a href="{{ route('seller.login') }}" class="text-xs font-semibold text-navy-700 hover:text-navy-800">Masuk &rarr;</a>
+      <a href="https://zasha.online" class="text-xs text-slate-400 hover:text-slate-600">zasha.online &rarr;</a>
+    </div>
   </div>
 </header>
 
@@ -53,18 +56,18 @@
     </p>
 
     <div class="flex flex-col sm:flex-row gap-3 justify-center">
-      <a href="https://zasha.online/downloads/seller.apk"
+      <a href="{{ route('seller.login') }}"
          class="inline-flex items-center justify-center gap-2 bg-navy-700 text-white font-semibold px-6 py-3.5 rounded-xl hover:bg-navy-800 transition text-sm">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-        Download Zasha Seller
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+        Kelola Warung (Web)
       </a>
-      <a href="https://wa.me/6282232458226?text=Halo%20admin%20Zasha%2C%20saya%20mau%20tanya%20soal%20app%20Seller"
-         target="_blank" rel="noopener"
+      <a href="https://zasha.online/downloads/seller.apk"
          class="inline-flex items-center justify-center gap-2 bg-white text-slate-700 font-semibold px-6 py-3.5 rounded-xl border border-slate-200 hover:border-slate-300 hover:bg-slate-50 transition text-sm">
-        <span>💬</span> Tanya Admin
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+        Download App
       </a>
     </div>
-    <p class="text-xs text-slate-400 mt-4">File .APK untuk Android · Butuh akun Mitra Zasha yang sudah punya toko Jastip.</p>
+    <p class="text-xs text-slate-400 mt-4">Kelola warung langsung dari browser, atau download app untuk kelola produk · Butuh akun Mitra Zasha yang sudah punya toko Jastip.</p>
   </div>
 </section>
 

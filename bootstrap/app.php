@@ -20,14 +20,23 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         // Redirect berdasarkan host atau path. Multi-domain aware:
-        // - Production: deteksi area via Host header (mitra.zasha.online vs zasha.online)
-        // - Local single-domain: fallback ke path (/mitra/*, /muzadidil/*)
+        // - Production: deteksi area via Host header (mitra.zasha.online vs
+        //   seller.zasha.online vs zasha.online)
+        // - Local single-domain: fallback ke path (/mitra/*, /seller/*, /muzadidil/*)
         $middleware->redirectGuestsTo(function ($request) {
-            $mitraDomain = config('app.mitra_domain');
+            $mitraDomain  = config('app.mitra_domain');
+            $sellerDomain = config('app.seller_domain');
 
             // Production: subdomain mitra → mitra login
             if ($mitraDomain && $request->getHost() === $mitraDomain) {
                 return route('mitra.login');
+            }
+
+            // Production: subdomain seller → seller login (18 Agustus 2026,
+            // Warung Master versi web — tanpa ini guest yang belum login
+            // salah lempar ke login pelanggan).
+            if ($sellerDomain && $request->getHost() === $sellerDomain) {
+                return route('seller.login');
             }
 
             // Filament panel admin (subpath di kedua mode)
@@ -38,6 +47,11 @@ return Application::configure(basePath: dirname(__DIR__))
             // Local fallback: path /mitra/* → mitra login
             if ($request->is('mitra*')) {
                 return route('mitra.login');
+            }
+
+            // Local fallback: path /seller/* → seller login
+            if ($request->is('seller*')) {
+                return route('seller.login');
             }
 
             // Default: pelanggan
