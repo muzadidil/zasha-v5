@@ -608,7 +608,37 @@ keputusan sepihak, minta konfirmasi user dulu kalau ambigu):**
 ---
 
 ## Sub-tugas 5.2 — Kategori produk jastip di beranda harus bertingkat (drill-down), bukan flat
-[BELUM]
+[SELESAI — 17 Agustus 2026, `php -l` + `flutter analyze` bersih, belum di-commit/push, belum dicoba di device]
+
+**Keputusan user (17 Agustus 2026):** tap kategori berAnak → drill DAN filter
+produk sekaligus ke kategori itu (bukan drill-only). Konsisten: kapan pun tap
+chip apa pun (root, cabang, atau daun), produk selalu ikut kategori yang lagi
+aktif.
+
+**Implementasi:**
+- Backend `JastipApiController::kategoriList()` — terima `?parent_id=`
+  (kosong → `scopeRoots()`, diisi → `where('parent_id', ...)`), response
+  tambah `has_children` (`$k->children()->exists()`).
+- Flutter `JastipKategoriItem` — field baru `hasChildren`.
+- `JastipRepository.kategoriList({parentId})` — kirim `parent_id` ke backend.
+- `JastipBerandaState` — field baru `drillParentId` (level chip yang lagi
+  ditampilkan, TERPISAH dari `kategori` yang filter produk aktif — tap
+  kategori berAnak set `kategori` KE dirinya sendiri tapi baris chip
+  berikutnya nampilin anak-anaknya, bukan dirinya lagi).
+- `JastipBerandaNotifier.setKategori()` — null ("Semua") reset total ke
+  root (`drillParentId=null`, BUKAN back 1 level); kategori berAnak → drill
+  (`drillParentId = kategori.id`) + filter; kategori daun → filter saja,
+  chip row tidak berubah.
+- `jastipKategoriListProvider` — diubah jadi `.family<..., int?>` (key =
+  parentId) supaya tiap level drill dapat cache/fetch sendiri-sendiri.
+- `JastipCategoryRow` — terima prop baru `parentId`, watch provider family
+  di atas. Dipakai di `home_screen.dart` dan `beranda_jastip_screen.dart`
+  (kedua tempat share `jastipBerandaProvider` yang sama).
+
+**BELUM dites:** `flutter build`/run di device — user perlu cek: (1) tap
+kategori berAnak beneran ganti baris chip + filter produk, (2) tap kategori
+daun cuma filter tanpa ganti chip, (3) "Semua" balik ke root dari level
+manapun sedang di-drill.
 
 **Laporan user (17 Agustus 2026):** Baris "Kategori" di beranda (chip
 Semua/Makanan/Minuman/Snack/Sembako/Accessories, widget

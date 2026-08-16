@@ -234,9 +234,17 @@ class JastipApiController extends Controller
      | List kategori produk aktif (master baru) — dipakai client yang sudah
      | update ke dynamic dropdown. App lama (hardcode) tidak terdampak.
      | =======================================================================*/
-    public function kategoriList(): JsonResponse
+    public function kategoriList(Request $request): JsonResponse
     {
-        $kategoris = ProdukKategori::active()->ordered()->get();
+        // Drill-down (sub-tugas 5.2, hierarki dari case-3 sub-tugas 3.9):
+        // parent_id kosong/tidak dikirim → kategori ROOT (scopeRoots).
+        // parent_id diisi → anak langsung dari kategori itu.
+        $query = ProdukKategori::active()->ordered();
+        $query = $request->filled('parent_id')
+            ? $query->where('parent_id', $request->input('parent_id'))
+            : $query->roots();
+
+        $kategoris = $query->get();
 
         return response()->json([
             'items' => $kategoris->map(fn (ProdukKategori $k) => [
@@ -245,6 +253,9 @@ class JastipApiController extends Controller
                 'nama'           => $k->nama,
                 'icon'           => $k->icon,
                 'icon_image_url' => $k->icon_image_url,
+                // Chip berAnak → tap men-drill baris chip (bukan daun).
+                // Leaf (false) → tap cuma filter produk, baris chip tetap.
+                'has_children'   => $k->children()->exists(),
             ])->all(),
         ]);
     }

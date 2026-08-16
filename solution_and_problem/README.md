@@ -159,7 +159,7 @@ ada lanjutan/revisi, jangan bikin file baru.
 | 3.8 | Logo untuk Merek (admin saja) | [[case-3-detail-produk]] | SELESAI (belum verifikasi manual user) |
 | 3.9 | Kategori Produk bertingkat + Merek per-kategori (many-to-many), admin saja | [[case-3-detail-produk]] | KODE SELESAI 100% (diverifikasi ulang 17 Agustus 2026), TAPI belum dipastikan sudah di-migrate di server produksi + belum commit/push + belum tes manual |
 | 5.1 | Baris toko beranda pelanggan campur (warung vs mitra non-warung) — filter toko berisi produk | [[case-5-rombak-tampilan-zasha-mobile]] | SELESAI (belum di-commit/push, belum dicoba di device) |
-| 5.2 | Kategori produk beranda pelanggan jadi drill-down bertingkat (pakai hierarki 3.9) | [[case-5-rombak-tampilan-zasha-mobile]] | BELUM (backend siap, tinggal wiring) |
+| 5.2 | Kategori produk beranda pelanggan jadi drill-down bertingkat (pakai hierarki 3.9) | [[case-5-rombak-tampilan-zasha-mobile]] | SELESAI (`php -l`+`flutter analyze` bersih, belum di-commit/push, belum dicoba di device) |
 | 5.3 | Foto produk kepotong di halaman Detail Produk — fix: contain + blur background | [[case-5-rombak-tampilan-zasha-mobile]] | BELUM (siap eksekusi) |
 | 5.4 | Baris "Brand" baru di beranda (ikut kategori aktif) + reposisi baris Warung | [[case-5-rombak-tampilan-zasha-mobile]] | BELUM (siap eksekusi, disarankan setelah 5.2) |
 | 5.5 | Badge "BEST SELLER" baru + outline kartu produk kurang menonjol | [[case-5-rombak-tampilan-zasha-mobile]] | SELESAI (terverifikasi di kode `jastip_produk_grid.dart`, sudah commit+push, belum dicoba di device) |
