@@ -318,17 +318,29 @@ untuk apa yang benar-benar dieksekusi & detail deviasinya):**
 - Threshold radius "dianggap warung sama" perlu ditentukan (mis. 50-100m)
   — nilai pastinya perlu didiskusikan, bukan keputusan teknis sepihak.
 
-**3. Siapa boleh edit data master (nama/lokasi/jam) — BELUM diputuskan
-  user, perlu keputusan bisnis di sesi berikutnya.** Opsi yang bisa
-  diajukan nanti (belum dipilih, sekadar draft opsi untuk diskusi):
-  - Siapa saja yang gabung ke warung itu boleh edit (risiko: mitra
-    lain bisa "merusak" data warung mitra lain, walau niatnya jarang
-    jahat karena sama-sama butuh data akurat).
-  - Hanya mitra pertama yang "membuat" warung itu (pemilik/pencipta)
-    yang boleh edit data master, mitra lain yang gabung belakangan cuma
-    boleh kelola produk mereka sendiri di situ.
-  - Admin-only lewat Filament (paling aman tapi paling lambat/berat
-    buat admin).
+**3. Siapa boleh edit data master (nama/lokasi/jam) — ✅ DIPUTUSKAN &
+  DIIMPLEMENTASI (16 Agustus 2026): model permission ala GitHub.**
+  User: *"seller yang di undang untuk bisa edit, mirip kontributor di
+  github, bahkan kepemilikan bisa di pindah"* — bukan salah satu dari
+  3 opsi draft lama, tapi model baru dengan 3 role di pivot
+  `jastip_toko_warung` (kolom `role`, migration
+  `2026_08_16_160000_add_role_to_jastip_toko_warung_table.php`):
+  - `owner` — pembuat warung (`store()`). Boleh edit + undang
+    kontributor baru + transfer kepemilikan.
+  - `kontributor` — diundang owner (endpoint baru
+    `POST .../warungs/{id}/undang`, by nomor HP mitra). Boleh edit,
+    TIDAK boleh undang/transfer.
+  - `anggota` — gabung sendiri tanpa diundang (`join()`). Boleh jual
+    produk dari warung itu, TIDAK boleh edit data warung sama sekali.
+  Endpoint baru `POST .../warungs/{id}/transfer-owner` (owner-only,
+  target harus kontributor dulu, dibungkus DB transaction). Detail
+  lengkap implementasi:
+  `zasha-app/solution_and_problem/sub/2.1-warung-master-backend.md`
+  bagian "✅ SELESAI (kode) — model permission GitHub diimplementasikan".
+  **Migration role ini BELUM dijalankan di production** — 1 langkah
+  lagi (`php artisan migrate --force`) sebelum benar-benar live,
+  sama pola seperti migration Warung Master & Produk Master
+  sebelumnya.
 
 **4. Dampak ke `JastipProduk`:** tidak ada perubahan skema (`warung_id`
   nullable FK yang sudah ada tetap dipakai apa adanya) — produk tetap

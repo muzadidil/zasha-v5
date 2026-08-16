@@ -10,7 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 
 /**
- * CRUD + search/gabung Warung Master — API Flutter (auth:sanctum_zasha).
+ * CRUD + search/gabung/undang Warung Master — API Flutter (auth:sanctum_zasha).
  * Mirror pola Api\Mitra\AlamatApiController.
  *
  * Konteks bisnis (refactor 16 Agustus 2026 — lihat
@@ -18,8 +18,17 @@ use Illuminate\Support\Facades\Validator;
  * adalah data SHARED antar mitra (many-to-many via jastip_toko_warung),
  * bukan lagi milik eksklusif 1 toko. Alur wajib: cari & pilih warung
  * existing dulu (search()), baru "gabung" (join()) atau "buat baru"
- * (store() — otomatis jadi anggota pertama). Produk boleh sama persis
- * antar warung berbeda, yang tidak boleh duplikat cuma DATA warungnya.
+ * (store() — otomatis jadi owner). Produk boleh sama persis antar warung
+ * berbeda, yang tidak boleh duplikat cuma DATA warungnya.
+ *
+ * Permission ala GitHub (dikonfirmasi user 16 Agustus 2026, lihat file
+ * sub-tugas di atas bagian "2. Siapa boleh edit data master warung") —
+ * 3 role di pivot (kolom `role`, migration 2026_08_16_160000):
+ * - `owner`       — pembuat warung (store()). Edit + undang + transfer.
+ * - `kontributor` — diundang owner (invite()). Boleh edit, TIDAK boleh
+ *                   undang/transfer.
+ * - `anggota`     — gabung sendiri (join()) TANPA diundang. Boleh jual
+ *                   produk dari warung ini, TIDAK BOLEH edit data warung.
  *
  * Lihat docs/fitur/warung-per-produk.md untuk aturan bisnis produk.
  */
@@ -27,6 +36,9 @@ class WarungApiController extends Controller
 {
     /** Batas warung per toko (anti-abuse storage, generous — bisa direvisi). */
     public const MAX_WARUNG = 1000;
+
+    /** Role yang boleh edit data warung (nama/lokasi/jam) — bukan role jual produk. */
+    private const ROLE_BOLEH_EDIT = ['owner', 'kontributor'];
 
     /**
      * Radius (meter) untuk anggap warung existing "sama" saat search —
@@ -49,7 +61,7 @@ class WarungApiController extends Controller
         $warungs = $toko->warungs()->orderBy('nama')->get();
 
         return response()->json([
-            'warungs' => $warungs->map(fn (JastipWarung $w) => $this->present($w))->all(),
+            'warungs' => $warungs->map(fn (JastipWarung $w) => $this->present($w, $w->pivot->role))->all(),
             'max'     => self::MAX_WARUNG,
             'total'   => $warungs->count(),
         ]);
@@ -109,7 +121,9 @@ class WarungApiController extends Controller
      | POST /api/v1/zasha/warungs/{id}/gabung — "gabung" ke warung existing.
      |
      | TIDAK membuat row jastip_warung baru — cuma insert pivot
-     | jastip_toko_warung (toko ini + warung yang dipilih).
+     | jastip_toko_warung (toko ini + warung yang dipilih), role 'anggota'
+     | (boleh jual produk, TIDAK dapat hak edit data warung — beda dari
+     | diundang via invite(), lihat docblock kelas).
      | =======================================================================*/
     public function join(Request $request, int $id): JsonResponse
     {
@@ -129,11 +143,127 @@ class WarungApiController extends Controller
             ], 422);
         }
 
-        $toko->warungs()->syncWithoutDetaching([$warung->id]);
+        // Kalau toko ini sudah anggota (role apa pun, mis. sudah diundang jadi
+        // kontributor sebelumnya) — jangan turunkan rolenya jadi 'anggota'.
+        // syncWithoutDetaching TIDAK menimpa pivot existing, jadi ini aman.
+        $toko->warungs()->syncWithoutDetaching([$warung->id => ['role' => 'anggota']]);
+        $myRole = $toko->warungs()->where('jastip_warung.id', $warung->id)->first()->pivot->role;
 
         return response()->json([
             'message' => 'Berhasil gabung ke warung "' . $warung->nama . '".',
-            'warung'  => $this->present($warung),
+            'warung'  => $this->present($warung, $myRole),
+        ]);
+    }
+
+    /* =========================================================================
+     | POST /api/v1/zasha/toko/warungs/{id}/undang — owner undang toko lain
+     | jadi kontributor (boleh edit data warung).
+     |
+     | Target dicari by nomor HP mitra (field unique Zasha::hp) — paling
+     | sederhana untuk implementasi awal, konsisten dengan cara mitra saling
+     | kenal di lapangan (tukar nomor HP), tidak perlu kode undang terpisah.
+     | =======================================================================*/
+    public function invite(Request $request, int $id): JsonResponse
+    {
+        $toko = $request->user()->jastipToko;
+        if ($toko === null) {
+            return response()->json(['message' => 'Anda tidak memiliki toko jastip.'], 403);
+        }
+
+        $warung = $this->findAsOwnerOr403($toko, $id);
+        if ($warung instanceof JsonResponse) {
+            return $warung;
+        }
+
+        $validator = Validator::make($request->all(), [
+            'hp' => ['required', 'string'],
+        ]);
+        if ($validator->fails()) {
+            return response()->json([
+                'message' => 'Validasi gagal',
+                'errors'  => $validator->errors(),
+            ], 422);
+        }
+
+        $targetZasha = \App\Models\Zasha::query()->where('hp', $request->input('hp'))->first();
+        if ($targetZasha === null) {
+            return response()->json(['message' => 'Mitra dengan nomor HP itu tidak ditemukan.'], 404);
+        }
+
+        $targetToko = $targetZasha->jastipToko;
+        if ($targetToko === null) {
+            return response()->json(['message' => 'Mitra itu belum punya toko jastip.'], 422);
+        }
+
+        if ($targetToko->id === $toko->id) {
+            return response()->json(['message' => 'Tidak bisa mengundang toko sendiri.'], 422);
+        }
+
+        // Undang = beri/naikkan jadi role 'kontributor'. Kalau target sudah
+        // owner (mustahil normal, cuma jaga-jaga race condition transfer),
+        // jangan turunkan — owner tetap owner.
+        $existingRole = $warung->tokos()->where('jastip_toko.id', $targetToko->id)->first()?->pivot->role;
+        if ($existingRole === 'owner') {
+            return response()->json(['message' => 'Mitra itu sudah menjadi owner warung ini.'], 422);
+        }
+
+        $warung->tokos()->syncWithoutDetaching([$targetToko->id => ['role' => 'kontributor']]);
+
+        return response()->json([
+            'message' => 'Berhasil mengundang "' . $targetToko->nama_toko . '" jadi kontributor warung "' . $warung->nama . '".',
+            'warung'  => $this->present($warung->fresh()),
+        ]);
+    }
+
+    /* =========================================================================
+     | POST /api/v1/zasha/toko/warungs/{id}/transfer-owner — owner pindahkan
+     | status owner ke salah satu kontributor existing.
+     |
+     | Owner lama otomatis jadi 'kontributor' (bukan owner lagi) — TIDAK
+     | dilepas dari warung, cuma turun peran, mirip transfer ownership repo
+     | GitHub.
+     | =======================================================================*/
+    public function transferOwner(Request $request, int $id): JsonResponse
+    {
+        $toko = $request->user()->jastipToko;
+        if ($toko === null) {
+            return response()->json(['message' => 'Anda tidak memiliki toko jastip.'], 403);
+        }
+
+        $warung = $this->findAsOwnerOr403($toko, $id);
+        if ($warung instanceof JsonResponse) {
+            return $warung;
+        }
+
+        $validator = Validator::make($request->all(), [
+            'toko_id' => ['required', 'integer'],
+        ]);
+        if ($validator->fails()) {
+            return response()->json([
+                'message' => 'Validasi gagal',
+                'errors'  => $validator->errors(),
+            ], 422);
+        }
+
+        $targetTokoId = (int) $request->input('toko_id');
+        $targetPivot  = $warung->tokos()->where('jastip_toko.id', $targetTokoId)->first();
+
+        if ($targetPivot === null || $targetPivot->pivot->role !== 'kontributor') {
+            return response()->json([
+                'message' => 'Target harus kontributor warung ini terlebih dahulu (undang dulu lewat endpoint undang).',
+            ], 422);
+        }
+
+        // Owner lama -> kontributor, target -> owner. Dua update pivot,
+        // dibungkus transaction supaya tidak pernah ada momen 0 atau 2 owner.
+        \Illuminate\Support\Facades\DB::transaction(function () use ($warung, $toko, $targetTokoId) {
+            $warung->tokos()->updateExistingPivot($toko->id, ['role' => 'kontributor']);
+            $warung->tokos()->updateExistingPivot($targetTokoId, ['role' => 'owner']);
+        });
+
+        return response()->json([
+            'message' => 'Kepemilikan warung "' . $warung->nama . '" berhasil dipindahkan.',
+            'warung'  => $this->present($warung->fresh()),
         ]);
     }
 
@@ -172,11 +302,13 @@ class WarungApiController extends Controller
             'is_aktif'       => $data['is_aktif'] ?? true,
         ]);
 
-        $toko->warungs()->attach($warung->id);
+        // Pembuat warung otomatis jadi owner (bukan sekadar anggota) — lihat
+        // docblock kelas soal model permission.
+        $toko->warungs()->attach($warung->id, ['role' => 'owner']);
 
         return response()->json([
             'message' => 'Warung "' . $warung->nama . '" berhasil disimpan.',
-            'warung'  => $this->present($warung),
+            'warung'  => $this->present($warung, 'owner'),
         ], 201);
     }
 
@@ -188,8 +320,10 @@ class WarungApiController extends Controller
         $toko   = $request->user()->jastipToko;
         $warung = $toko !== null ? $this->findOwnedOr404($toko, $id) : null;
         if ($warung === null) {
-            return response()->json(['message' => 'Warung tidak ditemukan.'], 404);
+            return response()->json(['message' => 'Warung tidak ditemukan, atau Anda tidak punya izin edit (role Anda di warung ini bukan owner/kontributor).'], 404);
         }
+
+        $myRole = $warung->pivot->role;
 
         if (($validationResponse = $this->validateBody($request)) !== null) {
             return $validationResponse;
@@ -209,7 +343,7 @@ class WarungApiController extends Controller
 
         return response()->json([
             'message' => 'Warung berhasil diperbarui.',
-            'warung'  => $this->present($warung->refresh()),
+            'warung'  => $this->present($warung->refresh(), $myRole),
         ]);
     }
 
@@ -219,14 +353,28 @@ class WarungApiController extends Controller
      | Warung sekarang shared antar toko — "hapus" dari sisi 1 toko berarti
      | LEPAS (detach pivot), bukan hapus datanya warung, KECUALI toko ini
      | anggota terakhir (baru soft-delete row jastip_warung-nya juga, biar
-     | tidak ada warung yatim di database).
+     | tidak ada warung yatim di database). Berlaku untuk SEMUA role (owner/
+     | kontributor/anggota boleh keluar) — TIDAK butuh cek ROLE_BOLEH_EDIT,
+     | beda dari update() yang memang mengubah data warung.
+     |
+     | Kalau yang keluar adalah OWNER dan masih ada anggota/kontributor lain
+     | tersisa — owner harus transfer dulu sebelum keluar (dicegah di sini,
+     | supaya warung tidak pernah "tanpa owner" selama masih ada penghuni).
      | =======================================================================*/
     public function destroy(Request $request, int $id): JsonResponse
     {
         $toko   = $request->user()->jastipToko;
-        $warung = $toko !== null ? $this->findOwnedOr404($toko, $id) : null;
+        $warung = $toko !== null ? $this->findMemberOr404($toko, $id) : null;
         if ($warung === null) {
             return response()->json(['message' => 'Warung tidak ditemukan.'], 404);
+        }
+
+        $sisaLain = $warung->tokos()->where('jastip_toko.id', '!=', $toko->id)->count();
+
+        if ($warung->pivot->role === 'owner' && $sisaLain > 0) {
+            return response()->json([
+                'message' => 'Anda owner warung ini dan masih ada mitra lain di dalamnya — pindahkan kepemilikan dulu sebelum keluar.',
+            ], 422);
         }
 
         $toko->warungs()->detach($warung->id);
@@ -276,30 +424,67 @@ class WarungApiController extends Controller
     }
 
     /**
-     * "Owned" sekarang berarti "toko ini anggota warung itu" (pivot), bukan
-     * lagi pemilik eksklusif — siapa saja yang gabung boleh update/delete
-     * untuk saat ini (lihat bagian 3 "Siapa boleh edit" di file sub-tugas
-     * 2.1 — permission granular BELUM diputuskan user).
+     * Dipakai update() — HANYA anggota dengan role boleh-edit (owner atau
+     * kontributor, lihat ROLE_BOLEH_EDIT) yang lolos. Role 'anggota' (gabung
+     * tanpa diundang) TIDAK boleh edit data warung, walau tetap anggota sah
+     * warung (boleh jual produk).
      */
     private function findOwnedOr404($toko, int $id): ?JastipWarung
+    {
+        return $toko->warungs()
+            ->where('jastip_warung.id', $id)
+            ->wherePivotIn('role', self::ROLE_BOLEH_EDIT)
+            ->first();
+    }
+
+    /** Dipakai destroy() — anggota APA PUN (semua role) boleh keluar dari warung. */
+    private function findMemberOr404($toko, int $id): ?JastipWarung
     {
         return $toko->warungs()->where('jastip_warung.id', $id)->first();
     }
 
-    private function present(JastipWarung $warung): array
+    /**
+     * Dipakai invite()/transferOwner() — HANYA owner yang lolos. Return
+     * JsonResponse 403/404 langsung kalau gagal (caller cukup cek
+     * `instanceof JsonResponse`), supaya pesan error beda antara "warung
+     * tidak ada"/"bukan anggota" vs "anggota tapi bukan owner".
+     */
+    private function findAsOwnerOr403($toko, int $id): JastipWarung|JsonResponse
+    {
+        $warung = $toko->warungs()->where('jastip_warung.id', $id)->first();
+        if ($warung === null) {
+            return response()->json(['message' => 'Warung tidak ditemukan.'], 404);
+        }
+
+        if ($warung->pivot->role !== 'owner') {
+            return response()->json(['message' => 'Hanya owner warung yang boleh melakukan ini.'], 403);
+        }
+
+        return $warung;
+    }
+
+    /**
+     * `$myRole` opsional — role pivot toko yang sedang request (owner/
+     * kontributor/anggota), dikirim ke Flutter supaya UI tahu boleh tampilkan
+     * tombol edit/undang/transfer atau tidak. Null kalau konteksnya bukan
+     * "warung milik toko ini" (mis. hasil search() lintas semua warung).
+     */
+    private function present(JastipWarung $warung, ?string $myRole = null): array
     {
         return [
-            'id'          => $warung->id,
-            'nama'        => $warung->nama,
-            'alamat'      => $warung->alamat,
-            'lat'         => $warung->lat !== null ? (float) $warung->lat : null,
-            'lng'         => $warung->lng !== null ? (float) $warung->lng : null,
-            'jam_buka'    => $warung->jam_buka !== null ? substr($warung->jam_buka, 0, 5) : null,
-            'jam_tutup'   => $warung->jam_tutup !== null ? substr($warung->jam_tutup, 0, 5) : null,
-            'sedang_buka' => $warung->sedangBuka(),
-            'is_aktif'    => (bool) $warung->is_aktif,
-            'created_at'  => $warung->created_at?->toIso8601String(),
-            'updated_at'  => $warung->updated_at?->toIso8601String(),
+            'id'            => $warung->id,
+            'nama'          => $warung->nama,
+            'alamat'        => $warung->alamat,
+            'lat'           => $warung->lat !== null ? (float) $warung->lat : null,
+            'lng'           => $warung->lng !== null ? (float) $warung->lng : null,
+            'jam_buka'      => $warung->jam_buka !== null ? substr($warung->jam_buka, 0, 5) : null,
+            'jam_tutup'     => $warung->jam_tutup !== null ? substr($warung->jam_tutup, 0, 5) : null,
+            'sedang_buka'   => $warung->sedangBuka(),
+            'is_aktif'      => (bool) $warung->is_aktif,
+            'my_role'       => $myRole,
+            'boleh_edit'    => $myRole !== null && in_array($myRole, self::ROLE_BOLEH_EDIT, true),
+            'created_at'    => $warung->created_at?->toIso8601String(),
+            'updated_at'    => $warung->updated_at?->toIso8601String(),
         ];
     }
 }

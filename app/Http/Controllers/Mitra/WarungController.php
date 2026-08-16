@@ -16,13 +16,20 @@ use Illuminate\Support\Facades\Auth;
  *
  * Warung Master (16 Agustus 2026): data warung SHARED antar toko via pivot
  * jastip_toko_warung — lihat solution_and_problem/sub/2.1-warung-master-backend.md.
- * Alur search/gabung (endpoint API) belum ada versi web — controller ini
- * masih cuma CRUD dasar (create selalu bikin baris warung baru + attach),
- * BUKAN scope sub-tugas 2.1 untuk ditambah di sini (fokus API dulu).
+ * Alur search/gabung/undang (endpoint API) belum ada versi web — controller
+ * ini masih cuma CRUD dasar (create selalu bikin baris warung baru sebagai
+ * owner), BUKAN scope sub-tugas 2.1 untuk ditambah di sini (fokus API dulu).
+ *
+ * Permission ala GitHub (owner/kontributor/anggota, lihat docblock
+ * WarungApiController) BERLAKU JUGA di sini — `edit`/`update`/`destroy`
+ * cuma boleh diakses toko dengan role boleh-edit (owner/kontributor).
  */
 class WarungController extends Controller
 {
     private const MAX_WARUNG = \App\Http\Controllers\Api\Mitra\WarungApiController::MAX_WARUNG;
+
+    /** Role yang boleh edit data warung — samakan persis dengan WarungApiController::ROLE_BOLEH_EDIT. */
+    private const ROLE_BOLEH_EDIT = ['owner', 'kontributor'];
 
     /**
      * Resolve toko milik mitra login dan cek izin. Warung adalah sub-fitur
@@ -105,7 +112,9 @@ class WarungController extends Controller
             'jam_tutup' => $validated['jam_tutup'] ?? null,
             'is_aktif'  => $request->boolean('is_aktif', true),
         ]);
-        $toko->warungs()->attach($warung->id);
+        // Pembuat warung otomatis jadi owner — konsisten dengan
+        // WarungApiController::store().
+        $toko->warungs()->attach($warung->id, ['role' => 'owner']);
 
         return redirect()->route('mitra.warung.index')
             ->with('success', 'Warung berhasil ditambahkan.');
@@ -121,7 +130,7 @@ class WarungController extends Controller
             return $toko;
         }
 
-        $warung = $toko->warungs()->findOrFail($id);
+        $warung = $toko->warungs()->wherePivotIn('role', self::ROLE_BOLEH_EDIT)->findOrFail($id);
 
         return view('mitra.warung.edit', compact('toko', 'warung'));
     }
@@ -136,7 +145,7 @@ class WarungController extends Controller
             return $toko;
         }
 
-        $warung = $toko->warungs()->findOrFail($id);
+        $warung = $toko->warungs()->wherePivotIn('role', self::ROLE_BOLEH_EDIT)->findOrFail($id);
 
         $validated = $this->validated($request);
 
@@ -164,7 +173,18 @@ class WarungController extends Controller
             return $toko;
         }
 
+        // Keluar dari warung boleh untuk SEMUA role (owner/kontributor/
+        // anggota) — beda dari edit()/update() yang cuma boleh role
+        // boleh-edit. Sama pola dengan WarungApiController::destroy().
         $warung = $toko->warungs()->findOrFail($id);
+
+        $myRole   = $warung->pivot->role;
+        $sisaLain = $warung->tokos()->where('jastip_toko.id', '!=', $toko->id)->count();
+
+        if ($myRole === 'owner' && $sisaLain > 0) {
+            return redirect()->route('mitra.warung.index')
+                ->with('warning', 'Anda owner warung ini dan masih ada mitra lain di dalamnya — pindahkan kepemilikan dulu sebelum keluar. (Belum ada UI transfer owner di web, gunakan app.)');
+        }
 
         // Warung shared antar toko — lepas (detach) dulu, baru soft-delete
         // datanya kalau toko ini anggota terakhir. Sama pola dengan

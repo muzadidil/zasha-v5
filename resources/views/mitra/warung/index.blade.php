@@ -151,18 +151,20 @@
                                     </td>
                                     <td class="px-4 py-3">
                                         <div class="flex items-center justify-end gap-2">
-                                            <a href="{{ route('mitra.warung.edit', $warung->id) }}"
-                                               class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
-                                               title="Edit warung">
-                                                <x-zicon name="pencil" class="w-4 h-4"/>
-                                            </a>
+                                            @if (in_array($warung->pivot->role, ['owner', 'kontributor'], true))
+                                                <a href="{{ route('mitra.warung.edit', $warung->id) }}"
+                                                   class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
+                                                   title="Edit warung">
+                                                    <x-zicon name="pencil" class="w-4 h-4"/>
+                                                </a>
+                                            @endif
                                             <form method="POST" action="{{ route('mitra.warung.destroy', $warung->id) }}"
-                                                  onsubmit="return confirm('Hapus warung \'{{ addslashes($warung->nama) }}\'? Tindakan ini tidak bisa dibatalkan.')">
+                                                  onsubmit="return confirm('Keluar dari warung \'{{ addslashes($warung->nama) }}\'? Tindakan ini tidak bisa dibatalkan.')">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button type="submit"
                                                         class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 transition"
-                                                        title="Hapus warung">
+                                                        title="Keluar dari warung">
                                                     <x-zicon name="trash" class="w-4 h-4"/>
                                                 </button>
                                             </form>
@@ -206,18 +208,20 @@
                             </div>
 
                             <div class="shrink-0 flex items-center gap-2">
-                                <a href="{{ route('mitra.warung.edit', $warung->id) }}"
-                                   class="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
-                                   title="Edit warung">
-                                    <x-zicon name="pencil" class="w-4 h-4"/>
-                                </a>
+                                @if (in_array($warung->pivot->role, ['owner', 'kontributor'], true))
+                                    <a href="{{ route('mitra.warung.edit', $warung->id) }}"
+                                       class="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
+                                       title="Edit warung">
+                                        <x-zicon name="pencil" class="w-4 h-4"/>
+                                    </a>
+                                @endif
                                 <form method="POST" action="{{ route('mitra.warung.destroy', $warung->id) }}"
-                                      onsubmit="return confirm('Hapus warung \'{{ addslashes($warung->nama) }}\'? Tindakan ini tidak bisa dibatalkan.')">
+                                      onsubmit="return confirm('Keluar dari warung \'{{ addslashes($warung->nama) }}\'? Tindakan ini tidak bisa dibatalkan.')">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit"
                                             class="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 transition"
-                                            title="Hapus warung">
+                                            title="Keluar dari warung">
                                         <x-zicon name="trash" class="w-4 h-4"/>
                                     </button>
                                 </form>

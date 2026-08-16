@@ -327,11 +327,16 @@ Route::prefix('v1')->group(function () {
             Route::get('/zasha/warungs/search', [\App\Http\Controllers\Api\Mitra\WarungApiController::class, 'search']);
 
             Route::prefix('zasha/toko/warungs')->group(function () {
-                Route::get('/',              [\App\Http\Controllers\Api\Mitra\WarungApiController::class, 'index']);
-                Route::post('/',             [\App\Http\Controllers\Api\Mitra\WarungApiController::class, 'store']);
-                Route::post('/{id}/gabung',  [\App\Http\Controllers\Api\Mitra\WarungApiController::class, 'join'])->whereNumber('id');
-                Route::put('/{id}',          [\App\Http\Controllers\Api\Mitra\WarungApiController::class, 'update'])->whereNumber('id');
-                Route::delete('/{id}',       [\App\Http\Controllers\Api\Mitra\WarungApiController::class, 'destroy'])->whereNumber('id');
+                Route::get('/',                    [\App\Http\Controllers\Api\Mitra\WarungApiController::class, 'index']);
+                Route::post('/',                   [\App\Http\Controllers\Api\Mitra\WarungApiController::class, 'store']);
+                Route::post('/{id}/gabung',         [\App\Http\Controllers\Api\Mitra\WarungApiController::class, 'join'])->whereNumber('id');
+                // Owner-only: undang mitra lain jadi kontributor (boleh edit
+                // data warung) & pindahkan status owner. Lihat docblock kelas
+                // WarungApiController untuk model permission lengkap.
+                Route::post('/{id}/undang',         [\App\Http\Controllers\Api\Mitra\WarungApiController::class, 'invite'])->whereNumber('id');
+                Route::post('/{id}/transfer-owner', [\App\Http\Controllers\Api\Mitra\WarungApiController::class, 'transferOwner'])->whereNumber('id');
+                Route::put('/{id}',                 [\App\Http\Controllers\Api\Mitra\WarungApiController::class, 'update'])->whereNumber('id');
+                Route::delete('/{id}',              [\App\Http\Controllers\Api\Mitra\WarungApiController::class, 'destroy'])->whereNumber('id');
             });
         });
 

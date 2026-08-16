@@ -66,11 +66,23 @@ class JastipWarung extends Model
      | Relasi
      | =======================================================================*/
 
-    /** Semua toko (mitra) yang "gabung" jualan dari warung fisik ini. */
+    /**
+     * Semua toko (mitra) yang "gabung" jualan dari warung fisik ini.
+     * `role` pivot ('owner'/'kontributor'/'anggota') dibawa serta — lihat
+     * migration 2026_08_16_160000 & docblock
+     * App\Http\Controllers\Api\Mitra\WarungApiController.
+     */
     public function tokos(): BelongsToMany
     {
         return $this->belongsToMany(JastipToko::class, 'jastip_toko_warung', 'jastip_warung_id', 'jastip_toko_id')
+            ->withPivot('role')
             ->withTimestamps();
+    }
+
+    /** Toko yang berperan owner warung ini — tepat 1 (invariant dijaga di controller). */
+    public function owner(): ?JastipToko
+    {
+        return $this->tokos()->wherePivot('role', 'owner')->first();
     }
 
     public function produks(): HasMany

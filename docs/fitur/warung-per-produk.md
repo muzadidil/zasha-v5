@@ -293,21 +293,49 @@ terdampak).
 | Controller | `app/Http/Controllers/Mitra/WarungController.php` (web) | `store()`/`destroy()` disesuaikan pola pivot yang sama (belum ada search/gabung versi web — di luar scope sub-tugas 2.1, cuma CRUD dasar) |
 | Route | `routes/api.php` | `GET /v1/zasha/warungs/search`, `POST /v1/zasha/toko/warungs/{id}/gabung` |
 
-**Belum diputuskan user (jangan tebak):** siapa boleh edit data master
-warung (siapa saja yang gabung / cuma pembuat pertama / admin-only) — lihat
-bagian 3 file sub-tugas 2.1. Threshold radius search (default 100 meter)
-juga belum keputusan final, cuma default masuk akal.
+**✅ Radius search — DIKONFIRMASI user:** 100 meter dipertahankan sebagai
+default, dengan catatan sistem hanya MENYARANKAN kandidat (nama+radius),
+keputusan final "warung sama atau bukan" tetap di tangan seller yang
+gabung — bukan auto-merge otomatis. Lihat bagian "Pertanyaan balik" file
+sub-tugas 2.1 untuk detail lengkap.
 
-**Belum dijalankan** (butuh akses DB live, tidak tersedia dari sesi kerja
-yang menulis ini): query cek skala duplikat existing sebelum migrasi data
-jalan di server sungguhan — WAJIB dijalankan & hasilnya dicek dulu sebelum
-`php artisan migrate` migration ini di production, lihat file sub-tugas
-2.1 untuk query-nya. Migration ini AMAN dijalankan (backfill 1:1 murni dari
-struktur lama, tidak ada dedup otomatis) — tapi duplikat data LAMA
-(warung fisik sama, beda baris) TIDAK ikut ter-merge otomatis oleh
-migration ini, itu kerja terpisah (manual/admin atau fuzzy-matcher,
-tergantung skala setelah query dijalankan).
+**✅ Migration data — SUDAH DIJALANKAN & LIVE di production (16 Agustus
+2026).** Query cek skala duplikat existing dijalankan dulu sebelum migrate
+(hasil: KOSONG, tidak ada duplikat lama) — migration backfill 1:1 sukses,
+25 baris `jastip_warung` ↔ 25 baris pivot, terverifikasi tidak ada data
+hilang. Detail lengkap di
+`solution_and_problem/sub/3.2-migration-produk-master-barcodes.md` bagian
+"✅ SELESAI" (migration ini dijalankan bersamaan dengan migration Produk
+Master barcode dalam 1 sesi `php artisan migrate --force`).
 
-**Belum diverifikasi:** `php -l` (PHP CLI tidak tersedia di lingkungan yang
-menulis kode ini) dan `php artisan migrate` end-to-end — WAJIB dicoba di
-environment dev sebelum dianggap tuntas.
+**✅ Permission edit data warung — model ala GitHub, DIKONFIRMASI &
+DIIMPLEMENTASI (16 Agustus 2026).** User: *"seller yang di undang untuk
+bisa edit, mirip kontributor di github, bahkan kepemilikan bisa di
+pindah"*. 3 role di kolom baru `jastip_toko_warung.role` (migration
+`2026_08_16_160000_add_role_to_jastip_toko_warung_table.php`):
+
+| Role | Cara dapat | Boleh edit data warung? | Boleh undang/transfer? |
+|---|---|---|---|
+| `owner` | Membuat warung (`store()`) | Ya | Ya |
+| `kontributor` | Diundang owner (`invite()`) | Ya | Tidak |
+| `anggota` | Gabung sendiri (`join()`) | **Tidak** | Tidak |
+
+Endpoint baru: `POST /v1/zasha/toko/warungs/{id}/undang` (owner undang
+toko lain by nomor HP mitra, jadi kontributor) dan
+`POST /v1/zasha/toko/warungs/{id}/transfer-owner` (owner pindahkan status
+owner ke kontributor existing, dibungkus DB transaction supaya tidak
+pernah ada momen 0/2 owner). `findOwnedOr404()` (dipakai `update()`) kini
+cek role boleh-edit; `destroy()` (keluar dari warung) tetap terbuka untuk
+semua role, TAPI owner dengan anggota lain tersisa wajib transfer dulu
+sebelum keluar (mencegah warung "tanpa owner"). Web controller
+(`WarungController.php`) & view `mitra/warung/index.blade.php` (tombol
+edit disembunyikan untuk role `anggota`) disesuaikan mengikuti pola sama.
+
+**Belum diverifikasi:** `php -l`/`php artisan migrate` end-to-end untuk
+migration role ini (PHP CLI tidak tersedia di lingkungan yang menulis
+kode) — WAJIB dicoba di environment dev/production sebelum dianggap
+tuntas, sama seperti migration pivot sebelumnya.
+
+**Belum dikerjakan (di luar scope backend ini):** UI Flutter untuk
+undang/transfer owner (`zasha_seller`) — endpoint & skema sudah siap
+dikonsumsi, tapi tidak ada tombol/layar untuk memicunya dari app.

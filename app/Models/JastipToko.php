@@ -79,10 +79,16 @@ class JastipToko extends Model
     /**
      * Warung fisik yang toko ini "gabung" jualan di situ — Warung Master
      * shared antar toko sejak 16 Agustus 2026, lihat App\Models\JastipWarung.
+     *
+     * `role` pivot ('owner'/'kontributor'/'anggota', lihat migration
+     * 2026_08_16_160000) dibawa serta — 'owner'/'kontributor' dipakai cek
+     * hak edit data warung, sedangkan hak jual produk berlaku untuk SEMUA
+     * role (termasuk 'anggota') selama masih jadi anggota pivot.
      */
     public function warungs(): BelongsToMany
     {
         return $this->belongsToMany(JastipWarung::class, 'jastip_toko_warung', 'jastip_toko_id', 'jastip_warung_id')
+            ->withPivot('role')
             ->withTimestamps();
     }
 
