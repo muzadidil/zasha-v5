@@ -140,10 +140,18 @@ class KategoriSeeder extends Seeder
         ];
 
         foreach ($kategoris as $row) {
-            Kategori::updateOrCreate(
-                ['slug' => $row['slug']],
-                $row + ['is_active' => true],
-            );
+            // withTrashed() WAJIB — updateOrCreate() biasa scoped ke non-trashed
+            // saja (SoftDeletes global scope), jadi kalau slug ini pernah
+            // di-soft-delete manual (mis. admin hapus dari Filament), dia GAK
+            // ketemu terus nyoba insert baru → duplicate entry di unique index
+            // slug (yang TIDAK exclude baris trashed). Baris trashed SENGAJA
+            // tidak di-restore otomatis — hormati keputusan admin yang hapus,
+            // seeder cuma skip supaya tidak crash.
+            $kategori = Kategori::withTrashed()->where('slug', $row['slug'])->first();
+            if ($kategori?->trashed()) {
+                continue;
+            }
+            Kategori::updateOrCreate(['slug' => $row['slug']], $row + ['is_active' => true]);
         }
     }
 }
