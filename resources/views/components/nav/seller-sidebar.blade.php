@@ -41,9 +41,23 @@
 
         <a href="{{ route('seller.produk.index') }}"
            class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-semibold transition
-                  {{ request()->routeIs('seller.produk.*') ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-slate-50' }}">
+                  {{ request()->routeIs('seller.produk.*') && ! request()->routeIs('seller.produk.master.*') ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-slate-50' }}">
             <x-zicon name="shopping-bag" class="w-5 h-5"/>
             Kelola Produk
+        </a>
+
+        <a href="{{ route('seller.produk.master.index') }}"
+           class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-semibold transition
+                  {{ request()->routeIs('seller.produk.master.*') ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-slate-50' }}">
+            <x-zicon name="cube" class="w-5 h-5"/>
+            Produk Master
+        </a>
+
+        <a href="{{ route('seller.merek.index') }}"
+           class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-semibold transition
+                  {{ request()->routeIs('seller.merek.*') ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-slate-50' }}">
+            <x-zicon name="tag" class="w-5 h-5"/>
+            Merek
         </a>
     </nav>
 

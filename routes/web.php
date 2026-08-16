@@ -220,6 +220,15 @@ $mitraGroup = function (): void {
         Route::post('/produk/master/usul-merek', [MitraProdukMasterWebController::class, 'usulMerek'])->name('produk.master.usul-merek');
         Route::get('/produk/master/usul',        [MitraProdukMasterWebController::class, 'usulProdukMasterForm'])->name('produk.master.usul.form');
         Route::post('/produk/master/usul',       [MitraProdukMasterWebController::class, 'usulProdukMasterStore'])->name('produk.master.usul.store');
+
+        // Sub-tugas 3.5 — katalog Produk Master/Merek (approved) + riwayat
+        // usulan sendiri, dipakai menu sidebar "Produk Master"/"Merek".
+        // /produk/master (tanpa suffix) AMAN diletakkan setelah rute
+        // /produk/master/cari|usul|{id}/pakai di atas — Laravel match
+        // literal dulu sebelum root, tapi taruh di akhir grup ini juga
+        // supaya tidak ada ambiguitas urutan baca.
+        Route::get('/produk/master', [MitraProdukMasterWebController::class, 'index'])->name('produk.master.index');
+        Route::get('/merek',         [MitraProdukMasterWebController::class, 'merekIndex'])->name('merek.index');
     });
 
     // Kelola warung (sub-toko fisik) — mirror pola produk (Case 37).
@@ -349,6 +358,15 @@ $sellerGroup = function (): void {
         Route::post('/produk/master/usul-merek', [MitraProdukMasterWebController::class, 'usulMerek'])->name('produk.master.usul-merek');
         Route::get('/produk/master/usul',        [MitraProdukMasterWebController::class, 'usulProdukMasterForm'])->name('produk.master.usul.form');
         Route::post('/produk/master/usul',       [MitraProdukMasterWebController::class, 'usulProdukMasterStore'])->name('produk.master.usul.store');
+
+        // Sub-tugas 3.5 — katalog Produk Master/Merek (approved) + riwayat
+        // usulan sendiri, dipakai menu sidebar "Produk Master"/"Merek".
+        // /produk/master (tanpa suffix) AMAN diletakkan setelah rute
+        // /produk/master/cari|usul|{id}/pakai di atas — Laravel match
+        // literal dulu sebelum root, tapi taruh di akhir grup ini juga
+        // supaya tidak ada ambiguitas urutan baca.
+        Route::get('/produk/master', [MitraProdukMasterWebController::class, 'index'])->name('produk.master.index');
+        Route::get('/merek',         [MitraProdukMasterWebController::class, 'merekIndex'])->name('merek.index');
     });
 
     // Kelola warung — SAMA PERSIS logic/kontrak dengan grup mitra

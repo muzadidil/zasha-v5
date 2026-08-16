@@ -264,8 +264,91 @@ class ProdukMasterWebController extends Controller
             $master->addMediaFromRequest('foto')->toMediaCollection('foto');
         }
 
-        return redirect()->route($this->routeName('produk.create'))
-            ->with('success', 'Usulan produk master "'.$master->nama.'" terkirim, menunggu review admin. Sambil menunggu, kamu tetap bisa tambahkan produk ini secara manual di bawah.');
+        // Sub-tugas 3.5: redirect ke produk.master.index (bukan produk.create
+        // seperti versi 3.4 lama) supaya seller langsung lihat usulannya
+        // muncul di "Riwayat Usulan Saya" — feedback lebih jelas daripada
+        // balik ke form tambah produk yang tidak menunjukkan status usulan.
+        return redirect()->route($this->routeName('produk.master.index'))
+            ->with('success', 'Usulan produk master "'.$master->nama.'" terkirim, menunggu review admin. Sambil menunggu, kamu tetap bisa tambahkan produk ini secara manual lewat halaman Tambah Produk.');
+    }
+
+    /* =========================================================================
+     | Sub-tugas 3.5 — katalog Produk Master/Merek (approved) + riwayat
+     | usulan sendiri, dipakai menu sidebar "Produk Master"/"Merek".
+     | =======================================================================*/
+
+    /**
+     * GET /produk/master — katalog master approved (bisa dicari) + riwayat
+     * usulan MILIK SELLER YANG LOGIN sendiri (semua status, bukan cuma
+     * approved — dia berhak lihat punya dia yang masih pending/rejected).
+     */
+    public function index(Request $request)
+    {
+        $toko = $this->resolveTokoOrRedirect();
+        if ($toko instanceof \Illuminate\Http\RedirectResponse) {
+            return $toko;
+        }
+
+        $q = trim((string) $request->query('q', ''));
+
+        $katalog = ProdukMaster::query()
+            ->active()
+            ->approved()
+            ->with(['merek:id,nama', 'produkKategori:id,nama'])
+            ->when($q !== '', fn ($query) => $query->where(function ($sub) use ($q) {
+                $sub->where('nama', 'like', "%{$q}%")
+                    ->orWhereHas('merek', fn ($m) => $m->where('nama', 'like', "%{$q}%"));
+            }))
+            ->orderBy('nama')
+            ->get();
+
+        $riwayat = ProdukMaster::query()
+            ->where('submitted_by_zasha_id', Auth::guard('zasha')->id())
+            ->latest()
+            ->get();
+
+        return view('mitra.produk.master-index', [
+            'toko'    => $toko,
+            'prefix'  => $this->domainPrefix(),
+            'layout'  => $this->domainPrefix() === 'seller' ? 'layouts.seller' : 'layouts.mitra',
+            'q'       => $q,
+            'katalog' => $katalog,
+            'riwayat' => $riwayat,
+        ]);
+    }
+
+    /**
+     * GET /merek — katalog merek approved (bisa dicari) + riwayat usulan
+     * milik seller sendiri. Pola sama persis index() di atas.
+     */
+    public function merekIndex(Request $request)
+    {
+        $toko = $this->resolveTokoOrRedirect();
+        if ($toko instanceof \Illuminate\Http\RedirectResponse) {
+            return $toko;
+        }
+
+        $q = trim((string) $request->query('q', ''));
+
+        $katalog = Merek::query()
+            ->approved()
+            ->when($q !== '', fn ($query) => $query->where('nama', 'like', "%{$q}%"))
+            ->ordered()
+            ->get();
+
+        $riwayat = Merek::query()
+            ->where('submitted_by_zasha_id', Auth::guard('zasha')->id())
+            ->latest()
+            ->get();
+
+        return view('mitra.produk.merek-index', [
+            'toko'    => $toko,
+            'prefix'  => $this->domainPrefix(),
+            'layout'  => $this->domainPrefix() === 'seller' ? 'layouts.seller' : 'layouts.mitra',
+            'q'       => $q,
+            'katalog' => $katalog,
+            'riwayat' => $riwayat,
+        ]);
     }
 
     /* =========================================================================

@@ -151,3 +151,5 @@ ada lanjutan/revisi, jangan bikin file baru.
 | 3.2 | Migration `produk_master_barcodes` di production | [[case-3-detail-produk]] | SELESAI |
 | 3.3 | Produk (CRUD mandiri + Produk Master) versi web di `seller.zasha.online` | [[case-3-detail-produk]] | SELESAI (belum verifikasi manual user) |
 | 3.4 | Seller usul Merek & Produk Master baru (self-service + review admin), web dulu | [[case-3-detail-produk]] | SELESAI (belum verifikasi manual user) |
+| 3.5 | Menu "Produk Master" & "Merek" di sidebar seller (katalog + riwayat usulan) | [[case-3-detail-produk]] | SELESAI (belum verifikasi manual user) |
+| 3.6 | Bulk upload Excel untuk Merek & Produk Master di Filament admin | [[case-3-detail-produk]] | BELUM |

@@ -1542,3 +1542,441 @@ domain-aware, guard `zasha` session) — BUKAN endpoint API baru
 
 <!-- Kosong — isi kalau ada. Poin 4 "Setelah submit usulan" SUDAH
      diputuskan final (lihat di atas), tidak perlu ditanyakan ulang. -->
+
+## ✅ Sub-tugas 3.5 — Menu "Produk Master" & "Merek" di sidebar seller (katalog + riwayat usulan sendiri) — 16 Agustus 2026
+[SELESAI — kode sudah lengkap di root `c:\xampp\htdocs\zasha.online\zasha-app`, belum di-commit/push, belum dicoba manual user]
+
+**Ringkasan implementasi (tab eksekusi):**
+- Icon `cube`/`tag` ditambah ke `resources/views/components/zicon.blade.php`
+  (belum ada sebelumnya, dicek dulu sebelum nambah — tidak ada di daftar
+  lama).
+- `seller-sidebar.blade.php`: 2 menu baru "Produk Master" (route
+  `produk.master.index`) & "Merek" (route `merek.index`) ditambah SETELAH
+  "Kelola Produk". Kelas aktif "Kelola Produk" disesuaikan
+  (`routeIs('seller.produk.*') && !routeIs('seller.produk.master.*')`)
+  supaya tidak dobel-nyala saat di halaman Produk Master (karena nama
+  route Produk Master numpang prefix `produk.master.*`).
+- Route baru `produk.master.index` (GET `/produk/master`) & `merek.index`
+  (GET `/merek`) di `$mitraGroup` DAN `$sellerGroup` — diverifikasi lewat
+  `route:list`, tidak bentrok dengan route existing (`produk.master.cari`
+  dst dari 3.4).
+- `ProdukMasterWebController`: method baru `index()` (katalog
+  `ProdukMaster::active()->approved()` + search `?q=`, plus riwayat usulan
+  `submitted_by_zasha_id` = seller login, SEMUA status) dan `merekIndex()`
+  (pola sama untuk `Merek`).
+- 2 view baru: `master-index.blade.php`, `merek-index.blade.php` (folder
+  `resources/views/mitra/produk/`, ikut pola visual existing). Badge warna
+  riwayat status sama skema dengan Filament admin (approved=hijau,
+  pending=kuning, rejected=merah), tampilkan `rejected_reason` kalau
+  ditolak.
+- Partial baru `_usul-merek-widget.blade.php` (form ringkas nama+submit,
+  AJAX ke `produk.master.usul-merek`) dipakai di `merek-index.blade.php`
+  — **SENGAJA TIDAK** di-merge dengan widget picker merek yang sudah ada
+  di `master-usul.blade.php` (dropdown + opsi usul inline,
+  `Alpine.data('usulMerekPicker')`) karena konteks UX beda (satu bagian
+  form produk, satu berdiri sendiri) — alasan ditulis di komentar partial.
+- **Keputusan checklist poin 4 (redirect setelah usul produk master):**
+  diubah dari `produk.create` (versi 3.4 lama) ke `produk.master.index`
+  yang baru — seller langsung lihat usulannya di "Riwayat Usulan Saya"
+  alih-alih balik ke form tambah produk yang tidak menunjukkan status.
+  Pesan sukses disesuaikan (arahkan ke "Tambah Produk" untuk jalur manual
+  bukan lagi jadi halaman tujuan redirect).
+
+**Verifikasi yang SUDAH dilakukan:** `php -l` bersih di semua file
+diubah/baru, `php artisan route:list --path=produk/master` &
+`--path=merek` konfirmasi route baru terdaftar benar di kedua domain
+tanpa bentrok nama, `php artisan view:cache` sukses compile SEMUA blade
+(termasuk 2 view + 1 partial baru) tanpa error lalu di-`view:clear` lagi.
+
+**BELUM diverifikasi:** tidak ada test manual di browser (checklist
+testing manual di bawah masih perlu dijalankan USER), belum di-commit/
+push.
+
+### Case asli (dipertahankan sebagai referensi keputusan)
+
+### Latar belakang
+
+Setelah 3.4 selesai, form "Usul Produk Master Baru" cuma bisa diakses
+lewat breadcrumb tersembunyi (`Beranda / Produk Saya / Tambah Produk /
+Usul Produk Master`) — user screenshot halaman ini & minta: **menu
+"Produk Master" dan menu "Merek" muncul langsung di sidebar seller**
+(sejajar "Kelola Warung"/"Kelola Produk"), bukan cuma nyempil di dalam
+alur tambah produk.
+
+Dikonfirmasi user isi tiap menu itu (bukan cuma pintasan form kosong):
+1. **Katalog** — daftar Produk Master / Merek yang sudah `approved`,
+   bisa dicari (biar seller bisa lihat-lihat apa saja yang sudah ada
+   tanpa harus masuk alur tambah produk dulu).
+2. **Riwayat usulan saya** — daftar usulan milik seller yang login
+   sendiri (SEMUA status: pending/approved/rejected), termasuk
+   `rejected_reason` kalau ditolak (biar seller tahu alasannya, bukan
+   nebak-nebak).
+3. Tombol untuk usul baru, dari halaman ini juga (bukan cuma dari
+   dalam form tambah produk seperti sekarang).
+
+### Sidebar — 2 menu baru
+
+File: `resources/views/components/nav/seller-sidebar.blade.php`
+(struktur nav item, baca dulu 2 item existing "Kelola Warung"/"Kelola
+Produk" baris ±35-47, ikuti pola PERSIS — class aktif
+`request()->routeIs('seller.xxx.*')`, icon `<x-zicon>`).
+
+Tambah 2 item baru SETELAH "Kelola Produk":
+- **"Produk Master"** — icon `cube` (samakan dengan
+  `ProdukMasterResource` di Filament,
+  `app/Filament/Resources/ProdukMasterResource.php` baris ±37:
+  `heroicon-o-cube` → cek nama icon yang setara di komponen
+  `<x-zicon>` yang sudah dipakai project ini, JANGAN asal tebak nama
+  icon). Link ke route baru `produk.master.index` (lihat bagian
+  Routing).
+- **"Merek"** — icon `tag` (samakan dengan `MerekResource` baris ±29:
+  `heroicon-o-tag`). Link ke route baru `merek.index`.
+
+**Catatan:** menu ini HANYA ditambah ke `seller-sidebar.blade.php`
+untuk sekarang (fokus scope: seller web) — TIDAK perlu ditambah ke
+sidebar mitra (`mitra-sidebar.blade.php` atau nama filenya, cek
+sendiri) kecuali route-nya memang didaftarkan ke `$mitraGroup` juga
+(lihat poin Routing di bawah — route TETAP didaftarkan ke kedua
+domain untuk konsistensi, tapi entry sidebar-nya cukup di seller dulu,
+biar tidak menambah scope UI mitra yang tidak diminta).
+
+### Routing — 2 route baru, ikuti pola domain-aware existing
+
+Di `routes/web.php`, tambah ke `$mitraGroup` DAN `$sellerGroup`
+(pola sama seperti route `produk.master.cari`/`produk.master.usul`
+dari sub-tugas 3.4, cek baris yang sudah ada untuk posisi yang pas):
+
+```
+GET produk/master            → produk.master.index   (katalog + riwayat Produk Master)
+GET merek                    → merek.index            (katalog + riwayat Merek)
+```
+
+**Nama route jangan bentrok** dengan yang sudah ada — cek dulu
+`produk.master.cari`, `produk.master.usul`, `produk.master.usul-merek`,
+`produk.master.{id}.pakai` sudah terdaftar (sub-tugas 3.4), pastikan
+`produk.master.index` tidak dobel/konflik prefix dengan itu.
+
+### Controller — tambah method, JANGAN bikin controller baru kalau tidak perlu
+
+Rekomendasi (boleh diubah kalau tab eksekusi punya alasan lebih rapi,
+tapi catat alasannya): tambah 2 method baru di
+`app/Http/Controllers/Mitra/ProdukMasterWebController.php` (controller
+ini SUDAH memegang logic Merek juga lewat `usulMerek()`, jadi
+menambahkan `merekIndex()` di situ konsisten, tidak perlu
+`MerekWebController` terpisah untuk 1 halaman list):
+
+1. `index()` untuk `produk.master.index` — return view baru, berisi:
+   - Katalog: `ProdukMaster::active()->approved()->with(['merek',
+     'produkKategori'])->when($request->q, ...)->orderBy('nama')
+     ->paginate(...)` — cek pola pagination yang sudah dipakai
+     `ProdukController::index()` di file yang sama foldernya, ikuti
+     itu (jangan bikin pola baru).
+   - Riwayat: `ProdukMaster::where('submitted_by_zasha_id',
+     Auth::guard('zasha')->id())->latest()->get()` (SEMUA status,
+     TIDAK dibatasi `approved()` — ini punya seller sendiri, dia
+     berhak lihat punya dia yang masih pending/rejected juga).
+2. `merekIndex()` untuk `merek.index` — pola sama persis, ganti
+   `ProdukMaster` jadi `Merek`.
+
+**Keamanan — WAJIB dicek:** riwayat HARUS difilter
+`submitted_by_zasha_id` = ID SELLER YANG LOGIN, bukan semua usulan
+semua seller (itu privasi/data seller lain, jangan sampai bocor siapa
+saja yang usul apa).
+
+### View — 2 halaman baru
+
+Rekomendasi lokasi (ikuti pola 3.3 yang taruh file terkait produk di
+`resources/views/mitra/produk/`, JANGAN bikin folder
+`produk-master/`/`merek/` terpisah kecuali ada alasan kuat):
+`resources/views/mitra/produk/master-index.blade.php` dan
+`resources/views/mitra/produk/merek-index.blade.php` (atau
+`resources/views/mitra/merek/index.blade.php` kalau dirasa Merek cukup
+beda konteks untuk folder sendiri — PILIHAN TERBUKA, tab eksekusi
+putuskan, yang penting konsisten & tidak norak campur pola).
+
+Kedua halaman: `@extends($layout ?? 'layouts.mitra')` (pola domain-aware
+sama seperti view produk lain, lihat `create.blade.php`/`index.blade.php`
+existing untuk gaya visual Tailwind yang harus ditiru — JANGAN bikin
+gaya baru), isi:
+- Search box sederhana untuk katalog (submit GET `?q=`).
+- List katalog (nama, merek/kategori kalau ada, foto thumbnail kalau
+  ada — untuk Produk Master).
+- Section terpisah "Riwayat Usulan Saya" — badge warna per status
+  (approved=hijau, pending=kuning, rejected=merah, SAMA skema warna
+  dengan Filament admin di sub-tugas 3.4), tampilkan `rejected_reason`
+  kalau status rejected.
+- Tombol "+ Usul Produk Master Baru" → `route($prefix.'.produk.master.usul.form')`
+  (sudah ada dari sub-tugas 3.4, cek nama route persis di `routes/web.php`
+  jangan asumsi dari sini). Untuk Merek: reuse widget Alpine "+ Usul
+  Merek Baru" yang SUDAH ADA di `master-usul.blade.php` (dari 3.4) — 
+  **PERTIMBANGKAN ekstrak jadi partial Blade sendiri**
+  (`resources/views/mitra/produk/_usul-merek-widget.blade.php` atau
+  serupa) supaya tidak duplikasi HTML/Alpine antara halaman baru
+  `merek-index.blade.php` dan `master-usul.blade.php` yang sudah ada —
+  JANGAN copy-paste mentah kalau bisa di-share.
+
+### Empty state
+
+Kedua halaman: tangani kondisi katalog kosong (belum ada master
+approved sama sekali — situasi SAAT INI di production, lihat sanity
+check sub-tugas 3.4: `0 approved`) dan riwayat kosong (seller belum
+pernah usul apa-apa) dengan pesan yang jelas, BUKAN halaman kosong
+polos/error.
+
+### Yang TIDAK termasuk scope sub-tugas ini
+
+- Badge jumlah pending di sidebar (mis. angka merah di menu "Produk
+  Master" kalau ada usulan yang baru di-reject) — REKOMENDASI bagus
+  tapi BUKAN wajib, boleh ditambah kalau sempat, jangan dipaksakan
+  kalau bikin scope melebar.
+- Notifikasi WA/push saat status usulan berubah — di luar scope
+  (sudah disebutkan juga di 3.4, tetap di luar scope).
+- Perubahan apa pun di sisi Filament admin — sub-tugas 3.4 sudah
+  selesai duluan untuk itu, JANGAN diutak-atik lagi di sini kecuali
+  memang ada bug ditemukan (kalau ada, laporkan balik, jangan
+  langsung diubah sepihak tanpa dicatat).
+- Sidebar mitra — TIDAK ditambah entry baru di sub-tugas ini (lihat
+  catatan di bagian Sidebar di atas).
+
+### Checklist testing manual (dijalankan USER setelah kode + deploy)
+
+1. Login seller → sidebar tampil 4 menu: Kelola Warung, Kelola Produk,
+   Produk Master, Merek.
+2. Klik "Produk Master" → katalog approved (kosong dulu, wajar) +
+   riwayat usulan sendiri (kalau sudah pernah usul dari testing 3.4
+   sebelumnya, harus muncul di sini dengan status yang benar).
+3. Klik "Merek" → sama, katalog + riwayat.
+4. Usul Produk Master baru dari halaman ini → redirect balik ke
+   halaman ini (bukan ke `produk.create`) DENGAN entry baru muncul di
+   riwayat berstatus pending. **Kalau tab eksekusi memutuskan redirect
+   tetap ke `produk.create` seperti behaviour 3.4 lama, itu juga boleh
+   — cek instruksi poin sebelumnya, `usulProdukMasterStore()` existing
+   redirect ke `produk.create`, boleh dibiarkan begitu atau diubah ke
+   halaman baru ini, PUTUSKAN salah satu & catat alasannya di sini.**
+5. Approve satu usulan lewat Filament admin → refresh halaman katalog
+   seller → item itu SEKARANG muncul di katalog (approved), riwayat
+   badge-nya berubah jadi hijau.
+
+### Pertanyaan balik (isi di sini kalau tab eksekusi menemukan keraguan besar, JANGAN putuskan sepihak)
+
+<!-- Kosong — isi kalau ada, terutama soal redirect setelah usul baru
+     (poin 4 checklist) dan pilihan lokasi folder view. -->
+
+## ⚠️ Sub-tugas 3.6 — Bulk upload Excel untuk Merek & Produk Master di Filament admin — 16 Agustus 2026
+
+**BELUM DIKERJAKAN — case/instruksi untuk tab eksekusi, ditulis tab
+otak.** Root project: `c:\xampp\htdocs\zasha.online\zasha-app` (lihat
+README.md poin 7 soal root dua macam, tab eksekusi cek root aktual
+sendiri). TIDAK ada perubahan migration/skema DB di sub-tugas ini —
+murni tambah cara INPUT data (bulk), skema `mereks`/`produk_masters`
+sudah lengkap dari 3.4.
+
+### Latar belakang
+
+User (admin) akan mengurasi Merek & Produk Master sendiri (keputusan
+awal case-3: *"santai... ini saya paling banyak ambil alih"*) — TAPI
+form Filament sekarang cuma bisa 1 per 1 (`MerekResource`/
+`ProdukMasterResource`, form biasa). Dengan jumlah SKU yang bakal
+banyak (barang bermerek pabrikan: puluhan varian per merek, berulang
+lintas kota), input satu-satu **tidak realistis**. User eksplisit minta
+bulk upload untuk KEDUANYA (Merek maupun Produk Master).
+
+### Pola yang HARUS ditiru — project SUDAH PUNYA bulk-import Excel, jangan reinvent
+
+`app/Imports/JastipProdukImport.php` (dipakai
+`app/Http/Controllers/Mitra/ProdukController.php::importStore()` untuk
+bulk upload produk SELLER) — baca file ini DULU sebagai referensi pola:
+`ToCollection` + `WithHeadingRow` (bukan `ToModel`, supaya 1 baris
+gagal TIDAK menggagalkan seluruh file — kolektif, baris valid tetap
+tersimpan, baris invalid dicatat di `$errors[$baris] = 'alasan'`),
+helper `sanitizeNumeric()` (format Rp Indonesia: titik=ribuan,
+koma=desimal) kalau ada kolom angka, lookup relasi by NAMA
+case-insensitive (`ProdukKategori`/`SatuanProduk` dicocokkan by nama,
+TIDAK gagal kalau tidak ketemu — kolom itu dikosongkan, bukan block
+baris). **Ikuti idiom ini PERSIS** untuk 2 Importer baru di bawah,
+JANGAN pakai pendekatan lain tanpa alasan kuat.
+
+Template Excel: `app/Exports/JastipProdukTemplateExport.php` (pola:
+`FromArray` + `WithHeadings` + `WithStyles` header bold+warna navy +
+`WithTitle`) — tiru pola yang SAMA PERSIS untuk 2 template baru.
+
+**Package sudah tersedia** — `maatwebsite/excel` sudah ada di
+`composer.json` (dipakai `JastipProdukImport` & `OrderExport`), TIDAK
+perlu `composer require` apa pun baru.
+
+### ⚠️ Keputusan penting — JANGAN pakai `Filament\Actions\ImportAction` native (Filament 3.2+), pakai Action modal biasa yang SINKRON
+
+Filament 3.2+ (project ini pakai Filament `v3.3.50`, cek
+`composer.lock`) punya fitur native "Import" (`ImportAction` +
+class `Importer`) yang lebih canggih (UI mapping kolom otomatis) —
+TAPI **defaultnya jalan lewat QUEUE** (job diproses background worker).
+**Tab otak SUDAH CEK**: tidak ada akses `crontab` di server (`crontab:
+command not found` saat dicek via SSH — Hostinger kemungkinan atur cron
+lewat hPanel, bukan shell), dan TIDAK ADA cara memverifikasi dari sini
+apakah ada worker (`php artisan queue:work`) yang benar-benar jalan
+terus-menerus di server. `QUEUE_CONNECTION=database` (default project,
+lihat `.env.example` baris 55) — kalau tidak ada worker aktif, job
+import bakal MASUK ANTRIAN TAPI TIDAK PERNAH DIPROSES, admin upload
+lalu tidak terjadi apa-apa (membingungkan, terlihat gagal diam-diam).
+
+**Keputusan: pakai `Tables\Actions\Action` biasa** (custom, BUKAN
+`ImportAction`) dengan `->form([Forms\Components\FileUpload::make('file')...])`
+dan `->action(function (array $data) { ... })` yang menjalankan
+`Excel::import($import, $file)` **LANGSUNG SINKRON di dalam request**
+(sama seperti `ProdukController::importStore()` versi web) — TIDAK ada
+dependency ke queue worker sama sekali. Trade-off: kalau file SANGAT
+besar (ribuan baris) bisa lama/timeout — untuk MVP ini dianggap cukup
+(pola yang sama sudah dipakai & terbukti jalan di `importStore()`
+seller). **Kalau tab eksekusi menemukan bukti KUAT bahwa queue worker
+ternyata memang jalan di server** (mis. lihat proses `queue:work` aktif
+lewat cara lain, atau user konfirmasi ada), boleh pertimbangkan native
+`ImportAction` sebagai alternatif lebih baik — tapi itu PILIHAN, bukan
+keharusan, JANGAN spekulasi kalau tidak yakin.
+
+### 1. `MerekImporter` — Excel: `nama` saja
+
+File baru: `app/Imports/MerekImport.php` (nama kelas: `MerekImport`,
+konsisten dengan `JastipProdukImport`, BUKAN `MerekImporter` — hindari
+kesan itu native Filament `Importer` class, ini beda konsep).
+
+- 1 kolom: `nama`.
+- **Duplikat** (nama sudah ada, case-insensitive — cocokkan manual
+  karena constraint DB `unique` case-SENSITIVE secara default MySQL
+  collation `utf8mb4_unicode_ci` sebenarnya sudah case-insensitive,
+  VERIFIKASI collation kolom `mereks.nama` dulu sebelum asumsi) → **SKIP**
+  baris itu, catat di `$errors[$baris] = 'Merek "X" sudah ada.'` (BUKAN
+  update/overwrite data existing — aman, tidak mengubah data yang
+  sudah dikurasi).
+- Baris berhasil → `Merek::create(['nama' => ..., 'status' =>
+  Merek::STATUS_APPROVED, 'submitted_by_zasha_id' => null])` — admin
+  yang upload, jadi otomatis approved (BUKAN pending, beda dari alur
+  usulan seller di 3.4).
+
+Template: `app/Exports/MerekTemplateExport.php` — 1 kolom `nama`, 1
+baris contoh (mis. "Wings").
+
+### 2. `ProdukMasterImport` — Excel: field sama seperti form admin (MINUS foto)
+
+File baru: `app/Imports/ProdukMasterImport.php`. Constructor TIDAK
+butuh parameter (beda dari `JastipProdukImport` yang butuh `$toko` —
+ini konteksnya admin, bukan per-toko), tapi tetap butuh peta lookup di
+constructor (pola sama): `Merek` (SEMUA yang `approved()` — merek
+pending/rejected TIDAK boleh ke-link ke master baru lewat bulk import,
+konsisten dengan aturan 3.4), `ProdukKategori`, `SatuanProduk` — semua
+`pluck('id','nama')` dipetakan lower-case.
+
+Kolom Excel (cek urutan field yang sama di
+`app/Filament/Resources/ProdukMasterResource.php::form()` baris ±47-160
+SEBELUM implementasi, JANGAN menebak nama field):
+`nama` (wajib), `barcode` (opsional, SATU kolom — bukan multi seperti
+Repeater di form admin, MVP cukup 1 barcode per baris import, sama
+prinsipnya dengan seller di 3.4), `merek` (nama teks, lookup ke peta
+approved), `kategori` (nama teks, lookup `ProdukKategori`), `satuan`
+(nama teks, lookup `SatuanProduk`), `berat` (angka, gram), `isi_per_satuan`
+(angka), `deskripsi` (teks bebas).
+
+- `nama` kosong → skip, catat error.
+- `barcode` diisi TAPI sudah dipakai master lain (cek
+  `produk_master_barcodes.barcode` unique) → skip BARIS ITU (bukan cuma
+  kosongkan barcode-nya) dengan error jelas, KARENA barcode duplikat
+  berarti kemungkinan besar produk yang SAMA sudah ada — salah kalau
+  tetap dibuat sebagai master baru terpisah.
+- `merek`/`kategori`/`satuan` tidak ketemu di peta → biarkan NULL,
+  produk TETAP dibuat (pola sama seperti `JastipProdukImport`, JANGAN
+  block baris cuma karena lookup relasi gagal).
+- Baris berhasil → `ProdukMaster::create([..., 'status' =>
+  ProdukMaster::STATUS_APPROVED, 'is_active' => true,
+  'submitted_by_zasha_id' => null])`, lalu kalau `barcode` terisi:
+  `$master->barcodes()->create(['barcode' => $barcode])`.
+- **Foto TIDAK didukung lewat bulk import** (spreadsheet tidak bisa
+  bawa file gambar per baris) — ini KETERBATASAN YANG DISENGAJA, bukan
+  kelupaan. Admin tambah foto belakangan lewat edit satu-satu di
+  Filament, ATAU (ide tambahan, di LUAR scope sub-tugas ini kecuali
+  diminta) bikin mekanisme serupa `ProdukController::fotoBulkStore()`
+  (cocokkan nama file foto == nama produk) — JANGAN dikerjakan sekarang
+  tanpa diminta, cukup dicatat sebagai celah yang disadari.
+
+Template: `app/Exports/ProdukMasterTemplateExport.php` — kolom sesuai
+daftar di atas, 1 baris contoh (mis. "Sabun Giv 100gr", barcode contoh
+EAN palsu, merek "Wings", kategori "Sembako", dst — pastikan nilai
+contoh valid biar tidak membingungkan admin yang baru pertama pakai).
+
+### 3. Filament — 2 header action baru di tiap resource (`MerekResource` & `ProdukMasterResource`)
+
+Di `table()` masing-masing resource, tambah `->headerActions([...])`
+(cek dulu apakah `table()` sudah punya `headerActions` — kemungkinan
+belum ada sama sekali di kedua resource ini, tambahkan baru):
+
+1. **"Download Template"** — `Tables\Actions\Action::make('downloadTemplate')
+   ->label('Download Template')->icon('heroicon-o-arrow-down-tray')
+   ->action(fn () => Excel::download(new MerekTemplateExport, 'template-merek.xlsx'))`
+   (ganti export class untuk `ProdukMasterResource`).
+2. **"Import Excel"** — `Tables\Actions\Action::make('importExcel')
+   ->label('Import Excel')->icon('heroicon-o-arrow-up-tray')
+   ->form([Forms\Components\FileUpload::make('file')->label('File Excel')
+   ->acceptedFileTypes([...xlsx/xls mime...])->required()])
+   ->action(function (array $data) { ... jalankan Excel::import()
+   synchronous, lalu Notification::make()->title(...)->body("{$sukses}
+   berhasil, {count(errors)} dilewati")->success()/->warning()->send() ... })`.
+   **Setelah import, tampilkan detail baris yang gagal** (mis. lewat
+   `Notification::make()->body()` multi-baris, atau modal terpisah kalau
+   errornya banyak — putuskan sendiri UX-nya, yang penting admin BISA
+   lihat kenapa baris tertentu gagal, jangan cuma angka doang).
+
+**Permission**: TIDAK perlu tambahan — kedua resource sudah pakai
+`GatesAccessByPermission` + `PERMISSION = 'manage_jastip'` di level
+Resource, header action baru otomatis ikut ter-gate karena berada di
+halaman List resource yang sama (VERIFIKASI ini benar dengan baca
+`GatesAccessByPermission` concern, `app/Filament/Concerns/GatesAccessByPermission.php`
+— JANGAN asumsi tanpa cek kalau ternyata gating-nya per-action bukan
+per-page).
+
+### Urutan pemakaian yang perlu dikomunikasikan ke admin (bukan kode, cuma catatan UX)
+
+Kalau admin mau bulk import Produk Master yang mereknya belum ada,
+**mereka harus import Merek DULU** (lewat `MerekResource`), baru
+Produk Master (supaya lookup `merek` by nama berhasil ke-link). Boleh
+ditambahkan sebagai helper text kecil di modal action "Import Excel"
+`ProdukMasterResource` (mis. "Pastikan Merek sudah ada dulu — import
+lewat menu Merek kalau belum").
+
+### Yang TIDAK termasuk scope sub-tugas ini
+
+- Bulk import foto — dicatat sebagai keterbatasan disengaja, lihat di
+  atas.
+- Bulk import dari sisi SELLER (usulan massal) — di luar scope, alur
+  usul seller (3.4) tetap satu-satu lewat form, TIDAK diminta diubah.
+- Native Filament `ImportAction`/`Importer` — sudah diputuskan TIDAK
+  dipakai untuk sub-tugas ini (lihat alasan queue di atas).
+- Validasi/dedup lanjutan (mis. deteksi "nama mirip" otomatis saat
+  bulk import, seperti `cariNamaMirip()` yang sudah ada di form manual
+  `ProdukMasterResource`) — REKOMENDASI bagus untuk masa depan, BUKAN
+  wajib sub-tugas ini, jangan dipaksakan kalau bikin kompleks.
+
+### Checklist testing manual (dijalankan USER setelah kode + deploy)
+
+1. Filament `/muzadidil` → `MerekResource` → tombol "Download
+   Template" → file `.xlsx` terunduh, buka, isi 2-3 nama merek → upload
+   lewat "Import Excel" → notif sukses, cek tabel Merek bertambah,
+   semua `status=approved`.
+2. Upload ULANG file yang sama (duplikat) → notif menunjukkan semua
+   baris dilewati karena "sudah ada" (BUKAN duplikat kesalahan
+   silent/error 500).
+3. `ProdukMasterResource` → download template → isi beberapa baris
+   (termasuk 1 baris pakai nama merek yang BARU diimpor poin 1, 1
+   baris pakai merek yang TIDAK ADA sama sekali) → import → cek: baris
+   dengan merek valid ke-link benar (`merek_id` terisi), baris dengan
+   merek tidak ada tetap masuk tapi `merek_id` NULL (bukan gagal).
+4. Isi 1 baris dengan barcode yang SUDAH dipakai master lain (dari data
+   existing atau baris sebelumnya di file yang sama) → baris itu
+   dilewati dengan pesan error jelas.
+5. Cek hasil akhir tampil normal di katalog seller (`seller.zasha.online`,
+   sub-tugas 3.5 kalau sudah jadi, atau lewat cari master di form
+   tambah produk) — data bulk import approved HARUS ikut muncul di
+   pencarian seller (regresi check `->approved()` filter dari 3.4).
+
+### Pertanyaan balik (isi di sini kalau tab eksekusi menemukan keraguan besar, JANGAN putuskan sepihak)
+
+<!-- Kosong — isi kalau ada, terutama soal UX tampilkan detail error
+     baris gagal (notifikasi vs modal) dan kalau ternyata ada bukti
+     queue worker aktif di server (pertimbangkan native ImportAction). -->
