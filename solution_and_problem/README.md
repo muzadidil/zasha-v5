@@ -93,6 +93,6 @@ ada lanjutan/revisi, jangan bikin file baru.
 | 1.1 | Review BUGS.md | [[case-1-bersih-bersih-dokumentasi-lama]] | — |
 | 1.2 | PPOB Digiflazz.md | [[case-1-bersih-bersih-dokumentasi-lama]] | — |
 | 1.3 | Review aturan §7 dokumentasi | [[case-1-bersih-bersih-dokumentasi-lama]] | — |
-| 2.1 | Warung Master — backend (skema DB + endpoint search/gabung) | [[case-2-rencana-refactor-jastip]] | BERJALAN |
+| 2.1 | Warung Master — backend (skema DB + endpoint search/gabung/undang/transfer) | [[case-2-rencana-refactor-jastip]] | SELESAI |
 | 3.1 | Produk Master — UI di `zasha_seller` (scan/cari master) | [[case-3-detail-produk]] | BERJALAN |
-| 3.2 | Migration `produk_master_barcodes` di production | [[case-3-detail-produk]] | BERJALAN |
+| 3.2 | Migration `produk_master_barcodes` di production | [[case-3-detail-produk]] | SELESAI |

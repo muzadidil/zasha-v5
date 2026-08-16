@@ -333,14 +333,13 @@ untuk apa yang benar-benar dieksekusi & detail deviasinya):**
   - `anggota` — gabung sendiri tanpa diundang (`join()`). Boleh jual
     produk dari warung itu, TIDAK boleh edit data warung sama sekali.
   Endpoint baru `POST .../warungs/{id}/transfer-owner` (owner-only,
-  target harus kontributor dulu, dibungkus DB transaction). Detail
-  lengkap implementasi:
+  target harus kontributor dulu, dibungkus DB transaction).
+
+  **✅ Migration role SUDAH LIVE di production** (16 Agustus 2026,
+  terverifikasi: 25/25 baris existing ter-backfill `owner`, tidak ada
+  data hilang). Detail lengkap implementasi & verifikasi:
   `zasha-app/solution_and_problem/sub/2.1-warung-master-backend.md`
-  bagian "✅ SELESAI (kode) — model permission GitHub diimplementasikan".
-  **Migration role ini BELUM dijalankan di production** — 1 langkah
-  lagi (`php artisan migrate --force`) sebelum benar-benar live,
-  sama pola seperti migration Warung Master & Produk Master
-  sebelumnya.
+  (status file: [SELESAI]).
 
 **4. Dampak ke `JastipProduk`:** tidak ada perubahan skema (`warung_id`
   nullable FK yang sudah ada tetap dipakai apa adanya) — produk tetap
