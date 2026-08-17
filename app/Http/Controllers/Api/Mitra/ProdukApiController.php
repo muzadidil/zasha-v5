@@ -442,13 +442,40 @@ class ProdukApiController extends Controller
     }
 
     /* =========================================================================
-     | GET /api/v1/zasha/produk-kategori — dropdown kategori produk aktif
+     | GET /api/v1/zasha/produk-kategori — dropdown kategori produk aktif.
+     |
+     | Back-compat: TANPA query param sama sekali → tetap array flat lama
+     | (SEMUA kategori aktif, tanpa filter tingkat) — caller lama
+     | (produk_form_screen.dart versi sebelum sub-tugas 3.10) masih baca
+     | bentuk ini.
+     |
+     | Drill-down (sub-tugas 3.10, port dari JastipApiController::
+     | kategoriList() pelanggan): kirim `?drilldown=1` untuk dapat bentuk
+     | `{items:[{id,nama,icon,parent_id,has_children}]}` — `?parent_id=`
+     | kosong/tidak dikirim = ROOT (scopeRoots), diisi = anak kategori itu.
      | =======================================================================*/
-    public function kategoriProduk(): JsonResponse
+    public function kategoriProduk(Request $request): JsonResponse
     {
-        $kategoris = ProdukKategori::active()->ordered()->get(['id', 'nama', 'icon']);
+        if (! $request->boolean('drilldown')) {
+            $kategoris = ProdukKategori::active()->ordered()->get(['id', 'nama', 'icon']);
 
-        return response()->json($kategoris);
+            return response()->json($kategoris);
+        }
+
+        $query = ProdukKategori::active()->ordered();
+        $query = $request->filled('parent_id')
+            ? $query->where('parent_id', $request->input('parent_id'))
+            : $query->roots();
+
+        $kategoris = $query->get();
+
+        return response()->json([
+            'items' => $kategoris->map(fn (ProdukKategori $k) => [
+                'id' => $k->id, 'nama' => $k->nama, 'icon' => $k->icon,
+                'parent_id' => $k->parent_id,
+                'has_children' => $k->children()->exists(),
+            ])->all(),
+        ]);
     }
 
     /* =========================================================================

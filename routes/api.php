@@ -184,8 +184,14 @@ Route::prefix('v1')->group(function () {
             Route::get('/mereks',           [\App\Http\Controllers\Api\Jastip\JastipApiController::class, 'merekList']);
             Route::get('/produk/{id}',      [\App\Http\Controllers\Api\Jastip\JastipApiController::class, 'produkDetail'])->whereNumber('id');
             // /toko HARUS didaftarkan SEBELUM /toko/{id} agar tidak salah resolve.
+            // LEGACY (case-6) — dipertahankan non-breaking, app baru pakai /warung.
             Route::get('/toko',             [\App\Http\Controllers\Api\Jastip\JastipApiController::class, 'tokoList']);
             Route::get('/toko/{id}',        [\App\Http\Controllers\Api\Jastip\JastipApiController::class, 'tokoDetail'])->whereNumber('id');
+            // /warung HARUS didaftarkan SEBELUM /warung/{id} agar tidak salah resolve.
+            // Pelanggan browsing WARUNG (lokasi fisik), bukan TOKO (identitas
+            // reseller mitra) — case-6.
+            Route::get('/warung',           [\App\Http\Controllers\Api\Jastip\JastipApiController::class, 'warungList']);
+            Route::get('/warung/{id}',      [\App\Http\Controllers\Api\Jastip\JastipApiController::class, 'warungDetail'])->whereNumber('id');
         });
 
         // Notifikasi pelanggan (LAYER 1 — read/mark-read only). Backing store
@@ -253,6 +259,12 @@ Route::prefix('v1')->group(function () {
             Route::get('/zasha/satuan-produk',    [\App\Http\Controllers\Api\Mitra\ProdukApiController::class, 'satuanProduk']);
             // Cari ProdukMaster by barcode (scan) atau nama/merek (case-3 "Produk Master").
             Route::get('/zasha/produk-master/cari', [\App\Http\Controllers\Api\Mitra\ProdukMasterApiController::class, 'cari']);
+            // Peringatan nama mirip sebelum submit usulan Produk Master (sub-tugas 3.7/3.10).
+            Route::get('/zasha/produk-master/nama-mirip', [\App\Http\Controllers\Api\Mitra\ProdukMasterApiController::class, 'namaMirip']);
+            // Riwayat usulan Merek + Produk Master milik seller login (sub-tugas 3.5/3.10).
+            Route::get('/zasha/produk-master/riwayat-usulan', [\App\Http\Controllers\Api\Mitra\ProdukMasterApiController::class, 'riwayatUsulan']);
+            // Katalog Merek approved, opsional filter ?produk_kategori_id= (sub-tugas 3.5/3.10).
+            Route::get('/zasha/mereks', [\App\Http\Controllers\Api\Mitra\ProdukMasterApiController::class, 'mereks']);
             // Profil toko milik mitra login (termasuk jam operasional) — prefill form.
             Route::get('/zasha/toko',             [\App\Http\Controllers\Api\Mitra\TokoApiController::class, 'show']);
             // Board kurir — order toko mitra LAIN yang dilempar karena pemiliknya
@@ -305,6 +317,9 @@ Route::prefix('v1')->group(function () {
             Route::patch('/zasha/produk/{id}/toggle',     [\App\Http\Controllers\Api\Mitra\ProdukApiController::class, 'toggleTersedia'])->whereNumber('id');
             // Tambah produk toko dari ProdukMaster — seller cuma isi harga+stok.
             Route::post('/zasha/produk-master/{id}/pakai', [\App\Http\Controllers\Api\Mitra\ProdukMasterApiController::class, 'pakai'])->whereNumber('id');
+            // Usul Merek/Produk Master baru (sub-tugas 3.4/3.10) — pending sampai admin approve.
+            Route::post('/zasha/produk-master/usul-merek', [\App\Http\Controllers\Api\Mitra\ProdukMasterApiController::class, 'usulMerek']);
+            Route::post('/zasha/produk-master/usul', [\App\Http\Controllers\Api\Mitra\ProdukMasterApiController::class, 'usulProdukMaster']);
             // Toggle buka/tutup toko jastip milik mitra login (guard: cukup punya jastipToko).
             Route::patch('/zasha/toko/toggle-aktif',      [\App\Http\Controllers\Api\Mitra\TokoApiController::class, 'toggleAktif']);
             // Mitra atur sendiri jam operasional tokonya (nullable = buka 24 jam).

@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Api\Mitra;
 
 use App\Http\Controllers\Controller;
 use App\Models\JastipProduk;
+use App\Models\Merek;
 use App\Models\ProdukMaster;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 /**
  * ProdukMasterApiController — cari ProdukMaster + tambah produk toko dari
@@ -143,6 +145,151 @@ class ProdukMasterApiController extends Controller
                 'satuan'            => $produk->satuanProduk?->nama,
             ],
         ], 201);
+    }
+
+    /* =========================================================================
+     | GET /api/v1/zasha/produk-master/nama-mirip?nama= — cek nama produk
+     | master mirip sebelum seller submit usulan (sub-tugas 3.7, port 3.10).
+     | Non-blocking, HANYA di-scope ke approved (usulan pending tidak bocor).
+     | =======================================================================*/
+    public function namaMirip(Request $request): JsonResponse
+    {
+        $nama = trim((string) $request->query('nama', ''));
+
+        if (mb_strlen($nama) < 3) {
+            return response()->json(['mirip' => []]);
+        }
+
+        $mirip = ProdukMaster::approved()
+            ->where('nama', 'like', "%{$nama}%")
+            ->limit(5)
+            ->pluck('nama');
+
+        return response()->json(['mirip' => $mirip]);
+    }
+
+    /* =========================================================================
+     | GET /api/v1/zasha/mereks — katalog Merek approved, dipakai dropdown
+     | usul Produk Master + katalog Merek seller (sub-tugas 3.5, port 3.10).
+     | Pola SAMA PERSIS JastipApiController::merekList() (pelanggan).
+     | =======================================================================*/
+    public function mereks(Request $request): JsonResponse
+    {
+        $mereks = Merek::approved()
+            ->when($request->filled('produk_kategori_id'), fn ($q) => $q->whereHas(
+                'kategoris', fn ($q2) => $q2->where('produk_kategoris.id', $request->input('produk_kategori_id'))
+            ))
+            ->ordered()
+            ->get();
+
+        return response()->json([
+            'items' => $mereks->map(fn (Merek $m) => [
+                'id' => $m->id, 'nama' => $m->nama, 'logo_url' => $m->logo_url,
+            ])->all(),
+        ]);
+    }
+
+    /* =========================================================================
+     | POST /api/v1/zasha/produk-master/usul-merek — seller usul Merek baru
+     | (sub-tugas 3.4, port 3.10). Pending sampai admin approve di Filament.
+     | =======================================================================*/
+    public function usulMerek(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'nama' => ['required', 'string', 'max:100', 'unique:mereks,nama'],
+        ], [
+            'nama.required' => 'Nama merek wajib diisi.',
+            'nama.unique'   => 'Merek ini sudah ada/diusulkan.',
+        ]);
+
+        $merek = Merek::create([
+            'nama'                  => $validated['nama'],
+            'status'                => Merek::STATUS_PENDING,
+            'submitted_by_zasha_id' => $request->user()->id,
+        ]);
+
+        return response()->json([
+            'message' => 'Usulan merek terkirim. Menunggu review admin.',
+            'merek'   => ['id' => $merek->id, 'nama' => $merek->nama],
+        ], 201);
+    }
+
+    /* =========================================================================
+     | POST /api/v1/zasha/produk-master/usul — seller usul Produk Master baru
+     | (sub-tugas 3.4, port 3.10). Foto opsional via multipart.
+     | =======================================================================*/
+    public function usulProdukMaster(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'nama'               => ['required', 'string', 'max:200'],
+            'barcode'            => ['nullable', 'string', 'max:64', 'unique:produk_master_barcodes,barcode'],
+            'merek_id'           => ['nullable', 'integer', Rule::exists('mereks', 'id')->where('status', Merek::STATUS_APPROVED)],
+            'produk_kategori_id' => ['nullable', 'integer', 'exists:produk_kategoris,id'],
+            'satuan_produk_id'   => ['nullable', 'integer', 'exists:satuan_produks,id'],
+            'isi_per_satuan'     => ['nullable', 'integer', 'min:1'],
+            'berat'              => ['nullable', 'numeric', 'min:0'],
+            'deskripsi'          => ['nullable', 'string', 'max:1000'],
+            'foto'               => ['nullable', 'image', 'max:10240', 'mimes:jpg,jpeg,png,webp'],
+        ], [
+            'nama.required'    => 'Nama produk wajib diisi.',
+            'barcode.unique'   => 'Barcode ini sudah terdaftar.',
+            'merek_id.exists'  => 'Merek tidak ditemukan / belum di-approve admin.',
+        ]);
+
+        $master = ProdukMaster::create([
+            'nama'               => $validated['nama'],
+            'merek_id'           => $validated['merek_id'] ?? null,
+            'produk_kategori_id' => $validated['produk_kategori_id'] ?? null,
+            'satuan_produk_id'   => $validated['satuan_produk_id'] ?? null,
+            'isi_per_satuan'     => $validated['isi_per_satuan'] ?? null,
+            'berat'              => $validated['berat'] ?? null,
+            'deskripsi'          => $validated['deskripsi'] ?? null,
+            'is_active'          => true,
+            'status'             => ProdukMaster::STATUS_PENDING,
+            'submitted_by_zasha_id' => $request->user()->id,
+        ]);
+
+        if (! empty($validated['barcode'])) {
+            $master->barcodes()->create(['barcode' => $validated['barcode']]);
+        }
+
+        if ($request->hasFile('foto')) {
+            $master->addMediaFromRequest('foto')->toMediaCollection('foto');
+        }
+
+        return response()->json([
+            'message' => 'Usulan produk terkirim. Menunggu review admin.',
+            'produk_master' => $this->presentMaster($master->fresh(['merek', 'produkKategori', 'satuanProduk', 'barcodes'])),
+        ], 201);
+    }
+
+    /* =========================================================================
+     | GET /api/v1/zasha/produk-master/riwayat-usulan — riwayat usulan Merek
+     | + Produk Master milik seller login (sub-tugas 3.5, port 3.10).
+     | Semua status (pending/approved/rejected) — self-visibility disengaja.
+     | =======================================================================*/
+    public function riwayatUsulan(Request $request): JsonResponse
+    {
+        $zashaId = $request->user()->id;
+
+        $mereks = Merek::where('submitted_by_zasha_id', $zashaId)->latest()->get();
+        $masters = ProdukMaster::where('submitted_by_zasha_id', $zashaId)
+            ->with(['merek:id,nama', 'produkKategori:id,nama'])
+            ->latest()
+            ->get();
+
+        return response()->json([
+            'mereks' => $mereks->map(fn (Merek $m) => [
+                'id' => $m->id, 'nama' => $m->nama, 'status' => $m->status,
+                'rejected_reason' => $m->rejected_reason, 'created_at' => $m->created_at,
+            ])->all(),
+            'produk_masters' => $masters->map(fn (ProdukMaster $m) => [
+                'id' => $m->id, 'nama' => $m->nama, 'status' => $m->status,
+                'rejected_reason' => $m->rejected_reason,
+                'merek_nama' => $m->merek?->nama, 'kategori_nama' => $m->produkKategori?->nama,
+                'foto_url' => $m->foto_url, 'created_at' => $m->created_at,
+            ])->all(),
+        ]);
     }
 
     /* =========================================================================
