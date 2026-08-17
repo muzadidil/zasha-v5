@@ -3687,3 +3687,514 @@ kolom `kategori` terisi. User perlu cek: (1) 1 kategori valid → pivot
 ke-assign, (2) 2+ kategori dipisah koma → semua ke-assign, (3) nama
 kategori salah ketik → merek tetap dibuat, notifikasi tampilkan
 "Kategori tidak ditemukan: ...".
+
+---
+
+## Sub-tugas 3.15 — Bug: kategori produk yang pernah dihapus lalu ditambah lagi (nama sama) selalu gagal "sudah ada", baik manual maupun bulk Excel
+[SELESAI kode, 17 Agustus 2026 — `php -l` bersih di 3 file, BELUM commit/push, BELUM dites live (MySQL lokal tidak jalan di mesin tab otak saat eksekusi, tidak sempat tes fungsional ke DB), BELUM dicoba manual user]
+
+**Implementasi (dikerjakan tab otak atas permintaan eksplisit user):**
+1. `c:\xampp\htdocs\zasha.online\zasha-app\app\Filament\Resources\ProdukKategoriResource\Pages\CreateProdukKategori.php`
+   — override `handleRecordCreation()`: cek `ProdukKategori::onlyTrashed()->where('slug', ...)`,
+   kalau ketemu `restore()` + `update($data)`, kalau tidak jalur `create()` biasa.
+2. `c:\xampp\htdocs\zasha.online\zasha-app\app\Filament\Resources\ProdukKategoriResource.php`
+   baris field `slug` — tambah `modifyRuleUsing: fn ($rule) => $rule->whereNull('deleted_at')`
+   pada `unique()` supaya validasi tidak lagi false-positive terhadap row trashed
+   (dikonfirmasi API `modifyRuleUsing` tersedia di Filament v3.3.50 yang terpasang project ini).
+3. `c:\xampp\htdocs\zasha.online\zasha-app\app\Imports\KategoriImport.php`
+   — constructor `slugSet` sekarang `withTrashed()->pluck('id', 'slug')` (bukan cuma slug
+   row aktif); logic `collection()` di-percabang: slug match row TRASHED → `restore()`+`update()`
+   (masuk `jumlahBerhasil`, bukan `errors`), slug match row AKTIF → tetap ditolak seperti semula.
+
+**Belum dikerjakan / catatan:**
+- Uji kasus 3 skenario di poin 5 instruksi awal (manual re-add, bulk re-add, duplikat aktif tetap
+  ditolak) BELUM dijalankan fungsional — MySQL (`127.0.0.1:3306`, DB `u607709216_zasha_v5`) tidak
+  bisa diakses dari mesin tab otak saat eksekusi (`SQLSTATE[HY000] [2002]` connection refused).
+  Verifikasi logika hanya lewat pembacaan kode ulang + `php -l`, BUKAN uji end-to-end.
+- Belum commit/push. Tab eksekusi/user WAJIB jalankan uji 3 skenario di atas (idealnya lewat
+  Tinker dalam transaksi yang di-rollback dulu, baru manual test di Filament UI) sebelum deploy.
+- Tidak ada perubahan skema/migration baru — fix murni logic aplikasi.
+
+**Laporan user (17 Agustus 2026):**
+> "saya akan bulk upload ke fillament tapi tidak bisa, kenak error
+> namanya itu Minuman di kategori produk. kategori tersebut sebelumnya
+> saya hapus dan saya tambah kembali, saya cari sudah tidak ada tapi
+> ketika saya tambahkan manual malah keterangan kategori sudah ada"
+
+Reproduksi: kategori "Minuman" dihapus dari Filament → dicari lagi di
+list/dropdown → TIDAK KETEMU (kelihatan sudah bersih) → dicoba
+ditambah manual lagi dengan nama sama → Filament tolak, pesan validasi
+field slug "sudah ada" → dicoba juga lewat bulk upload Excel (sub-tugas
+3.11) → error juga.
+
+**Root cause (dikonfirmasi baca kode, SAMA PERSIS pola bug yang sudah
+pernah diperbaiki di commit `dd14250` untuk model SAUDARANYA `Kategori`
+— tabel order/jasa, BUKAN `ProdukKategori`. Bug ini adalah versi yang
+belum sempat ikut diperbaiki, di tabel `produk_kategoris`):**
+
+1. `database/migrations/2026_06_27_102210_create_produk_kategoris_table.php`
+   baris 28 — `$table->string('slug', 80)->unique();` (unique index
+   MENTAH di kolom `slug`, TIDAK exclude baris soft-deleted) + baris 36
+   `$table->softDeletes()`. Kombinasi ini bikin slug yang pernah
+   dipakai kategori yang di-soft-delete TIDAK BISA dipakai ulang
+   selamanya lewat jalur normal, walau row-nya sendiri tidak lagi
+   kelihatan di mana pun (default Eloquent query otomatis exclude
+   trashed).
+2. **Jalur manual (Filament form)** —
+   `c:\xampp\htdocs\zasha.online\zasha-app\app\Filament\Resources\ProdukKategoriResource.php`
+   baris 69, field `slug`: `->unique(ignoreRecord: true)`. Rule
+   `unique` Filament/Laravel defaultnya CEK MENTAH ke tabel (query
+   builder biasa, BUKAN lewat Eloquent scope) — jadi row trashed
+   "Minuman" tetap KETAHUAN dan bikin validasi gagal dengan pesan
+   "The slug has already been taken" (muncul sebagai "kategori sudah
+   ada"). Ini yang membuat user "tidak bisa nambah manual" walau di
+   listing kategori itu sudah tidak kelihatan.
+3. **Jalur bulk Excel** —
+   `c:\xampp\htdocs\zasha.online\zasha-app\app\Imports\KategoriImport.php`
+   baris 48-52 (constructor): `$this->slugSet` dibangun dari
+   `ProdukKategori::query()->pluck('slug')` — query INI KEBALIKANNYA,
+   pakai default Eloquent scope yang OTOMATIS EXCLUDE trashed, jadi
+   `slugSet` TIDAK berisi "minuman" (row trashed tidak ke-pull). Baris
+   84 cek `$this->slugSet->has(...)` jadi LOLOS (tidak terdeteksi
+   duplikat oleh importer sendiri) → lanjut ke `ProdukKategori::create()`
+   baris 95 → BARU DI SINI nabrak unique index mentah di DB (poin 1) →
+   `QueryException` (duplicate entry) TIDAK ditangkap try/catch apa pun
+   di `collection()` → import gagal dengan error mentah/500, bukan
+   pesan error per-baris yang rapi seperti error lain di file ini.
+
+**Beda arah kedua bug ini penting untuk fix:** manual (poin 2) GAGAL
+KEBANYAKAN detect (terlalu sensitif, false positive dari row yang
+sudah "dihapus"), bulk (poin 3) GAGAL KEKURANGAN detect (tidak sadar
+sama sekali, crash mentah pas hit DB).
+
+**Keputusan desain yang direkomendasikan (beda dari fix `dd14250` yang
+cuma "skip" — di situ itu SEEDER re-run otomatis tanpa niat eksplisit
+user, di sini USER SENDIRI yang sengaja re-add "Minuman", jelas
+niatnya mau kategori itu ADA lagi):**
+
+**RESTORE row trashed, bukan skip/gagal** — kalau slug yang mau
+dibuat ternyata match row trashed, `restore()` row itu dan UPDATE
+field-nya (nama, icon, urutan, parent_id) dengan nilai baru yang user
+masukkan (form manual atau baris Excel), alih-alih menolak atau bikin
+baris data ganda yang membingungkan.
+
+**Yang perlu dikerjakan tab eksekusi:**
+
+*A. Jalur manual (`ProdukKategoriResource` + halaman create):*
+1. `c:\xampp\htdocs\zasha.online\zasha-app\app\Filament\Resources\ProdukKategoriResource\Pages\CreateProdukKategori.php`
+   (saat ini `extends CreateRecord` polos, tidak override apa pun) —
+   override `handleRecordCreation(array $data): Model` (atau
+   `mutateFormDataBeforeCreate`, sesuaikan mana yang lebih rapi untuk
+   perlu return record hasil restore): cek
+   `ProdukKategori::onlyTrashed()->where('slug', $data['slug'])->first()`
+   — kalau ketemu, `restore()` row itu lalu `update($data)` dan
+   `return` row itu (bukan `parent::handleRecordCreation($data)`/
+   `static::getModel()::create($data)` biasa). Kalau tidak ketemu,
+   jalur normal seperti biasa.
+2. Field `slug` di `ProdukKategoriResource.php` baris 69 — ubah rule
+   `unique` supaya TIDAK block validasi duluan sebelum sempat masuk ke
+   handler restore di poin 1. Filament `unique()` menerima parameter
+   `modifyRuleUsing` — pakai untuk EXCLUDE (atau khususkan) row
+   trashed dari pengecekan validasi, supaya form tetap bisa di-submit
+   (validasi lolos), baru logic restore-or-create di poin 1 yang
+   memutuskan nasibnya. **Cek dokumentasi Filament versi yang dipakai
+   project ini (`composer.json`) untuk API `modifyRuleUsing` yang
+   presisi** — kalau versi Filament tidak dukung, alternatif: hapus
+   `->unique()` dari field ini SEPENUHNYA dan pindahkan pengecekan
+   "benar-benar duplikat DAN masih aktif" ke `handleRecordCreation`
+   (poin 1) sekalian (kalau slug dipakai row yang MASIH AKTIF/tidak
+   trashed, baru lempar `Notification::make()->danger()` manual atau
+   `ValidationException`).
+
+*B. Jalur bulk Excel (`KategoriImport.php`):*
+3. Constructor baris 48-52 — ganti
+   `ProdukKategori::query()->pluck('slug')` jadi
+   `ProdukKategori::withTrashed()->pluck('slug', 'id')` (atau struktur
+   serupa yang menyimpan id-nya juga, bukan cuma slug) — supaya
+   `slugSet` tahu SEMUA slug yang pernah dipakai, termasuk trashed,
+   dan importer bisa BEDAKAN "slug dipakai kategori aktif" (tolak,
+   pesan error seperti sekarang) vs "slug dipakai kategori trashed"
+   (restore, bukan tolak).
+4. Baris 84 (`if ($this->slugSet->has(...))`) — percabangan baru:
+   - Kalau slug match row **aktif** → tetap error seperti sekarang
+     ("Slug sudah dipakai...").
+   - Kalau slug match row **trashed** → `restore()` row itu, `update()`
+     dengan `nama`/`icon`/`urutan`/`parent_id` dari baris Excel ini
+     (SAMA seperti create biasa di baris 95-102, cuma row-nya di-reuse
+     bukan bikin baru), lanjut proses normal (masuk `$parentMap`,
+     `jumlahBerhasil++`, dst) — BUKAN masuk `$this->errors[]`.
+5. **Uji kasus wajib sebelum dianggap selesai:** (a) tambah manual
+   kategori yang namanya PERNAH ada & dihapus → sekarang berhasil,
+   bukan "sudah ada". (b) bulk upload Excel berisi baris dengan nama
+   kategori yang pernah dihapus → baris itu berhasil (restore), masuk
+   hitungan `jumlahBerhasil`, BUKAN error. (c) pastikan kategori yang
+   MASIH AKTIF (belum pernah dihapus) dan memang benar-benar duplikat
+   TETAP ditolak seperti semula di kedua jalur (jangan sampai fix ini
+   malah bikin duplikat kategori aktif lolos).
+
+**Di luar scope:** `MerekImport`/`ProdukMasterImport` (3.6) dan
+`Kategori`/`KategoriSeeder` (order/jasa, sudah diperbaiki `dd14250`,
+model BEDA dari `ProdukKategori`) — TIDAK disentuh, cuma disebut
+sebagai referensi pola fix.
+
+## ✅ Data final — 302 merek nasional dengan kategori terisi (17 Agustus 2026)
+
+Lanjutan dari "Revisi 3.9" di atas (kolom `kategori` di bulk import
+Merek) — sekarang datanya sendiri yang disusun, menggantikan
+`merek-nasional-toko-sembako.xlsx` (249 nama, 1 kolom, TANPA kategori,
+dari sesi sebelumnya).
+
+**File baru:** `bulk-kategori/merek-nasional-toko-sembako-v2.xlsx` —
+**302 merek unik**, 2 kolom (`nama`, `kategori`), format persis sesuai
+`MerekTemplateExport` hasil revisi 3.9. Dibuat lewat 2 tahap:
+1. Contoh 2 kategori dulu (Sembako & Bahan Masak Pokok + Bumbu &
+   Pelengkap Masak, file terpisah `contoh-merek-kategori-1-2.xlsx`) —
+   direview & disetujui user sebelum lanjut ke 13 kategori sisanya.
+2. 13 kategori sisanya (Protein & Lauk s/d Pulsa/Voucher/Aksesoris),
+   digabung jadi 1 file final.
+
+**Metodologi (WAJIB diikuti kalau data ini direvisi/ditambah nanti):**
+- Merek di-assign ke kategori level **sub-sub (paling detail/leaf)**,
+  BUKAN kategori utama — karena filter dropdown Merek di
+  `ProdukMasterResource::form()` (baris ~122-137) mencocokkan
+  `produk_kategoris.id` PERSIS, jadi assignment ke level atas tidak
+  akan kepakai saat admin pilih kategori paling detail.
+- Nama kategori di kolom `kategori` HARUS sama persis dengan leaf di
+  `STRUKTUR-KATEGORI-PRODUK.md`/file `.xlsx` kategori (3.11) — bukan
+  breadcrumb, bukan nama induk. Kesalahan ketik = `kategoriMap` di
+  `MerekImport` tidak ketemu = soft warning "Kategori tidak
+  ditemukan" saat import, merek tetap dibuat TAPI tidak ke-assign.
+- Sub-sub kategori tanpa merek nasional dominan yang bisa diverifikasi
+  (curah/generik/UKM — mis. semua Telur, Tahu/Tempe/Oncom, Bumbu Segar,
+  Terasi/Petis, Kacang mentah, Manisan/Asinan tradisional, dll) SENGAJA
+  di-skip, bukan lupa — sama filosofi dengan
+  "Bulk data Merek 249" sebelumnya (lihat entri di atas).
+- Merek lintas-kategori (mis. `Sasa`, `ABC`, `Indofood`, `Royco`,
+  `Filma`, `Kraft`, `Dettol`, `Baygon`, `HIT`, `Tolak Angin`,
+  `Antangin`, `Zwitsal`, `MamyPoko`, `So Klin`, dll) SENGAJA digabung 1
+  baris dengan kolom `kategori` berisi banyak nama dipisah `, ` — bukan
+  duplikat baris (nama merek unik di DB, lihat `mereks.nama` unique
+  constraint).
+- Sebagian besar diverifikasi via WebSearch (terutama yang tidak 100%
+  yakin: Ladaku, Maizenaku/Honig, Cap Kapal/Dolphin/Refina, Sun Kara,
+  Gulaku, Barco, margarin, kecap, bumbu racik/kaldu, saus
+  tiram/tomat/sambal, mayones, susu evaporasi, santan bubuk, frozen
+  food CP/Belfoods/So Good/Champ, sarden/kornet, bihun/bubur instan,
+  Wani Boemboe untuk rendang retort, Qtela, snack ekstrudat,
+  tepung panir/premix, selai, korek api Tokai, obat kumur, hair tonic,
+  pembalut/popok, deterjen/pewangi). Sisanya dari basis pengetahuan
+  merek FMCG Indonesia (confidence tinggi — merek sangat dikenal
+  seperti Aqua, Indomie, SilverQueen, Pepsodent, Rinso, dst, TIDAK
+  di-websearch satu-satu).
+
+**Peringatan konsistensi nama kategori (`Semprot`/`Bakar`/`Elektrik`/
+`Lotion`):** sub-sub di bawah kategori "Obat Nyamuk" (Kat.12) namanya
+BENAR-BENAR cuma kata tunggal itu (bukan "Obat Nyamuk Semprot" dst) —
+sengaja diikuti apa adanya sesuai `STRUKTUR-KATEGORI-PRODUK.md`, TAPI
+ini rawan tabrakan kalau suatu saat ada kategori lain yang kebetulan
+punya leaf bernama sama persis (karena `MerekImport::$kategoriMap`
+cocok by nama TANPA peduli level/induk, pola sama dengan
+`ProdukMasterImport`) — dicek manual saat ini TIDAK ada nama-nama itu
+di 348 baris kategori lain, tapi kalau kategori baru ditambah lagi
+nanti, cek ulang tabrakan sebelum reuse pola ini.
+
+**Konflik dengan file lama:** `merek-nasional-toko-sembako.xlsx` (249,
+1 kolom) TIDAK dihapus (biar ada jejak), tapi **JANGAN diimport lagi**
+— kalau nama-nama di situ sudah pernah di-import ke DB duluan, baris
+yang sama di file v2 ini akan di-skip (`MerekImport` exact-match
+duplikat) dan kategorinya TIDAK ke-assign. File v2 ini dimaksudkan
+untuk **menggantikan** file lama, diimport ke `mereks` yang belum
+punya data (atau DB baru/bersih).
+
+**BELUM diupload ke Filament, BELUM dites.** User yang akan urus
+upload manual.
+
+## ✅ Kategori baru — Handphone & Aksesoris, Kat.16 (18 Agustus 2026)
+
+Tema BEDA dari 15 kategori sembako/minimarket sebelumnya — diminta
+user, awalnya sempat ambigu ("jangan parentnya elektronik saja"),
+diklarifikasi jadi: kategori utama harus SPESIFIK soal handphone
+(bukan "Elektronik" generik yg bisa disalahartikan mencakup TV/kulkas/
+dll di luar scope).
+
+**File:** `bulk-kategori/kategori-16-handphone-aksesoris.xlsx` — 1
+kategori utama (`Handphone & Aksesoris`), 5 sub, 16 sub-sub (22 baris).
+Format kolom SAMA PERSIS kategori-1 s/d 15 (`nama`, `parent`, `slug`,
+`icon`, `urutan`), siap diimport via `KategoriImport` (3.11) apa
+adanya.
+
+**Keputusan sengaja (dikonfirmasi user sebelum dikerjakan):** TIDAK
+menduplikasi sub "Aksesoris HP Sederhana" yang SUDAH ADA di Kat.15
+(Casing, Charger, Kabel Data USB, Powerbank, Earphone/Headset,
+Pelindung Layar/Tempered Glass). Kat.16 fokus ke yang BELUM ada di
+Kat.15: unit HP (baru/second), sparepart servis (LCD, baterai,
+konektor cas, kamera, speaker/mic, backdoor/frame), kartu memori, dan
+smart device lain (smartwatch/tablet/speaker bluetooth). Dicek
+otomatis via script — 0 tabrakan nama dengan 348 baris kategori 1-15
+yang sudah ada.
+
+**Struktur lengkap** ada di `STRUKTUR-KATEGORI-PRODUK.md` bagian
+"16. Handphone & Aksesoris" (ditambah setelah daftar isi & catatan
+penting, TIDAK dihitung dalam total "348 baris" Kat.1-15).
+
+**Kalau nanti assign Merek** (Samsung, Xiaomi, Oppo, dst — bulk Excel
+`kategori` di `MerekImport`, lihat entri "Data final — 302 merek" di
+atas) ke Kat.16 ini: assign ke level sub-sub SAMA seperti pola merek
+sembako (filter dropdown `ProdukMasterResource` cocok persis
+`produk_kategori_id`).
+
+**BELUM diupload ke Filament, BELUM dites.**
+
+## ✅ Data Merek untuk Kat.16 — Handphone & Aksesoris (18 Agustus 2026)
+
+**File:** `bulk-kategori/merek-handphone-kategori16.xlsx` — **19 merek**
+(Samsung, Xiaomi, Oppo, Vivo, Realme, Infinix, Apple, Nokia, Itel,
+Advan, Evercoss, Mito, Life Future, SanDisk, Kingston, Toshiba, V-Gen,
+Lenovo, Advance), semua diverifikasi via WebSearch, di-assign ke
+sub-sub Kat.16 (bukan level utama), format sama persis
+`merek-nasional-toko-sembako-v2.xlsx`.
+
+**Sengaja di-skip** (sparepart generik, tidak ada merek nasional
+dominan yang bisa diverifikasi — pasarnya didominasi OEM/KW/kompatibel
+tanpa brand konsisten): Baterai HP, Konektor Cas & Flexible, Kamera
+HP, Speaker & Mic HP, Backdoor & Frame. `Life Future` untuk "LCD &
+Touchscreen" adalah SATU-SATUNYA merek sparepart yang cukup
+terverifikasi (bukan sekadar toko online).
+
+**Tabrakan nama dicek otomatis ke `merek-nasional-toko-sembako-v2.xlsx`
+(302 merek FMCG)** — ketemu 1: `JBL` (sudah ada di situ, kategori
+"Earphone/Headset"). Bukan didobel jadi baris baru di sini — baris JBL
+di `merek-nasional-toko-sembako-v2.xlsx` LANGSUNG diupdate kolom
+kategorinya jadi `"Earphone/Headset, Speaker Bluetooth Portable"`.
+**Implikasi kalau upload dua file terpisah:** import
+`merek-nasional-toko-sembako-v2.xlsx` DULU (baris JBL akan ke-assign 2
+kategori sekaligus), baru `merek-handphone-kategori16.xlsx` — kalau
+kebalik atau JBL sudah pernah diimport manual sebelumnya dengan
+kategori lama, kategori "Speaker Bluetooth Portable" untuk JBL perlu
+ditambah manual lewat `MerekResource::form()`.
+
+**Smartphone Second (Android/iPhone) pakai merek yang SAMA** dengan
+Smartphone baru (Samsung/Xiaomi/dst untuk Android, Apple untuk iPhone)
+— realistis, HP second ya merek yang sama, cuma beda kondisi
+baru/bekas, jadi 1 baris merek dengan 2 kategori (baru + second),
+BUKAN merek terpisah.
+
+**BELUM diupload ke Filament, BELUM dites.**
+
+---
+
+## Sub-tugas 3.16 — Dimensi (panjang/lebar/tinggi) + sifat barang (mudah pecah/makhluk hidup), kategori-driven
+[BELUM — spesifikasi lengkap dari diskusi, siap eksekusi]
+
+**Latar belakang (diskusi 17 Agustus 2026):** User: *"isian produk
+jastip dan master produk tidak lengkap dan kurang... form kamu tidak
+ada detail untuk produk spesifik, tinggi, lebar... panjang dan lebar
+berfungsi sebagai pengingat kepada driver untuk membawa alat
+tambahan... tidak ada barang hidup atau mati, tumbuhan atau apa, mudah
+pecah atau tidak"*.
+
+Field fisik yang ada SEKARANG cuma `berat`+`satuan_berat` di
+`App\Models\ProdukMaster` dan `App\Models\JastipProduk`, dan itu pun
+"murni info tampilan, bukan kalkulasi ongkir" (komentar di kode). Tidak
+ada dimensi, tidak ada penanda mudah-pecah/makhluk-hidup.
+
+### Keputusan desain (dikonfirmasi user, 17 Agustus 2026)
+
+1. **Field kategori-driven** — TIDAK semua produk wajib isi ini,
+   tergantung kategori (admin atur per kategori mana yang relevan).
+   Contoh: kategori Hape/Elektronik-kecil → admin MATIKAN kedua saklar
+   (tidak perlu dimensi/sifat-barang). Kategori Elektronik
+   besar/Furnitur → nyalakan `tampilkan_dimensi`. Kategori
+   Tanaman/Kaca/Hewan → nyalakan `tampilkan_sifat_barang`.
+2. **Dimensi**: 3 angka — `panjang`, `lebar`, `tinggi` (bukan cuma 2).
+   Satuan **cm tetap** (tidak perlu kolom satuan seperti `berat`, cm
+   sudah baku untuk ukuran barang jastip).
+3. **Sifat barang**: DUA flag independen (boolean terpisah, BUKAN
+   satu dropdown/enum, karena bisa gabungan — mis. tanaman dalam pot
+   kaca itu makhluk hidup DAN mudah pecah sekaligus):
+   - `mudah_pecah` (boolean)
+   - `makhluk_hidup` (boolean) — mencakup hewan DAN tumbuhan hidup,
+     digabung 1 flag (instruksi ke driver sama: hati-hati, jangan
+     ditindih/dibalik). **Kalau nanti user mau pisah instruksi khusus
+     tumbuhan vs hewan, itu perluasan lanjutan — JANGAN over-engineer
+     duluan.**
+4. **Tampil ke driver**: badge peringatan di layar detail order yang
+   driver lihat (cari layar detail order sisi driver di
+   `c:\xampp\htdocs\zasha.online\zasha_driver` dan/atau
+   `c:\xampp\htdocs\zasha.online\zasha_mitra` — order jastip bisa
+   dikerjakan driver ATAU mitra jastip sendiri, cek kedua app) — kalau
+   `mudah_pecah` true → badge "⚠️ Mudah Pecah", kalau `makhluk_hidup`
+   true → badge "🌱 Makhluk Hidup — Hati-hati", kalau dimensi terisi →
+   tampilkan "Ukuran: P×L×T cm" sebagai info tambahan.
+5. **Lokasi data & alur seller**: field ada di **KEDUA** tabel
+   (`produk_masters` DAN `jastip_produk`), copy pola PERSIS `berat`:
+   - `ProdukMaster` = nilai master/default.
+   - Saat seller "pakai" Produk Master
+     (`ProdukMasterApiController::pakai()` baris 94-130,
+     `c:\xampp\htdocs\zasha.online\zasha-app\app\Http\Controllers\Api\Mitra\ProdukMasterApiController.php`)
+     — field ini ikut di-copy ke `JastipProduk` (tambahkan ke array
+     `create()` baris 118-130, sejajar `'berat' => $master->berat,`
+     baris 127) — **seller TIDAK perlu isi manual lagi**.
+   - Seller BISA edit manual di produk mereka sendiri setelahnya (form
+     edit produk seller, field-nya sudah ada di `JastipProduk` jadi
+     otomatis editable lewat mekanisme form yang sama seperti field
+     lain).
+
+### Implementasi
+
+**A. Migration (2 file baru):**
+1. `add_dimensi_sifat_ke_produk_masters_table` — kolom `panjang`,
+   `lebar`, `tinggi` (decimal, nullable), `mudah_pecah` (boolean,
+   default false), `makhluk_hidup` (boolean, default false) di
+   `produk_masters`.
+2. `add_dimensi_sifat_ke_jastip_produk_table` — kolom SAMA PERSIS di
+   `jastip_produk`.
+3. `add_tampilkan_dimensi_sifat_ke_produk_kategoris_table` — kolom
+   `tampilkan_dimensi` (boolean, default false), `tampilkan_sifat_barang`
+   (boolean, default false) di `produk_kategoris`.
+
+**B. Model:**
+4. `App\Models\ProdukMaster` — tambah 5 kolom baru ke `$fillable` +
+   cast (`decimal:2` untuk dimensi, `boolean` untuk 2 flag).
+5. `App\Models\JastipProduk` — sama, tambah 5 kolom baru ke
+   `$fillable` + cast.
+6. `App\Models\ProdukKategori` — tambah `tampilkan_dimensi`,
+   `tampilkan_sifat_barang` ke `$fillable` + cast boolean.
+
+**C. Filament:**
+7. `ProdukKategoriResource.php` — 2 toggle baru di form (dekat field
+   `parent_id`/`is_active`) untuk `tampilkan_dimensi` &
+   `tampilkan_sifat_barang`.
+8. `ProdukMasterResource.php` — 5 field baru (panjang/lebar/tinggi
+   number input, mudah_pecah/makhluk_hidup toggle) — **VISIBLE
+   CONDITIONAL** berdasar kategori yang dipilih (`->live()` pada
+   `produk_kategori_id`, cek flag `tampilkan_dimensi`/
+   `tampilkan_sifat_barang` kategori terkait, pola SAMA seperti dropdown
+   Merek reaktif per kategori di sub-tugas 3.9 —
+   `Forms\Get $get`/`->visible(fn (Get $get) => ...)`).
+
+**D. API seller (Flutter, `ProdukApiController.php` + `ProdukMasterApiController.php`):**
+9. `pakai()` baris 118-130 — tambah copy 5 field baru ke `create()`.
+10. Endpoint create/update produk manual (`ProdukApiController` +
+    web `ProdukController`) — terima 5 field baru di request
+    (`nullable`), simpan ke `JastipProduk`.
+11. `presentProduk()`/response detail — sertakan 5 field baru supaya
+    Flutter & web bisa tampilkan/edit.
+
+**E. Flutter (seller `zasha_seller` + mitra `zasha_mitra`, form
+produk) & web (`resources/views/mitra/produk/`):**
+12. Form tambah/edit produk — render 5 field baru KONDISIONAL sesuai
+    flag kategori (sama pola visibility seperti Filament poin 8,
+    tapi versi Flutter/Blade — field muncul HANYA kalau kategori
+    terpilih punya `tampilkan_dimensi`/`tampilkan_sifat_barang` true).
+    Kategori perlu expose 2 flag baru ini di endpoint
+    `GET /v1/zasha/produk-kategori` (`ProdukApiController::kategoriProduk()`
+    baris 447-452) supaya Flutter/web tahu kapan menampilkan field ini.
+
+**F. Tampil ke driver (`zasha_driver` + `zasha_mitra`, layar detail
+order):**
+13. Cari layar detail order sisi driver/kurir (order jastip yang
+    dikerjakan driver ATAU mitra sendiri — cek kedua kemungkinan alur)
+    — tambah badge peringatan (poin 4) kalau produk dalam order itu
+    (via relasi order→item→produk) punya `mudah_pecah`/`makhluk_hidup`
+    true, atau tampilkan dimensi kalau terisi. **Perlu investigasi tab
+    eksekusi**: order jastip strukturnya multi-item (banyak produk per
+    order) — badge ini kemungkinan perlu digabung/di-summary kalau ada
+    beberapa produk dengan sifat berbeda dalam 1 order (mis. "2 dari 5
+    barang di order ini mudah pecah").
+
+### Di luar scope
+
+- Field dimensi/sifat-barang untuk pelanggan (tidak perlu tampil di
+  `zasha_mobile` pelanggan — ini murni info operasional driver, BUKAN
+  info belanja pelanggan, kecuali user eksplisit minta lain).
+- Kalkulasi ongkir berdasar dimensi/berat — TETAP tidak dipakai untuk
+  hitung ongkir (sama seperti `berat` sekarang), murni display/badge.
+
+---
+
+## Sub-tugas 3.17 — Samakan upload foto produk: web (seller) cuma 1 foto, Flutter sudah 5 foto
+[SELESAI kode 17 Agustus 2026 — `php -l` bersih, Blade compile bersih (`php artisan view:cache`), belum commit/push, belum dites live (DB lokal tidak nyala saat eksekusi)]
+
+**Yang dikerjakan:**
+- `c:\xampp\htdocs\zasha.online\zasha-app\app\Http\Controllers\Mitra\ProdukController.php`
+  — `store()`: validasi `fotos[]` (max 5, image/10MB/jpg-jpeg-png-webp),
+  foto pertama → kolom `foto` lama, ke-2..5 → `jastip_produk_fotos`
+  (contek persis `ProdukApiController::store()`).
+  — `update()`: tambah `fotos[]` + `hapus_foto_ids[]` (0 = sentinel foto
+  cover, id lain = `jastip_produk_fotos.id`), validasi total foto
+  (lama sisa + baru) ≤ 5 sebelum proses, promosi foto tersisa jadi
+  cover kalau cover dihapus — contek persis `ProdukApiController::update()`.
+  — `edit()`: eager load relasi `fotos` ke view.
+- `resources\views\mitra\produk\create.blade.php` — input `foto` tunggal
+  jadi `fotos[]` multi-file + preview thumbnail (Alpine `fotoPicker`),
+  sampul ditandai.
+- `resources\views\mitra\produk\edit.blade.php` — tampil semua foto
+  existing (cover + `jastip_produk_fotos`) dengan checkbox hapus per-foto
+  (`hapus_foto_ids[]`), input `fotos[]` multi-file baru + preview
+  (Alpine `fotoEditPicker`), slot sisa dihitung dari total foto existing.
+- Tidak menyentuh `ProdukApiController` (Flutter) sama sekali, sesuai scope.
+
+**Belum:** commit/push, migrate (tidak perlu, tabel sudah ada), dan
+verifikasi manual user upload/hapus foto di form web sungguhan.
+
+**Laporan user (17 Agustus 2026):** *"untuk input foto di seller itu
+hanya 1, sedangkan di flutter bisa 5 foto, samakan"*.
+
+**Dikonfirmasi baca kode — backend SUDAH SIAP, ini murni gap di form
+web (Blade), bukan gap database:**
+
+- Tabel `jastip_produk_fotos` + relasi `JastipProduk::fotos()` SUDAH
+  ADA (dari "Tahap A multi-gambar", 17 Juli 2026) — kolom `foto` lama
+  di `jastip_produk` dipakai sebagai foto cover/urutan-0, foto ke-2
+  s/d ke-5 masuk `jastip_produk_fotos` dengan `urutan` 1..N.
+- `ProdukApiController::store()`/`update()`
+  (`c:\xampp\htdocs\zasha.online\zasha-app\app\Http\Controllers\Api\Mitra\ProdukApiController.php`
+  baris 124-126, 156-205) — endpoint yang dipakai Flutter (`zasha_seller`
+  DAN `zasha_mitra`) SUDAH terima `fotos[]` (array, max 5, masing-masing
+  divalidasi image/10MB/jpg-jpeg-png-webp) dan sudah simpan ke tabel
+  `jastip_produk_fotos` dengan benar.
+- `ProdukController::store()`/`update()` (WEB,
+  `c:\xampp\htdocs\zasha.online\zasha-app\app\Http\Controllers\Mitra\ProdukController.php`
+  baris 158, 272) — **CUMA terima `foto` (singular, 1 file)**, TIDAK
+  ADA field `fotos[]` sama sekali. Ini yang bikin form web mentok di 1
+  foto walau backend model-nya sudah support 5.
+- **BUKAN fitur yang sama dengan** `fotoBulkStore()` (baris 443-457+,
+  "upload foto massal") — itu fitur BEDA (assign 1 foto cover ke
+  BANYAK produk yang belum punya foto sama sekali), bukan "banyak foto
+  untuk 1 produk". Jangan tertukar/disatukan.
+
+**Yang perlu dikerjakan tab eksekusi:**
+
+1. `ProdukController::store()` (baris ~148-210) dan `update()` (baris
+   ~265-320) — tambah validasi `'fotos' => ['nullable', 'array',
+   'max:5'], 'fotos.*' => ['image', 'max:10240', 'mimes:jpg,jpeg,png,webp']`
+   (copy persis dari `ProdukApiController` baris 124-126, SAMA pesan
+   error), lalu setelah `$produk` dibuat/diupdate, loop
+   `$request->file('fotos', [])` dan simpan ke `$produk->fotos()`
+   (relasi `HasMany` yang sudah ada) dengan `urutan` berjalan mulai 1
+   — **contek logic PERSIS dari `ProdukApiController::store()` baris
+   ~188-205** (di file yang sama repo, sudah teruji jalan di Flutter),
+   jangan tulis ulang dari nol.
+2. **View Blade** —
+   `c:\xampp\htdocs\zasha.online\zasha-app\resources\views\mitra\produk\create.blade.php`
+   dan `edit.blade.php` — ganti input `<input type="file" name="foto">`
+   tunggal jadi multi-file picker (`name="fotos[]"` `multiple`), dengan
+   preview thumbnail sebelum submit (JS sederhana, tidak perlu library
+   berat) DAN untuk `edit.blade.php` — tampilkan foto-foto yang SUDAH
+   ADA (`$produk->fotos`) dengan opsi hapus per-foto (perlu endpoint
+   hapus 1 foto tambahan kalau belum ada — cek dulu apakah
+   `ProdukApiController` versi Flutter punya endpoint hapus-foto-tunggal
+   yang bisa dicontek, atau perlu dibuat baru).
+3. **Batasi total 5** (termasuk foto cover lama `foto` + isi
+   `jastip_produk_fotos`) — validasi server-side WAJIB (jangan cuma
+   `max` di HTML input, itu bisa dilewati), pola sama seperti Flutter
+   (`'fotos' => ['nullable', 'array', 'max:5']` — TAPI ingat ini
+   `max:5` untuk field `fotos[]` BARU yang diupload, kalau produk sudah
+   punya beberapa foto dari sebelumnya perlu hitung total gabungan
+   sebelum terima upload baru, JANGAN cuma validasi per-request tanpa
+   liat foto existing).
+
+**Scope:** HANYA form produk WEB (`seller.zasha.online`/
+`mitra.zasha.online`, `ProdukController.php` + Blade view-nya) — TIDAK
+menyentuh `ProdukApiController` (Flutter, sudah benar, jangan diutak).

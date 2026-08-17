@@ -66,7 +66,17 @@ class ProdukKategoriResource extends Resource
                     Forms\Components\TextInput::make('slug')
                         ->required()
                         ->maxLength(80)
-                        ->unique(ignoreRecord: true)
+                        // Sub-tugas 3.15 (case-3-detail-produk.md):
+                        // exclude row TRASHED dari cek unique — kalau
+                        // tidak, slug kategori yang pernah dihapus tidak
+                        // akan pernah lolos validasi (false positive
+                        // "sudah ada"), padahal CreateProdukKategori::
+                        // handleRecordCreation() yang menentukan
+                        // nasibnya (restore kalau match trashed).
+                        ->unique(
+                            ignoreRecord: true,
+                            modifyRuleUsing: fn (\Illuminate\Validation\Rules\Unique $rule) => $rule->whereNull('deleted_at'),
+                        )
                         ->rule('regex:/^[a-z0-9_]+$/')
                         ->helperText('Huruf kecil, angka, underscore. Auto-fill dari nama, bisa diedit manual.'),
 
@@ -133,6 +143,16 @@ class ProdukKategoriResource extends Resource
                         ->label('Aktif')
                         ->default(true)
                         ->helperText('Nonaktifkan tanpa hapus agar histori produk tetap rapi.'),
+
+                    Forms\Components\Toggle::make('tampilkan_dimensi')
+                        ->label('Tampilkan Dimensi (P×L×T)')
+                        ->default(false)
+                        ->helperText('Nyalakan untuk kategori yang butuh ukuran fisik (mis. Elektronik besar, Furnitur). Sub-tugas 3.16.'),
+
+                    Forms\Components\Toggle::make('tampilkan_sifat_barang')
+                        ->label('Tampilkan Sifat Barang (Mudah Pecah / Makhluk Hidup)')
+                        ->default(false)
+                        ->helperText('Nyalakan untuk kategori seperti Tanaman, Kaca, Hewan. Sub-tugas 3.16.'),
                 ]),
         ]);
     }
@@ -270,6 +290,13 @@ class ProdukKategoriResource extends Resource
     {
         return parent::getEloquentQuery()
             ->withoutGlobalScopes([SoftDeletingScope::class]);
+    }
+
+    public static function getRelations(): array
+    {
+        return [
+            ProdukKategoriResource\RelationManagers\SpesifikasiFieldsRelationManager::class,
+        ];
     }
 
     public static function getPages(): array

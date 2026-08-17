@@ -143,7 +143,8 @@ ada lanjutan/revisi, jangan bikin file baru.
 | 7 | Toggle "boleh diantar kurir lain" tidak mengirim notifikasi | BERJALAN — investigasi kode selesai, root cause paling mungkin ditemukan (kandidat kurir kosong: filter lokasi/radius), BELUM diverifikasi ke data produksi | ✅ | — | — |
 | 8 | Bug voucher tidak bisa dipakai + ongkir kacau/menggantung | DITUTUP SEMENTARA/MENGGANTUNG — investigasi 3 putaran tidak menemukan jalur pasti (APK testing masih gabungan, belum split per peran); 2 bug independen ditemukan & aman diperbaiki kapan saja | ✅ | — | — |
 | 9 | Polyline rute driver hilang, tidak disamakan dengan pelanggan (bug berulang) | SELESAI kode (17 Agustus 2026, `route_repository.dart` di `zasha_core` ditulis ulang pakai OSRM langsung), flutter analyze bersih, belum dicoba di device | ✅ | — | — |
-| 10 | Title & meta description landing zasha.online kurang menjual/tidak jelaskan Zasha (SEO snippet Google) | BELUM (scope kecil — 2 baris di `home.blade.php`, siap eksekusi) | ✅ | — | — |
+| 10 | Title & meta description landing zasha.online kurang menjual/tidak jelaskan Zasha (SEO snippet Google) | SELESAI — commit+push+deploy, live diverifikasi langsung di zasha.online 17 Agustus 2026 | ✅ | — | — |
+| 11 | Spesifikasi produk per kategori (mulai Hape — RAM/storage/warna/kondisi/garansi), sistem field fleksibel | BELUM (desain diusulkan tab otak, perlu konfirmasi user sebelum migration besar) | ✅ | — | — |
 
 ## Index `sub/` (split kerja sementara, lihat aturan poin 6)
 
@@ -174,3 +175,6 @@ ada lanjutan/revisi, jangan bikin file baru.
 | 3.10 | Port fitur Produk Master/Merek (3.4-3.9) ke Flutter `zasha_seller` — backend API baru + UI Flutter | [[case-3-detail-produk]] | SELESAI kode — 5 endpoint API (`ProdukMasterApiController`) + `merek.dart`, `produk_master_repository.dart`, 4 screen baru (`merek_list`, `usul_merek`, `usul_produk_master`, `riwayat_usulan`) + router terdaftar; belum diverifikasi deploy/commit produksi |
 | 3.13 | Bug: edit harga web lalu edit lagi di Flutter, harga nol jadi minus (varian) | [[case-3-detail-produk]] | BELUM — root cause ketemu + keputusan user (opsi b) diambil 17 Agustus 2026, instruksi eksekusi 4 poin siap (fix `syncVarianGroups()`, cabut radio "ganti" di UI web, backfill Artisan command, dokumentasi hasil) |
 | 3.14 | Fitur "timpa harga asli & topping" (`tipe_harga`) ada di Flutter, tidak ada di web — port paritas | [[case-3-detail-produk]] | SELESAI ditulis 17 Agustus 2026, belum di-commit/push, belum dicoba manual user |
+| 3.15 | Bug: kategori produk yang pernah dihapus lalu ditambah lagi (nama sama) selalu gagal "sudah ada" — manual & bulk Excel | [[case-3-detail-produk]] | SELESAI kode 17 Agustus 2026 (`CreateProdukKategori.php`, `ProdukKategoriResource.php`, `KategoriImport.php`), `php -l` bersih, belum commit/push, belum dites live (DB lokal tidak nyala saat eksekusi) |
+| 3.16 | Dimensi (panjang/lebar/tinggi) + sifat barang (mudah pecah/makhluk hidup), kategori-driven, badge ke driver | [[case-3-detail-produk]] | BELUM (siap eksekusi, desain dikonfirmasi user) |
+| 3.17 | Samakan upload foto produk web (seller, cuma 1) dengan Flutter (sudah 5 foto) | [[case-3-detail-produk]] | SELESAI kode 17 Agustus 2026, `php -l`+Blade compile bersih, belum commit/push, belum dites live |
