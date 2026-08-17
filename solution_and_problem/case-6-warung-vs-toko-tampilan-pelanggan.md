@@ -1,5 +1,240 @@
 # Case 6 — Beranda/detail pelanggan harus browsing WARUNG (lokasi fisik), bukan TOKO (identitas reseller mitra)
-[SELESAI — 17 Agustus 2026, `php -l` + `flutter analyze` bersih (4 issue baseline lama, 0 baru), belum di-commit/push, belum dicoba di device]
+[SELESAI — bug lanjutan (17 Agustus 2026) sudah diperbaiki, lihat di bawah. Belum dites di device/deploy.]
+
+## Fitur lanjutan — foto warung bisa diganti sendiri + kategori pindah ke dalam halaman warung (diminta user, 17 Agustus 2026)
+[SELESAI — implementasi backend+Flutter (mitra & pelanggan) sudah ditulis,
+BELUM dites di device/deploy, migration BELUM dijalankan.]
+
+Dua permintaan baru, memperluas scope case ini (warung makin jadi unit
+tampilan utuh, bukan cuma titik lokasi tanpa identitas):
+
+1. **Warung bisa ubah gambar background/profil sendiri.** Sekarang
+   (lihat "Bagian A poin 1" di atas) foto warung MURNI fallback ke
+   foto toko `owner()` — warung sendiri belum punya kolom foto & tidak
+   bisa diedit langsung. Ini permintaan upgrade ke opsi (b) yang sudah
+   sempat disebut sebagai alternatif waktu itu: warung punya foto
+   sendiri, bisa diupload/diganti, independen dari foto toko ownernya.
+
+2. **Kategori DITAMBAHKAN ke dalam halaman warung juga (BUKAN dipindah
+   dari beranda — dikoreksi user, 17 Agustus 2026).** Kutip user
+   permintaan awal:
+   > "kategori yang sebelumnya ada di halaman beranda itu di bawa
+   > masuk ke dalam halaman warung... contoh: warung kcl cell fokus
+   > jual hp dan aksesoris, kategori yang masuk adalah kategori yang
+   > dimiliki, tidak ada makanan/streetfood/yang tidak berhubungan
+   > sama sekali dengan kcl cell"
+
+   **Klarifikasi (koreksi user, sama sesi):** kategori di beranda
+   (lihat [[case-5-rombak-tampilan-zasha-mobile]]) **TETAP ADA, TIDAK
+   dihapus/dipindah** — tetap daftar global semua kategori se-Zasha
+   seperti sekarang. Yang baru: halaman detail warung JUGA dapat
+   kategori sendiri, versi TERFILTER — hanya kategori yang benar-benar
+   dimiliki produk warung itu (warung HP tidak akan pernah menampilkan
+   kategori "Makanan"). Jadi kategori ada di DUA tempat sekaligus
+   (beranda = global, warung = terfilter), bukan salah satu.
+
+### Keputusan (dikonfirmasi user 17 Agustus 2026)
+
+- **Izin ganti foto warung**: owner ATAU kontributor (sama persis
+  `WarungApiController::ROLE_BOLEH_EDIT` yang sudah dipakai `update()` —
+  role 'anggota' TIDAK boleh).
+- **Kategori di halaman warung**: FILTER AKTIF (tap kategori → produk
+  ter-filter), bukan cuma badge.
+- **Mekanisme filter**: SERVER-SIDE re-fetch (tap kategori → hit ulang
+  `warungDetail()` dengan query `produk_kategori_id`, pola sama dengan
+  filter kategori di beranda/`produkList()`), BUKAN filter client-side
+  dari data yang sudah di-load.
+
+### Implementasi (SELESAI ditulis, belum dites)
+
+**A. Foto warung sendiri (backend):**
+1. Migration `2026_08_17_100000_add_foto_to_jastip_warung_table.php` —
+   kolom `foto` (string, nullable) di `jastip_warung`. **BELUM DIJALANKAN**
+   (`php artisan migrate` — butuh akses server/lokal, di luar kendali tab
+   eksekusi).
+2. `App\Models\JastipWarung` — `foto` ditambah ke `$fillable` + docblock.
+3. `WarungApiController::uploadFoto()` baru (dekat `destroy()`) — mirror
+   `TokoApiController::uploadFotoField()` (validasi image, `ProdukImageService`
+   compress ke WebP, `Storage::disk('public')`), guard permission via
+   `findOwnedOr404()` yang SUDAH ADA (`ROLE_BOLEH_EDIT` = owner/kontributor).
+   Route baru `POST /v1/zasha/toko/warungs/{id}/foto`
+   (`routes/api.php`, grup `zasha/toko/warungs`).
+4. `WarungApiController::present()` — tambah `foto_url` (dari kolom
+   `jastip_warung.foto`).
+5. **Customer-facing** (`JastipApiController::warungList()`/`warungDetail()`):
+   foto EFEKTIF = `$this->fotoUrl($w->foto) ?? fallback foto toko owner`
+   (kolom baru prioritas, fallback lama tetap jalan — non-breaking).
+
+**B. Foto warung (Flutter mitra `zasha_seller`):**
+6. `JastipWarung` model (`domain/jastip_warung.dart`) — field baru
+   `fotoUrl`, `myRole`, `bolehEdit` (parse dari response `present()`).
+7. `WarungRepository::uploadFotoWarung()` baru (mirror
+   `ProdukRepository.uploadFotoToko`, `FormData`+`MultipartFile`).
+   Endpoint `Endpoints.zashaWarungFoto(id)` baru.
+8. `WarungListScreen`/`_WarungCard` — thumbnail foto warung + overlay
+   kamera, tap → `ImagePicker` gallery → upload. Tombol/overlay MUNCUL
+   HANYA kalau `warung.bolehEdit` true (role owner/kontributor).
+
+**C. Kategori terfilter di halaman warung (backend):**
+9. `JastipApiController::warungDetail()` — terima query opsional
+   `?produk_kategori_id=`, filter di closure `with(['produks' => ...])`
+   (pola sama `produkList()`).
+10. `JastipApiController::kategoriListWarung()` baru (endpoint TERPISAH
+    dari `kategoriList()` global, BUKAN query param `?warung_id=` di
+    endpoint yang sama — lebih rapi, response shape beda konteks) —
+    `whereHas('produks', fn ($q) => $q->where('warung_id', $id)->where('is_tersedia', true))`
+    di `ProdukKategori`. Route baru
+    `GET /v1/jastip/warung/{id}/kategoris`.
+
+**D. Kategori terfilter (Flutter pelanggan):**
+11. `jastipWarungDetailProvider` — family key diubah dari `int` jadi
+    `({int id, int? kategoriId})` supaya bisa re-fetch dgn filter tanpa
+    provider terpisah.
+12. `jastipWarungKategoriListProvider` baru (family by `warungId`) — hit
+    endpoint poin 10.
+13. `JastipCategoryRow` (widget shared beranda, di-reuse) — param baru
+    `warungId` opsional: diisi → sumber data GANTI ke provider poin 12
+    (drill-down `parentId` diabaikan, kategori warung flat tanpa hierarki).
+14. `DetailWarungScreen` — jadi `ConsumerStatefulWidget`, simpan
+    `_kategoriAktif` di state lokal, render `JastipCategoryRow` di atas
+    grid produk, tap kategori → `setState` → provider poin 11 re-fetch.
+    Grouping by-kategori (`_WarungBody._groupByKategori`, section header)
+    TETAP JALAN untuk kategori yang lolos filter, tidak diubah.
+
+**BELUM dites**: migration belum dijalankan, `flutter build`/run belum
+di device manapun (mitra `zasha_seller` maupun pelanggan `zasha_mobile`),
+endpoint backend belum di-hit langsung. User perlu cek setelah deploy: (1)
+mitra owner/kontributor bisa ganti foto warung, mitra 'anggota' TIDAK
+lihat tombolnya, (2) foto warung custom muncul di beranda pelanggan
+(bukan fallback foto toko lagi), (3) halaman warung nampilkan baris
+kategori TERFILTER (warung HP tidak muncul kategori Makanan), tap kategori
+memfilter produk yang tampil.
+
+### Diskusi lanjutan — search & filter dalam halaman warung (17 Agustus 2026)
+
+User konfirmasi tambahan yang WANTED di dalam halaman warung (di luar
+kategori yang sudah diputuskan di atas):
+- **Search produk dalam warung** — kotak cari khusus di dalam halaman
+  warung, cari produk dalam warung itu saja.
+- **Filter merek** — logika SAMA PERSIS kategori (lihat "C. Kategori
+  terfilter" di atas): cuma tampil merek yang benar-benar dimiliki
+  produk warung itu. Untuk warung makanan olahan (tanpa Produk Master)
+  kemungkinan besar KOSONG total — konsisten prinsip yang sama.
+
+**DIKELUARKAN dari scope warung (dikoreksi user, TETAP berlaku):** filter
+rentang harga (min-maks) saja. Kutip user (koreksi terbaru, sama sesi):
+> "yg tidak usah itu rentang harga, yang lainya tetap kerjakan, rentang
+> harga dalam satu warung tidak perlu, kan lucu kalo ada rentang harga
+> produk A, rentang harga hanya di halaman beranda untuk perbandingan
+> antar warung"
+
+Rentang harga murni untuk BERANDA (bandingkan lintas warung) — dicatat
+di [[case-5-rombak-tampilan-zasha-mobile]] sub-tugas 5.7, BUKAN di case
+ini.
+
+### Keputusan FINAL scope search dalam warung (dikonfirmasi user 17 Agustus 2026, koreksi 2x)
+
+Sempat ada kutipan lebih lama yang terkesan mengeluarkan SEMUA
+("search di beranda saja... ketika masuk warung tidak pakai ini") —
+DIKOREKSI user di putaran konfirmasi berikutnya: yang dikeluarkan
+CUMA rentang harga, bukan search/autocomplete. Final:
+- **Search dalam warung**: AUTOCOMPLETE (gaya sama seperti beranda
+  sub-tugas 5.7 — Google Maps/Search style saran ketik), BUKAN search
+  polos. Scope pencarian dipersempit ke 1 warung ini saja.
+- **Toggle "cuma promo"/"cuma tersedia"**: WANTED, tetap dikerjakan.
+- **Filter merek terfilter**: WANTED, tetap dikerjakan (logic sama
+  kategori terfilter).
+- **Filter rentang harga**: TIDAK, khusus beranda saja (lihat kutipan
+  di atas).
+
+### Implementasi (SELESAI ditulis, belum dites)
+
+**Backend** (`JastipApiController.php`):
+1. `warungDetail()` — query param baru `?q=` (substring nama produk DALAM
+   warung ini), `?merek_id=` (via `whereHas('produkMaster', ...)`, karena
+   `Merek` terhubung ke `JastipProduk` lewat `ProdukMaster`, bukan
+   langsung), `?hanya_promo=1`, `?hanya_tersedia=1`. **Base filter
+   `is_tersedia=true` DIHAPUS** dari query dasar (dulu selalu ada) —
+   sekarang default tampilkan SEMUA produk warung (termasuk habis),
+   toggle `hanya_tersedia` yang menyaring (dikonfirmasi user: toggle
+   harus jadi kontrol nyata, bukan redundant dgn default lama).
+2. `merekListWarung()` baru — merek TERFILTER milik warung (logic sama
+   `kategoriListWarung()`), route `GET /v1/jastip/warung/{id}/mereks`.
+3. `searchSuggestWarung()` baru — autocomplete scope 1 warung (mirror
+   `searchSuggest()` beranda tapi TANPA lintas nama toko/warung, cukup
+   nama produk warung ini saja), route
+   `GET /v1/jastip/warung/{id}/search-suggest?q=`.
+
+**Flutter pelanggan** (`zasha_mobile`):
+4. `JastipRepository.warungDetailFull()` — parameter baru `merekId`,
+   `query`, `hanyaPromo`, `hanyaTersedia`. `merekListWarung()` +
+   `searchSuggestWarung()` baru.
+5. `jastipWarungDetailProvider` — family key diperluas jadi record
+   `{id, kategoriId, merekId, query, hanyaPromo, hanyaTersedia}`.
+   `jastipWarungMerekListProvider` + `JastipWarungSearchSuggestNotifier`/
+   `jastipWarungSearchSuggestProvider` baru (mirror
+   `JastipSearchSuggestNotifier` beranda, family by `warungId`, debounce
+   300ms).
+6. Widget baru `JastipWarungSearchBar`
+   (`widgets/jastip_warung_search_bar.dart`) — text field + dropdown
+   saran autocomplete di bawahnya (state notifier poin 5), tap
+   saran/enter → submit search.
+7. `DetailWarungScreen` — search bar + `_FilterToggleRow` (chip
+   "Promo"/"Tersedia") ditambah di atas body (dalam `Column`, bukan
+   `ListView` lagi supaya search bar+toggle FIXED tidak ikut scroll).
+   `_WarungBody` (`ConsumerWidget`) render `_MerekRow` baru (SELECTABLE,
+   beda dari `JastipBrandRow` beranda yang display-only) kalau warung
+   punya merek terfilter.
+
+**Catatan desain penting** (klarifikasi user di tengah sesi): kutipan
+lama *"search di beranda saja... di warung tidak pakai ini"* SEMPAT
+disalahtafsir sebagai keluarkan SEMUA search dari warung — DIKOREKSI:
+yang dikeluarkan cuma rentang harga. `warungDetail()` TIDAK menerima
+`harga_min`/`harga_max` sama sekali (sengaja, beda dari `produkList()`
+beranda yang punya keduanya).
+
+**BELUM dites**: sama seperti bagian foto+kategori di atas — belum ada
+yang dicoba di device. User perlu cek: (1) ketik di search box warung
+muncul saran nama produk warung itu saja (bukan lintas warung), (2) tap
+merek memfilter grid produk, (3) toggle Promo/Tersedia bekerja dan bisa
+aktif bersamaan, (4) toggle Tersedia OFF menampilkan produk habis juga
+(default baru).
+
+## Bug lanjutan (dilaporkan user, 17 Agustus 2026) — SUDAH DIPERBAIKI
+
+User: *"untuk tampilan saat ini sudah benar warung bukan toko lagi,
+tapi ketika produk tersebut di klik maka akan kembali ke toko lagi."*
+
+Root cause ketemu: kartu produk yang tap → detail produk →
+`_TokoCard` di
+`zasha_mobile/lib/features/pelanggan/jastip/detail_produk_screen.dart`
+(baris ~642 lama) hardcode `context.push('/jastip/toko/${toko.id}')`.
+`JastipProduk` (Flutter model) TIDAK punya field warung sama sekali —
+dan backend `presentProduk()` blok `toko` juga belum expose `warung_id`
+(cuma `alamat_toko`/`lat`/`lng`/`jam_buka` yang sudah warung-aware,
+bukan id-nya) — jadi Flutter memang tidak punya cara tau id warung dari
+level produk sebelum fix ini.
+
+**Fix (backend + Flutter):**
+- Backend `JastipApiController::presentProduk()`
+  (`app/Http/Controllers/Api/Jastip/JastipApiController.php` ~baris 419-437):
+  tambah `'warung_id' => $p->warung?->id` di blok `toko` (non-breaking,
+  field baru nullable, key `toko` sendiri TIDAK di-rename — konsisten
+  keputusan Bagian A poin 4). Semua caller `presentProduk()` sudah
+  eager-load relasi `warung` (`->with('warung')`), jadi tidak ada N+1
+  baru.
+- Flutter `JastipProduk` model
+  (`lib/features/pelanggan/jastip/domain/jastip_models.dart`): field baru
+  `warungId` (nullable int), di-parse dari `toko.warung_id`.
+- `_TokoCard` (`detail_produk_screen.dart`): terima `warungId` opsional,
+  `onTap` push ke `/jastip/warung/$warungId` kalau ada, fallback ke
+  `/jastip/toko/${toko.id}` kalau null (produk lama/mitra belum
+  warung-aware — tidak breaking).
+
+**BELUM dites:** flutter build/run di device + endpoint backend belum
+di-hit langsung (butuh deploy). User perlu cek: tap produk yang warung-nya
+sudah jelas (mitra sudah gabung ke `JastipWarung`) → masuk
+`DetailWarungScreen`, bukan detail toko lagi.
 
 ## Keputusan (dikonfirmasi user 17 Agustus 2026)
 

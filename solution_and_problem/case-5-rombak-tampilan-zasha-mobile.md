@@ -1,5 +1,5 @@
 # Case 5 — Rombak tampilan zasha_mobile: beranda jadi katalog gaya Shopee
-[SELESAI — kode lengkap, `flutter analyze` bersih, belum di-commit/push, belum dicoba di device]
+[BERJALAN — sub-tugas 5.1-5.7 SELESAI kode, belum ada yang dicoba di device]
 
 ## ✅ Hasil eksekusi (16 Agustus 2026)
 
@@ -723,7 +723,7 @@ apakah sekaligus filter produk atau cuma drill).
 ---
 
 ## Sub-tugas 5.3 — Foto produk kepotong di halaman Detail Produk
-[BELUM — root cause ketemu, siap eksekusi]
+[SELESAI 17 Agustus 2026 — flutter analyze bersih, belum commit/push, belum dicoba di device]
 
 **Laporan user (17 Agustus 2026, screenshot "Cireng Mas anton"):** Foto
 bagus di katalog/grid, tapi begitu masuk halaman Detail Produk, foto yang
@@ -770,6 +770,16 @@ tampilan sekarang), TAPI:
 (fungsi `_fallback()` dan `_image()`, baris ±529-555) — TIDAK menyentuh
 katalog/grid (`jastip_produk_grid.dart`) yang sudah benar (rasio 1:1
 dikonfirmasi user "bagus").
+
+**Implementasi (17 Agustus 2026):** `_image()` diubah jadi `ClipRect` +
+`Stack` (`StackFit.expand`): layer 1 = `CachedNetworkImage` `BoxFit.cover`
+dibungkus `ImageFiltered(ImageFilter.blur(sigmaX: 24, sigmaY: 24))`, layer
+2 = `Container` overlay hitam `alpha: 0.18`, layer 3 = `CachedNetworkImage`
+`BoxFit.contain` di `Center`. Karena `_image()` dipanggil per-slide di
+`PageView.builder`, blur otomatis per-slide sesuai keputusan. `_fallback()`
+tidak diubah. `jastip_produk_grid.dart` tidak disentuh. File:
+`zasha_mobile\lib\features\pelanggan\jastip\detail_produk_screen.dart`.
+`flutter analyze` bersih. Belum commit/push, belum dicoba di device nyata.
 
 ---
 
@@ -1100,4 +1110,80 @@ di KEDUA tab (bukan cuma tab Jasa).
 sendiri, class itu jadi dead code dan BOLEH diusulkan untuk dihapus
 (tulis sebagai catatan terpisah ke user, JANGAN hapus otomatis tanpa
 bilang).
+
+## Sub-tugas 5.7 — Search dengan rekomendasi/autocomplete + filter rentang harga di BERANDA (untuk bandingkan lintas warung)
+[SELESAI kode (17 Agustus 2026), belum dicoba di device]
+
+**Keputusan yang dikonfirmasi user:**
+1. Sumber autocomplete: nama produk + nama warung + nama merek.
+2. Filter rentang harga BERDAMPINGAN dengan sortir termurah/termahal (bukan
+   menggantikan).
+3. Endpoint autocomplete TERPISAH (bukan reuse endpoint list produk).
+
+**Implementasi:**
+- Backend (`JastipApiController::produkList`) — tambah filter `q=` (LIKE ke
+  nama produk + nama toko + nama warung) dan `harga_min=`/`harga_max=`,
+  berdampingan dengan `sort=` yang sudah ada.
+- Backend endpoint baru `GET /api/v1/jastip/produk/search-suggest?q=` —
+  autocomplete, gabungan nama produk+warung+merek yang match, limit 8/sumber,
+  q < 2 karakter return kosong. Didaftarkan SEBELUM `/produk/{id}` di
+  `routes/api.php` (pola sama dengan `/produk/promo`).
+- Frontend — `jastip_beranda_notifier.dart`: `searchQuery` yang dulunya
+  client-side filter (`filteredProduk`) diganti jadi SERVER-SIDE search
+  (debounce 400ms → refetch page 1), karena tujuan fitur ini "bandingkan
+  lintas warung" butuh hasil dari SEMUA produk yang cocok, bukan cuma 1
+  halaman yang sudah ke-load. `filteredProduk` dipertahankan namanya
+  (sekarang cuma return `produk` apa adanya) supaya widget pemanggil minim
+  perubahan. State tambah `hargaMin`/`hargaMax` + method `setHargaRange()`.
+  Provider baru `jastipSearchSuggestProvider` (debounce 300ms) khusus
+  dropdown autocomplete, terpisah dari state pagination.
+- Frontend — widget baru `dashboard/widgets/beranda_search_bar.dart`
+  (`BerandaSearchBar`), GANTI `JastipSearchBar` di `home_screen.dart` saja.
+  `JastipSearchBar` lama TIDAK disentuh — tetap dipakai di
+  `beranda_jastip_screen.dart` (deprecated, non-aktif) dan sesuai case-6
+  untuk search-dalam-1-warung (client-side, beda mekanisme, JANGAN
+  dicampur — lihat catatan "Tujuan" di atas).
+
+**Belum dikerjakan / catatan lanjutan:**
+- Belum dicoba jalan di device/emulator (perlu backend live + build app).
+- `php -l` tidak bisa dijalankan (PHP tidak ada di PATH lokal) — sintaks
+  dicek manual saja, belum divalidasi runtime.
+- Autocomplete search-suggest dan search utama sama-sama pakai kolom
+  `nama` LIKE `%q%` — belum ada index full-text, untuk skala kecil (jastip
+  masih tahap awal) ini cukup, tapi kalau data produk sudah ribuan+ perlu
+  dipertimbangkan index/optimasi terpisah (bukan blocker sekarang).
+
+Muncul dari diskusi lanjutan [[case-6-warung-vs-toko-tampilan-pelanggan]]
+soal search/filter di halaman warung — user klarifikasi fitur ini
+sebenarnya untuk BERANDA, bukan di dalam 1 warung.
+
+**Kutip user (17 Agustus 2026):**
+> "untuk ini di beranda saja, untuk membandingkan toko satu dengan
+> toko yang lainnya, ketika masuk ke warung tidak pakai ini."
+
+Detail permintaan (dari diskusi sama sesi):
+1. **Search dengan rekomendasi/autocomplete** — saat mengetik di kotak
+   cari, muncul teks rekomendasi/saran, sumbernya dari isian produk
+   yang benar-benar ada di sistem (bukan random). Kutip user: *"mirip
+   ketika saya klik pencarian alamat di google map atau pencarian di
+   google."* Sudah ada widget stub `jastip_search_bar.dart` (lihat
+   baris ±277 di case ini) — cek dulu isinya sebelum bikin baru,
+   kemungkinan ini pengembangan dari situ, bukan search bar baru dari
+   nol.
+2. **Filter rentang harga** — sekarang (menurut user) baru ada sortir
+   "termurah"/"termahal". User minta ditambah filter RENTANG (input
+   harga MIN — harga MAX), bukan cuma sortir arah.
+
+**Tujuan (penting untuk desain UX):** dipakai untuk membandingkan
+warung satu dengan warung lain saat masih di beranda (browsing lintas
+banyak warung sekaligus) — BUKAN dipakai lagi begitu pelanggan sudah
+masuk ke 1 halaman warung spesifik (di situ scope-nya sudah 1 warung
+saja, tidak relevan "bandingkan"). Lihat [[case-6-warung-vs-toko-tampilan-pelanggan]]
+untuk apa yang justru DIPAKAI di dalam warung (search-dalam-warung
+polos + filter kategori/merek terfilter — beda mekanisme dari sub-tugas
+ini).
+
+### ~~Pertanyaan terbuka~~ — SEMUA TERJAWAB, lihat "Keputusan yang
+dikonfirmasi user" di atas (sumber autocomplete = produk+warung+merek,
+filter harga berdampingan dengan sortir, endpoint autocomplete terpisah).
 

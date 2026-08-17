@@ -1,6 +1,93 @@
 # Case 3 — Detail Produk
 [BERJALAN]
 
+## ✅ KOREKSI ARAH — sub-tugas 3.3-3.9 salah target domain (17 Agustus 2026, SUDAH DIPERBAIKI oleh tab otak atas izin eksplisit user)
+
+**Root masalah:** [[case-4-arsitektur-4-aplikasi]] sudah punya
+keputusan final (tabel "KEPUTUSAN FINAL — 4 aplikasi"): `zasha_mitra`/
+`mitra.zasha.online` = **jasa umum SAJA** (kuli, bersih-bersih, rewang,
+coding), `zasha_seller`/`seller.zasha.online` = **kelola katalog
+produk**. Kutip penegasan ulang user: *"aslinya itu yg di tuju adalah
+seller bukan mitra karena mitra hanya sekedar pekerja bukan
+berjualan."*
+
+**Yang terjadi:** sub-tugas 3.3 (awal Produk web) SUDAH BENAR niatnya
+(bikin `ProdukController` domain-aware supaya bisa dipakai dua-duanya),
+TAPI implementasinya mendaftarkan route ke **DUA domain sekaligus**
+(`$mitraGroup` DAN `$sellerGroup` di
+`c:\xampp\htdocs\zasha.online\zasha-app\routes\web.php`), dan
+Controller-nya dinamai/ditaruh di namespace `App\Http\Controllers\
+Mitra\...` (`ProdukController`, `ProdukMasterWebController`) —
+seolah-olah "mitra" juga tempat berjualan yang sah. Sub-tugas 3.4-3.9
+(usul Merek/Produk Master, sidebar, bulk Excel, dst) IKUT pola yang
+sama — semua route ter-duplikasi ke `$mitraGroup` juga (diverifikasi:
+`routes/web.php` baris ±214-232 di `$mitraGroup` DAN baris ±353-371 di
+`$sellerGroup`, isinya identik).
+
+**Ini KONTRADIKSI dengan keputusan final case-4** — `mitra.zasha.online`
+seharusnya TIDAK punya fitur produk sama sekali, bukan cuma "juga
+punya selain seller".
+
+**✅ SUDAH DIPERBAIKI (17 Agustus 2026)** — user eksplisit mengizinkan
+tab otak mengeksekusi perbaikan ini langsung (di luar Aturan #8 biasa,
+otorisasi khusus): *"begini saja, meskipun kamu ini otak, kamu kerjakan
+dulu kesalah fahaman ini selain 3.10."* Scope: HANYA route produk
+(case-3), TIDAK menyentuh route warung (case-2, dikatakan user "kita
+bahas nanti" — sengaja dibiarkan utuh di `$mitraGroup`).
+
+**File yang diubah:**
+- `c:\xampp\htdocs\zasha.online\zasha-app\routes\web.php` — blok
+  "Kelola produk jastip" (route `/produk`, `/produk/master/*`, `/merek`,
+  semua sub-tugas 3.3-3.9) DIHAPUS dari `$mitraGroup`. Blok identik di
+  `$sellerGroup` TIDAK disentuh (satu-satunya tempat fitur produk hidup
+  sekarang). Controller (`MitraProdukController`,
+  `MitraProdukMasterWebController`) TETAP dipakai apa adanya (reused
+  oleh seller lewat helper domain-aware yang sudah ada dari sub-tugas
+  3.3) — TIDAK di-rename/pindah namespace, itu di luar scope perbaikan
+  ini.
+- `resources\views\components\nav\mitra-sidebar.blade.php` — link
+  "Produk Saya" dihapus (sempat 1 blok `@if` dengan "Kelola Warung",
+  dipisah supaya Warung tetap tampil).
+- `resources\views\components\nav\mitra.blade.php` — 2 blok link
+  "Produk Saya" (desktop+mobile) dihapus.
+- `resources\views\mitra\dashboard.blade.php` — tombol "Kelola Produk"
+  di kartu info toko dihapus (kartu info toko sendiri TETAP tampil,
+  cuma tombolnya yang mengarah ke route yang sudah tidak ada).
+
+**Kenapa ini WAJIB sebelum sekadar hapus route (root cause dicek
+lebih dulu):** `mitra-sidebar.blade.php`/`mitra.blade.php`/
+`dashboard.blade.php` semua HARDCODE `route('mitra.produk.index')` —
+kalau route-nya dihapus tanpa fix link ini, SEMUA halaman mitra yang
+merender sidebar/navbar/dashboard untuk mitra dengan
+`boleh_kelola_produk=true` akan CRASH (`RouteNotFoundException`) saat
+Blade compile `route()`. View shared produk (`mitra/produk/*.blade.php`)
+DIVERIFIKASI aman — sudah pakai `route($prefix.'...')` dinamis dari
+sub-tugas 3.3, bukan hardcode 'mitra', jadi otomatis ikut ke seller
+tanpa perlu diubah.
+
+**BELUM dites** (tidak ada PHP CLI/browser di environment tab otak) —
+`php -l` juga tidak bisa dijalankan (PHP CLI tidak tersedia). **User
+perlu verifikasi manual setelah deploy:**
+1. `mitra.zasha.online` — dashboard, sidebar, navbar TIDAK error untuk
+   mitra dengan `boleh_kelola_produk=true` (regresi check paling
+   penting), dan TIDAK ADA lagi link/tombol ke "Produk Saya"/"Kelola
+   Produk" di mana pun pada domain ini.
+2. `mitra.zasha.online/produk` (atau path manapun sub-tugas 3.3-3.9
+   dulunya bisa diakses) sekarang 404 — dikonfirmasi TIDAK bisa diakses
+   dari domain mitra lagi.
+3. `seller.zasha.online/produk` DAN turunannya (`/produk/master`,
+   `/merek`, dst) TETAP jalan normal seperti sebelumnya (regresi check
+   sisi seller — tidak boleh ikut rusak).
+4. "Kelola Warung" TETAP muncul & jalan normal di sidebar mitra (bukan
+   bagian dari perbaikan ini, harus tidak terpengaruh).
+
+**BELUM di-commit/push** — menunggu instruksi user (operasi git murni,
+tab otak bisa langsung kerjakan begitu diminta).
+
+Sub-tugas 3.10 (port ke Flutter) **TIDAK disentuh** perbaikan ini,
+sesuai batasan eksplisit user ("selain 3.10") — statusnya tetap seperti
+sebelumnya, silakan lanjut terpisah.
+
 Case baru, fokus KHUSUS ke detail/taksonomi produk itu sendiri —
 BUKAN soal logika kepemilikan/akses produk lintas-mitra (siapa boleh
 ambil/jual produk apa, warung shared, dst — itu tetap domain
@@ -2739,3 +2826,196 @@ Flutter seller cuma NAMPILKAN logo (read-only), tidak ada UI upload.
 Kalau mau dikerjakan paralel 2 tab, sepakati dulu bentuk response JSON
 tiap endpoint Bagian A sebelum Bagian B mulai nulis model/repository,
 supaya tidak bolak-balik ubah kontrak API di tengah jalan.
+
+---
+
+## ✅ Sub-tugas 3.11 — Bulk upload Excel untuk Kategori Produk (bertingkat) — 17 Agustus 2026
+[SELESAI — kode sudah lengkap di root `c:\Users\CSONLINE\Downloads\zasha.online\zasha.online\zasha-app`, TIDAK ada migration (murni fitur input, skema sudah ada dari 3.9), belum di-commit/push, belum dicoba manual user]
+
+**Ringkasan implementasi (tab eksekusi, 17 Agustus 2026):**
+- `app/Imports/KategoriImport.php` baru — sesuai spesifikasi di bawah
+  (parentMap+slugSet dibangun dari DB lalu di-`put()` ulang tiap baris
+  sukses, parent tidak ketemu → skip, duplikat dideteksi via slug bukan
+  nama).
+- `app/Exports/KategoriTemplateExport.php` baru — 2 baris contoh (root +
+  anak) mendemonstrasikan urutan induk-dulu-baru-anak.
+- `app/Filament/Resources/ProdukKategoriResource.php` — `table()`
+  ditambah `->headerActions([...])` (belum ada sebelumnya di resource
+  ini), 2 action "Download Template"/"Import Excel" pola persis
+  `MerekResource` (3.6), helper text modal import eksplisit menyebut
+  aturan urutan baris.
+
+**Verifikasi yang SUDAH dilakukan:** `php -l` TIDAK BISA dijalankan
+(tidak ada PHP CLI di sandbox tab eksekusi ini, sama seperti keterbatasan
+yang dicatat di sub-tugas sebelumnya) — diganti review manual + cek
+kurung kurawal seimbang di 3 file yang diubah/baru. Struktur kode
+mengikuti pola `MerekImport`/`MerekTemplateExport`/`MerekResource`
+(3.6) baris-per-baris, tidak ada penyimpangan API Filament/Laravel yang
+belum terbukti dipakai di tempat lain.
+
+**BELUM diverifikasi:** tidak ada test manual browser (checklist di
+bawah masih perlu dijalankan USER, termasuk upload file Excel
+sungguhan), belum di-commit/push. **Tidak butuh migration baru** — kolom
+`parent_id`/`slug` dan tabel yang dipakai (`produk_kategoris`) sudah ada
+dari sub-tugas 3.9/awal case ini, sub-tugas 3.11 murni menambah CARA
+INPUT (bulk), bukan skema baru — TAPI tetap perlu commit/push + deploy
+kode (Filament Resource & class Import/Export baru) sebelum bisa dipakai
+di server produksi.
+
+### Case asli (dipertahankan sebagai referensi keputusan)
+
+### Latar belakang (17 Agustus 2026)
+
+User mau menyusun **struktur kategori produk berlapis** dalam jumlah
+besar (dibantu riset dari AI lain — Gemini — untuk daftar
+kategori/sub-kategorinya, DI LUAR sesi ini), mulai dari contoh toko
+sembako/minimarket (Sembako → Beras & Tepung → Beras Putih, dst — lihat
+diskusi ringan sebelumnya di percakapan, TIDAK dicatat sebagai keputusan
+final, cuma contoh brainstorm). Begitu strukturnya final, perlu cara
+memasukkannya ke `produk_kategoris` **sekali jalan**, bukan satu-satu
+lewat form Filament — sama semangatnya dengan alasan bulk-import
+Merek/Produk Master di sub-tugas 3.6.
+
+**Dikonfirmasi user (17 Agustus 2026):** `ProdukKategoriResource`
+**belum punya opsi bulk sama sekali** — beda dari `MerekResource` &
+`ProdukMasterResource` yang sudah punya "Download Template"/"Import
+Excel" sejak 3.6. Sub-tugas ini menutup celah itu.
+
+**Catatan proses kerja:** ditulis sebagai case DULU sebelum
+implementasi (instruksi eksplisit user), supaya tab lain ("tab otak")
+tidak bingung kalau baca case ini sebelum kode selesai ditulis.
+
+### Pola yang HARUS ditiru
+
+Sama seperti 3.6: `ToCollection`+`WithHeadingRow` (kolektif, baris
+invalid dicatat di `$errors`, bukan fail-all), header action Filament
+custom (`Tables\Actions\Action`, BUKAN `ImportAction` native) yang
+jalan **SINKRON** (bukan queue — alasan sama persis 3.6: tidak ada
+bukti worker queue aktif di server), `Excel::download()`/`Excel::import()`
+lewat disk `local` privat lalu file temp dihapus.
+
+### Field kolom Excel
+
+| Kolom | Wajib? | Catatan |
+|---|---|---|
+| `nama` | Ya | |
+| `parent` | Tidak | Nama kategori induk (persis/case-insensitive). Kosong = kategori level teratas. |
+| `slug` | Tidak | Auto-generate dari `nama` (`Str::slug($nama,'_')`, sama seperti `ProdukKategori::booted()`) kalau kosong. |
+| `icon` | Tidak | Heroicon name atau emoji, sama seperti field `icon` form Filament. |
+| `urutan` | Tidak | Angka, default 100 kalau kosong/tidak valid. |
+
+`is_active` TIDAK dijadikan kolom bulk — semua hasil import default
+`true` (konsisten prinsip "bulk = kurasi cepat", admin nonaktifkan
+manual satu-satu kalau perlu, sama seperti `is_active` di
+`ProdukMasterImport` yang juga tidak ada kolom togglenya).
+
+### ⚠️ Keputusan desain kunci — beda dari `MerekImport`/`ProdukMasterImport`
+
+**1. Hierarki berlapis DALAM SATU FILE harus bisa (induk-dulu-baru-anak).**
+Beda dari lookup `merek`/`kategori`/`satuan` di `ProdukMasterImport`
+(cuma baca dari DB yang SUDAH ADA sebelum import jalan), kategori disini
+sengaja didesain: peta induk (nama → id) dibangun dari DB dulu di
+constructor, **lalu DI-UPDATE tiap baris sukses** — supaya baris
+berikutnya dalam file yang sama bisa mereferensikan kategori yang BARU
+SAJA dibuat baris sebelumnya sebagai `parent`-nya. Konsekuensi:
+**urutan baris di Excel WAJIB induk dulu, baru anak** (didokumentasikan
+jelas di template + helper text modal import) — kalau anak ditaruh
+sebelum induknya di file yang sama, baris anak itu GAGAL (parent belum
+ada di peta), dicatat sebagai error jelas, BUKAN diam-diam jadi kategori
+root yang salah tempat.
+
+**2. `parent` diisi tapi tidak ketemu → SKIP baris (bukan fallback NULL).**
+Ini kebalikan dari filosofi `merek`/`kategori`/`satuan` di
+`ProdukMasterImport` (lookup gagal → dikosongkan, baris tetap jalan).
+Untuk kategori, kalau `parent` gagal di-resolve dan tetap dipaksa NULL,
+hasilnya kategori itu diam-diam jadi ROOT PALSU — merusak struktur
+hierarki yang justru jadi TUJUAN UTAMA fitur ini. Lebih aman ditolak
+dengan pesan jelas ("kategori induk tidak ditemukan, cek ejaan/urutan
+baris") daripada salah tempat tanpa disadari admin.
+
+**3. Deteksi duplikat pakai SLUG, bukan nama.**
+Kategori **TIDAK unik by nama** — 2 kategori beda induk boleh punya
+nama sama (mis. "Aksesoris" di bawah "HP" dan "Aksesoris" di bawah
+"Motor", keduanya valid & berbeda). Tapi kolom `slug` **UNIK GLOBAL** di
+DB (`produk_kategoris.slug`, lihat migration
+`2026_06_27_102210_create_produk_kategoris_table.php`). Jadi deteksi
+duplikat: slug final (dari kolom `slug` kalau diisi eksplisit, atau
+auto-generate dari `nama`) dicek dulu terhadap slug yang SUDAH ADA di DB
+**+ slug yang baru saja dipakai baris lain di file yang sama** — bentrok
+→ SKIP baris, pesan minta admin isi kolom `slug` manual kalau memang
+dua kategori berbeda kebetulan nama mirip. **Efek samping yang
+disengaja:** re-upload file yang SAMA dua kali otomatis aman (semua
+baris di run kedua akan skip karena slug sudah dipakai run pertama) —
+tidak perlu mekanisme dedup terpisah.
+
+### Implementasi
+
+1. `app/Imports/KategoriImport.php` baru — constructor bangun
+   `parentMap` (nama→id, lower-case) + `slugSet` dari
+   `ProdukKategori::query()`, keduanya di-`put()` ulang tiap baris
+   sukses (lihat poin 1 di atas). Baris gagal: nama kosong, parent
+   tidak ketemu, slug bentrok — masing-masing dicatat pesan beda di
+   `$errors[$baris]`.
+2. `app/Exports/KategoriTemplateExport.php` baru — pola PERSIS
+   `MerekTemplateExport` (`FromArray`+`WithHeadings`+`WithStyles` header
+   navy bold+`WithTitle`+`ShouldAutoSize`). **Contoh 2 baris** (bukan 1
+   seperti template lain) — baris pertama kategori root, baris kedua
+   anaknya (`parent` mengisi nama baris pertama) — supaya template itu
+   sendiri MENDEMONSTRASIKAN aturan induk-dulu-baru-anak, bukan cuma
+   disebut di teks.
+3. `app/Filament/Resources/ProdukKategoriResource.php` —
+   `table()->headerActions([...])` baru (belum ada sebelumnya di
+   resource ini), 2 action pola persis `MerekResource`: "Download
+   Template" + "Import Excel" (helper text modal import WAJIB menyebut
+   aturan "urutan baris: induk dulu, baru anak" — poin paling gampang
+   dilupakan admin kalau tidak diingatkan di UI, bukan cuma di dokumen
+   ini).
+
+**Permission:** tidak ada perubahan — `GatesAccessByPermission` +
+`PERMISSION = 'manage_produk_kategori'` di level Resource sudah cukup
+(pola sama seperti dikonfirmasi di 3.6 untuk `MerekResource`/
+`ProdukMasterResource`, gating per-halaman bukan per-action).
+
+### Yang TIDAK termasuk scope sub-tugas ini
+
+- Bulk import icon gambar (`icon_image`, media library) — sama alasan
+  seperti foto Produk Master di 3.6, spreadsheet tidak bisa bawa file
+  gambar per baris. Admin upload icon gambar manual lewat edit
+  satu-satu setelah bulk import kalau perlu.
+- Bulk **update** kategori existing — import ini CREATE-only (sama
+  seperti `MerekImport`/`ProdukMasterImport`), edit massal bukan scope
+  ini.
+- Assign Merek ke kategori lewat bulk (`kategori_merek` pivot) — tetap
+  manual lewat `MerekResource::form()` field `kategoris` (sub-tugas
+  3.9), tidak diminta, tidak dikerjakan.
+- Reorder otomatis kalau baris anak kebetulan tertulis sebelum induknya
+  di file — admin/user yang menjaga urutan baris sendiri (didokumentasikan
+  di template & helper text), bukan tanggung jawab importer untuk
+  menyortir ulang.
+
+### Checklist testing manual (dijalankan USER setelah kode + deploy)
+
+1. `ProdukKategoriResource` → "Download Template" → file berisi 2 baris
+   contoh (root + anak) → isi tambahan 1 baris cucu (parent = nama baris
+   anak) → total 3 level dalam 1 file → "Import Excel" → cek 3 kategori
+   terbentuk dengan `parent_id` yang benar (verifikasi lewat kolom
+   "Induk" di tabel & `breadcrumbLabel()`).
+2. Upload ULANG file yang sama → semua baris skip dengan pesan "slug
+   sudah dipakai" (regresi dedup via slug).
+3. Isi 1 baris dengan `parent` yang salah ketik/tidak ada → baris itu
+   skip dengan pesan "kategori induk tidak ditemukan", BUKAN masuk jadi
+   root diam-diam.
+4. Isi 1 baris `nama` sama dengan kategori existing tapi `parent`
+   BEDA, `slug` dikosongkan → cek apakah auto-slug bentrok (kemungkinan
+   besar YA kalau nama sama persis) → baris skip → isi ulang dengan
+   kolom `slug` manual yang beda → berhasil masuk sebagai kategori
+   terpisah (verifikasi 2 kategori nama sama, induk beda, itu memang
+   valid by design).
+5. Kategori hasil bulk import muncul normal di dropdown `parent_id`
+   (form `ProdukKategoriResource`) dan di dropdown kategori form
+   `ProdukMasterResource` (regresi 3.9 — pastikan tidak ada filter
+   tersembunyi yang menyaring kategori hasil import).
+
+### Pertanyaan balik (isi di sini kalau tab eksekusi menemukan keraguan besar, JANGAN putuskan sepihak)
+
+<!-- Kosong — isi kalau ada. -->

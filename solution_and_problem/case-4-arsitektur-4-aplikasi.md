@@ -544,10 +544,23 @@ satu, bertahap):**
   dan untuk apa (landing page? route Laravel?). Lihat juga sub-tugas
   `seller.zasha.online` di [[case-2-rencana-refactor-jastip]] yang
   masih 404 karena route Laravel-nya belum ada.
-- User sempat menyebut: akses login di `mitra.zasha.online` (web)
-  dimatikan, karena setting produk lewat web sudah digantikan app
-  `zasha_seller`. **Belum diputuskan** apakah route-nya dihapus atau
-  cuma disembunyikan. Belum diverifikasi ke kode.
+- ~~User sempat menyebut: akses login di `mitra.zasha.online` (web)
+  dimatikan~~ **DITEGASKAN ULANG user (17 Agustus 2026) — bukan cuma
+  soal login, ini prinsip:** `zasha_mitra`/`mitra.zasha.online` =
+  **jasa umum SAJA** (kuli, bersih-bersih, rewang, coding — lihat tabel
+  "KEPUTUSAN FINAL" di atas), **BUKAN identitas berjualan sama sekali.**
+  Kutip user: *"mitra hanya sekedar pekerja bukan berjualan."* Semua
+  fitur produk/katalog/jualan **HARUS lewat `seller.zasha.online`
+  SAJA**, tidak boleh ada di `mitra.zasha.online`.
+
+  ✅ **PELANGGARAN ditemukan DAN DIPERBAIKI (17 Agustus 2026):**
+  sub-tugas 3.3-3.9 di [[case-3-detail-produk]] (Produk Master, Merek,
+  kategori bertingkat, dst) SALAH ARAH — dibangun & didaftarkan ke DUA
+  domain sekaligus (`$mitraGroup` DAN `$sellerGroup` di
+  `routes/web.php`) alih-alih SELLER SAJA. Route produk & link terkait
+  sudah dilucuti dari `$mitraGroup`/sidebar-navbar-dashboard mitra oleh
+  tab otak (otorisasi eksplisit user). Detail lengkap file yang diubah
+  di [[case-3-detail-produk]] bagian "KOREKSI ARAH".
 - ~~Isi persis `zasha_core` (mana yang masuk, mana yang tetap
   per-app) — belum dirinci.~~ **SELESAI** — lihat § "Eksekusi
   `zasha_core`" di atas.
