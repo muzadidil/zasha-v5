@@ -138,11 +138,12 @@ ada lanjutan/revisi, jangan bikin file baru.
 | 2 | Rencana refactor Jastip (Produk & Toko) | BERJALAN | ✅ | — | — |
 | 3 | Detail Produk | BERJALAN | ✅ | — | — |
 | 4 | Arsitektur 4 aplikasi (driver/seller/mitra/pelanggan) | BERJALAN | ✅ | — | — |
-| 5 | Rombak tampilan zasha_mobile — beranda jadi katalog gaya Shopee | SELESAI (belum dicoba di device) | — | ✅ | — |
-| 6 | Beranda/detail pelanggan browsing WARUNG (lokasi fisik), bukan TOKO (identitas reseller) | SELESAI (`php -l`+`flutter analyze` bersih, belum di-commit/push, belum dicoba di device) | ✅ | — | — |
-| 7 | Toggle "boleh diantar kurir lain" tidak mengirim notifikasi | BELUM | ✅ | — | — |
-| 8 | Bug voucher tidak bisa dipakai + ongkir kacau/menggantung | BELUM | ✅ | — | — |
-| 9 | Polyline rute driver hilang, tidak disamakan dengan pelanggan (bug berulang) | BELUM | ✅ | — | — |
+| 5 | Rombak tampilan zasha_mobile — beranda jadi katalog gaya Shopee | BERJALAN — sub-tugas 5.1-5.7 SELESAI kode, belum ada yang dicoba di device | — | ✅ | — |
+| 6 | Beranda/detail pelanggan browsing WARUNG (lokasi fisik), bukan TOKO (identitas reseller) | SELESAI — bug lanjutan (17 Agustus 2026) sudah diperbaiki + fitur baru foto warung custom/kategori move (SELESAI kode, migration BELUM dijalankan); `php -l`+`flutter analyze` bersih, belum di-commit/push, belum dicoba di device | ✅ | — | — |
+| 7 | Toggle "boleh diantar kurir lain" tidak mengirim notifikasi | BERJALAN — investigasi kode selesai, root cause paling mungkin ditemukan (kandidat kurir kosong: filter lokasi/radius), BELUM diverifikasi ke data produksi | ✅ | — | — |
+| 8 | Bug voucher tidak bisa dipakai + ongkir kacau/menggantung | DITUTUP SEMENTARA/MENGGANTUNG — investigasi 3 putaran tidak menemukan jalur pasti (APK testing masih gabungan, belum split per peran); 2 bug independen ditemukan & aman diperbaiki kapan saja | ✅ | — | — |
+| 9 | Polyline rute driver hilang, tidak disamakan dengan pelanggan (bug berulang) | SELESAI kode (17 Agustus 2026, `route_repository.dart` di `zasha_core` ditulis ulang pakai OSRM langsung), flutter analyze bersih, belum dicoba di device | ✅ | — | — |
+| 10 | Title & meta description landing zasha.online kurang menjual/tidak jelaskan Zasha (SEO snippet Google) | BELUM (scope kecil — 2 baris di `home.blade.php`, siap eksekusi) | ✅ | — | — |
 
 ## Index `sub/` (split kerja sementara, lihat aturan poin 6)
 
@@ -170,4 +171,4 @@ ada lanjutan/revisi, jangan bikin file baru.
 | — | KTP/selfie verification mitra (register + admin review + upload ulang) | [[case-5-rombak-tampilan-zasha-mobile]] (§5.1/§5.3 CLAUDE.md, BUKAN sub-tugas 5.3 case-5) | SELESAI — backend commit cab84cb, zasha_mitra commit 5a73ad3, zasha_core commit e214bfb, semua push+deploy server dikonfirmasi (endpoint `/v1/zasha/dokumen` live, respons 401 bukan 404). APK zasha_mitra BELUM di-build ulang — mitra masih pakai APK lama tanpa UI ini sampai di-build+distribusi. |
 | — | Fix `KategoriSeeder` gagal deploy (slug pernah di-soft-delete tidak idempotent) | — | SELESAI — commit dd14250, sudah deploy server |
 | 5.6 | Banner "Promo Pilihan" Home diganti banner admin (satu sumber dgn tab Jasa, klik ke toko/produk) | [[case-5-rombak-tampilan-zasha-mobile]] | SELESAI — commit 06c6956, terkonfirmasi push, sudah masuk build `pelanggan.apk` 17 Agustus 2026 |
-| 3.10 | Port fitur Produk Master/Merek (3.4-3.9) ke Flutter `zasha_seller` — backend API baru + UI Flutter | [[case-3-detail-produk]] | BELUM (siap eksekusi, backend dulu baru Flutter) |
+| 3.10 | Port fitur Produk Master/Merek (3.4-3.9) ke Flutter `zasha_seller` — backend API baru + UI Flutter | [[case-3-detail-produk]] | SELESAI kode — 5 endpoint API (`ProdukMasterApiController`) + `merek.dart`, `produk_master_repository.dart`, 4 screen baru (`merek_list`, `usul_merek`, `usul_produk_master`, `riwayat_usulan`) + router terdaftar; belum diverifikasi deploy/commit produksi |

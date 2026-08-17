@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Zasha.online — Etalase Jastip</title>
-<meta name="description" content="Jastip Zasha — belanja titip, diantar cepat. Lihat produk dan toko jastip lokal Jember, pesan lewat aplikasi Zasha.">
+<title>Zasha.online — Order Jasa Apa Aja, Ojek, Jastip & Kuli di Jember</title>
+<meta name="description" content="Zasha: platform order jasa apa aja di Jember — ojek, jastip belanja, kuli, tukang, dan lainnya. Tentukan budget sendiri, dikerjakan cepat. Ada juga etalase produk jastip siap pesan!">
 <meta name="robots" content="index, follow">
 <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}">
 <link rel="apple-touch-icon" href="{{ asset('favicon.png') }}">
