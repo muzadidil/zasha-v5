@@ -3,6 +3,7 @@
 namespace App\Imports;
 
 use App\Models\Merek;
+use App\Models\ProdukKategori;
 use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\Importable;
 use Maatwebsite\Excel\Concerns\ToCollection;
@@ -16,6 +17,14 @@ use Maatwebsite\Excel\Concerns\WithHeadingRow;
  *
  * Merek yang diimpor admin OTOMATIS approved (submitted_by_zasha_id null)
  * — beda dari alur usul seller (3.4) yang masuk status pending.
+ *
+ * Kolom `kategori` (opsional, boleh multi dipisah koma) — assign pivot
+ * `kategori_merek` langsung saat import, supaya admin tidak perlu buka
+ * satu-satu di MerekResource::form() sesudahnya (dulu ini sengaja
+ * TIDAK didukung di 3.6/3.9, dibuka lagi atas permintaan eksplisit user
+ * 17 Agustus 2026 — lihat case-3-detail-produk.md). Nama kategori tidak
+ * ketemu di DB → SOFT warning (merek tetap dibuat), bukan error/skip,
+ * sama filosofi dengan cek "mirip" (3.12).
  */
 class MerekImport implements ToCollection, WithHeadingRow
 {
@@ -32,6 +41,14 @@ class MerekImport implements ToCollection, WithHeadingRow
     public array $warnings = [];
 
     public int $jumlahBerhasil = 0;
+
+    private Collection $kategoriMap;
+
+    public function __construct()
+    {
+        $this->kategoriMap = ProdukKategori::query()->pluck('id', 'nama')
+            ->mapWithKeys(fn ($id, $nama) => [mb_strtolower(trim($nama)) => $id]);
+    }
 
     public function collection(Collection $rows): void
     {
@@ -74,11 +91,42 @@ class MerekImport implements ToCollection, WithHeadingRow
                 }
             }
 
-            Merek::create([
+            $merek = Merek::create([
                 'nama'                  => $nama,
                 'status'                => Merek::STATUS_APPROVED,
                 'submitted_by_zasha_id' => null,
             ]);
+
+            $kategoriMentah = trim((string) ($row['kategori'] ?? ''));
+            if ($kategoriMentah !== '') {
+                $kategoriIds = [];
+                $kategoriTidakKetemu = [];
+
+                foreach (explode(',', $kategoriMentah) as $namaKategori) {
+                    $namaKategori = trim($namaKategori);
+                    if ($namaKategori === '') {
+                        continue;
+                    }
+
+                    $id = $this->kategoriMap->get(mb_strtolower($namaKategori));
+                    if ($id === null) {
+                        $kategoriTidakKetemu[] = $namaKategori;
+                    } else {
+                        $kategoriIds[] = $id;
+                    }
+                }
+
+                if (! empty($kategoriIds)) {
+                    $merek->kategoris()->sync($kategoriIds);
+                }
+
+                if (! empty($kategoriTidakKetemu)) {
+                    $pesan = 'Kategori tidak ditemukan: ' . implode(', ', $kategoriTidakKetemu) . '.';
+                    $this->warnings[$baris] = isset($this->warnings[$baris])
+                        ? $this->warnings[$baris] . ' ' . $pesan
+                        : $pesan;
+                }
+            }
 
             $this->jumlahBerhasil++;
         }

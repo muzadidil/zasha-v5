@@ -147,7 +147,7 @@ class MerekResource extends Resource
                             ->directory('imports/mereks')
                             ->visibility('private')
                             ->required()
-                            ->helperText('Kolom wajib: nama. Download template dulu kalau belum punya.'),
+                            ->helperText('Kolom wajib: nama. Kolom opsional: kategori (nama kategori produk, boleh lebih dari satu dipisah koma). Download template dulu kalau belum punya.'),
                     ])
                     ->action(function (array $data) {
                         $import = new MerekImport;

@@ -3314,7 +3314,7 @@ utama lain), file-file ini boleh diupload dalam urutan APA SAJA — tidak
 seperti baris DALAM 1 file yang wajib induk-dulu-baru-anak.
 
 ## Sub-tugas 3.13 — Bug: edit harga web lalu edit lagi di Flutter, harga nol jadi minus
-[ROOT CAUSE KETEMU, 17 Agustus 2026 — menunggu keputusan user sebelum implementasi fix]
+[BELUM — root cause ketemu + keputusan user (opsi b) sudah diambil 17 Agustus 2026, instruksi eksekusi 4 poin siap di bawah, TINGGAL dikerjakan tab eksekusi]
 
 Laporan user (17 Agustus 2026), kutip persis:
 > "ketika saya edit harga di web, kemudian saya edit lagi di flutter
@@ -3406,14 +3406,41 @@ ini):**
   saja" di web (lebih sederhana, tapi radio "ganti" di UI web jadi
   mubazir/menyesatkan, sebaiknya dicabut dari tampilan kalau begini).
 
-### Pertanyaan balik
+### Keputusan user (17 Agustus 2026) — siap eksekusi
 
-- Pilih opsi (a) atau (b) di atas sebelum tab eksekusi lanjut
-  implementasi?
-- Untuk data yang SUDAH TERLANJUR rusak di production (varian dengan
-  `tipe_harga='ganti'` + `harga=0` hasil edit web sebelumnya) — perlu
-  query perbaikan data (backfill) atau dibiarkan (rusak sampai user
-  edit ulang manual)?
+**Opsi (b) dipilih: paksa semantik "tambahan" di web.** Web selama ini
+memang cuma pernah efektif mode "tambahan" (radio "ganti" tidak pernah
+benar-benar tersimpan, jadi tidak ada regresi user-facing nyata dengan
+mencabutnya). Tidak perlu desain UI baru.
+
+**Yang WAJIB dikerjakan:**
+1. `app\Http\Controllers\Mitra\ProdukController.php::syncVarianGroups()`
+   (baris ~508-552) — saat `JastipProdukVarianGroup::create()`, PAKSA
+   `'tipe_harga' => 'tambahan'` (bukan lagi biarkan default kolom
+   `'ganti'` yang salah). Saat `JastipProdukVarian::create()` (baris
+   ~542-548), hitung & isi kolom `harga` absolut otomatis:
+   `harga = $hargaDasarProduk + $tambahHarga` (pola SAMA seperti dibalik
+   dari `ProdukApiController::upsertVarianGroups()` baris 615-617,
+   tipe 'tambahan').
+2. **UI web** (`resources/views/mitra/produk/_varian-script.blade.php`
+   baris 72-81) — CABUT radio button "tambahan"/"ganti" dari tampilan
+   (selama ini menyesatkan, backend tidak pernah benar-benar
+   memakainya) — form web cuma tahu konsep "tambah harga", jangan
+   tampilkan pilihan yang tidak pernah efektif.
+3. **Backfill data lama yang sudah rusak** — buat 1 Artisan command
+   sekali-jalan (pola sama seperti `BackfillJastipToko` di
+   `app/Console/Commands/`) yang cari semua `JastipProdukVarian` dengan
+   `tipe_harga='ganti'` PADA grupnya (`JastipProdukVarianGroup`) DAN
+   `harga=0`/`harga` negatif yang mencurigakan — untuk tiap baris,
+   set ulang `tipe_harga='tambahan'` + hitung ulang `harga` yang masuk
+   akal dari `tambah_harga` + harga dasar produk terkait (`JOIN` ke
+   `jastip_produk.harga`). **Log setiap baris yang diperbaiki** (id
+   varian, harga lama → harga baru) supaya bisa direview manual, JANGAN
+   silent overwrite. Jalankan command ini SEKALI di server setelah
+   deploy fix poin 1-2 (supaya tidak ada varian baru yang salah lagi
+   sebelum backfill jalan).
+4. Dokumentasikan hasil backfill (berapa baris diperbaiki) di case ini
+   setelah dijalankan di server produksi.
 
 ## ✅ Sub-tugas 3.14 — Fitur "timpa harga asli & topping" ada di Flutter, tidak ada di web — 17 Agustus 2026
 [SELESAI ditulis, belum di-commit/push, belum dicoba manual user]
@@ -3626,3 +3653,37 @@ memicu exact-match skip maupun fuzzy-warning). User perlu cek: (1) upload
 ada" di `$errors`, (2) upload nama mirip tapi beda existing (mis. "Sabun
 Giv" ketika sudah ada "Sabun Giv 100gr") → baris TETAP masuk, notifikasi
 tampilkan bagian terpisah "N baris mirip data existing".
+
+## ✅ Revisi 3.9 — Kolom `kategori` dibuka lagi di bulk import Merek (17 Agustus 2026)
+
+Keputusan awal 3.9 ("Assign Merek ke kategori lewat bulk — tetap TIDAK
+diminta, tidak dikerjakan", diulang lagi di 3.11/3.12) DIBALIK atas
+permintaan eksplisit user — alasan: 249 merek nasional (lihat entri
+"Bulk data Merek" di atas) kalau harus di-assign kategori satu-satu
+lewat `MerekResource::form()` terlalu lambat.
+
+**Perubahan:**
+1. `MerekTemplateExport.php` — kolom baru `kategori` (opsional, contoh
+   baris diisi `"Perawatan Tubuh & Kecantikan"`).
+2. `MerekImport.php` — constructor bangun `kategoriMap` (pola sama
+   persis `ProdukMasterImport`: `pluck('id','nama')`, lower-case,
+   TIDAK bedakan level hierarki kategori). Kolom `kategori` boleh diisi
+   lebih dari satu nama dipisah koma (Merek::kategoris() many-to-many,
+   1 merek bisa lintas kategori — lihat sub-tugas 3.9 poin filosofi).
+   Nama kategori yang tidak ketemu di DB → SOFT warning digabung ke
+   `$warnings[$baris]` (merek TETAP dibuat, pivot untuk kategori yang
+   valid tetap ke-assign) — bukan error, konsisten filosofi "mirip"
+   3.12.
+3. `MerekResource.php` — helper text field upload diperbarui, sebut
+   kolom `kategori` opsional.
+
+**TIDAK diubah:** `ProdukMasterTemplateExport`/`ProdukMasterImport`
+(kolom `kategori` di situ SUDAH ADA sejak 3.6, cuma single-value ke
+`produk_kategori_id` — beda konsep dari pivot many-to-many di sini,
+tidak disentuh). `KategoriImport` (3.11) tidak disentuh.
+
+**BELUM dites**: belum ada percobaan upload Excel sungguhan dengan
+kolom `kategori` terisi. User perlu cek: (1) 1 kategori valid → pivot
+ke-assign, (2) 2+ kategori dipisah koma → semua ke-assign, (3) nama
+kategori salah ketik → merek tetap dibuat, notifikasi tampilkan
+"Kategori tidak ditemukan: ...".

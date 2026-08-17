@@ -11,20 +11,26 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 /**
  * Template Excel kosong (+ 1 baris contoh) untuk bulk import Merek —
- * admin, Filament (sub-tugas 3.6). Lihat MerekImport untuk parsing.
+ * admin, Filament (sub-tugas 3.6, kolom `kategori` ditambah belakangan
+ * — lihat MerekImport untuk parsing).
+ *
+ * Kolom `kategori` OPSIONAL, boleh lebih dari satu dipisah koma (satu
+ * merek bisa muncul di banyak kategori, lihat Merek::kategoris()) —
+ * dicocokkan by nama kategori PERSIS SAMA seperti kolom `kategori` di
+ * ProdukMasterTemplateExport, bukan hierarki/breadcrumb.
  */
 class MerekTemplateExport implements FromArray, WithHeadings, WithStyles, WithTitle, ShouldAutoSize
 {
     public function array(): array
     {
         return [
-            ['Wings'],
+            ['Wings', 'Perawatan Tubuh & Kecantikan'],
         ];
     }
 
     public function headings(): array
     {
-        return ['nama'];
+        return ['nama', 'kategori'];
     }
 
     public function styles(Worksheet $sheet): array
