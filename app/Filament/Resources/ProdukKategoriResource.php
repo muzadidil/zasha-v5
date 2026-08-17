@@ -2,19 +2,24 @@
 
 namespace App\Filament\Resources;
 
+use App\Exports\KategoriTemplateExport;
 use App\Filament\Concerns\GatesAccessByPermission;
 use App\Filament\Resources\ProdukKategoriResource\Pages;
+use App\Imports\KategoriImport;
 use App\Models\ProdukKategori;
 use Filament\Forms;
 use Filament\Forms\Components\SpatieMediaLibraryFileUpload;
 use Filament\Forms\Form;
 use Filament\Forms\Get;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Maatwebsite\Excel\Facades\Excel;
 
 /**
  * Filament Resource: ProdukKategori (master kategori PRODUK jastip).
@@ -197,6 +202,50 @@ class ProdukKategoriResource extends Resource
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->defaultSort('urutan')
+            ->headerActions([
+                Tables\Actions\Action::make('downloadTemplate')
+                    ->label('Download Template')
+                    ->icon('heroicon-o-arrow-down-tray')
+                    ->color('gray')
+                    ->action(fn () => Excel::download(new KategoriTemplateExport, 'template-kategori-produk.xlsx')),
+
+                Tables\Actions\Action::make('importExcel')
+                    ->label('Import Excel')
+                    ->icon('heroicon-o-arrow-up-tray')
+                    ->form([
+                        Forms\Components\FileUpload::make('file')
+                            ->label('File Excel')
+                            ->acceptedFileTypes([
+                                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                                'application/vnd.ms-excel',
+                            ])
+                            ->disk('local')
+                            ->directory('imports/kategoris')
+                            ->visibility('private')
+                            ->required()
+                            ->helperText('Kolom: nama (wajib), parent, slug, icon, urutan. PENTING: urutan baris harus INDUK DULU, BARU ANAK — baris anak yang induknya belum ada di baris sebelumnya akan dilewati. Download template dulu kalau belum punya.'),
+                    ])
+                    ->action(function (array $data) {
+                        $import = new KategoriImport;
+                        Excel::import($import, $data['file'], 'local');
+                        Storage::disk('local')->delete($data['file']);
+
+                        $body = "{$import->jumlahBerhasil} kategori berhasil diimpor.";
+                        if (! empty($import->errors)) {
+                            $detail = collect($import->errors)
+                                ->map(fn ($pesan, $baris) => "Baris {$baris}: {$pesan}")
+                                ->implode("\n");
+                            $body .= ' ' . count($import->errors) . ' baris dilewati:' . "\n" . $detail;
+                        }
+
+                        Notification::make()
+                            ->title('Import Kategori Produk selesai')
+                            ->body($body)
+                            ->color(empty($import->errors) ? 'success' : ($import->jumlahBerhasil > 0 ? 'warning' : 'danger'))
+                            ->persistent()
+                            ->send();
+                    }),
+            ])
             ->filters([
                 Tables\Filters\TernaryFilter::make('is_active'),
                 Tables\Filters\TrashedFilter::make(),
