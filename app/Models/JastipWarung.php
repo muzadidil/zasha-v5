@@ -30,6 +30,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  *
  * @property int     $id
  * @property string  $nama
+ * @property ?string $foto
  * @property ?string $alamat
  * @property ?float  $lat
  * @property ?float  $lng
@@ -45,6 +46,7 @@ class JastipWarung extends Model
 
     protected $fillable = [
         'nama',
+        'foto',
         'alamat',
         'lat',
         'lng',

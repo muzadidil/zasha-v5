@@ -180,6 +180,9 @@ Route::prefix('v1')->group(function () {
         Route::middleware('throttle:120,1,jastip_read')->prefix('jastip')->group(function () {
             Route::get('/produk',           [\App\Http\Controllers\Api\Jastip\JastipApiController::class, 'produkList']);
             Route::get('/produk/promo',     [\App\Http\Controllers\Api\Jastip\JastipApiController::class, 'produkPromo']);
+            // Autocomplete search beranda (sub-tugas 5.7) — HARUS sebelum
+            // /produk/{id} agar "search-suggest" tidak salah resolve jadi id.
+            Route::get('/produk/search-suggest', [\App\Http\Controllers\Api\Jastip\JastipApiController::class, 'searchSuggest']);
             Route::get('/kategoris',        [\App\Http\Controllers\Api\Jastip\JastipApiController::class, 'kategoriList']);
             Route::get('/mereks',           [\App\Http\Controllers\Api\Jastip\JastipApiController::class, 'merekList']);
             Route::get('/produk/{id}',      [\App\Http\Controllers\Api\Jastip\JastipApiController::class, 'produkDetail'])->whereNumber('id');
@@ -192,6 +195,15 @@ Route::prefix('v1')->group(function () {
             // reseller mitra) — case-6.
             Route::get('/warung',           [\App\Http\Controllers\Api\Jastip\JastipApiController::class, 'warungList']);
             Route::get('/warung/{id}',      [\App\Http\Controllers\Api\Jastip\JastipApiController::class, 'warungDetail'])->whereNumber('id');
+            // Kategori TERFILTER milik warung ini saja (case-6 fitur lanjutan) —
+            // beda dari /kategoris (global, dipakai beranda, TETAP ADA).
+            Route::get('/warung/{id}/kategoris', [\App\Http\Controllers\Api\Jastip\JastipApiController::class, 'kategoriListWarung'])->whereNumber('id');
+            // Merek TERFILTER milik warung ini saja (case-6 diskusi lanjutan) —
+            // beda dari /mereks (global).
+            Route::get('/warung/{id}/mereks', [\App\Http\Controllers\Api\Jastip\JastipApiController::class, 'merekListWarung'])->whereNumber('id');
+            // Autocomplete search DALAM warung ini saja (case-6 diskusi
+            // lanjutan) — beda dari /produk/search-suggest (global beranda).
+            Route::get('/warung/{id}/search-suggest', [\App\Http\Controllers\Api\Jastip\JastipApiController::class, 'searchSuggestWarung'])->whereNumber('id');
         });
 
         // Notifikasi pelanggan (LAYER 1 — read/mark-read only). Backing store
@@ -354,6 +366,7 @@ Route::prefix('v1')->group(function () {
                 Route::post('/{id}/undang',         [\App\Http\Controllers\Api\Mitra\WarungApiController::class, 'invite'])->whereNumber('id');
                 Route::post('/{id}/transfer-owner', [\App\Http\Controllers\Api\Mitra\WarungApiController::class, 'transferOwner'])->whereNumber('id');
                 Route::put('/{id}',                 [\App\Http\Controllers\Api\Mitra\WarungApiController::class, 'update'])->whereNumber('id');
+                Route::post('/{id}/foto',            [\App\Http\Controllers\Api\Mitra\WarungApiController::class, 'uploadFoto'])->whereNumber('id');
                 Route::delete('/{id}',              [\App\Http\Controllers\Api\Mitra\WarungApiController::class, 'destroy'])->whereNumber('id');
             });
         });

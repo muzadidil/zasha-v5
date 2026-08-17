@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Mitra;
 use App\Http\Controllers\Controller;
 use App\Models\JastipWarung;
 use App\Services\DistanceService;
+use App\Services\ProdukImageService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -348,6 +349,41 @@ class WarungApiController extends Controller
     }
 
     /* =========================================================================
+     | POST /api/v1/zasha/toko/warungs/{id}/foto — ganti foto warung sendiri
+     | (case-6 fitur lanjutan, 17 Agustus 2026). Sebelumnya foto warung MURNI
+     | fallback ke foto toko owner — sekarang warung boleh punya foto sendiri,
+     | independen. Permission sama dengan update() (owner/kontributor via
+     | ROLE_BOLEH_EDIT) — role 'anggota' TIDAK boleh.
+     | =======================================================================*/
+    public function uploadFoto(Request $request, int $id, ProdukImageService $imageService): JsonResponse
+    {
+        $toko   = $request->user()->jastipToko;
+        $warung = $toko !== null ? $this->findOwnedOr404($toko, $id) : null;
+        if ($warung === null) {
+            return response()->json(['message' => 'Warung tidak ditemukan, atau Anda tidak punya izin edit (role Anda di warung ini bukan owner/kontributor).'], 404);
+        }
+
+        $myRole = $warung->pivot->role;
+
+        $request->validate([
+            'foto' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
+        ], [
+            'foto.required' => 'Pilih foto dulu.',
+            'foto.image'    => 'File harus berupa gambar.',
+            'foto.mimes'    => 'Format harus JPG, PNG, atau WebP.',
+            'foto.max'      => 'Ukuran maksimal 10 MB.',
+        ]);
+
+        $path = $imageService->store($request->file('foto'), $warung->foto, 'jastip/warung');
+        $warung->update(['foto' => $path]);
+
+        return response()->json([
+            'message' => 'Foto warung berhasil diperbarui.',
+            'warung'  => $this->present($warung->refresh(), $myRole),
+        ]);
+    }
+
+    /* =========================================================================
      | DELETE /api/v1/zasha/toko/warungs/{id}
      |
      | Warung sekarang shared antar toko — "hapus" dari sisi 1 toko berarti
@@ -474,6 +510,7 @@ class WarungApiController extends Controller
         return [
             'id'            => $warung->id,
             'nama'          => $warung->nama,
+            'foto_url'      => $warung->foto ? \Illuminate\Support\Facades\Storage::disk('public')->url($warung->foto) : null,
             'alamat'        => $warung->alamat,
             'lat'           => $warung->lat !== null ? (float) $warung->lat : null,
             'lng'           => $warung->lng !== null ? (float) $warung->lng : null,

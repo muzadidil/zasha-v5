@@ -42,6 +42,7 @@ class JastipApiController extends Controller
     /* =========================================================================
      | GET /api/v1/jastip/produk
      | Query: ?kategori=Makanan  ?sort=harga_asc|harga_desc  ?page=N
+     |        ?q=nasi  ?harga_min=10000  ?harga_max=50000
      | =======================================================================*/
     public function produkList(Request $request): JsonResponse
     {
@@ -59,6 +60,29 @@ class JastipApiController extends Controller
             $query->where('produk_kategori_id', $request->input('produk_kategori_id'));
         } elseif ($request->filled('kategori')) {
             $query->where('kategori', $request->input('kategori'));
+        }
+
+        // Search bebas beranda (sub-tugas 5.7) — cari lintas nama produk +
+        // nama toko/warung, dipicu setelah user pilih saran autocomplete
+        // atau tekan enter. BUKAN filter client-side lama (itu cuma narrow
+        // page yang sudah di-load); ini refetch server supaya hasil
+        // mencakup SEMUA produk lintas warung, bukan cuma 1 halaman.
+        if ($request->filled('q')) {
+            $q = $request->input('q');
+            $query->where(function ($w) use ($q) {
+                $w->where('nama', 'like', "%{$q}%")
+                    ->orWhereHas('toko', fn ($t) => $t->where('nama_toko', 'like', "%{$q}%"))
+                    ->orWhereHas('warung', fn ($wr) => $wr->where('nama', 'like', "%{$q}%"));
+            });
+        }
+
+        // Filter rentang harga opsional (sub-tugas 5.7) — berdampingan
+        // dengan sortir termurah/termahal, BUKAN menggantikan.
+        if ($request->filled('harga_min')) {
+            $query->where('harga', '>=', $request->input('harga_min'));
+        }
+        if ($request->filled('harga_max')) {
+            $query->where('harga', '<=', $request->input('harga_max'));
         }
 
         // Sort opsional
@@ -99,6 +123,59 @@ class JastipApiController extends Controller
         return response()->json([
             'items' => $produks->map(fn ($p) => $this->presentProduk($p))->all(),
         ]);
+    }
+
+    /* =========================================================================
+     | GET /api/v1/jastip/produk/search-suggest?q=
+     | Autocomplete search beranda (sub-tugas 5.7) — saran dari nama produk
+     | + nama toko/warung + nama merek yang BENAR-BENAR ada di sistem (bukan
+     | random), mirip search box Google Maps. Limit kecil (8) tiap sumber
+     | supaya response ringan & cepat untuk search-as-you-type.
+     | q kosong/<2 karakter → return kosong (hindari query mahal tiap keystroke
+     | pertama).
+     | =======================================================================*/
+    public function searchSuggest(Request $request): JsonResponse
+    {
+        $q = trim((string) $request->input('q', ''));
+        if (mb_strlen($q) < 2) {
+            return response()->json(['items' => []]);
+        }
+
+        $produkNames = JastipProduk::query()
+            ->whereHas('toko', fn ($t) => $t->where('is_aktif', true)->whereNull('deleted_at'))
+            ->where('is_tersedia', true)
+            ->whereNull('deleted_at')
+            ->where('nama', 'like', "%{$q}%")
+            ->orderBy('nama')
+            ->limit(8)
+            ->pluck('nama')
+            ->unique()
+            ->map(fn ($nama) => ['label' => $nama, 'type' => 'produk']);
+
+        $warungNames = JastipWarung::query()
+            ->where('is_aktif', true)
+            ->whereNull('deleted_at')
+            ->where('nama', 'like', "%{$q}%")
+            ->orderBy('nama')
+            ->limit(8)
+            ->pluck('nama')
+            ->unique()
+            ->map(fn ($nama) => ['label' => $nama, 'type' => 'warung']);
+
+        $merekNames = Merek::approved()
+            ->where('nama', 'like', "%{$q}%")
+            ->orderBy('nama')
+            ->limit(8)
+            ->pluck('nama')
+            ->unique()
+            ->map(fn ($nama) => ['label' => $nama, 'type' => 'merek']);
+
+        $items = $produkNames->concat($warungNames)->concat($merekNames)
+            ->unique('label')
+            ->values()
+            ->take(10);
+
+        return response()->json(['items' => $items->all()]);
     }
 
     /* =========================================================================
@@ -196,7 +273,7 @@ class JastipApiController extends Controller
             // langsung di closure supaya tidak N+1 lewat method owner().
             ->with(['tokos' => fn ($q) => $q->wherePivot('role', 'owner')])
             ->orderBy('nama')
-            ->get(['id', 'nama', 'alamat', 'lat', 'lng', 'jam_buka', 'jam_tutup']);
+            ->get(['id', 'nama', 'foto', 'alamat', 'lat', 'lng', 'jam_buka', 'jam_tutup']);
 
         return response()->json([
             'items' => $warungs->map(function (JastipWarung $w) {
@@ -207,7 +284,11 @@ class JastipApiController extends Controller
                     'alamat'      => $w->alamat,
                     'lat'         => $w->latEfektif(),
                     'lng'         => $w->lngEfektif(),
-                    'foto'        => $this->fotoUrl($owner?->foto),
+                    // Foto EFEKTIF (case-6 fitur lanjutan): kolom foto warung
+                    // sendiri kalau sudah diupload, fallback ke foto toko
+                    // owner (perilaku lama, non-breaking untuk warung yang
+                    // belum upload foto sendiri).
+                    'foto'        => $this->fotoUrl($w->foto) ?? $this->fotoUrl($owner?->foto),
                     'jam_buka'    => $w->jam_buka,
                     'jam_tutup'   => $w->jam_tutup,
                     'sedang_buka' => $w->sedangBuka(),
@@ -222,8 +303,29 @@ class JastipApiController extends Controller
      | jualan di warung ini (JastipWarung::produks() query by warung_id,
      | tidak peduli toko_id mana pun — sesuai keputusan desain case-6:
      | "1 warung = 1 lokasi fisik = 1 daftar produk gabungan").
+     |
+     | Query opsional (SEMUA server-side re-fetch, bukan filter client dari
+     | data yang sudah di-load — konsisten pola produkList()):
+     |  ?produk_kategori_id=  → kategori TERFILTER (case-6 fitur lanjutan,
+     |                          dipakai JastipCategoryRow versi warung,
+     |                          lihat kategoriListWarung()).
+     |  ?merek_id=            → merek TERFILTER (lihat merekListWarung()).
+     |  ?q=                   → search nama produk DALAM warung ini saja
+     |                          (autocomplete, lihat searchSuggestWarung()).
+     |  ?hanya_promo=1        → cuma produk is_promo=true.
+     |  ?hanya_tersedia=1     → cuma produk is_tersedia=true (default List
+     |                          produk warung TETAP tampilkan semua kalau
+     |                          param ini tidak dikirim — beda dari
+     |                          produkList()/warungList() yang selalu filter
+     |                          is_tersedia, di sini pelanggan yang MASUK ke
+     |                          1 warung boleh lihat semua lalu toggle
+     |                          sendiri).
+     |  TIDAK ADA filter rentang harga (dikeluarkan sengaja dari scope
+     |  warung, dikonfirmasi user 17 Agustus 2026 — "rentang harga hanya
+     |  di halaman beranda untuk perbandingan antar warung", lihat
+     |  case-6.md bagian "Diskusi lanjutan").
      | =======================================================================*/
-    public function warungDetail(int $id): JsonResponse
+    public function warungDetail(Request $request, int $id): JsonResponse
     {
         $warung = JastipWarung::query()
             ->where('id', $id)
@@ -232,8 +334,30 @@ class JastipApiController extends Controller
             ->with(['tokos' => fn ($q) => $q->wherePivot('role', 'owner')])
             ->with([
                 'produks' => fn ($q) => $q
-                    ->where('is_tersedia', true)
                     ->whereNull('deleted_at')
+                    ->when(
+                        $request->filled('produk_kategori_id'),
+                        fn ($q2) => $q2->where('produk_kategori_id', $request->input('produk_kategori_id'))
+                    )
+                    ->when(
+                        $request->filled('merek_id'),
+                        fn ($q2) => $q2->whereHas(
+                            'produkMaster',
+                            fn ($q3) => $q3->where('merek_id', $request->input('merek_id'))
+                        )
+                    )
+                    ->when(
+                        $request->filled('q'),
+                        fn ($q2) => $q2->where('nama', 'like', '%' . $request->input('q') . '%')
+                    )
+                    ->when(
+                        $request->boolean('hanya_promo'),
+                        fn ($q2) => $q2->where('is_promo', true)
+                    )
+                    ->when(
+                        $request->boolean('hanya_tersedia'),
+                        fn ($q2) => $q2->where('is_tersedia', true)
+                    )
                     ->with(['toko:id,zasha_id,nama_toko,foto,alamat,lat,lng,tarif_per_km,jam_buka,jam_tutup', 'warung'])
                     ->orderBy('urutan')
                     ->orderBy('nama'),
@@ -253,7 +377,7 @@ class JastipApiController extends Controller
                 'alamat'      => $warung->alamat,
                 'lat'         => $warung->latEfektif(),
                 'lng'         => $warung->lngEfektif(),
-                'foto'        => $this->fotoUrl($owner?->foto),
+                'foto'        => $this->fotoUrl($warung->foto) ?? $this->fotoUrl($owner?->foto),
                 'jam_buka'    => $warung->jam_buka,
                 'jam_tutup'   => $warung->jam_tutup,
                 'sedang_buka' => $warung->sedangBuka(),
@@ -360,6 +484,95 @@ class JastipApiController extends Controller
     }
 
     /* =========================================================================
+     | GET /api/v1/jastip/warung/{id}/kategoris
+     | Kategori TERFILTER — hanya kategori yang benar-benar dimiliki produk
+     | warung ini (case-6 fitur lanjutan, 17 Agustus 2026: warung HP tidak
+     | akan pernah menampilkan kategori "Makanan"). Beda dari kategoriList()
+     | yang balikin SEMUA kategori aktif se-Zasha (dipakai beranda, TETAP
+     | ADA, tidak diganti — kategori tampil di DUA tempat sekaligus).
+     | =======================================================================*/
+    public function kategoriListWarung(int $id): JsonResponse
+    {
+        $kategoris = ProdukKategori::active()
+            ->ordered()
+            ->whereHas('produks', fn ($q) => $q
+                ->where('warung_id', $id)
+                ->where('is_tersedia', true)
+                ->whereNull('deleted_at'))
+            ->get();
+
+        return response()->json([
+            'items' => $kategoris->map(fn (ProdukKategori $k) => [
+                'id'             => $k->id,
+                'slug'           => $k->slug,
+                'nama'           => $k->nama,
+                'icon'           => $k->icon,
+                'icon_image_url' => $k->icon_image_url,
+            ])->all(),
+        ]);
+    }
+
+    /* =========================================================================
+     | GET /api/v1/jastip/warung/{id}/mereks
+     | Merek TERFILTER — hanya merek yang benar-benar dimiliki produk warung
+     | ini (case-6 diskusi lanjutan, 17 Agustus 2026: logic SAMA PERSIS
+     | kategoriListWarung()). Produk tanpa Produk Master (belum linked ke
+     | merek) tidak terhitung — warung makanan olahan biasa KOSONG total,
+     | sesuai desain.
+     | =======================================================================*/
+    public function merekListWarung(int $id): JsonResponse
+    {
+        $mereks = Merek::approved()
+            ->whereHas(
+                'produkMasters',
+                fn ($q) => $q->whereHas(
+                    'produks',
+                    fn ($q2) => $q2->where('warung_id', $id)->where('is_tersedia', true)->whereNull('deleted_at')
+                )
+            )
+            ->ordered()
+            ->get();
+
+        return response()->json([
+            'items' => $mereks->map(fn (Merek $m) => [
+                'id'       => $m->id,
+                'nama'     => $m->nama,
+                'logo_url' => $m->logo_url,
+            ])->all(),
+        ]);
+    }
+
+    /* =========================================================================
+     | GET /api/v1/jastip/warung/{id}/search-suggest?q=
+     | Autocomplete search DALAM 1 warung (case-6 diskusi lanjutan, 17
+     | Agustus 2026) — SAMA gaya searchSuggest() beranda (mirip Google
+     | Maps/Search, saran dari data yang benar-benar ada), TAPI scope
+     | dipersempit ke produk warung ini saja (bukan lintas nama toko/warung
+     | seperti beranda — di dalam warung sudah pasti scope 1 warung).
+     | q kosong/<2 karakter → kosong (hindari query mahal tiap keystroke).
+     | =======================================================================*/
+    public function searchSuggestWarung(Request $request, int $id): JsonResponse
+    {
+        $q = trim((string) $request->input('q', ''));
+        if (mb_strlen($q) < 2) {
+            return response()->json(['items' => []]);
+        }
+
+        $items = JastipProduk::query()
+            ->where('warung_id', $id)
+            ->whereNull('deleted_at')
+            ->where('nama', 'like', "%{$q}%")
+            ->orderBy('nama')
+            ->limit(10)
+            ->pluck('nama')
+            ->unique()
+            ->map(fn ($nama) => ['label' => $nama, 'type' => 'produk'])
+            ->values();
+
+        return response()->json(['items' => $items->all()]);
+    }
+
+    /* =========================================================================
      | GET /api/v1/jastip/mereks?produk_kategori_id=
      | List merek approved, opsional filter by kategori aktif (sub-tugas 5.4).
      | produk_kategori_id kosong → semua merek approved (baris Brand di
@@ -420,6 +633,12 @@ class JastipApiController extends Controller
                 'id'          => $p->toko->id,
                 'nama_toko'   => $p->toko->nama_toko,
                 'foto'        => $this->fotoUrl($p->toko->foto),
+                // Case-6 bug lanjutan: kartu produk butuh id warung (lokasi
+                // fisik) buat navigasi ke DetailWarungScreen, bukan detail
+                // toko/mitra. Null kalau produk belum di-assign ke warung
+                // (mitra simple 1-warung, belum warung-aware) — Flutter
+                // fallback ke '/jastip/toko/{toko.id}' seperti sebelumnya.
+                'warung_id'   => $p->warung?->id,
                 // Alamat EFEKTIF (case-6): warung asal produk kalau
                 // di-assign (lokasi fisik sungguhan), fallback ke alamat
                 // toko langsung (mitra simple 1-warung / belum warung-aware).
