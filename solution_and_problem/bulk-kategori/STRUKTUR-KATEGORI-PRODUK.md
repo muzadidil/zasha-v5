@@ -23,8 +23,14 @@ mau upload ke Filament, pakai file `.xlsx`-nya langsung, bukan file ini.
 13. [Kebutuhan Rumah Tangga Lainnya](#13-kebutuhan-rumah-tangga-lainnya)
 14. [Alat Tulis & Kebutuhan Sekolah/Kantor (ATK)](#14-alat-tulis-kebutuhan-sekolah-kantor-atk)
 15. [Pulsa, Voucher & Aksesoris Elektronik Ringan](#15-pulsa-voucher-aksesoris-elektronik-ringan)
+16. [Handphone & Aksesoris](#16-handphone-aksesoris)
 
-**Total: 15 kategori utama, 94 sub, 239 sub-sub kategori (348 baris data).**
+**Total (Kat.1-15, toko sembako/minimarket): 15 kategori utama, 94 sub,
+239 sub-sub kategori (348 baris data).**
+
+**Kat.16 (Handphone & Aksesoris) dibuat terpisah (18 Agustus 2026)** —
+tema BEDA dari sembako, ditambahkan belakangan. Lihat bagian tersendiri
+di bawah, tidak dihitung dalam total 348 baris di atas.
 
 ---
 
@@ -480,6 +486,44 @@ Pulsa, Voucher & Aksesoris Elektronik Ringan
     ├── Earphone/Headset
     └── Pelindung Layar (Tempered Glass)
 ```
+
+## 16. Handphone & Aksesoris
+
+*5 sub, 16 sub-sub — file: `kategori-16-handphone-aksesoris.xlsx`*
+
+```
+Handphone & Aksesoris
+├── Handphone Baru
+│   ├── Smartphone Android
+│   ├── Smartphone iOS (iPhone)
+│   └── Feature Phone/HP Jadul
+├── Handphone Second
+│   ├── Smartphone Second Android
+│   └── Smartphone Second iPhone
+├── Sparepart HP
+│   ├── LCD & Touchscreen
+│   ├── Baterai HP
+│   ├── Konektor Cas & Flexible
+│   ├── Kamera HP
+│   ├── Speaker & Mic HP
+│   └── Backdoor & Frame
+├── Kartu Memori & Penyimpanan
+│   ├── Kartu Memori (MicroSD)
+│   └── Flashdisk OTG
+└── Smart Device Lainnya
+    ├── Smartwatch
+    ├── Tablet
+    └── Speaker Bluetooth Portable
+```
+
+**PENTING — sengaja TIDAK berisi aksesoris umum** (Casing, Charger,
+Kabel Data USB, Powerbank, Earphone/Headset, Pelindung Layar/Tempered
+Glass) — semua itu SUDAH ADA di Kat.15 ("Pulsa, Voucher & Aksesoris
+Elektronik Ringan" → sub "Aksesoris HP Sederhana"). Kat.16 ini cuma
+menutup celah yang belum ada di Kat.15: unit handphone-nya sendiri
+(baru/second), sparepart servis, dan smart device lain. Kalau nanti
+mau assign Merek (Samsung, Xiaomi, dst) ke Kat.16, JANGAN duplikat
+Merek yang sudah ada assignment ke sub Aksesoris HP Kat.15.
 
 ---
 
