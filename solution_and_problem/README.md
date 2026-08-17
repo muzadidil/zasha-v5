@@ -139,6 +139,7 @@ ada lanjutan/revisi, jangan bikin file baru.
 | 3 | Detail Produk | BERJALAN | ✅ | — | — |
 | 4 | Arsitektur 4 aplikasi (driver/seller/mitra/pelanggan) | BERJALAN | ✅ | — | — |
 | 5 | Rombak tampilan zasha_mobile — beranda jadi katalog gaya Shopee | SELESAI (belum dicoba di device) | — | ✅ | — |
+| 6 | Beranda/detail pelanggan browsing WARUNG (lokasi fisik), bukan TOKO (identitas reseller) | SELESAI (`php -l`+`flutter analyze` bersih, belum di-commit/push, belum dicoba di device) | ✅ | — | — |
 
 ## Index `sub/` (split kerja sementara, lihat aturan poin 6)
 
@@ -165,4 +166,5 @@ ada lanjutan/revisi, jangan bikin file baru.
 | 5.5 | Badge "BEST SELLER" baru + outline kartu produk kurang menonjol | [[case-5-rombak-tampilan-zasha-mobile]] | SELESAI — sudah commit+push (ikut commit 2eea9d9 zasha_mobile), belum dicoba di device |
 | — | KTP/selfie verification mitra (register + admin review + upload ulang) | [[case-5-rombak-tampilan-zasha-mobile]] (§5.1/§5.3 CLAUDE.md, BUKAN sub-tugas 5.3 case-5) | SELESAI — backend commit cab84cb, zasha_mitra commit 5a73ad3, zasha_core commit e214bfb, semua push+deploy server dikonfirmasi (endpoint `/v1/zasha/dokumen` live, respons 401 bukan 404). APK zasha_mitra BELUM di-build ulang — mitra masih pakai APK lama tanpa UI ini sampai di-build+distribusi. |
 | — | Fix `KategoriSeeder` gagal deploy (slug pernah di-soft-delete tidak idempotent) | — | SELESAI — commit dd14250, sudah deploy server |
-| 5.6 | Banner "Promo Pilihan" Home diganti banner admin (satu sumber dgn tab Jasa, klik ke toko/produk) | [[case-5-rombak-tampilan-zasha-mobile]] | SELESAI (`flutter analyze` bersih, belum di-commit/push, belum dicoba di device) |
+| 5.6 | Banner "Promo Pilihan" Home diganti banner admin (satu sumber dgn tab Jasa, klik ke toko/produk) | [[case-5-rombak-tampilan-zasha-mobile]] | SELESAI — commit 06c6956, terkonfirmasi push, sudah masuk build `pelanggan.apk` 17 Agustus 2026 |
+| 3.10 | Port fitur Produk Master/Merek (3.4-3.9) ke Flutter `zasha_seller` — backend API baru + UI Flutter | [[case-3-detail-produk]] | BELUM (siap eksekusi, backend dulu baru Flutter) |

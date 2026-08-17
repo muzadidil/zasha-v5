@@ -2609,3 +2609,133 @@ disk lokal sudah benar, tapi itu tidak sama dengan "sudah bisa dipakai".
      afterStateUpdated check), (b) performa breadcrumb label kalau
      jumlah kategori sudah banyak (perlu caching atau tidak). -->
 
+---
+
+## Sub-tugas 3.10 — Port fitur Produk Master/Merek (3.4–3.9) ke Flutter `zasha_seller`
+[BELUM — spesifikasi lengkap, siap eksekusi]
+
+**Permintaan user (17 Agustus 2026):** "terapkan yg di web seller ke
+flutter" — semua yang sudah jalan di `seller.zasha.online` (Blade/web,
+sub-tugas 3.4–3.9) belum ada di app Flutter mitra
+`c:\xampp\htdocs\zasha.online\zasha_seller`. Sub-tugas 3.1 (scan/cari
+Produk Master) SUDAH ada di Flutter (commit `c387806`) — sub-tugas ini
+melengkapi SISANYA.
+
+**Root cause dikonfirmasi (baca kode langsung):** Semua endpoint untuk
+fitur 3.4/3.5/3.7/3.9 di backend **HANYA terdaftar sebagai route WEB**
+(guard sesi `zasha`, dipakai Blade `seller.zasha.online`), **BUKAN route
+API** (guard `sanctum_zasha`, dipakai Flutter) — cek
+`c:\xampp\htdocs\zasha.online\zasha-app\routes\web.php` baris 218-232 &
+357-371 (`MitraProdukMasterWebController::usulMerek()`, `merekIndex()`)
+vs `c:\xampp\htdocs\zasha.online\zasha-app\routes\api.php` baris 251-307
+(cuma ada `produk-master/cari` dan `produk-master/{id}/pakai`, dari 3.1).
+**Jadi ini BUKAN cuma kerjaan Flutter — perlu endpoint API baru dulu.**
+
+### Bagian A — Backend: bikin endpoint API baru (guard `sanctum_zasha`)
+
+Semua ini bisa REUSE logic yang sudah ada di
+`MitraProdukMasterWebController` (lihat
+`c:\xampp\htdocs\zasha.online\zasha-app\app\Http\Controllers\Web\Mitra\MitraProdukMasterWebController.php`
+— cek nama file sebenarnya kalau beda) — pola: pindahkan logic inti ke
+method yang reusable atau buat Controller API baru yang query hal yang
+sama, `return response()->json()` alih-alih `return view()`.
+
+1. **`POST /api/v1/zasha/produk-master/usul-merek`** (sub-tugas 3.4) —
+   seller usul Merek baru (nama saja) ATAU usul Produk Master baru
+   (nama, kategori, satuan, berat, foto, dst) untuk direview admin.
+   Response minimal: status pending + id usulan.
+2. **`GET /api/v1/zasha/mereks`** (sub-tugas 3.5, katalog) — daftar
+   Merek **approved** (`Merek::approved()`), opsional filter
+   `produk_kategori_id` (reuse pattern SAMA PERSIS dengan
+   `JastipApiController::merekList()` yang sudah ada untuk pelanggan,
+   lihat baris 249-274 file itu — TAPI ini scope-nya SELLER, jangan
+   campur route/controller pelanggan, buat endpoint terpisah di
+   `ProdukMasterApiController` atau controller mitra yang relevan).
+3. **`GET /api/v1/zasha/produk-master/riwayat-usulan`** (sub-tugas 3.5,
+   riwayat) — daftar usulan Merek + Produk Master milik seller yang
+   login (`submitted_by_zasha_id` = user), termasuk status
+   pending/approved/rejected + alasan reject kalau ada.
+4. **`GET /api/v1/zasha/produk-master/nama-mirip?nama=`** (sub-tugas 3.7)
+   — reuse endpoint AJAX yang SUDAH ADA untuk web (cek
+   `namaMirip()` di controller yang sama, disebut di case sub-tugas 3.9
+   baris ±2539: *"butuh endpoint AJAX baru (pola sama seperti
+   `namaMirip()` di 3.7)"* — endpoint AJAX itu sendiri kemungkinan
+   SUDAH ADA untuk web, cuma perlu dicek apakah rute-nya sudah `api.php`
+   atau masih `web.php`, pindah/duplikasi ke `api.php` kalau perlu).
+5. **`GET /api/v1/zasha/produk-kategori`** (endpoint LAMA, sub-tugas 3.9)
+   — **UBAH jadi bertingkat**: sekarang
+   `ProdukApiController::kategoriProduk()` baris 447-452
+   (`c:\xampp\htdocs\zasha.online\zasha-app\app\Http\Controllers\Api\Mitra\ProdukApiController.php`)
+   return SEMUA kategori flat (`ProdukKategori::active()->ordered()->get()`).
+   Tambah dukungan query param `?parent_id=` (kosong = root via
+   `scopeRoots()`, diisi = anak kategori itu) + field `has_children` di
+   response, PERSIS pola yang sudah dipakai `JastipApiController::
+   kategoriList()` untuk drill-down pelanggan (case-5 sub-tugas 5.2,
+   SUDAH JADI referensi kerja nyata — tinggal contek pola query-nya).
+   **PENTING:** field response `merek_id` di form Produk Master TETAP
+   filter dropdown Merek sesuai kategori terpilih — pastikan response
+   `GET /v1/zasha/mereks?produk_kategori_id=` (poin 2) query dengan
+   kategori ANAK yang dipilih (leaf), bukan cuma root.
+
+### Bagian B — Flutter `zasha_seller`
+
+Root: `c:\xampp\htdocs\zasha.online\zasha_seller`. File relevan yang
+SUDAH ADA (dari sub-tugas 3.1, jadi acuan pola/gaya kode):
+`lib/features/toko/data/produk_master_repository.dart`,
+`lib/features/toko/domain/produk_master.dart`,
+`lib/features/toko/domain/produk_kategori.dart`,
+`lib/features/toko/presentation/produk_master_cari_screen.dart`,
+`produk_master_pakai_screen.dart`, `produk_form_screen.dart`.
+
+1. **Model baru** `lib/features/toko/domain/merek.dart` — `id`, `nama`,
+   `logoUrl` (nullable, sub-tugas 3.8 — TAMPILKAN SAJA, seller TIDAK
+   bisa upload logo, admin-only sesuai keputusan awal 3.8), `status`
+   (untuk riwayat usulan: pending/approved/rejected), `rejectedReason`.
+2. **`produk_kategori.dart`** — tambah field `parentId` (nullable),
+   `hasChildren` (bool) supaya UI bisa render drill-down (opsional —
+   drill-down di form seller BOLEH lebih simpel dari pelanggan, mis.
+   cukup dropdown bertingkat 2 level "Kategori" → "Sub Kategori",
+   TIDAK perlu chip horizontal-scroll seperti beranda pelanggan — ini
+   FORM input, bukan browsing, jadi UX-nya boleh beda, dropdown biasa
+   lebih pas. **Cek ke user kalau ragu bentuk UI-nya**, tapi
+   rekomendasi: 2 dropdown bertingkat, dropdown kedua muncul/ke-populate
+   setelah dropdown pertama dipilih & `hasChildren=true`).
+3. **`produk_master_repository.dart`** — tambah method: `usulMerek()`,
+   `usulProdukMaster()`, `merekList({produkKategoriId})`,
+   `riwayatUsulan()`, `namaMirip(nama)` — hit endpoint baru Bagian A.
+4. **Layar baru** — menu/tab di sidebar/drawer seller (cek
+   `lib/router` untuk pola routing yang sudah ada), pola SAMA dengan
+   sidebar web (sub-tugas 3.5: "Produk Master" & "Merek", masing-masing
+   ada sub-tab Katalog + Riwayat Usulan):
+   - `merek_list_screen.dart` — katalog Merek approved (grid/list +
+     logo kalau ada, fallback inisial kalau tidak — pola SAMA seperti
+     fallback icon di `JastipCategoryRow`/`JastipBrandRow` pelanggan).
+   - `usul_merek_screen.dart` — form usul Merek baru (nama saja,
+     validasi nama-mirip real-time saat mengetik, pola 3.7 — debounce
+     input, tampilkan warning non-blocking kalau ada nama mirip 80%+
+     sebelum submit, TIDAK mencegah submit, cuma peringatan).
+   - `usul_produk_master_screen.dart` — form usul Produk Master baru
+     (nama, kategori — dropdown bertingkat poin 2, merek — dropdown
+     terfilter kategori terpilih poin 2's leaf, satuan, berat, foto,
+     deskripsi). Sama-sama pakai nama-mirip warning.
+   - `riwayat_usulan_screen.dart` — list riwayat usulan seller (Merek +
+     Produk Master digabung atau 2 tab terpisah, ikuti pola web kalau
+     memungkinkan dicek — **cek dulu implementasi web di
+     `resources/views/mitra/merek/`** atau path Blade sejenis untuk
+     tahu urutan/pengelompokan yang user sudah setujui sebelumnya,
+     JANGAN desain ulang dari nol).
+5. **`produk_form_screen.dart`** (sudah ada) — field dropdown Merek
+   (kalau belum ada) ditambah, reaktif ke kategori dipilih (poin 2/3),
+   pola SAMA seperti `ProdukMasterResource` Filament yang sudah reaktif
+   (`c:\xampp\htdocs\zasha.online\zasha-app\app\Filament\Resources\ProdukMasterResource.php`).
+
+**Di luar scope 3.10 (JANGAN dikerjakan tanpa diminta terpisah):**
+Sub-tugas 3.6 (bulk Excel) — itu murni tools ADMIN Filament, tidak
+relevan di app seller. Sub-tugas 3.8 upload logo — TETAP admin-only,
+Flutter seller cuma NAMPILKAN logo (read-only), tidak ada UI upload.
+
+**Urutan pengerjaan wajib: Bagian A (backend) dulu, baru Bagian B
+(Flutter)** — Flutter tidak bisa jalan tanpa endpoint API-nya ada.
+Kalau mau dikerjakan paralel 2 tab, sepakati dulu bentuk response JSON
+tiap endpoint Bagian A sebelum Bagian B mulai nulis model/repository,
+supaya tidak bolak-balik ubah kontrak API di tengah jalan.

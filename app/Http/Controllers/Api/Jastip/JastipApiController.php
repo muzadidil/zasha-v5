@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Jastip;
 use App\Http\Controllers\Controller;
 use App\Models\JastipProduk;
 use App\Models\JastipToko;
+use App\Models\JastipWarung;
 use App\Models\Merek;
 use App\Models\ProdukKategori;
 use Illuminate\Http\JsonResponse;
@@ -20,8 +21,15 @@ use Illuminate\Support\Facades\Storage;
  * Endpoint:
  *  GET /api/v1/jastip/produk           → list produk (toko aktif + is_tersedia)
  *  GET /api/v1/jastip/produk/promo     → produk is_promo, limit 10
- *  GET /api/v1/jastip/toko/{id}        → detail toko + daftar produk
+ *  GET /api/v1/jastip/toko/{id}        → detail toko + daftar produk (LEGACY, lihat catatan case-6)
+ *  GET /api/v1/jastip/warung           → list warung (lokasi fisik) aktif, punya produk
+ *  GET /api/v1/jastip/warung/{id}      → detail warung + produk GABUNGAN semua toko yang gabung jualan
  *  GET /api/v1/jastip/produk/{id}      → detail 1 produk + info toko
+ *
+ * case-6 (solution_and_problem/case-6-warung-vs-toko-tampilan-pelanggan.md):
+ * pelanggan browsing WARUNG (lokasi fisik), bukan TOKO (identitas reseller
+ * mitra) — endpoint /toko TETAP ADA (non-breaking, app lama belum update
+ * masih jalan), /warung endpoint TAMBAHAN yang dipakai app baru.
  *  GET /api/v1/jastip/kategoris        → list kategori produk aktif (master baru)
  *  GET /api/v1/jastip/mereks           → list merek approved, opsional filter produk_kategori_id
  *
@@ -163,6 +171,97 @@ class JastipApiController extends Controller
             // (bisa beda per warung asal), bukan cuma status toko induk yang
             // sama-rata untuk semua produk. Lihat catatan warung di atas.
             'produks' => $toko->produks->map(fn ($p) => $this->presentProduk($p, includeToko: true))->all(),
+        ]);
+    }
+
+    /* =========================================================================
+     | GET /api/v1/jastip/warung
+     | Daftar warung fisik aktif — ringan (id, nama, alamat, lat/lng, jam).
+     | Dipakai baris warung di beranda pelanggan (case-6, GANTI tokoList()
+     | di level presentasi pelanggan: pelanggan browsing WARUNG/lokasi
+     | fisik, bukan TOKO/identitas reseller mitra — lihat
+     | solution_and_problem/case-6-warung-vs-toko-tampilan-pelanggan.md).
+     | `/toko` TIDAK dihapus (non-breaking, app lama yang belum update
+     | tetap jalan), endpoint ini TAMBAHAN.
+     | =======================================================================*/
+    public function warungList(): JsonResponse
+    {
+        $warungs = JastipWarung::query()
+            ->where('is_aktif', true)
+            ->whereNull('deleted_at')
+            ->whereHas('produks', fn ($q) => $q->where('is_tersedia', true)->whereNull('deleted_at'))
+            // Owner (role='owner' di pivot jastip_toko_warung) — SATU-satunya
+            // sumber foto warung saat ini (jastip_warung tidak punya kolom
+            // foto sendiri, lihat case-6). Eager-load dgn filter pivot
+            // langsung di closure supaya tidak N+1 lewat method owner().
+            ->with(['tokos' => fn ($q) => $q->wherePivot('role', 'owner')])
+            ->orderBy('nama')
+            ->get(['id', 'nama', 'alamat', 'lat', 'lng', 'jam_buka', 'jam_tutup']);
+
+        return response()->json([
+            'items' => $warungs->map(function (JastipWarung $w) {
+                $owner = $w->tokos->first();
+                return [
+                    'id'          => $w->id,
+                    'nama'        => $w->nama,
+                    'alamat'      => $w->alamat,
+                    'lat'         => $w->latEfektif(),
+                    'lng'         => $w->lngEfektif(),
+                    'foto'        => $this->fotoUrl($owner?->foto),
+                    'jam_buka'    => $w->jam_buka,
+                    'jam_tutup'   => $w->jam_tutup,
+                    'sedang_buka' => $w->sedangBuka(),
+                ];
+            })->all(),
+        ]);
+    }
+
+    /* =========================================================================
+     | GET /api/v1/jastip/warung/{id}
+     | Detail warung + daftar produk GABUNGAN dari SEMUA toko yang gabung
+     | jualan di warung ini (JastipWarung::produks() query by warung_id,
+     | tidak peduli toko_id mana pun — sesuai keputusan desain case-6:
+     | "1 warung = 1 lokasi fisik = 1 daftar produk gabungan").
+     | =======================================================================*/
+    public function warungDetail(int $id): JsonResponse
+    {
+        $warung = JastipWarung::query()
+            ->where('id', $id)
+            ->where('is_aktif', true)
+            ->whereNull('deleted_at')
+            ->with(['tokos' => fn ($q) => $q->wherePivot('role', 'owner')])
+            ->with([
+                'produks' => fn ($q) => $q
+                    ->where('is_tersedia', true)
+                    ->whereNull('deleted_at')
+                    ->with(['toko:id,zasha_id,nama_toko,foto,alamat,lat,lng,tarif_per_km,jam_buka,jam_tutup', 'warung'])
+                    ->orderBy('urutan')
+                    ->orderBy('nama'),
+            ])
+            ->first();
+
+        if ($warung === null) {
+            return response()->json(['message' => 'Warung tidak ditemukan.'], 404);
+        }
+
+        $owner = $warung->tokos->first();
+
+        return response()->json([
+            'warung' => [
+                'id'          => $warung->id,
+                'nama'        => $warung->nama,
+                'alamat'      => $warung->alamat,
+                'lat'         => $warung->latEfektif(),
+                'lng'         => $warung->lngEfektif(),
+                'foto'        => $this->fotoUrl($owner?->foto),
+                'jam_buka'    => $warung->jam_buka,
+                'jam_tutup'   => $warung->jam_tutup,
+                'sedang_buka' => $warung->sedangBuka(),
+            ],
+            // includeToko: true — tiap produk bawa toko/jam efektifnya sendiri
+            // (bisa beda mitra per produk, warung ini cuma titik lokasi
+            // gabungan) — sama pola dengan tokoDetail().
+            'produks' => $warung->produks->map(fn ($p) => $this->presentProduk($p, includeToko: true))->all(),
         ]);
     }
 
@@ -321,7 +420,10 @@ class JastipApiController extends Controller
                 'id'          => $p->toko->id,
                 'nama_toko'   => $p->toko->nama_toko,
                 'foto'        => $this->fotoUrl($p->toko->foto),
-                'alamat_toko' => $p->toko->alamat,
+                // Alamat EFEKTIF (case-6): warung asal produk kalau
+                // di-assign (lokasi fisik sungguhan), fallback ke alamat
+                // toko langsung (mitra simple 1-warung / belum warung-aware).
+                'alamat_toko' => $p->warung?->alamat ?? $p->toko->alamat,
                 // Lokasi/jam EFEKTIF produk ini — pakai warung asal kalau
                 // di-assign, fallback ke toko langsung (mitra simple
                 // 1-warung). Lihat JastipProduk::lokasiLatEfektif()/
