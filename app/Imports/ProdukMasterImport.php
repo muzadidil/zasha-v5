@@ -38,6 +38,14 @@ class ProdukMasterImport implements ToCollection, WithHeadingRow
     /** @var array<int, string> nomor baris Excel => pesan error */
     public array $errors = [];
 
+    /**
+     * @var array<int, string> nomor baris Excel => pesan peringatan LUNAK
+     * (sub-tugas 3.12) — baris TETAP disimpan (bukan skip), cuma ditandai
+     * untuk dicek manual admin. Terpisah dari $errors supaya laporan akhir
+     * tidak menganggap baris ini gagal/ditolak.
+     */
+    public array $warnings = [];
+
     public int $jumlahBerhasil = 0;
 
     private Collection $merekMap;
@@ -80,6 +88,38 @@ class ProdukMasterImport implements ToCollection, WithHeadingRow
                 $this->errors[$baris] = "Barcode \"{$barcode}\" sudah dipakai master lain.";
 
                 continue;
+            }
+
+            // Sub-tugas 3.12 — lapis 1: exact match nama (case-insensitive)
+            // → SKIP, hard. Barcode SERING kosong (sayur curah, gorengan,
+            // produk rumahan) jadi cek barcode di atas TIDAK cukup untuk
+            // menangkap duplikat nyata; ini gap yang sebelumnya sama sekali
+            // tidak ada untuk ProdukMaster (beda dari MerekImport yang
+            // sudah punya exact-match sejak 3.6).
+            $sudahAdaExact = ProdukMaster::query()
+                ->whereRaw('LOWER(nama) = ?', [mb_strtolower($nama)])
+                ->exists();
+            if ($sudahAdaExact) {
+                $this->errors[$baris] = "Produk master \"{$nama}\" sudah ada.";
+
+                continue;
+            }
+
+            // Sub-tugas 3.12 — lapis 2: mirip tapi tidak identik → PERINGATAN
+            // LUNAK, baris TETAP disimpan. Reuse threshold/mekanisme yang
+            // sama dengan ProdukMasterResource::cariNamaMirip() (Filament
+            // admin) & ProdukMasterWebController::namaMirip() (web seller,
+            // 3.7) — min 3 karakter, LIKE %nama%, limit 5 — supaya "mirip"
+            // konsisten di semua jalur (form manual admin, form manual
+            // seller, DAN bulk Excel).
+            if (mb_strlen($nama) >= 3) {
+                $mirip = ProdukMaster::query()
+                    ->where('nama', 'like', '%' . $nama . '%')
+                    ->limit(5)
+                    ->pluck('nama');
+                if ($mirip->isNotEmpty()) {
+                    $this->warnings[$baris] = "\"{$nama}\" mirip data existing: " . $mirip->implode(', ') . '.';
+                }
             }
 
             $merekNama = trim((string) ($row['merek'] ?? ''));

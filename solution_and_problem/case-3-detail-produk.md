@@ -3019,3 +3019,610 @@ tidak perlu mekanisme dedup terpisah.
 ### Pertanyaan balik (isi di sini kalau tab eksekusi menemukan keraguan besar, JANGAN putuskan sepihak)
 
 <!-- Kosong — isi kalau ada. -->
+
+### Lanjutan — data kategori sungguhan mulai diisi (17 Agustus 2026)
+
+Setelah tool bulk-import (3.11) jadi, mulai disusun **data kategori
+final** (hasil riset WebSearch + diskusi user, referensi: definisi
+resmi 9 bahan pokok pemerintah + data pasar toko sembako nyata dari
+majoo.id) untuk toko sembako/minimarket. Dikerjakan **SATU KATEGORI
+UTAMA per file, bergiliran** (instruksi eksplisit user: "supaya efektif
+saya kerjakan satu persatu saja") — BUKAN 1 file raksasa berisi semua
+15 kategori utama sekaligus.
+
+File-file ini disimpan di folder baru
+`zasha-app/solution_and_problem/bulk-kategori/` (dibuat khusus, bukan
+kode aplikasi — murni data siap-upload), dibuat pakai `openpyxl`
+Python (PHP CLI tidak tersedia di sandbox tab eksekusi, lihat catatan
+verifikasi di atas), format kolom PERSIS `KategoriImport`
+(`nama`,`parent`,`slug`,`icon`,`urutan`), slug diisi MANUAL (bukan
+auto-generate) untuk semua baris supaya aman dari karakter `&` di nama
+kategori.
+
+**✅ Kategori 1 — "Sembako & Bahan Masak Pokok" SUDAH dibuat**
+(`bulk-kategori/kategori-1-sembako-bahan-masak-pokok.xlsx`, 29 baris: 1
+kategori utama + 8 sub + 20 sub-sub). Revisi setelah user mempertanyakan
+kelengkapan draf awal (20 baris/5 sub) — ditemukan celah nyata: **Sagu**
+sempat lupa dimasukkan padahal bagian resmi 9 bahan pokok pemerintah
+yang jadi rujukan sejak awal riset. User juga minta tambah **Cuka &
+Bahan Pengasam Masak** dan **Ragi Tradisional** (tape/tempe, beda dari
+ragi roti di kategori Bahan Kue). 8 sub final: Beras & Serealia, Sagu,
+Tepung & Pati, Minyak & Lemak Masak, Gula & Pemanis, Garam & Penyedap
+Dasar, Cuka & Bahan Pengasam Masak, Ragi Tradisional. **BELUM
+diupload/dites ke Filament** (menunggu user — sempat gagal simpan sekali
+karena file lama masih terbuka di Excel, sudah ditutup & disimpan ulang).
+
+**✅ Kategori 2 — "Bumbu & Pelengkap Masak" SUDAH dibuat**
+(`bulk-kategori/kategori-2-bumbu-pelengkap-masak.xlsx`, 27 baris: 1
+kategori utama + 6 sub + 20 sub-sub — Bumbu Segar, Bumbu Kering &
+Rempah, Terasi/Petis & Pasta Bumbu, Bumbu Instan Kemasan, Kecap & Saus,
+Santan & Susu Masak). Draf kilat awal juga sempat melewatkan
+**Terasi & Petis** (bumbu fermentasi sangat umum di masakan Indonesia)
+— ditemukan & ditambahkan sebelum generate, bukan setelah dikoreksi
+user (pelajaran dari celah Sagu di Kategori 1 langsung diterapkan).
+**BELUM diupload/dites ke Filament.**
+
+**✅ Kategori 3 — "Protein & Lauk" SUDAH dibuat**
+(`bulk-kategori/kategori-3-protein-lauk.xlsx`, 31 baris: 1 kategori
+utama + 8 sub + 22 sub-sub — Telur, Tahu/Tempe/Oncom, Daging & Unggas
+Beku, Ikan & Seafood Segar/Beku, Ikan Asin & Olahan Laut Kering, Daging
+Olahan Siap Masak, Abon & Dendeng, Kacang Sumber Protein). Draf kilat
+awal HANYA berisi versi kering/olahan protein — **seluruh lini
+segar/beku (ayam, daging sapi, ikan, seafood) & Abon/Dendeng
+sama sekali belum ada** sampai direvisi (celah lebih besar dari
+Kategori 1/2). **BELUM diupload/dites ke Filament.**
+
+**✅ Kategori 4 — "Makanan Instan & Siap Saji" SUDAH dibuat**
+(`bulk-kategori/kategori-4-makanan-instan-siap-saji.xlsx`, 21 baris: 1
+kategori utama + 5 sub + 15 sub-sub — Mie & Bihun Instan, Bubur & Sup
+Instan, Makanan Kaleng, Makanan Beku Siap Masak/Frozen Food, Lauk Siap
+Saji Kemasan/Retort). Draf kilat awal cuma 1 baris polos untuk seluruh
+"Makanan Beku" (padahal lini besar: gorengan beku, dimsum, kentang beku
+semua beda jenis) dan **sama sekali tidak punya "Lauk Siap Saji
+Kemasan/Retort"** (rendang/opor kemasan, makin umum di minimarket) —
+kedua celah ditemukan & dibenahi sebelum generate. **BELUM
+diupload/dites ke Filament.**
+
+**✅ Kategori 5 — "Makanan Ringan & Camilan" SUDAH dibuat**
+(`bulk-kategori/kategori-5-makanan-ringan-camilan.xlsx`, 28 baris: 1
+kategori utama + 7 sub + 20 sub-sub — Kerupuk & Keripik, Snack Kemasan
+Pabrikan, Biskuit & Wafer, Permen & Coklat, Kacang Camilan, Manisan &
+Asinan, Jajanan Tradisional Kering). Draf kilat awal cuma 1 varian
+kerupuk (padahal ada emping/kerupuk kulit/keripik tempe), **Manisan &
+Asinan** dan **Jajanan Tradisional Kering** (rengginang, opak — umum
+di toko sembako) belum ada sama sekali — dibenahi sebelum generate.
+**BELUM diupload/dites ke Filament.**
+
+**✅ Kategori 6 — "Bahan Kue & Roti" SUDAH dibuat**
+(`bulk-kategori/kategori-6-bahan-kue-roti.xlsx`, 23 baris: 1 kategori
+utama + 6 sub + 16 sub-sub — Tepung Kue Khusus, Coklat/Keju/Selai,
+Pengembang & Perisa Kue, Sereal & Oatmeal, Roti & Bakery, Kue Kering &
+Kue Basah Tradisional). Draf kilat awal TIDAK PUNYA **Kue Kering & Kue
+Basah Tradisional** sama sekali (nastar/kastengel/bolu/lapis — lini
+besar terutama musim Lebaran), juga belum ada Tepung Panir/Soda
+Kue/Essence — dibenahi sebelum generate. **BELUM diupload/dites ke
+Filament.**
+
+**✅ Kategori 7 — "Minuman" SUDAH dibuat**
+(`bulk-kategori/kategori-7-minuman.xlsx`, 27 baris: 1 kategori utama +
+8 sub + 18 sub-sub — Air Mineral, Susu, Kopi, Teh, Minuman
+Berkarbonasi/Soda, Sirup & Minuman Serbuk Sachet, Jus & Minuman Buah
+Kemasan, Minuman Kesehatan & Berenergi). Draf kilat awal TIDAK PUNYA
+**Sirup** sama sekali (produk sangat umum, apalagi musim
+Ramadan/Lebaran) dan belum ada Susu Fermentasi/Yogurt Minum, Minuman
+Berenergi, Minuman Herbal/Jamu — semua dibenahi sebelum generate.
+**BELUM diupload/dites ke Filament.**
+
+**✅ Kategori 8 — "Rokok & Produk Tembakau" SUDAH dibuat**
+(`bulk-kategori/kategori-8-rokok-produk-tembakau.xlsx`, 10 baris: 1
+kategori utama + 5 sub + 4 sub-sub — Rokok Kretek SKT, Rokok Kretek
+Filter SKM Full, Rokok Mild/Rendah Tar SKM Mild, Tembakau Lintingan &
+Papir, Korek Api & Aksesoris). Kategori ini secara alami lebih ringkas
+dari yang lain (rokok tidak punya banyak segmen berbeda). Draf kilat
+awal cuma "Rokok Kretek"/"Rokok Filter" generik — **segmen Mild/SKM
+Mild** (Sampoerna Mild, LA Lights, dll — sangat besar di pasar
+Indonesia) tidak jelas terwakili, dan **Tembakau Lintingan & Papir**
+(konsumen "tingwe") belum ada — dibenahi sebelum generate. **BELUM
+diupload/dites ke Filament.**
+
+**✅ Kategori 9 — "Perawatan Tubuh & Kecantikan" SUDAH dibuat**
+(`bulk-kategori/kategori-9-perawatan-tubuh-kecantikan.xlsx`, 25 baris:
+1 kategori utama + 7 sub + 17 sub-sub — Sabun Mandi, Sampo &
+Kondisioner, Perawatan Gigi & Mulut, Deodoran & Parfum Badan, Perawatan
+Wajah, Perawatan Tubuh Lainnya, Perawatan Rambut Lanjutan). Draf kilat
+awal TIDAK PUNYA **Bedak** (produk sangat umum & tradisional di toko
+sembako) dan **Body Lotion/Hand Cream** sama sekali, "Perawatan Wajah
+Dasar" cuma 1 baris polos (dipecah jadi 4: facial wash, pelembab+tabir
+surya, bedak, masker) — dibenahi sebelum generate. **BELUM
+diupload/dites ke Filament.**
+
+**✅ Kategori 10 — "Kebutuhan Wanita, Bayi & Anak" SUDAH dibuat**
+(`bulk-kategori/kategori-10-kebutuhan-wanita-bayi-anak.xlsx`, 18 baris:
+1 kategori utama + 7 sub + 10 sub-sub — Pembalut & Pantyliner, Popok,
+Susu Formula, Makanan Bayi/MPASI, Perlengkapan Mandi & Perawatan Bayi,
+Tisu Basah Bayi, Botol Susu & Dot). Draf kilat awal TIDAK PUNYA **Tisu
+Basah Bayi** sama sekali (item sangat umum) dan belum ada Bedak
+Bayi/Baby Oil, Botol Susu & Dot, Pantyliner terpisah dari Pembalut —
+dibenahi sebelum generate. **BELUM diupload/dites ke Filament.**
+
+**✅ Kategori 11 — "Kebersihan Rumah Tangga" SUDAH dibuat**
+(`bulk-kategori/kategori-11-kebersihan-rumah-tangga.xlsx`, 33 baris: 1
+kategori utama + 8 sub + 24 sub-sub — Deterjen & Pemutih Pakaian,
+Pewangi & Pelembut Pakaian, Pembersih Lantai & Kamar Mandi, Pembersih
+Piring & Cuci Tangan, Tisu & Kapas, Kantong Plastik & Pembungkus,
+Pengharum & Pembasmi Serangga, Alat Kebersihan). Kategori terluas
+sejauh ini. Draf kilat awal TIDAK PUNYA **Pemutih Pakaian**, **Sabun
+Cuci Tangan** (beda dari sabun mandi/cuci piring), **Pembersih Kaca**,
+**Plastik Vacuum/Ziplock**, **Pembasmi Serangga Rumah Tangga**
+(kecoa/semut, beda dari obat nyamuk di Kesehatan), dan **Alat
+Kebersihan fisik** (sapu/pel/kain lap — barang, bukan consumable, tapi
+tetap umum dijual di toko sembako) — semua dibenahi sebelum generate.
+**BELUM diupload/dites ke Filament.**
+
+**✅ Kategori 12 — "Kesehatan & P3K" SUDAH dibuat**
+(`bulk-kategori/kategori-12-kesehatan-p3k.xlsx`, 24 baris: 1 kategori
+utama + 5 sub + 18 sub-sub — Obat Bebas, Vitamin & Suplemen, Obat
+Nyamuk, Perlengkapan P3K, Masker & Hand Sanitizer). Draf kilat awal
+TIDAK PUNYA **Obat Diare/Pencernaan** dan **Obat Kulit/Gatal** di Obat
+Bebas, **Suplemen Herbal** (Tolak Angin/Antangin — pasar besar di
+Indonesia) belum masuk ke Vitamin & Suplemen, dan **Perban & Kasa**
+belum ada di P3K — dibenahi sebelum generate. **BELUM diupload/dites
+ke Filament.**
+
+**✅ Kategori 13 — "Kebutuhan Rumah Tangga Lainnya" SUDAH dibuat**
+(`bulk-kategori/kategori-13-kebutuhan-rumah-tangga-lainnya.xlsx`, 17
+baris: 1 kategori utama + 5 sub + 11 sub-sub — Gas Elpiji & Aksesoris,
+Peralatan Makan/Minum Sekali Pakai, Baterai & Lampu, Perlengkapan
+Listrik Ringan, Tali Rafia & Tali Plastik). **Draf kilat awal ada 2
+DUPLIKAT lintas-kategori** yang dihapus sebelum generate: "Air Minum
+Isi Ulang/Galon" (sudah ada di Kategori 7 Minuman → Air Mineral →
+Galon) dan "Korek Api Rumah Tangga" (sudah ada di Kategori 8 Rokok →
+Korek Api & Aksesoris) — pelajaran baru: mulai Kategori 13, wajib cek
+silang ke kategori YANG SUDAH DIBUAT sebelumnya, bukan cuma cari celah
+di dalam kategori itu sendiri. Ditambahkan **Perlengkapan Listrik
+Ringan** dan **Tali Rafia** sebagai gantinya. **BELUM diupload/dites ke
+Filament.**
+
+**✅ Kategori 14 — "Alat Tulis & Kebutuhan Sekolah/Kantor (ATK)" SUDAH
+dibuat** (`bulk-kategori/kategori-14-atk.xlsx`, 19 baris: 1 kategori
+utama + 4 sub + 14 sub-sub — Alat Tulis, Buku & Kertas, Lem & Perekat,
+Perlengkapan Kantor Ringan). Sudah dicek silang ke 13 kategori
+sebelumnya, tidak ada duplikat. Draf kilat awal TIDAK PUNYA **Lem &
+Perekat** sama sekali, "Buku & Kertas" cuma 1 baris polos, Penggaris/
+Spidol/Stabilo belum masuk — dibenahi sebelum generate. **BELUM
+diupload/dites ke Filament.**
+
+**✅ Kategori 15 — "Pulsa, Voucher & Aksesoris Elektronik Ringan" SUDAH
+dibuat** (`bulk-kategori/kategori-15-pulsa-voucher-aksesoris-elektronik.xlsx`,
+16 baris: 1 kategori utama + 5 sub + 10 sub-sub — Pulsa & Paket Data,
+Kartu Perdana/SIM Card, Token Listrik/PLN, Voucher Game & Aplikasi,
+Aksesoris HP Sederhana). Draf kilat awal TIDAK PUNYA **Token
+Listrik/PLN** sama sekali (produk sangat umum di toko sembako
+Indonesia) dan **Kartu Perdana** belum ada, Aksesoris HP cuma 3 item
+(Powerbank/Earphone/Tempered Glass ditambahkan) — dibenahi sebelum
+generate. **BELUM diupload/dites ke Filament.**
+
+## 🎉 SEMUA 15 kategori utama SELESAI dibuat (17 Agustus 2026)
+
+**Total: 15 file `.xlsx` di `bulk-kategori/`, 348 baris kategori
+gabungan** (rincian per file di atas). Proses satu-per-satu (bukan 1
+file raksasa) terbukti efektif untuk menangkap celah — HAMPIR SETIAP
+kategori punya minimal 1 celah nyata di draf kilat awal yang baru
+ketemu setelah direview ulang sebelum generate (bukan setelah dikoreksi
+user, kecuali Kategori 1 & 3 yang user sendiri yang memancing review
+ulang). Ringkasan celah per kategori ada di masing-masing catatan
+✅ Kategori N di atas.
+
+**Duplikat lintas-kategori yang DIHINDARI** (penting untuk siapa pun
+yang menambah kategori baru nanti, cek folder ini dulu sebelum bikin
+node baru): Galon (cuma di Kat.7 Minuman, bukan di Kat.13), Korek Api
+(cuma di Kat.8 Rokok, bukan di Kat.13), Kaldu Bubuk (cuma di Kat.2
+Bumbu, bukan di Kat.4).
+
+**BELUM ADA SATU PUN yang diupload ke Filament ProdukKategoriResource
+(sub-tugas 3.11)** — 15 file ini murni DATA SIAP-UPLOAD, belum
+diverifikasi endpoint importnya bekerja dengan data sungguhan
+(checklist testing 3.11 masih pakai contoh 2-3 baris, belum dites
+dengan volume 348 baris nyata). Urutan upload BEBAS antar file
+(masing-masing kategori utama berdiri sendiri, tidak saling `parent`),
+TAPI baris DALAM 1 file tetap wajib induk-dulu-baru-anak (sudah
+otomatis benar di semua 15 file, dibuat dengan urutan itu).
+
+**✅ Ringkasan baca-cepat dibuat (17 Agustus 2026):** user minta semua
+15 struktur digabung jadi 1 file markdown untuk referensi darurat
+(bukan buat diupload, cuma dibaca cepat). Dibuat
+`bulk-kategori/STRUKTUR-KATEGORI-PRODUK.md` — di-generate LANGSUNG dari
+15 file `.xlsx` (bukan diketik ulang manual) supaya isinya pasti sinkron
+dengan data yang sudah tersimpan, berisi daftar isi + pohon lengkap tiap
+kategori + catatan duplikat-yang-dihindari. Total terverifikasi: 15
+kategori utama, 94 sub, 239 sub-sub (348 baris).
+
+**Yang MASIH terbuka / belum diputuskan:**
+- Icon (`icon` kolom) cuma diisi untuk 15 kategori utama (level 1),
+  kosong untuk semua sub & sub-sub — sesuai keputusan awal ("icon
+  opsional, bukan prioritas bulk"), bisa ditambah manual lewat Filament
+  kalau user mau nanti.
+- Assign Merek ke kategori (`kategori_merek` pivot, sub-tugas 3.9) sama
+  sekali belum disentuh — itu langkah TERPISAH setelah kategori
+  ter-upload, dikerjakan manual lewat `MerekResource::form()` sesuai
+  keputusan awal.
+- Struktur ini murni untuk **toko sembako/minimarket** (starting point
+  eksplisit user) — kalau nanti user mau perluas ke jenis toko lain
+  (HP, bengkel, dst, disebut di diskusi awal Case 3), itu bukan sekadar
+  tambah kategori baru, tapi kemungkinan taksonomi yang beda total,
+  BELUM dibahas.
+
+## ✅ Bulk data Merek (brand) — 249 merek nasional, 1 file (17 Agustus 2026)
+
+Setelah kategori selesai, lanjut ke **Merek** (bulk-import 3.6, format
+BEDA dari kategori — cuma 1 kolom `nama`, TIDAK ada hierarki). User
+pilih opsi "merek nasional terkenal per kategori" (bukan cuma merek
+yang sudah dipakai mitra existing, bukan juga daftar manual dari user).
+
+**Perbedaan filosofis dari Kategori yang perlu diingat tab lain:**
+Kategori aman diisi lengkap walau belum ada produknya (murni struktur).
+Merek LANGSUNG terhubung ke produk nyata — mengisi ratusan merek yang
+tidak pernah dipakai bisa bikin dropdown pencarian penuh entri tidak
+berguna. User tetap pilih opsi lengkap (bukan tunggu data mitra dulu),
+jadi ini KEPUTUSAN SADAR user, bukan default — kalau nanti dropdown
+terasa penuh sampah, ini kemungkinan penyebabnya.
+
+**File:** `bulk-kategori/merek-nasional-toko-sembako.xlsx` — **249 nama
+merek unik**, terurut alfabetis, 1 kolom `nama` (sesuai `MerekImport`).
+Disusun per kategori sumber (1-15) untuk jejak audit di script pembuat,
+lalu di-dedup (ternyata TIDAK ADA overlap, 249 mentah = 249 unik).
+
+**Sumber kepercayaan:** sebagian diverifikasi via WebSearch (Bimoli,
+Filma, Tropical, Sunco — minyak goreng; Segitiga Biru/Kunci Biru/Cakra
+Kembar — 3 merek Bogasari terverifikasi asli). Sisanya dari basis
+pengetahuan merek FMCG Indonesia (confidence tinggi untuk merek sangat
+dikenal seperti Indomie/Aqua/Rinso/dst).
+
+**Sub-kategori yang SENGAJA di-skip (bukan lupa)** karena tidak ada
+merek nasional dominan yang bisa diverifikasi — dijual generik/lokal
+tanpa branding kuat: Cuka & Bahan Pengasam Masak, Ragi Tradisional
+(Kat.1), Terasi/Petis (Kat.2), Abon & Dendeng serta kacang mentah
+(Kat.3), Kue Basah Tradisional (Kat.6), Peralatan Sekali Pakai generik
+(Kat.13). **BELUM diverifikasi lebih lanjut** — kalau user tahu merek
+spesifik untuk sub-kategori ini, bisa ditambah manual.
+
+**BELUM diupload ke Filament** — user akan urus upload sendiri
+("saya akan upload"). **Assign Merek ke Kategori (`kategori_merek`
+pivot) TIDAK ikut dikerjakan** — itu tetap manual satu-satu lewat
+`MerekResource::form()` setelah merek & kategori sama-sama live,
+sesuai keputusan awal sub-tugas 3.9.
+
+**Foto merek (`logo_media`, sub-tugas 3.8):** TIDAK ikut dikerjakan —
+`MerekImport` sengaja tidak mendukung foto lewat bulk (spreadsheet
+tidak bisa bawa file gambar), dan user eksplisit bilang "foto biar saya
+yang urus" — upload logo manual satu-satu lewat Filament sesudahnya,
+di luar scope sesi ini.
+
+**Pola kerja yang terbukti efektif (ikuti untuk kategori berikutnya):**
+draf kilat awal (dari brainstorm chat) SERING melewatkan sub-kategori
+nyata (bukan cuma variasi kecil) — Sagu di Kat.1, Terasi/Petis di
+Kat.2, seluruh lini segar/beku di Kat.3. Tab eksekusi berikutnya WAJIB
+review-ulang draf sendiri (cari celah, bukan cuma expand template)
+SEBELUM generate Excel, baru tampilkan hasil akhir ke user untuk
+konfirmasi — pola "AskUserQuestion tanpa menampilkan pohon kategori
+dulu" (sempat terjadi di Kat.3) harus dihindari, user perlu LIHAT
+strukturnya dulu baru bisa menilai "sudah lengkap".
+
+**Catatan urutan upload ke Filament (penting untuk user):** karena tiap
+file kategori utama BERDIRI SENDIRI (tidak saling `parent` ke kategori
+utama lain), file-file ini boleh diupload dalam urutan APA SAJA — tidak
+seperti baris DALAM 1 file yang wajib induk-dulu-baru-anak.
+
+## Sub-tugas 3.13 — Bug: edit harga web lalu edit lagi di Flutter, harga nol jadi minus
+[ROOT CAUSE KETEMU, 17 Agustus 2026 — menunggu keputusan user sebelum implementasi fix]
+
+Laporan user (17 Agustus 2026), kutip persis:
+> "ketika saya edit harga di web, kemudian saya edit lagi di flutter
+> apk, harga yg awalnya nol malah jadi minus."
+
+**Alur bug:** harga produk awalnya 0 (nol) → diedit lewat web
+(`seller.zasha.online`/`mitra.zasha.online`, `ProdukController::update()`,
+sub-tugas 3.3) → lalu diedit LAGI lewat app Flutter (`zasha_seller`) →
+hasil akhir harga jadi MINUS (negatif).
+
+**✅ SUDAH DIINVESTIGASI (17 Agustus 2026, tab otak) — root cause KETEMU,
+bukan di harga produk itu sendiri, tapi di harga VARIAN.** Bug bukan
+tentang field `harga` dasar produk — itu simetris & aman di kedua
+controller (`min:0` di keduanya, tidak ada logic delta di level produk).
+Yang rusak: kolom absolut `harga` per-varian + `tipe_harga` per-grup,
+gara-gara `syncVarianGroups()` (web) diam-diam MEMBUANG dua field
+penting saat menyimpan.
+
+**Rantai bug (dikonfirmasi baca kode, bukan dugaan):**
+
+1. `app\Http\Controllers\Mitra\ProdukController.php::syncVarianGroups()`
+   (baris ~508-552, dipanggil setiap `update()` web, replace-all strategy)
+   — saat `JastipProdukVarianGroup::create()`, key yang dikirim CUMA
+   `nama`, `wajib`, `maks_pilih`, `urutan`. **`tipe_harga` TIDAK
+   disertakan** — padahal form web (`_varian-script.blade.php` baris
+   72-81) PUNYA radio button "tambahan"/"ganti" dan sungguh mengirim
+   `varian_groups[i][tipe_harga]` di request. Nilai ini **dibaca browser,
+   dikirim ke server, lalu DIBUANG SIA-SIA oleh controller** (tidak pernah
+   masuk `$groupAttrs`/`create()`). Efeknya: kolom `tipe_harga` jatuh ke
+   default MIGRATION `2026_07_21_100000_add_tipe_harga_...php` baris 33:
+   **`->default('ganti')`** — SELALU jadi `'ganti'`, apa pun yang dipilih
+   user di web.
+2. Di `JastipProdukVarian::create()` yang sama (baris ~542-548) — key
+   yang dikirim cuma `nama`, `tambah_harga`, `subopsi`, `urutan`. **Kolom
+   absolut `harga` TIDAK PERNAH diisi dari web** — form web memang cuma
+   punya input `tambah_harga` (baris 17 `_varian-script.blade.php`),
+   tidak punya konsep harga absolut sama sekali. Karena `syncVarianGroups`
+   pakai strategi **replace-all** (`varianGroups()->delete()` dulu, baris
+   511), setiap kali produk di-edit di web, SEMUA varian lama
+   dihapus-total lalu dibuat ulang dengan kolom `harga` = default kolom
+   (0/null) — walau sebelumnya varian itu sudah punya `harga` absolut
+   yang benar (diisi dari Flutter).
+3. `ProdukApiController::presentProduk()` (baris 715-726, dipanggil
+   Flutter tiap buka form edit) mengirim `harga` & `tipe_harga` APA
+   ADANYA dari DB — jadi Flutter menerima `tipe_harga: "ganti"` (rusak
+   dari langkah 1) dan `harga: 0` per varian (rusak dari langkah 2),
+   walau user TIDAK PERNAH memilih "ganti" atau mengosongkan harga di web.
+4. `ProdukApiController::upsertVarianGroups()` (baris 615-617) —
+   `$tambahHarga = $tipeHarga === 'ganti' ? $hargaVarian - $hargaDasarProduk : $hargaVarian`.
+   Kalau user di Flutter buka varian yang rusak itu (harga tampil 0,
+   mode "ganti") dan simpan TANPA sadar harus mengetik ulang harga
+   (form terlihat sudah terisi, cuma nilainya salah 0) →
+   `tambah_harga = 0 - hargaDasarProduk` = **negatif sebesar harga dasar
+   produk**. Ini PERSIS pola laporan user: "harga yang awalnya nol
+   [maksudnya: kolom harga varian yang ke-nol-kan diam-diam oleh bug web]
+   jadi minus [setelah disimpan ulang di Flutter]".
+
+**Kesimpulan:** bukan bug baru di logic delta (itu sudah diperbaiki di
+sub-tugas sebelumnya untuk kasus lain, lihat komentar baris 608-614
+soal "akar bug lama"). ${''}Ini bug BARU/lain: **web `syncVarianGroups()`
+tidak pernah dikonsolidasi ulang untuk kirim `tipe_harga` dan `harga`
+absolut** setelah dua field itu ditambahkan (sub-tugas terkait fitur
+Flutter, tanggal tidak tercatat di case ini) — desync murni antara
+skema form web yang ketinggalan zaman vs skema DB/API yang sudah
+berkembang.
+
+**Usulan perbaikan (BELUM dieksekusi, laporan dulu sesuai pola case
+ini):**
+- Tambah field `tipe_harga` (radio, sudah ada di UI, tinggal disertakan
+  ke `$groupAttrs['tipe_harga']` di `syncVarianGroups()`) dan field
+  `harga` absolut per varian (belum ada di UI web sama sekali — perlu
+  input baru di `_varian-script.blade.php`, atau turunkan otomatis
+  `harga = tambah_harga` untuk tipe 'tambahan' / `harga = harga_dasar + tambah_harga`
+  untuk tipe 'ganti' saat menyimpan, supaya form web TIDAK perlu diubah
+  tapi kolom `harga` tetap konsisten terisi).
+- Alternatif lebih aman (hindari ubah UI web): di `syncVarianGroups()`,
+  hitung `harga` absolut otomatis dari `tambah_harga` yang sudah ada di
+  form web, pakai rumus yang sama seperti `upsertVarianGroups()` Flutter
+  (dibalik): kalau `tipe_harga` web selalu implisit 'tambahan' (karena
+  radio-nya juga tidak tersimpan), maka `harga = harga_dasar_produk + tambah_harga`
+  dan `tipe_harga` dipaksa `'tambahan'` (BUKAN biarkan default `'ganti'`
+  migration) supaya konsisten dengan semantik form web yang sebenarnya
+  (form web cuma tahu "tambahan", tidak pernah menawarkan konsep
+  "ganti" secara nyata ke user meski radionya ada tapi diabaikan
+  backend).
+- **Perlu keputusan user:** mana yang dipilih — (a) tambah UI harga
+  absolut + simpan `tipe_harga` yang sebenarnya dipilih user di web
+  (paritas penuh dengan Flutter), atau (b) paksa semantik "tambahan
+  saja" di web (lebih sederhana, tapi radio "ganti" di UI web jadi
+  mubazir/menyesatkan, sebaiknya dicabut dari tampilan kalau begini).
+
+### Pertanyaan balik
+
+- Pilih opsi (a) atau (b) di atas sebelum tab eksekusi lanjut
+  implementasi?
+- Untuk data yang SUDAH TERLANJUR rusak di production (varian dengan
+  `tipe_harga='ganti'` + `harga=0` hasil edit web sebelumnya) — perlu
+  query perbaikan data (backfill) atau dibiarkan (rusak sampai user
+  edit ulang manual)?
+
+## ✅ Sub-tugas 3.14 — Fitur "timpa harga asli & topping" ada di Flutter, tidak ada di web — 17 Agustus 2026
+[SELESAI ditulis, belum di-commit/push, belum dicoba manual user]
+
+**Temuan investigasi:** fitur "timpa harga & topping" Flutter BUKAN
+fitur terpisah — ini adalah field `tipe_harga` pada
+`jastip_produk_varian_groups` (skema sudah ada dari sub-tugas 3.9,
+migration `2026_07_21_100000_add_tipe_harga_to_...`), dengan 2 nilai:
+- `'tambahan'` — harga varian DITAMBAHKAN ke harga dasar (mis. Topping,
+  boleh 0 = gratis). Default.
+- `'ganti'` — harga varian MENGGANTIKAN/"menimpa" harga dasar produk
+  (mis. grup "Ukuran": pilih Large → harga jadi harga Large, bukan
+  ditambah).
+
+Di Flutter `zasha_seller` (`produk_form_screen.dart`), tiap grup
+varian punya toggle `ChoiceChip` "Tambahan (mis. topping)" vs "Ganti"
+yang mengisi `group.tipeHarga`. Backend (`JastipProdukVarianGroup`
+model, `ProdukApiController`) sudah full support field ini sejak 3.9.
+
+**Gap-nya murni di web:** `Mitra\ProdukController::syncVarianGroups()`
+tidak pernah membaca/menyimpan `tipe_harga` dari form — semua grup
+baru dari web otomatis jadi `'tambahan'` (default kolom), dan blade
+`_varian-script.blade.php` tidak punya UI untuk field ini sama sekali.
+
+**Perbaikan yang sudah dibuat (paritas web = Flutter):**
+1. `resources/views/mitra/produk/_varian-script.blade.php` — tambah
+   toggle radio "Tambahan (mis. topping)" vs "Timpa harga asli (mis.
+   ukuran)" per grup varian, styling meniru `ChoiceChip` Flutter
+   (state aktif = emerald-600 fill), plus helper JS
+   `window.setTipeHarga()` untuk toggle class saat radio berubah.
+2. `resources/views/mitra/produk/edit.blade.php` — tambah
+   `'tipe_harga' => $g->tipe_harga` ke prefill
+   `$varianGroupsExisting` supaya toggle terisi benar saat edit produk
+   existing.
+3. `app/Http/Controllers/Mitra/ProdukController.php` —
+   `syncVarianGroups()` sekarang baca `$groupData['tipe_harga']`
+   (whitelist `'ganti'`/`'tambahan'`, default `'tambahan'` kalau kosong
+   atau nilai lain) dan simpan ke `JastipProdukVarianGroup::create()`.
+
+**Tidak disentuh:** `create.blade.php` produk baru pakai partial yang
+sama (`_varian-script.blade.php`) jadi otomatis dapat toggle ini juga,
+tanpa perubahan terpisah. Perhitungan harga akhir saat checkout
+(customer app) tidak diubah — itu logicnya sudah baca `tipe_harga` di
+sisi Flutter/API sejak 3.9, web produk form ini murni CRUD input.
+
+### Pertanyaan balik
+
+<!-- Kosong — isi kalau ada. -->
+
+Laporan user (17 Agustus 2026), kutip persis:
+> "di flutter itu ada fitur timpa harga asli dan toping, tapi di
+> versi web tidak ada."
+
+**Konteks:** app Flutter (`zasha_seller`) punya fitur untuk
+override/"timpa" harga asli produk beserta pengaturan topping/varian
+saat proses tertentu (BELUM jelas persis kapan/di mana fitur ini
+dipakai di Flutter — perlu diinvestigasi). Versi web
+(`seller.zasha.online`/`mitra.zasha.online`, dibangun sub-tugas 3.3)
+BELUM punya fitur setara ini — gap paritas fitur web vs Flutter.
+
+**BELUM diinvestigasi tab otak.** Tab eksekusi perlu:
+1. Cari dulu fitur "timpa harga asli & topping" di kode Flutter
+   `zasha_seller` (kemungkinan terkait
+   `varian_group_submit.dart`/`produk_form_screen.dart` di
+   `c:\xampp\htdocs\zasha.online\zasha_seller\lib\features\toko\`) —
+   pahami PERSIS mekanismenya (field apa yang di-"timpa", disimpan ke
+   kolom mana) sebelum port ke web.
+2. Cek relevansinya dengan skema varian yang sudah dibahas di awal
+   case ini (§ "Struktur varian & sub-varian sekarang",
+   `jastip_produk_varian_groups`/`jastip_produk_varians`) — apakah
+   "timpa harga" ini bagian dari skema itu atau mekanisme terpisah.
+3. Laporkan temuan dulu (apa persis fitur ini) sebelum desain
+   implementasi web-nya — JANGAN asumsi bentuknya dari nama fitur
+   saja.
+
+### Pertanyaan balik
+
+<!-- Kosong — isi kalau ada. -->
+
+## Sub-tugas 3.12 — Pendeteksi duplikat "nama mirip" untuk bulk Excel (Produk Master & Merek)
+[SELESAI ditulis, 17 Agustus 2026 — belum dites import Excel sungguhan]
+
+## Latar belakang
+
+User (17 Agustus 2026) laporan: bulk upload Excel tidak punya
+pendeteksi duplikat. Dicek balik ke dokumentasi sub-tugas 3.6 — ini
+gap NYATA yang memang sudah pernah dicatat sebagai "belum dikerjakan"
+sebelumnya, bukan bug baru.
+
+**Kondisi sekarang, per importer:**
+- **`ProdukMasterImport`** (sub-tugas 3.6) — duplikat CUMA dicek lewat
+  `barcode` (skip baris kalau barcode sudah dipakai). Kalau `barcode`
+  kosong (SANGAT umum — sayur curah, gorengan, produk rumahan memang
+  tidak punya barcode), **nama sama sekali tidak dicek**. Ini gap
+  paling nyata — dua baris/produk nama identik bisa lolos dobel kalau
+  keduanya tidak diisi barcode.
+- **`MerekImport`** (sub-tugas 3.6) — ADA cek duplikat, tapi cuma
+  EXACT MATCH case-insensitive (`whereRaw('LOWER(nama) = ?')`). Nama
+  yang MIRIP tapi tidak identik (mis. "Sabun Giv" vs "sabun giv
+  100gr") tetap lolos berdua.
+- **`KategoriImport`** (sub-tugas 3.11) — pakai `slug` unik global,
+  sudah cukup ketat, TIDAK termasuk scope perbaikan ini.
+
+**Solusi yang didiskusikan & disepakati (bukan investigasi kode,
+murni dari diskusi):** ikuti pola "dua lapis" yang SUDAH established
+di project ini untuk kasus serupa (lihat § A3 "Pengingat duplikat" di
+atas, dan sub-tugas 3.7 `cariNamaMirip()`/`namaMirip()`):
+1. **Exact match (case-insensitive) → tetap SKIP otomatis** (hard,
+   murah) — perilaku `MerekImport` yang sudah ada TIDAK berubah,
+   tinggal DITAMBAHKAN ke `ProdukMasterImport` juga (yang sekarang
+   belum punya sama sekali).
+2. **Mirip tapi tidak identik → PERINGATAN LUNAK, bukan blokir.**
+   Baris tetap MASUK/tersimpan, tapi ditandai di laporan hasil import
+   (notifikasi akhir yang sudah ada di 3.6, `Notification::make()`) —
+   mis. "N baris mirip data yang sudah ada, cek manual: baris X mirip
+   'Sabun Giv 100gr' (existing)". **Reuse logic yang sudah ada**
+   (`cariNamaMirip()` di admin Livewire / `namaMirip()` di
+   `ProdukMasterWebController.php` dari sub-tugas 3.7), JANGAN bikin
+   algoritma fuzzy-match baru dari nol kalau yang lama bisa dipakai
+   ulang.
+
+## Root & lokasi file (root ganda — cek dulu mana yang aktif di
+environment tab eksekusi, lihat README poin 7)
+
+- `app/Imports/ProdukMasterImport.php` — tambah 2 lapis pengecekan di
+  atas (sub-tugas 3.6, belum ada cek nama sama sekali).
+- `app/Imports/MerekImport.php` — TAMBAH lapis 2 (mirip/soft-warning)
+  di atas exact-match yang sudah ada (sub-tugas 3.6).
+- Logic fuzzy-match existing untuk direuse: `cariNamaMirip()` (admin
+  Livewire, Filament) dan `namaMirip()` di
+  `app/Http/Controllers/Mitra/ProdukMasterWebController.php` (web
+  seller, sub-tugas 3.7) — baca dulu implementasi persisnya sebelum
+  nulis ulang, supaya threshold/mekanisme "mirip" konsisten di semua
+  jalur (form manual admin, form manual seller, DAN bulk Excel
+  sekarang).
+
+## Tugas
+
+1. Baca implementasi `cariNamaMirip()`/`namaMirip()` yang sudah ada
+   (3.7) — pahami threshold & query yang dipakai, supaya bulk import
+   pakai logic YANG SAMA (bukan reimplementasi beda).
+2. `ProdukMasterImport.php` — tambah exact-match check (skip, pola
+   sama `MerekImport`) + fuzzy-check (kumpulkan ke daftar warning per
+   baris, JANGAN skip).
+3. `MerekImport.php` — tambah fuzzy-check di atas exact-match yang
+   sudah ada (JANGAN ubah perilaku exact-match yang sudah benar).
+4. Laporan hasil import (`Notification::make()` di header action
+   Filament, sudah ada dari 3.6) — tambah bagian baru "N baris mirip
+   data existing" terpisah dari "N baris sukses"/"N baris gagal" yang
+   sudah ada, supaya admin tahu mana yang perlu dicek manual tanpa
+   baris itu dianggap gagal/ditolak.
+5. Template Excel (`MerekTemplateExport`/`ProdukMasterTemplateExport`)
+   — TIDAK perlu diubah, ini murni perubahan validasi di sisi Import,
+   bukan struktur kolom.
+
+## Yang TIDAK termasuk scope ini
+
+- `KategoriImport` (3.11) — sudah pakai slug unik, cukup ketat, tidak
+  disentuh.
+- Threshold "seberapa mirip dianggap mirip" — ikut apa pun yang sudah
+  dipakai `cariNamaMirip()`/`namaMirip()` existing (3.7), JANGAN
+  didesain ulang di sub-tugas ini kecuali ternyata logic lama memang
+  perlu diubah untuk dipakai di context bulk (mis. performa untuk
+  banyak baris sekaligus — kalau begitu, laporkan dulu, jangan ubah
+  sepihak).
+
+## Pertanyaan balik (isi di sini kalau tab eksekusi menemukan keraguan besar, JANGAN putuskan sepihak)
+
+<!-- Kosong — isi kalau ada. -->
+
+## Implementasi (17 Agustus 2026)
+
+1. Baca dulu `cariNamaMirip()` (`ProdukMasterResource.php` baris ~407) —
+   confirmed threshold/mekanisme: min 3 karakter, `LIKE %nama%`, `limit(5)`,
+   TIDAK ignore diri sendiri kalau create baru. Dipakai APA ADANYA (query
+   sama persis) di kedua Import, bukan reimplementasi.
+2. `app/Imports/ProdukMasterImport.php` — tambah property `$warnings`
+   (terpisah dari `$errors`). Di `collection()`, setelah cek barcode:
+   - Lapis 1 (BARU, gap yang sebelumnya sama sekali tidak ada): exact
+     match `LOWER(nama) = ?` → push ke `$errors`, `continue` (skip),
+     pola persis `MerekImport`.
+   - Lapis 2 (BARU): `LIKE %nama%` (exclude yang barusan exact-match
+     lolos di atas, jadi otomatis tidak overlap) → kalau ada hasil, push
+     pesan ke `$warnings[$baris]`, TIDAK `continue` — baris lanjut
+     tersimpan seperti biasa.
+3. `app/Imports/MerekImport.php` — tambah property `$warnings`. Exact-match
+   existing (`whereRaw('LOWER(nama) = ?')`) TIDAK diubah. Setelah lolos
+   exact-match, tambah cek `LIKE %nama%` → push ke `$warnings` kalau ada,
+   baris tetap lanjut `Merek::create()`.
+4. `ProdukMasterResource.php` + `MerekResource.php` (header action
+   `importExcel`) — body notifikasi tambah paragraf baru "N baris mirip
+   data existing (tetap disimpan, cek manual)" SETELAH paragraf sukses/
+   gagal yang sudah ada, list per baris sama format `"Baris {n}: {pesan}"`.
+   Warna notifikasi (`success`/`warning`/`danger`) TIDAK berubah — masih
+   berdasarkan `$errors` saja (sesuai instruksi: baris mirip bukan
+   kegagalan).
+5. Template Excel — TIDAK disentuh (sesuai scope, ini murni validasi
+   Import).
+
+**Konsistensi 3 jalur nama-mirip sekarang**: `cariNamaMirip()` (Filament
+admin form), `namaMirip()` (web seller form, endpoint AJAX), DAN
+`ProdukMasterImport`/`MerekImport` (bulk Excel) — SEMUA pakai query
+identik `LIKE %nama%`, `limit(5)`, ambang minimal 3 karakter. Perbedaan
+cuma cara sampaikan ke user: 2 form manual = live warning saat mengetik,
+bulk Excel = ringkasan di notifikasi akhir per baris.
+
+**BELUM dites**: belum ada percobaan upload Excel sungguhan (baik yang
+memicu exact-match skip maupun fuzzy-warning). User perlu cek: (1) upload
+2 baris nama identik dalam 1 file → baris kedua di-skip dgn pesan "sudah
+ada" di `$errors`, (2) upload nama mirip tapi beda existing (mis. "Sabun
+Giv" ketika sudah ada "Sabun Giv 100gr") → baris TETAP masuk, notifikasi
+tampilkan bagian terpisah "N baris mirip data existing".

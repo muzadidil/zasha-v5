@@ -140,6 +140,9 @@ ada lanjutan/revisi, jangan bikin file baru.
 | 4 | Arsitektur 4 aplikasi (driver/seller/mitra/pelanggan) | BERJALAN | ✅ | — | — |
 | 5 | Rombak tampilan zasha_mobile — beranda jadi katalog gaya Shopee | SELESAI (belum dicoba di device) | — | ✅ | — |
 | 6 | Beranda/detail pelanggan browsing WARUNG (lokasi fisik), bukan TOKO (identitas reseller) | SELESAI (`php -l`+`flutter analyze` bersih, belum di-commit/push, belum dicoba di device) | ✅ | — | — |
+| 7 | Toggle "boleh diantar kurir lain" tidak mengirim notifikasi | BELUM | ✅ | — | — |
+| 8 | Bug voucher tidak bisa dipakai + ongkir kacau/menggantung | BELUM | ✅ | — | — |
+| 9 | Polyline rute driver hilang, tidak disamakan dengan pelanggan (bug berulang) | BELUM | ✅ | — | — |
 
 ## Index `sub/` (split kerja sementara, lihat aturan poin 6)
 

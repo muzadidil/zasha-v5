@@ -65,6 +65,27 @@
                 </label>
             </div>
 
+            <div class="mb-3">
+                <p class="text-xs text-slate-500 mb-1.5">Cara hitung harga varian di grup ini</p>
+                <div class="flex items-center gap-2">
+                    <label class="flex-1 flex items-center justify-center gap-1 text-xs font-medium px-3 py-1.5 rounded-lg border cursor-pointer transition
+                                   ${(data.tipe_harga ?? 'tambahan') === 'tambahan' ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-white border-slate-200 text-slate-600'}">
+                        <input type="radio" name="varian_groups[${groupIdx}][tipe_harga]" value="tambahan"
+                               ${(data.tipe_harga ?? 'tambahan') === 'tambahan' ? 'checked' : ''}
+                               class="sr-only" onchange="window.setTipeHarga(this)">
+                        Tambahan (mis. topping)
+                    </label>
+                    <label class="flex-1 flex items-center justify-center gap-1 text-xs font-medium px-3 py-1.5 rounded-lg border cursor-pointer transition
+                                   ${data.tipe_harga === 'ganti' ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-white border-slate-200 text-slate-600'}">
+                        <input type="radio" name="varian_groups[${groupIdx}][tipe_harga]" value="ganti"
+                               ${data.tipe_harga === 'ganti' ? 'checked' : ''}
+                               class="sr-only" onchange="window.setTipeHarga(this)">
+                        Timpa harga asli (mis. ukuran)
+                    </label>
+                </div>
+                <p class="mt-1 text-[11px] text-slate-400">"Timpa harga asli" mengganti harga dasar produk dengan harga varian yang dipilih, bukan menambahkannya.</p>
+            </div>
+
             <div class="varian-rows"></div>
 
             <button type="button" class="text-xs font-semibold text-emerald-700 mt-1" onclick="window.tambahVarian(this)">
@@ -87,6 +108,20 @@
         const container = document.getElementById('varian-groups');
         container.appendChild(groupBlock(groupIndex, data));
         groupIndex++;
+    };
+
+    window.setTipeHarga = function (radio) {
+        const group = radio.closest('[data-group-idx]');
+        group.querySelectorAll('input[type="radio"][name$="[tipe_harga]"]').forEach((r) => {
+            const label = r.closest('label');
+            if (r.checked) {
+                label.classList.add('bg-emerald-600', 'border-emerald-600', 'text-white');
+                label.classList.remove('bg-white', 'border-slate-200', 'text-slate-600');
+            } else {
+                label.classList.remove('bg-emerald-600', 'border-emerald-600', 'text-white');
+                label.classList.add('bg-white', 'border-slate-200', 'text-slate-600');
+            }
+        });
     };
 
     window.tambahVarian = function (btn) {

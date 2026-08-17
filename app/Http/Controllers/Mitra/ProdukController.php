@@ -518,11 +518,14 @@ class ProdukController extends Controller
                     continue;
                 }
 
+                $tipeHarga = ($groupData['tipe_harga'] ?? 'tambahan') === 'ganti' ? 'ganti' : 'tambahan';
+
                 $group = JastipProdukVarianGroup::create([
                     'jastip_produk_id' => $produk->id,
                     'nama'             => $namaGroup,
                     'wajib'            => ! empty($groupData['wajib']),
                     'maks_pilih'       => max(1, (int) ($groupData['maks_pilih'] ?? 1)),
+                    'tipe_harga'       => $tipeHarga,
                     'urutan'           => $urutan,
                 ]);
 

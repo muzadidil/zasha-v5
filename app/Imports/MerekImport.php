@@ -24,6 +24,13 @@ class MerekImport implements ToCollection, WithHeadingRow
     /** @var array<int, string> nomor baris Excel => pesan error */
     public array $errors = [];
 
+    /**
+     * @var array<int, string> nomor baris Excel => pesan peringatan LUNAK
+     * (sub-tugas 3.12) — baris TETAP disimpan (bukan skip), cuma ditandai
+     * untuk dicek manual admin. Terpisah dari $errors.
+     */
+    public array $warnings = [];
+
     public int $jumlahBerhasil = 0;
 
     public function collection(Collection $rows): void
@@ -51,6 +58,20 @@ class MerekImport implements ToCollection, WithHeadingRow
                 $this->errors[$baris] = "Merek \"{$nama}\" sudah ada.";
 
                 continue;
+            }
+
+            // Sub-tugas 3.12 — lapis 2: mirip tapi tidak identik (exact-match
+            // di atas TIDAK berubah) → PERINGATAN LUNAK, baris TETAP masuk.
+            // Reuse threshold sama dengan cariNamaMirip()/namaMirip() (3.7) —
+            // min 3 karakter, LIKE %nama%, limit 5.
+            if (mb_strlen($nama) >= 3) {
+                $mirip = Merek::query()
+                    ->where('nama', 'like', '%' . $nama . '%')
+                    ->limit(5)
+                    ->pluck('nama');
+                if ($mirip->isNotEmpty()) {
+                    $this->warnings[$baris] = "\"{$nama}\" mirip data existing: " . $mirip->implode(', ') . '.';
+                }
             }
 
             Merek::create([

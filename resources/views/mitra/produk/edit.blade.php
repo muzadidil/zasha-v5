@@ -317,6 +317,7 @@
         'nama'       => $g->nama,
         'wajib'      => (bool) $g->wajib,
         'maks_pilih' => $g->maks_pilih,
+        'tipe_harga' => $g->tipe_harga,
         'varians'    => $g->varians->map(fn ($v) => [
             'nama'         => $v->nama,
             'tambah_harga' => (float) $v->tambah_harga,

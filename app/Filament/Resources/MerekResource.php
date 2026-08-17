@@ -161,6 +161,15 @@ class MerekResource extends Resource
                                 ->implode("\n");
                             $body .= ' ' . count($import->errors) . ' baris dilewati:' . "\n" . $detail;
                         }
+                        // Sub-tugas 3.12 — baris "mirip data existing" TERPISAH
+                        // dari sukses/gagal di atas: baris ini SUDAH tersimpan
+                        // (bukan ditolak), cuma perlu dicek manual admin.
+                        if (! empty($import->warnings)) {
+                            $detailMirip = collect($import->warnings)
+                                ->map(fn ($pesan, $baris) => "Baris {$baris}: {$pesan}")
+                                ->implode("\n");
+                            $body .= "\n\n" . count($import->warnings) . ' baris mirip data existing (tetap disimpan, cek manual):' . "\n" . $detailMirip;
+                        }
 
                         Notification::make()
                             ->title('Import Merek selesai')
