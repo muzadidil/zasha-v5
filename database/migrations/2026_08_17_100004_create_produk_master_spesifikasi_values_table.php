@@ -17,8 +17,11 @@ return new class extends Migration
         Schema::create('produk_master_spesifikasi_values', function (Blueprint $table) {
             $table->id();
             $table->foreignId('produk_master_id')->constrained('produk_masters')->cascadeOnDelete();
-            $table->foreignId('produk_kategori_spesifikasi_field_id')
-                ->constrained('produk_kategori_spesifikasi_fields')
+            // Nama constraint default (auto dari nama tabel+kolom) melebihi
+            // batas 64 karakter identifier MySQL, jadi diberi nama pendek manual.
+            $table->foreignId('produk_kategori_spesifikasi_field_id');
+            $table->foreign('produk_kategori_spesifikasi_field_id', 'pmsv_spek_field_fk')
+                ->references('id')->on('produk_kategori_spesifikasi_fields')
                 ->cascadeOnDelete();
             $table->string('nilai');
             $table->timestamps();
