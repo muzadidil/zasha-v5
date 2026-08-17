@@ -54,14 +54,10 @@
             Riwayat Order
         </a>
 
+        {{-- "Produk Saya" DIHAPUS dari sidebar mitra (17 Agustus 2026,
+             koreksi arah — kelola produk sekarang HANYA lewat
+             seller.zasha.online, mitra = jasa umum saja). --}}
         @if ($mitraUser->jastipToko?->boleh_kelola_produk)
-        <a href="{{ route('mitra.produk.index') }}"
-           class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-semibold transition
-                  {{ request()->routeIs('mitra.produk.*') ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-slate-50' }}">
-            <x-zicon name="shopping-bag" class="w-5 h-5"/>
-            Produk Saya
-        </a>
-
         <a href="{{ route('mitra.warung.index') }}"
            class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-semibold transition
                   {{ request()->routeIs('mitra.warung.*') ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-slate-50' }}">

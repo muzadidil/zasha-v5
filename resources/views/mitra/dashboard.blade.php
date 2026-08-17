@@ -197,13 +197,8 @@
                     </p>
                   </div>
                 </div>
-                @if ($zasha->jastipToko->boleh_kelola_produk)
-                  <a href="{{ route('mitra.produk.index') }}"
-                     class="inline-flex items-center gap-1 text-sm font-semibold text-emerald-700 hover:text-emerald-800 transition shrink-0">
-                    Kelola Produk
-                    <x-zicon name="arrow-right" class="w-4 h-4" stroke="2"/>
-                  </a>
-                @endif
+                {{-- Tombol "Kelola Produk" DIHAPUS (17 Agustus 2026) — kelola
+                     produk sekarang HANYA lewat seller.zasha.online. --}}
               </div>
             </div>
           @endif

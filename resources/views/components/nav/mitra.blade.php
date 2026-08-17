@@ -29,12 +29,8 @@
            class="text-sm font-medium text-slate-600 hover:text-emerald-700 transition {{ request()->routeIs('mitra.beranda') ? 'text-emerald-700 font-semibold' : '' }}">
           Beranda
         </a>
-        @if ($mitraUser->jastipToko?->boleh_kelola_produk)
-        <a href="{{ route('mitra.produk.index') }}"
-           class="text-sm font-medium text-slate-600 hover:text-emerald-700 transition {{ request()->routeIs('mitra.produk.*') ? 'text-emerald-700 font-semibold' : '' }}">
-          Produk Saya
-        </a>
-        @endif
+        {{-- "Produk Saya" DIHAPUS (17 Agustus 2026) — kelola produk sekarang
+             HANYA lewat seller.zasha.online, mitra = jasa umum saja. --}}
       </div>
 
       {{-- Kanan: nama + tombol keluar --}}
@@ -67,12 +63,6 @@
          class="block px-3 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 rounded-lg {{ request()->routeIs('mitra.beranda') ? 'text-emerald-700 bg-emerald-50' : '' }}">
         Beranda
       </a>
-      @if ($mitraUser->jastipToko?->boleh_kelola_produk)
-      <a href="{{ route('mitra.produk.index') }}"
-         class="block px-3 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 rounded-lg {{ request()->routeIs('mitra.produk.*') ? 'text-emerald-700 bg-emerald-50' : '' }}">
-        Produk Saya
-      </a>
-      @endif
       <div class="border-t border-slate-100 mt-2 pt-2">
         <p class="px-3 py-1 text-xs text-slate-400">Masuk sebagai <strong class="text-slate-600">{{ $mitraUser->nama }}</strong></p>
         <form action="{{ route('mitra.logout') }}" method="POST">

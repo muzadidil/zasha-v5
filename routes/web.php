@@ -185,52 +185,14 @@ $mitraGroup = function (): void {
     // Semua GET → /#download, semua POST/PUT/DELETE → /
     Route::get('/beranda',               [MitraDashboardController::class, 'index'])->name('beranda')->middleware('auth:zasha');
 
-    // Kelola produk jastip — auth:zasha wajib, izin dicek di controller.
-    // /produk/tambah HARUS sebelum /produk/{id} kalau nanti ada show by id.
-    Route::middleware('auth:zasha')->group(function () {
-        Route::get('/produk',              [MitraProdukController::class, 'index'])->name('produk.index');
-        // /tambah HARUS sebelum /{id} agar literal 'tambah' tidak tertangkap sebagai {id}
-        Route::get('/produk/tambah',       [MitraProdukController::class, 'create'])->name('produk.create');
-        Route::post('/produk',             [MitraProdukController::class, 'store'])->name('produk.store');
-        Route::get('/produk/{id}/edit',    [MitraProdukController::class, 'edit'])->name('produk.edit')->whereNumber('id');
-        Route::put('/produk/{id}',         [MitraProdukController::class, 'update'])->name('produk.update')->whereNumber('id');
-        Route::delete('/produk/{id}',      [MitraProdukController::class, 'destroy'])->name('produk.destroy')->whereNumber('id');
-
-        // Bulk upload produk via Excel — /tambah/... HARUS sebelum /{id} juga.
-        Route::get('/produk/import',          [MitraProdukController::class, 'importForm'])->name('produk.import.form');
-        Route::get('/produk/import/template', [MitraProdukController::class, 'importTemplate'])->name('produk.import.template');
-        Route::post('/produk/import',         [MitraProdukController::class, 'importStore'])->name('produk.import.store');
-
-        // Upload foto massal — cocokkan file ke produk existing by nama file
-        // == nama produk (persis). Terpisah dari import Excel (Case 40),
-        // dipakai berulang kapan saja setelah produk sudah ada.
-        Route::get('/produk/foto-massal',  [MitraProdukController::class, 'fotoBulkForm'])->name('produk.foto.massal.form');
-        Route::post('/produk/foto-massal', [MitraProdukController::class, 'fotoBulkStore'])->name('produk.foto.massal.store');
-
-        // Produk Master (sub-tugas 3.3 bagian C) — versi web (guard zasha
-        // session) dari ProdukMasterApiController (guard sanctum_zasha).
-        // /produk/master/cari HARUS sebelum /produk/{id} tidak relevan di
-        // sini (prefix beda), tapi tetap taruh dekat rute produk lain.
-        Route::get('/produk/master/cari',        [MitraProdukMasterWebController::class, 'cariMaster'])->name('produk.master.cari');
-        Route::get('/produk/master/nama-mirip',  [MitraProdukMasterWebController::class, 'namaMirip'])->name('produk.master.nama-mirip');
-        Route::post('/produk/master/{id}/pakai', [MitraProdukMasterWebController::class, 'pakaiMaster'])->name('produk.master.pakai')->whereNumber('id');
-
-        // Sub-tugas 3.4 — seller usul Merek/Produk Master baru (masuk
-        // antrian review admin). /produk/master/usul HARUS sebelum
-        // /produk/master/{id}/pakai tidak bentrok (prefix beda literal).
-        Route::post('/produk/master/usul-merek', [MitraProdukMasterWebController::class, 'usulMerek'])->name('produk.master.usul-merek');
-        Route::get('/produk/master/usul',        [MitraProdukMasterWebController::class, 'usulProdukMasterForm'])->name('produk.master.usul.form');
-        Route::post('/produk/master/usul',       [MitraProdukMasterWebController::class, 'usulProdukMasterStore'])->name('produk.master.usul.store');
-
-        // Sub-tugas 3.5 — katalog Produk Master/Merek (approved) + riwayat
-        // usulan sendiri, dipakai menu sidebar "Produk Master"/"Merek".
-        // /produk/master (tanpa suffix) AMAN diletakkan setelah rute
-        // /produk/master/cari|usul|{id}/pakai di atas — Laravel match
-        // literal dulu sebelum root, tapi taruh di akhir grup ini juga
-        // supaya tidak ada ambiguitas urutan baca.
-        Route::get('/produk/master', [MitraProdukMasterWebController::class, 'index'])->name('produk.master.index');
-        Route::get('/merek',         [MitraProdukMasterWebController::class, 'merekIndex'])->name('merek.index');
-    });
+    // Kelola produk jastip — DIHAPUS dari grup mitra (17 Agustus 2026,
+    // koreksi arah [[case-3-detail-produk]]/[[case-4-arsitektur-4-aplikasi]]).
+    // `zasha_mitra`/mitra.zasha.online = jasa umum SAJA (kuli, bersih-bersih,
+    // rewang, coding), BUKAN identitas berjualan. Produk/katalog HANYA lewat
+    // $sellerGroup (seller.zasha.online) — lihat blok identik di sana.
+    // Controller (`MitraProdukController`, `MitraProdukMasterWebController`)
+    // TETAP dipakai (reused, domain-aware), cuma TIDAK didaftarkan ke domain
+    // ini lagi.
 
     // Kelola warung (sub-toko fisik) — mirror pola produk (Case 37).
     // /warung/tambah & /warung/cari HARUS sebelum /warung/{id}.
