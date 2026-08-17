@@ -477,8 +477,12 @@ class ProdukApiController extends Controller
     public function kategoriProduk(Request $request): JsonResponse
     {
         if (! $request->boolean('drilldown')) {
+            // parent_id disertakan (18 Agustus 2026) supaya klien bisa
+            // menurunkan struktur bertingkat dari SATU fetch flat ini saja
+            // (tanpa perlu mode ?drilldown=1 yang fetch per-level) — dipakai
+            // form produk manual (dropdown kategori bertingkat, root→anak).
             $kategoris = ProdukKategori::active()->ordered()
-                ->get(['id', 'nama', 'icon', 'tampilkan_dimensi', 'tampilkan_sifat_barang']);
+                ->get(['id', 'nama', 'icon', 'parent_id', 'tampilkan_dimensi', 'tampilkan_sifat_barang']);
 
             return response()->json($kategoris);
         }

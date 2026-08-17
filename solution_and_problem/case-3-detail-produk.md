@@ -3945,6 +3945,312 @@ sembako (filter dropdown `ProdukMasterResource` cocok persis
 
 **BELUM diupload ke Filament, BELUM dites.**
 
+## ✅ Kategori baru — Makanan Hewan, Kat.17 (18 Agustus 2026)
+
+**File:** `bulk-kategori/kategori-17-makanan-hewan.xlsx` — 1 kategori
+utama (`Makanan Hewan`), 5 sub, 15 sub-sub (21 baris). Format kolom
+sama persis Kat.1-16 (`nama`, `parent`, `slug`, `icon`, `urutan`).
+
+**Scope sengaja dibatasi ke MAKANAN** (Kucing, Anjing, Burung, Ikan,
+Hewan Kecil & Ternak/kelinci-hamster-kura-kura-ayam) — TIDAK termasuk
+perlengkapan non-pangan (pasir kucing, kandang, akuarium, mainan, obat
+hewan). Kalau user mau diperluas ("Makanan & Perlengkapan Hewan"), itu
+scope terpisah, belum dikerjakan.
+
+Dicek otomatis via script — 0 tabrakan nama dengan 370 baris kategori
+1-16 yang sudah ada (348 sembako + 22 handphone).
+
+**BELUM diupload ke Filament, BELUM dites.**
+
+## ✅ Kategori baru — Bahan Bangunan & Perkakas, Kat.18 (18 Agustus 2026)
+
+**File:** `bulk-kategori/kategori-18-bahan-bangunan-perkakas.xlsx` — 1
+kategori utama (`Bahan Bangunan & Perkakas`), 8 sub, 24 sub-sub (33
+baris). Format kolom sama persis Kat.1-17.
+
+**Scope sengaja dibatasi ke barang eceran toko bangunan skala
+kelurahan/kecamatan** — semen, cat, pipa/plumbing ringan, perkakas
+tangan/listrik, paku/baut/lem, kelistrikan dasar, kunci/engsel. TIDAK
+termasuk material berat/besar yang biasanya dipesan khusus per
+batang/pallet (besi beton, hebel/bata ringan, genteng/atap, keramik,
+kusen/pintu jadi) — beda skala bisnis (depo bangunan/distributor).
+
+Dicek otomatis via script — 0 tabrakan nama dengan 391 baris kategori
+1-17 yang sudah ada (348 sembako + 22 handphone + 21 makanan hewan).
+
+**BELUM diupload ke Filament, BELUM dites.**
+
+## ✅ Kategori baru — Kosmetik & Skincare, Kat.19 (18 Agustus 2026)
+
+Bagian dari rencana ekspansi 4 tema baru sekaligus (Kosmetik &
+Skincare, Perlengkapan Bayi & Anak non-makanan, Aksesoris Motor,
+Alat Dapur & Rumah Tangga) — dikerjakan satu-satu, kategori dulu baru
+merek, sebelum lanjut ke tema berikutnya.
+
+**File:** `bulk-kategori/kategori-19-kosmetik-skincare.xlsx` — 1
+kategori utama (`Kosmetik & Skincare`), 6 sub, 21 sub-sub (28 baris).
+
+**Sengaja dipisah dari Kat.9** (Perawatan Tubuh & Kecantikan, sudah
+ada) — Kat.9 basic toiletries, Kat.19 ini makeup dekoratif + skincare
+lanjutan (serum/toner/essence). Nama sub-sub sengaja dibuat lebih
+spesifik dari "Bedak" yang sudah jadi leaf Kat.9 (di sini jadi "Bedak
+Tabur & Bedak Padat") supaya tidak collision.
+
+Dicek otomatis — 0 tabrakan nama dengan 424 baris kategori 1-18 yang
+sudah ada.
+
+**BELUM diupload ke Filament, BELUM dites.**
+
+## ✅ Data Merek untuk Kat.19 — Kosmetik & Skincare (18 Agustus 2026)
+
+**File:** `bulk-kategori/merek-kosmetik-skincare-kategori19.xlsx` —
+**12 merek**, semua diverifikasi via WebSearch, di-assign ke sub-sub
+Kat.19: Make Over, Emina, Maybelline, La Tulipe, Purbasari, Somethinc,
+Avoskin, Scarlett, Azarine, Skin Aqua, Volare, Lamica.
+
+**3 tabrakan ditemukan** — `Wardah`, `Pixy`, `Viva` sudah ada di file
+302-merek FMCG (Kat.9, Perawatan Tubuh & Kecantikan — Sabun/Facial
+Wash, Bedak generik, dst). Sama pola JBL/Nice/Fox/dkk: baris yang sudah
+ada di-UPDATE, bukan dobel:
+- `Wardah` → ditambah SEMUA 15 kategori kosmetik (Foundation, Concealer,
+  Bedak Tabur & Bedak Padat, Blush On & Highlighter, Setting Spray &
+  Primer, Eyeliner, Maskara, Eyeshadow, Pensil Alis, Lipstik, Lip
+  Cream/Lip Tint, Lip Balm & Lip Gloss, Serum, Toner, Sunscreen/
+  Sunblock) — realistis, Wardah memang lini produk paling lengkap di
+  antara semua kosmetik lokal.
+- `Pixy` → + `Bedak Tabur & Bedak Padat`
+- `Viva` → + `Bedak Tabur & Bedak Padat, Kutek/Nail Polish`
+
+**2 sub-sub sengaja di-skip** (Spons/Beauty Blender, Gunting & Kikir
+Kuku) — generik, tidak ada merek nasional dominan yang bisa
+diverifikasi untuk item ini secara spesifik.
+
+**BELUM diupload ke Filament, BELUM dites.**
+
+## ✅ Kategori baru — Perlengkapan Bayi & Anak, Kat.20 (18 Agustus 2026)
+
+**File:** `bulk-kategori/kategori-20-perlengkapan-bayi-anak.xlsx` — 1
+kategori utama, 5 sub, 19 sub-sub (25 baris).
+
+**Beda dari Kat.9 lama:** Kat.10 (sudah ada) isinya konsumsi bayi
+(susu formula, MPASI) + toiletries dasar + popok sekali pakai + botol
+susu & dot. Kat.20 ini NON-KONSUMSI: pakaian bayi, alat menyusui/makan
+(bukan makanannya), stroller/gendongan/kasur, mainan anak, perlengkapan
+sekolah. Sengaja dicek TIDAK bentrok dengan "Botol Susu & Dot" (leaf
+Kat.10 yang sudah ada).
+
+Dicek otomatis — 0 tabrakan nama dengan 452 baris kategori 1-19 yang
+sudah ada.
+
+**BELUM diupload ke Filament, BELUM dites.**
+
+## ✅ Data Merek untuk Kat.20 — Perlengkapan Bayi & Anak (18 Agustus 2026)
+
+**File:** `bulk-kategori/merek-perlengkapan-bayi-anak-kategori20.xlsx`
+— **18 merek**: Libby, Velvet Junior, Miyo (baju bayi), Spectra, Medela,
+Unimom (pompa ASI), Baby Safe, Chicco (sterilisator/kursi makan), Pliko,
+CocoLatte, BabyElle (stroller/gendongan), Lego (mainan edukasi/puzzle),
+Gabag, Exsport, Bodypack (tas sekolah), Tupperware, Lock N Lock,
+Technoplast (kotak bekal/botol minum).
+
+**2 tabrakan ditemukan** — `Pigeon` (Kat.10, Tisu Basah Bayi & Botol
+Susu & Dot) → + `Sterilisator Botol`; `Faber-Castell` (Kat.14 ATK,
+Pensil & Penghapus) → + `Alat Mewarnai & Menggambar Anak`. Sama pola
+seperti sebelumnya: baris existing di-update, bukan dobel.
+
+**Sub-sub yang di-skip** (curah/UKM/tidak ada merek nasional dominan
+yang bisa diverifikasi spesifik untuk item ini): Popok Kain, Kaos Kaki
+& Sarung Tangan Bayi, Piring & Sendok Bayi (Peralatan Makan), Kasur &
+Bantal Bayi, Kelambu Bayi, Boneka, Mainan Mobil-mobilan & Robot,
+Seragam & Perlengkapan PAUD/TK.
+
+**BELUM diupload ke Filament, BELUM dites.**
+
+## ✅ Kategori baru — Aksesoris & Perlengkapan Motor, Kat.21 (18 Agustus 2026)
+
+**File:** `bulk-kategori/kategori-21-aksesoris-perlengkapan-motor.xlsx`
+— 1 kategori utama, 6 sub, 21 sub-sub (28 baris).
+
+**Scope: motor saja** (bukan mobil), skala toko kelontong/kios pinggir
+jalan — oli, aki, ban dalam/luar, helm, jas hujan, aksesoris tampilan,
+sparepart ringan (rantai/kampas rem/filter udara). TIDAK termasuk
+sparepart mesin berat (blok mesin, CVT, karburator/injektor) — itu
+skala bengkel spesialis.
+
+Dicek otomatis — 0 tabrakan nama dengan 477 baris kategori 1-20 yang
+sudah ada, termasuk dicek eksplisit "Aki Motor" vs "Baterai" (Kat.13) —
+beda istilah, tidak bentrok.
+
+**BELUM diupload ke Filament, BELUM dites.**
+
+## ✅ Data Merek untuk Kat.21 — Aksesoris & Perlengkapan Motor (18 Agustus 2026)
+
+**File:** `bulk-kategori/merek-aksesoris-motor-kategori21.xlsx` — **28
+merek**: Federal Oil, Yamalube, AHM Oil, Shell, Castrol (oli), GS
+Astra, Yuasa, Motobatt (aki), NGK, Denso (busi), FDR, IRC, Corsa,
+Swallow (ban), KYT, INK, NHK, MDS, GM (helm), Axio, Respiro, Tiger Head
+(jas hujan), Kryptonite, Xena Alarm, Artago (kunci pengaman), Indopart,
+Federal Parts, DID (rantai/kampas rem).
+
+**1 tabrakan** — `Philips` (Kat.13, Lampu Bohlam/LED) → + `Bohlam &
+Lampu Motor` (baris existing di-update, sama pola sebelumnya).
+
+**9 sub-sub di-skip** (tidak ada merek dominan yang cukup
+terverifikasi untuk SKALA TOKO KELONTONG — bukan berarti tidak ada
+mereknya sama sekali, tapi merek yang ketemu segmen premium/spesialis
+bengkel, bukan barang eceran umum): Air Radiator/Coolant, Minyak Rem,
+Pentil & Aksesoris Ban, Sarung Tangan Motor (RS Taichi/Komine = segmen
+touring premium), Masker & Kacamata Motor, Sarung Jok Motor, Cover/
+Sarung Motor, Kaca Spion, Filter Udara/Saringan Udara.
+
+**BELUM diupload ke Filament, BELUM dites.**
+
+## ✅ Kategori baru — Alat Dapur & Rumah Tangga, Kat.22 (18 Agustus 2026)
+
+**File:** `bulk-kategori/kategori-22-alat-dapur-rumah-tangga.xlsx` —
+1 kategori utama, 5 sub, 20 sub-sub (26 baris). Ini tema TERAKHIR dari
+5 tema ekspansi yang direncanakan (Kosmetik, Perlengkapan Bayi & Anak,
+Aksesoris Motor, Alat Dapur & RT) — semua sudah selesai kategori +
+merek per tema ini.
+
+**Beda dari kategori existing (dicek manual, bukan cuma exact-match
+otomatis):**
+- Kat.11 sudah punya "Sapu & Pel"/"Kain Lap & Kemoceng" — SENGAJA
+  TIDAK diulang walau beda kata (awalnya draf punya "Sapu, Pel &
+  Serokan", dibatalkan pas sadar konsepnya sama).
+- Kat.13 sudah punya "Piring & Gelas Plastik/Kertas"/"Sendok & Garpu
+  Plastik" — itu KHUSUS SEKALI PAKAI (pesta/piknik). Kat.22 versi
+  PAKAI ULANG (keramik/melamin/stainless) — beda konsep produk walau
+  nama mirip, sengaja dipisah bukan dianggap sama.
+
+Dicek otomatis — 0 tabrakan nama dengan 505 baris kategori 1-21 yang
+sudah ada.
+
+**BELUM diupload ke Filament, BELUM dites.**
+
+## ✅ Data Merek untuk Kat.22 — Alat Dapur & Rumah Tangga (18 Agustus 2026)
+
+**File:** `bulk-kategori/merek-alat-dapur-rumah-tangga-kategori22.xlsx`
+— **13 merek**: Maxim, Supra, Oxone, Vicenza (panci/presto), Modena,
+Miyako (kompor — Rinnai/Quantum lihat tabrakan di bawah), Victorinox
+(pisau), Lion Star (multi-kategori — piring/gelas/termos/toples/
+ember/tempat sampah), Glori, Onyx (melamin), Zojirushi (termos),
+Napolly (keranjang/container), Terry Palmer (handuk).
+
+**4 tabrakan ditemukan** — kali ini SEBAGIAN tabrakan dengan file
+kategori TEMA LAIN (bukan cuma file 302 FMCG), karena tema alat dapur
+memang alami banyak brand-nya perusahaan konglomerat yang lintas
+produk:
+- `Maspion` (Kat.18, Pipa PVC) → + `Panci & Wajan, Termos Air Minum`
+- `Tupperware`, `Lock N Lock`, `Technoplast` (Kat.20, Kotak Bekal &
+  Botol Minum Anak) → + `Toples & Wadah Plastik`
+- `Quantum`, `Rinnai` (Kat.13/302-FMCG, Regulator & Selang / Kompor
+  Portable & Gas Kaleng) → + `Kompor Gas Rumah Tangga`
+
+**Pelajaran untuk kalau ada tema ke-6 dst nanti:** cek tabrakan HARUS
+terhadap SEMUA file merek yang sudah ada (302 FMCG + tiap file
+per-kategori-tema), bukan cuma file FMCG utama — beberapa merek besar
+(Maspion, Tupperware, dst) muncul di lintas tema non-sembako juga.
+
+**7 sub-sub di-skip** (generik/UKM, tidak ada merek nasional dominan
+yang bisa diverifikasi spesifik): Alat Masak Kecil (Sutil/Serok/
+Centong), Sendok-Garpu-Sumpit (versi reusable), Gantungan & Jemuran
+Baju, Payung, Sprei & Sarung Bantal, Selimut, Taplak Meja.
+
+**BELUM diupload ke Filament, BELUM dites.**
+
+---
+
+**RANGKUMAN 5 TEMA EKSPANSI SELESAI (18 Agustus 2026):** Kosmetik &
+Skincare (Kat.19), Perlengkapan Bayi & Anak (Kat.20), Aksesoris &
+Perlengkapan Motor (Kat.21), Alat Dapur & Rumah Tangga (Kat.22) — semua
+sudah kategori + merek, mengikuti pola Kat.16-18 sebelumnya (Handphone,
+Makanan Hewan, Bahan Bangunan). Total sekarang: **22 kategori utama**
+(15 sembako awal + 7 tema baru), semua data kategori & merek
+tersimpan di folder `bulk-kategori/`, **BELUM ADA SATUPUN yang
+diupload/dites ke Filament production** — semua masih murni file
+`.xlsx` siap-import.
+
+## ✅ Data Merek untuk Kat.18 — Bahan Bangunan & Perkakas (18 Agustus 2026)
+
+**File:** `bulk-kategori/merek-bahan-bangunan-kategori18.xlsx` — **40
+merek**, semua diverifikasi via WebSearch, di-assign ke sub-sub Kat.18.
+
+**Rincian:**
+- Semen: Semen Gresik, Tiga Roda, Semen Padang, Holcim, Semen Merah
+  Putih, Semen Baturaja, Semen Bosowa, Conch
+- Semen Instan/Mortar: Mortar Utama, Drymix, Lemkra
+- Cat Tembok/Kayu-Besi/Plamir-Dempul/Thinner: Avian, Nippon Paint,
+  Dulux, Mowilex, Propan, Jotun, EMCO, Impala
+- Pipa PVC/Fitting/Kran: Rucika, Wavin, Vinilon, Maspion, Onda, San-Ei,
+  American Standard, TOTO
+- Perkakas Tangan/Listrik: Tekiro, Krisbow, Kenmaster, Bosch, Makita,
+  Maktec
+- Lem & Perekat Bangunan: Rajawali, Dextone, Aica Aibon (+ Fox, lihat
+  di bawah)
+- Kelistrikan: Schneider, Legrand (+ Broco, Panasonic, Eterna, Supreme,
+  lihat di bawah)
+- Kunci Pintu & Gembok: Solid, CISA
+
+**3 sub-sub SENGAJA di-skip** (curah/dijual per kg tanpa merek
+konsisten, tidak ada brand nasional dominan yang bisa diverifikasi):
+Kapur & Kaptan, Paku, Baut/Mur/Sekrup. Engsel & Grendel juga di-skip
+dengan alasan sama.
+
+**5 tabrakan nama ditemukan sekaligus** (paling banyak dari semua
+kategori baru sejauh ini) — masuk akal karena banyak brand alat/listrik
+memang lintas rumah-tangga & konstruksi. Sama pola dengan JBL/Nice
+sebelumnya: baris YANG SUDAH ADA di `merek-nasional-toko-sembako-v2.xlsx`
+di-UPDATE kolom kategorinya, BUKAN dibuat baris baru di file Kat.18:
+- `Fox` (Lem Kertas/Cair, Kat.14 ATK) → + `Lem & Perekat Bangunan`
+- `Eterna` (Kabel, Kat.13) → + `Kabel Listrik`
+- `Supreme` (Kabel, Kat.13) → + `Kabel Listrik`
+- `Broco` (Steker & Terminal Listrik, Kat.13) → + `Saklar & Stop
+  Kontak`
+- `Panasonic` (Baterai, Kat.13) → + `Saklar & Stop Kontak, MCB &
+  Sekring`
+
+**Implikasi sama seperti JBL/Nice** — kalau kelima merek itu sudah
+lebih dulu diimport manual dengan kategori lama, kategori tambahan di
+atas perlu ditambah manual lewat `MerekResource::form()`.
+
+**BELUM diupload ke Filament, BELUM dites.**
+
+## ✅ Data Merek untuk Kat.17 — Makanan Hewan (18 Agustus 2026)
+
+**File:** `bulk-kategori/merek-makanan-hewan-kategori17.xlsx` — **32
+merek**, semua diverifikasi via WebSearch (termasuk 20 nama yang
+diberikan user langsung dari observasi toko sebelah — SEMUA terverifikasi
+nyata: Bolt, Excel, Felibite, Malco, Pussbite, Lucky (→ "Lucky Cat" nama
+lengkapnya), Chester, Amigo, Nice, Life Cat, Beauty, Cattie Care, Cuties
+(user tulis "Cutties" — ejaan benar "Cuties"), Royal Canin, Kitchen
+Flavor, Meo (→ "Me-O"), Whiskas, Pro Plan, Mr Vet, Markotop) + tambahan
+untuk Anjing/Burung/Ikan/Hewan Kecil.
+
+**Rincian tambahan (bukan dari user, hasil riset):**
+- Anjing: Pedigree, Royal Canin, Pro Plan, Alpo, SmartHeart
+- Burung: Topsong, Fancy, Nanjung (voer/racikan) — sub-sub "Pakan
+  Biji-bijian" & "Extra Fooding (EF)" SENGAJA di-skip, tidak ketemu
+  merek nasional yang cukup terverifikasi (kebanyakan istilah generik,
+  bukan brand).
+- Ikan: Takari, Tetra (dua-duanya dipakai juga untuk Pakan Kura-kura —
+  Takari & Tetra ReptoMin sama-sama jual varian kura-kura).
+- Hewan Kecil & Ternak: Briter Bunny (kelinci), Hamsfood & Vitakraft
+  (hamster), Comfeed & Charoen Pokphand (ayam/unggas).
+
+**Tabrakan nama dicek otomatis ke 321 merek yang sudah ada (302 FMCG +
+19 handphone)** — ketemu 1: `Nice` (sudah ada di
+`merek-nasional-toko-sembako-v2.xlsx`, kategori Tisu Wajah/Toilet/
+Basah — merek tisu Nice, BUKAN merek makanan kucing Nice, kebetulan
+nama sama). Sama pola dengan JBL sebelumnya: baris Nice yang ada
+di-UPDATE kolom kategorinya jadi `"Tisu Wajah, Tisu Toilet, Tisu Basah,
+Makanan Kucing Kering (Dry Food)"`, BUKAN dibuat baris baru di file
+Kat.17 ini. **Implikasi sama seperti JBL** — kalau Nice (tisu) sudah
+lebih dulu diimport manual tanpa kategori makanan kucing, tambahkan
+manual lewat `MerekResource::form()`.
+
+**BELUM diupload ke Filament, BELUM dites.**
+
 ## ✅ Data Merek untuk Kat.16 — Handphone & Aksesoris (18 Agustus 2026)
 
 **File:** `bulk-kategori/merek-handphone-kategori16.xlsx` — **19 merek**
@@ -4198,3 +4504,84 @@ web (Blade), bukan gap database:**
 **Scope:** HANYA form produk WEB (`seller.zasha.online`/
 `mitra.zasha.online`, `ProdukController.php` + Blade view-nya) — TIDAK
 menyentuh `ProdukApiController` (Flutter, sudah benar, jangan diutak).
+
+---
+
+## Sub-tugas 3.18 — Dropdown kategori form produk manual (Flutter seller) diganti bertingkat (root → sub kategori)
+[✅ SELESAI — dikerjakan langsung tab otak (izin eksplisit user, 18 Agustus 2026), `flutter analyze` bersih, sudah commit+push, BELUM dites live/device]
+
+**Laporan user (18 Agustus 2026):** *"bagian seller ketika input produk
+pusingnya minta ampun karena begitu banyaknya kategori yg saya input,
+buat form dari father dulu supaya dropdown seller tidak banyak, contoh:
+saya dropdown - makanan hewan, akan keluar dropdown pilihan lagi -
+makanan kucing, makanan anjing"*.
+
+**Root cause:** Form **tambah/edit produk manual**
+(`c:\xampp\htdocs\zasha.online\zasha_seller\lib\features\toko\presentation\produk_form_screen.dart`,
+method `_kategoriDropdown()`) masih pakai dropdown FLAT — SEMUA
+kategori (ratusan, hasil bulk-kategori sub-tugas 3.11) tampil sekaligus
+dalam satu dropdown panjang. **Beda dari form "Usul Produk Master"**
+(`usul_produk_master_screen.dart`) yang SUDAH lebih dulu pakai
+dropdown bertingkat 2 level (lihat method `_onRootChanged()`/
+`_onAnakChanged()`, sudah jalan sejak sub-tugas 3.10) — form input
+produk manual ini yang ketinggalan, itu yang bikin user pusing.
+
+### Implementasi
+
+**Backend** (`c:\xampp\htdocs\zasha.online\zasha-app`):
+- `ProdukApiController::kategoriProduk()` — response mode FLAT (tanpa
+  `?drilldown=1`) sekarang menyertakan `parent_id` per kategori
+  (sebelumnya cuma `id, nama, icon, tampilkan_dimensi,
+  tampilkan_sifat_barang`). Perubahan MINIMAL (tambah 1 kolom ke
+  `select()`), backward-compatible — response lama tetap jalan untuk
+  klien yang belum peduli field baru ini.
+
+**Flutter** (`zasha_seller`):
+- `_kategoriDropdown()` ditulis ulang — turunkan struktur ROOT → ANAK
+  dari SATU fetch flat yang SUDAH ADA (`_kategoriFuture`), **BUKAN**
+  fetch per-level (`?drilldown=1`) seperti pola
+  `UsulProdukMasterScreen` — sengaja beda pendekatan karena di form ini
+  list yang sama juga dipakai `_dimensiSifatSection()` (lookup
+  `tampilkanDimensi`/`tampilkanSifatBarang` by id, sub-tugas 3.16) dan
+  tetap harus tersedia utuh tanpa fetch tambahan.
+- Dropdown pertama: root (`parentId == null`). Root TANPA anak → jadi
+  kategori final langsung. Root PUNYA anak → dropdown kedua muncul
+  (`_label('Sub Kategori')` + dropdown anak, terfilter
+  `parentId == root.id`).
+- State baru `_kategoriRootUiId` (UI-only, TIDAK dikirim ke backend) —
+  `_kategoriId` TETAP jadi satu-satunya sumber kebenaran untuk kategori
+  FINAL (leaf) yang dikirim submit & dipakai lookup dimensi/sifat-barang
+  (kode di `_dimensiSifatSection()`, `submit()` **TIDAK diubah sama
+  sekali** — tetap baca `_kategoriId` seperti sebelumnya).
+- **Mode edit** (produk existing sudah punya `_kategoriId` = leaf) —
+  root dropdown OTOMATIS ke-derive dari list flat (cari kategori dengan
+  id itu, root-nya = `parent_id`-nya) saat form pertama dibuka, TIDAK
+  perlu fetch tambahan atau logic backend baru.
+
+### Kenapa dikerjakan langsung tab otak (bukan tulis case dulu)
+
+User eksplisit bilang *"kamu langsung kerjakan saja, tapi tetap
+casenya di tulis"* — perintah dua bagian: koding langsung DAN
+tetap didokumentasikan di sini (aturan §8 README tetap dipatuhi soal
+pencatatan, hanya eksekusinya yang dipercepat atas izin eksplisit).
+
+### Di luar scope (tidak disentuh sub-tugas ini)
+
+- Form "Usul Produk Master" (`usul_produk_master_screen.dart`) — SUDAH
+  bertingkat sejak 3.10, tidak perlu diubah.
+- `zasha_mitra`/web (`mitra.zasha.online`/`seller.zasha.online`
+  Blade) — laporan user spesifik soal app **seller** (Flutter), form
+  web punya dropdown kategori sendiri yang TIDAK disentuh di sini (kalau
+  web juga perlu, itu permintaan terpisah).
+- Kategori 3 level+ (root → anak → cucu) — pola saat ini cuma 2 level
+  (root → anak), sesuai contoh user sendiri ("Makanan Hewan" →
+  "Makanan Kucing"). Kalau nanti ada kategori 3 level, dropdown kedua
+  perlu jadi bertingkat lagi (rekursif) — BUKAN scope sekarang, tulis
+  sub-tugas baru kalau kebutuhan itu muncul.
+
+**BELUM dites di device/emulator** — user perlu cek: (1) tambah produk
+baru → pilih root, kalau punya anak dropdown kedua muncul, kalau tidak
+kategori langsung final, (2) edit produk existing → root+anak
+otomatis terisi sesuai kategori produk itu, (3) field dimensi/sifat
+barang (3.16) tetap muncul/hilang dengan benar sesuai kategori yang
+akhirnya dipilih.
