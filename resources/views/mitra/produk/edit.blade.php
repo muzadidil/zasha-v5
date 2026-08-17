@@ -60,9 +60,9 @@
                 </div>
 
                 {{-- Kategori --}}
-                <div>
+                <div x-data="{ kategoriId: '{{ old('produk_kategori_id', $produk->produk_kategori_id) }}', kategoris: {{ $kategoris->map(fn ($k) => ['id' => (string) $k->id, 'tampilkan_dimensi' => (bool) $k->tampilkan_dimensi, 'tampilkan_sifat_barang' => (bool) $k->tampilkan_sifat_barang])->values()->toJson() }} }">
                     <label for="produk_kategori_id" class="block text-sm font-semibold text-navy-800 mb-1.5">Kategori</label>
-                    <select id="produk_kategori_id" name="produk_kategori_id"
+                    <select id="produk_kategori_id" name="produk_kategori_id" x-model="kategoriId"
                             class="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition @error('produk_kategori_id') border-red-400 @enderror">
                         <option value="">— Pilih kategori —</option>
                         @foreach ($kategoris as $kategori)
@@ -72,6 +72,41 @@
                     @error('produk_kategori_id')
                         <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
                     @enderror
+
+                    {{-- Dimensi & Sifat Barang — kategori-driven (sub-tugas 3.16), murni info operasional driver --}}
+                    <div x-show="kategoris.find(k => k.id === kategoriId)?.tampilkan_dimensi" x-cloak class="mt-4 grid grid-cols-3 gap-3">
+                        <div>
+                            <label for="panjang" class="block text-xs font-semibold text-navy-800 mb-1.5">Panjang (cm)</label>
+                            <input type="number" id="panjang" name="panjang" value="{{ old('panjang', $produk->panjang) }}" min="0" step="0.1"
+                                   class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition @error('panjang') border-red-400 @enderror">
+                            @error('panjang')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+                        </div>
+                        <div>
+                            <label for="lebar" class="block text-xs font-semibold text-navy-800 mb-1.5">Lebar (cm)</label>
+                            <input type="number" id="lebar" name="lebar" value="{{ old('lebar', $produk->lebar) }}" min="0" step="0.1"
+                                   class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition @error('lebar') border-red-400 @enderror">
+                            @error('lebar')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+                        </div>
+                        <div>
+                            <label for="tinggi" class="block text-xs font-semibold text-navy-800 mb-1.5">Tinggi (cm)</label>
+                            <input type="number" id="tinggi" name="tinggi" value="{{ old('tinggi', $produk->tinggi) }}" min="0" step="0.1"
+                                   class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition @error('tinggi') border-red-400 @enderror">
+                            @error('tinggi')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+                        </div>
+                    </div>
+
+                    <div x-show="kategoris.find(k => k.id === kategoriId)?.tampilkan_sifat_barang" x-cloak class="mt-4 space-y-2">
+                        <label class="flex items-center gap-2 cursor-pointer select-none">
+                            <input type="checkbox" name="mudah_pecah" value="1" @checked(old('mudah_pecah', $produk->mudah_pecah))
+                                   class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                            <span class="text-sm text-slate-700">⚠️ Mudah Pecah</span>
+                        </label>
+                        <label class="flex items-center gap-2 cursor-pointer select-none">
+                            <input type="checkbox" name="makhluk_hidup" value="1" @checked(old('makhluk_hidup', $produk->makhluk_hidup))
+                                   class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                            <span class="text-sm text-slate-700">🌱 Makhluk Hidup (Hewan/Tumbuhan)</span>
+                        </label>
+                    </div>
                 </div>
 
                 {{-- Harga + Stok (2 kolom) --}}
@@ -253,19 +288,33 @@
                 </div>
 
                 {{-- Foto --}}
-                <div>
-                    <label for="foto" class="block text-sm font-semibold text-navy-800 mb-1.5">Foto Produk</label>
+                <div x-data="fotoEditPicker({{ 5 - ($produk->foto ? 1 : 0) - $produk->fotos->count() }})">
+                    <label for="fotos" class="block text-sm font-semibold text-navy-800 mb-1.5">Foto Produk (maks 5)</label>
 
-                    {{-- Preview foto lama --}}
-                    @if ($produk->foto)
-                        <div class="mb-2 flex items-center gap-3">
-                            <img src="{{ Storage::url($produk->foto) }}" alt="Foto saat ini"
-                                 class="w-16 h-16 rounded-xl object-cover border border-slate-200">
-                            <p class="text-xs text-slate-500">Foto saat ini. Upload baru untuk mengganti.</p>
+                    {{-- Foto yang sudah ada — id 0 = kolom `foto` lama (sampul), sisanya id jastip_produk_fotos --}}
+                    @if ($produk->foto || $produk->fotos->isNotEmpty())
+                        <div class="mb-3 grid grid-cols-5 gap-2">
+                            @if ($produk->foto)
+                                <label class="relative aspect-square rounded-lg overflow-hidden border border-slate-200 cursor-pointer group">
+                                    <img src="{{ Storage::url($produk->foto) }}" class="w-full h-full object-cover">
+                                    <span class="absolute bottom-0 inset-x-0 bg-emerald-600/90 text-white text-[10px] font-semibold text-center py-0.5">Sampul</span>
+                                    <input type="checkbox" name="hapus_foto_ids[]" value="0"
+                                           class="absolute top-1 right-1 w-4 h-4 accent-red-600">
+                                </label>
+                            @endif
+                            @foreach ($produk->fotos as $foto)
+                                <label class="relative aspect-square rounded-lg overflow-hidden border border-slate-200 cursor-pointer group">
+                                    <img src="{{ Storage::url($foto->path) }}" class="w-full h-full object-cover">
+                                    <input type="checkbox" name="hapus_foto_ids[]" value="{{ $foto->id }}"
+                                           class="absolute top-1 right-1 w-4 h-4 accent-red-600">
+                                </label>
+                            @endforeach
                         </div>
+                        <p class="text-xs text-slate-400 mb-2">Centang foto untuk menghapusnya.</p>
                     @endif
 
-                    <input type="file" id="foto" name="foto"
+                    <input type="file" id="fotos" name="fotos[]" multiple
+                           x-ref="input" @change="onPick($event)"
                            accept="image/jpg,image/jpeg,image/png,image/webp"
                            class="w-full text-sm text-slate-600
                                   file:mr-4 file:py-2 file:px-4
@@ -273,11 +322,23 @@
                                   file:text-sm file:font-semibold
                                   file:bg-emerald-50 file:text-emerald-700
                                   hover:file:bg-emerald-100 transition
-                                  @error('foto') ring-1 ring-red-400 rounded-xl @enderror">
-                    <p class="mt-1 text-xs text-slate-400">JPG / PNG / WebP, maks 2 MB. Rasio 1:1 (kotak) disarankan. Kosongkan untuk mempertahankan foto lama.</p>
-                    @error('foto')
+                                  @error('fotos') ring-1 ring-red-400 rounded-xl @enderror
+                                  @error('fotos.*') ring-1 ring-red-400 rounded-xl @enderror">
+                    <p class="mt-1 text-xs text-slate-400">JPG / PNG / WebP, maks 10 MB per foto. Total foto (lama + baru) maksimal 5.</p>
+                    @error('fotos')
                         <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
                     @enderror
+                    @error('fotos.*')
+                        <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
+                    @enderror
+
+                    <div x-show="previews.length > 0" x-cloak class="mt-3 grid grid-cols-5 gap-2">
+                        <template x-for="(src, i) in previews" :key="i">
+                            <div class="relative aspect-square rounded-lg overflow-hidden border border-slate-200">
+                                <img :src="src" class="w-full h-full object-cover">
+                            </div>
+                        </template>
+                    </div>
                 </div>
 
             </div>
@@ -330,6 +391,18 @@
 @endphp
 <script>
     window.__varianGroupsExisting = @json($varianGroupsExisting);
+
+    document.addEventListener('alpine:init', () => {
+        Alpine.data('fotoEditPicker', (sisaSlot) => ({
+            previews: [],
+
+            onPick(e) {
+                const files = Array.from(e.target.files ?? []).slice(0, Math.max(0, sisaSlot));
+                this.previews.forEach((src) => URL.revokeObjectURL(src));
+                this.previews = files.map((f) => URL.createObjectURL(f));
+            },
+        }));
+    });
 </script>
 @include('mitra.produk._varian-script')
 @endsection

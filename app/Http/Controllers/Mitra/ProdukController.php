@@ -6,6 +6,7 @@ use App\Exports\JastipProdukTemplateExport;
 use App\Http\Controllers\Controller;
 use App\Imports\JastipProdukImport;
 use App\Models\JastipProduk;
+use App\Models\JastipProdukFoto;
 use App\Models\JastipProdukVarian;
 use App\Models\JastipProdukVarianGroup;
 use App\Models\JastipToko;
@@ -15,6 +16,7 @@ use App\Services\ProdukImageService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Maatwebsite\Excel\Facades\Excel;
 
@@ -147,6 +149,11 @@ class ProdukController extends Controller
             'stok'                => ['required', 'integer', 'min:0'],
             'berat'               => ['nullable', 'integer', 'min:0'],
             'satuan_berat'        => ['nullable', Rule::in(array_keys(JastipProduk::SATUAN_BERAT_OPTIONS))],
+            'panjang'             => ['nullable', 'numeric', 'min:0'],
+            'lebar'               => ['nullable', 'numeric', 'min:0'],
+            'tinggi'              => ['nullable', 'numeric', 'min:0'],
+            'mudah_pecah'         => ['nullable', 'boolean'],
+            'makhluk_hidup'       => ['nullable', 'boolean'],
             'is_promo'            => ['nullable', 'boolean'],
             'harga_promo'         => ['nullable', 'numeric', 'min:0', 'lt:harga'],
             // Ongkir per produk — required_if: field persen wajib diisi
@@ -155,7 +162,8 @@ class ProdukController extends Controller
             'ongkir_potongan_persen'  => ['nullable', 'integer', 'min:1', 'max:99', 'required_if:ongkir_mode,' . JastipProduk::ONGKIR_POTONGAN],
             // Gerbang kurir-relay per produk — lihat JastipKurirService::bolehDilempar().
             'boleh_kurir_lain'        => ['nullable', 'boolean'],
-            'foto'                => ['nullable', 'image', 'max:10240', 'mimes:jpg,jpeg,png,webp'],
+            'fotos'              => ['nullable', 'array', 'max:5'],
+            'fotos.*'            => ['image', 'max:10240', 'mimes:jpg,jpeg,png,webp'],
         ], [
             'nama.required'    => 'Nama produk wajib diisi.',
             'harga.required'   => 'Harga wajib diisi.',
@@ -169,17 +177,19 @@ class ProdukController extends Controller
             'ongkir_potongan_persen.required_if' => 'Isi persentase potongan ongkir.',
             'ongkir_potongan_persen.min'         => 'Minimal 1%.',
             'ongkir_potongan_persen.max'         => 'Maksimal 99%.',
-            'foto.image'       => 'File harus berupa gambar.',
-            'foto.max'         => 'Ukuran foto maksimal 10 MB.',
-            'foto.mimes'       => 'Format foto: jpg, jpeg, png, atau webp.',
+            'fotos.max'        => 'Maksimal 5 foto per produk.',
+            'fotos.*.image'    => 'File harus berupa gambar.',
+            'fotos.*.max'      => 'Ukuran tiap foto maksimal 10 MB.',
+            'fotos.*.mimes'    => 'Format foto: jpg, jpeg, png, atau webp.',
         ]);
 
-        $fotoPath = null;
-        if ($request->hasFile('foto')) {
-            // Kompres (max 800px, WebP) sebelum simpan — foto mentah dari HP
-            // bisa 1-2 MB dan bikin etalase publik lambat.
-            $fotoPath = app(ProdukImageService::class)->store($request->file('foto'));
-        }
+        $fotoFiles = $request->file('fotos', []);
+        $imageService = app(ProdukImageService::class);
+
+        // Foto pertama (urutan 0) disimpan ke kolom `foto` lama — backward
+        // compat untuk pelanggan app yang masih baca foto tunggal. Pola
+        // sama persis dengan ProdukApiController::store() (Flutter).
+        $fotoPath = ! empty($fotoFiles) ? $imageService->store($fotoFiles[0]) : null;
 
         // Snapshot string lama tetap diisi dari nama kategori — supaya app
         // pelanggan versi lama (baca kolom `kategori`) tidak menerima data kosong.
@@ -202,6 +212,11 @@ class ProdukController extends Controller
             'stok'                => (int) $validated['stok'],
             'berat'               => $validated['berat'] ?? null,
             'satuan_berat'        => $validated['satuan_berat'] ?? null,
+            'panjang'             => $validated['panjang'] ?? null,
+            'lebar'               => $validated['lebar'] ?? null,
+            'tinggi'              => $validated['tinggi'] ?? null,
+            'mudah_pecah'         => $request->boolean('mudah_pecah'),
+            'makhluk_hidup'       => $request->boolean('makhluk_hidup'),
             'foto'                => $fotoPath,
             'is_tersedia'         => true,
             'is_promo'            => $isPromo,
@@ -211,6 +226,15 @@ class ProdukController extends Controller
             'ongkir_potongan_persen'  => $ongkirMode === JastipProduk::ONGKIR_POTONGAN ? $validated['ongkir_potongan_persen'] : null,
             'boleh_kurir_lain'        => $request->boolean('boleh_kurir_lain'),
         ]);
+
+        // Foto ke-2 s/d ke-5 masuk tabel jastip_produk_fotos, urutan 1..N.
+        foreach (array_slice($fotoFiles, 1) as $i => $file) {
+            JastipProdukFoto::create([
+                'jastip_produk_id' => $produk->id,
+                'path'             => $imageService->store($file),
+                'urutan'           => $i + 1,
+            ]);
+        }
 
         $this->syncVarianGroups($produk, $request->input('varian_groups', []));
 
@@ -230,7 +254,7 @@ class ProdukController extends Controller
 
         // findOrFail scoped ke toko mitra login — produk orang lain → 404
         $produk = $toko->produks()
-            ->with('varianGroups.varians')
+            ->with('varianGroups.varians', 'fotos')
             ->findOrFail($id);
         $kategoris = ProdukKategori::active()->ordered()->get();
         $satuans = SatuanProduk::ordered()->get();
@@ -264,12 +288,20 @@ class ProdukController extends Controller
             'stok'               => ['required', 'integer', 'min:0'],
             'berat'              => ['nullable', 'integer', 'min:0'],
             'satuan_berat'       => ['nullable', Rule::in(array_keys(JastipProduk::SATUAN_BERAT_OPTIONS))],
+            'panjang'            => ['nullable', 'numeric', 'min:0'],
+            'lebar'              => ['nullable', 'numeric', 'min:0'],
+            'tinggi'             => ['nullable', 'numeric', 'min:0'],
+            'mudah_pecah'        => ['nullable', 'boolean'],
+            'makhluk_hidup'      => ['nullable', 'boolean'],
             'is_promo'           => ['nullable', 'boolean'],
             'harga_promo'        => ['nullable', 'numeric', 'min:0', 'lt:harga'],
             'ongkir_mode'             => ['nullable', Rule::in(array_keys(JastipProduk::ONGKIR_MODE_OPTIONS))],
             'ongkir_potongan_persen'  => ['nullable', 'integer', 'min:1', 'max:99', 'required_if:ongkir_mode,' . JastipProduk::ONGKIR_POTONGAN],
             'boleh_kurir_lain'        => ['nullable', 'boolean'],
-            'foto'               => ['nullable', 'image', 'max:10240', 'mimes:jpg,jpeg,png,webp'],
+            'fotos'              => ['nullable', 'array', 'max:5'],
+            'fotos.*'            => ['image', 'max:10240', 'mimes:jpg,jpeg,png,webp'],
+            'hapus_foto_ids'     => ['nullable', 'array'],
+            'hapus_foto_ids.*'   => ['integer'],
         ], [
             'nama.required'  => 'Nama produk wajib diisi.',
             'harga.required' => 'Harga wajib diisi.',
@@ -283,17 +315,94 @@ class ProdukController extends Controller
             'ongkir_potongan_persen.required_if' => 'Isi persentase potongan ongkir.',
             'ongkir_potongan_persen.min'         => 'Minimal 1%.',
             'ongkir_potongan_persen.max'         => 'Maksimal 99%.',
-            'foto.image'     => 'File harus berupa gambar.',
-            'foto.max'       => 'Ukuran foto maksimal 10 MB.',
-            'foto.mimes'     => 'Format foto: jpg, jpeg, png, atau webp.',
+            'fotos.max'      => 'Maksimal 5 foto per produk.',
+            'fotos.*.image'  => 'File harus berupa gambar.',
+            'fotos.*.max'    => 'Ukuran tiap foto maksimal 10 MB.',
+            'fotos.*.mimes'  => 'Format foto: jpg, jpeg, png, atau webp.',
         ]);
 
-        $fotoPath = $produk->foto; // default: pakai foto lama
-        if ($request->hasFile('foto')) {
-            // Kompres (max 800px, WebP) + service yang hapus foto lama
-            // setelah yang baru sukses tersimpan.
-            $fotoPath = app(ProdukImageService::class)->store($request->file('foto'), $produk->foto);
+        // ID 0 = sentinel untuk foto pertama (kolom `foto` lama, tidak
+        // punya row di jastip_produk_fotos). ID lain = jastip_produk_fotos.id.
+        // Pola sama persis dengan ProdukApiController::update() (Flutter).
+        $hapusIds = array_map('intval', $validated['hapus_foto_ids'] ?? []);
+        $hapusFotoPertama = in_array(0, $hapusIds, true);
+        $hapusFotoLainIds = array_values(array_filter($hapusIds, fn ($v) => $v !== 0));
+
+        $fotoLainExisting = $produk->fotos; // Collection<JastipProdukFoto>, sudah terurut
+        $sisaFotoLain = $fotoLainExisting->whereNotIn('id', $hapusFotoLainIds);
+
+        $fotoBaruFiles = $request->file('fotos', []);
+
+        // Validasi total foto SETELAH operasi tidak boleh > 5.
+        $totalSetelah = ($hapusFotoPertama ? 0 : ($produk->foto ? 1 : 0))
+            + $sisaFotoLain->count()
+            + count($fotoBaruFiles);
+        if ($totalSetelah > 5) {
+            return redirect()->back()->withInput()
+                ->with('warning', 'Total foto produk maksimal 5. Hapus foto lama dulu sebelum menambah.');
         }
+
+        $imageService = app(ProdukImageService::class);
+        $fotoPath = $produk->foto; // default: pakai foto lama
+
+        DB::transaction(function () use (
+            $produk,
+            $hapusFotoPertama,
+            $hapusFotoLainIds,
+            $sisaFotoLain,
+            $fotoBaruFiles,
+            $imageService,
+            &$fotoPath
+        ) {
+            // Hapus foto non-pertama yang diminta: file fisik + record.
+            if (! empty($hapusFotoLainIds)) {
+                $toDelete = $produk->fotos->whereIn('id', $hapusFotoLainIds);
+                foreach ($toDelete as $foto) {
+                    Storage::disk('public')->delete($foto->path);
+                    $foto->delete();
+                }
+            }
+
+            if ($hapusFotoPertama) {
+                if ($produk->foto) {
+                    Storage::disk('public')->delete($produk->foto);
+                }
+                // Promosikan foto tersisa paling awal jadi foto pertama
+                // (kolom `foto`) — backward compat supaya kolom `foto`
+                // selalu terisi kalau masih ada foto sama sekali.
+                $promoted = $sisaFotoLain->first();
+                if ($promoted) {
+                    $fotoPath = $promoted->path;
+                    $promoted->delete();
+                    $sisaFotoLain = $sisaFotoLain->reject(
+                        fn ($f) => $f->id === $promoted->id
+                    );
+                } else {
+                    $fotoPath = null;
+                }
+            }
+
+            // Foto baru: kalau belum ada foto pertama sama sekali, foto
+            // baru pertama jadi foto pertama (kolom `foto`). Sisanya masuk
+            // tabel jastip_produk_fotos, urutan lanjutan dari yang tersisa.
+            $fotoBaruFiles = array_values($fotoBaruFiles);
+            $startIdx = 0;
+            if ($fotoPath === null && ! empty($fotoBaruFiles)) {
+                $fotoPath = $imageService->store($fotoBaruFiles[0]);
+                $startIdx = 1;
+            }
+
+            $urutanLanjutan = $sisaFotoLain->max('urutan');
+            $urutanLanjutan = $urutanLanjutan !== null ? $urutanLanjutan + 1 : 1;
+
+            for ($i = $startIdx; $i < count($fotoBaruFiles); $i++) {
+                JastipProdukFoto::create([
+                    'jastip_produk_id' => $produk->id,
+                    'path'             => $imageService->store($fotoBaruFiles[$i]),
+                    'urutan'           => $urutanLanjutan++,
+                ]);
+            }
+        });
 
         // Snapshot string lama tetap diisi dari nama kategori — supaya app
         // pelanggan versi lama (baca kolom `kategori`) tidak menerima data kosong.
@@ -316,6 +425,11 @@ class ProdukController extends Controller
             'stok'               => (int) $validated['stok'],
             'berat'              => $validated['berat'] ?? null,
             'satuan_berat'       => $validated['satuan_berat'] ?? null,
+            'panjang'            => $validated['panjang'] ?? null,
+            'lebar'              => $validated['lebar'] ?? null,
+            'tinggi'             => $validated['tinggi'] ?? null,
+            'mudah_pecah'        => $request->boolean('mudah_pecah'),
+            'makhluk_hidup'      => $request->boolean('makhluk_hidup'),
             'foto'               => $fotoPath,
             'is_promo'           => $isPromo,
             'harga_promo'        => $isPromo ? $validated['harga_promo'] : null,

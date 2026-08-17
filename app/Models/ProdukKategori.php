@@ -46,14 +46,18 @@ class ProdukKategori extends Model implements HasMedia
         'nama',
         'icon',
         'is_active',
+        'tampilkan_dimensi',
+        'tampilkan_sifat_barang',
         'urutan',
     ];
 
     protected function casts(): array
     {
         return [
-            'is_active' => 'boolean',
-            'urutan'    => 'integer',
+            'is_active'              => 'boolean',
+            'tampilkan_dimensi'      => 'boolean',
+            'tampilkan_sifat_barang' => 'boolean',
+            'urutan'                 => 'integer',
         ];
     }
 
@@ -103,6 +107,15 @@ class ProdukKategori extends Model implements HasMedia
     public function mereks(): BelongsToMany
     {
         return $this->belongsToMany(Merek::class, 'kategori_merek');
+    }
+
+    /**
+     * Field spesifikasi produk untuk kategori ini (mis. RAM/Storage/Warna
+     * untuk kategori "Hape"), dikelola admin. Sub-tugas case-11.
+     */
+    public function spesifikasiFields(): HasMany
+    {
+        return $this->hasMany(ProdukKategoriSpesifikasiField::class, 'produk_kategori_id');
     }
 
     /* =========================================================================

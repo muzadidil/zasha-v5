@@ -768,6 +768,13 @@ class MitraJastipOrderController extends Controller
                 'harga'       => (float) $item->harga,
                 'biaya_admin' => (float) ($item->biaya_admin ?? 0),
                 'subtotal'    => $item->subtotal(),
+                // Kategori-driven — badge peringatan buat driver/kurir, murni
+                // info operasional, TIDAK dipakai kalkulasi ongkir. Sub-tugas 3.16.
+                'panjang'       => $item->produk?->panjang !== null ? (float) $item->produk->panjang : null,
+                'lebar'         => $item->produk?->lebar !== null ? (float) $item->produk->lebar : null,
+                'tinggi'        => $item->produk?->tinggi !== null ? (float) $item->produk->tinggi : null,
+                'mudah_pecah'   => (bool) ($item->produk?->mudah_pecah ?? false),
+                'makhluk_hidup' => (bool) ($item->produk?->makhluk_hidup ?? false),
                 'varians'     => $item->varians->map(fn ($v) => [
                     'nama_group'   => $v->nama_group,
                     'nama_varian'  => $v->nama_varian,

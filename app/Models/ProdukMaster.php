@@ -47,6 +47,11 @@ class ProdukMaster extends Model implements HasMedia
         'produk_kategori_id',
         'satuan_produk_id',
         'berat',
+        'panjang',
+        'lebar',
+        'tinggi',
+        'mudah_pecah',
+        'makhluk_hidup',
         'isi_per_satuan',
         'deskripsi',
         'is_active',
@@ -59,6 +64,11 @@ class ProdukMaster extends Model implements HasMedia
     {
         return [
             'berat'          => 'decimal:2',
+            'panjang'        => 'decimal:2',
+            'lebar'          => 'decimal:2',
+            'tinggi'         => 'decimal:2',
+            'mudah_pecah'    => 'boolean',
+            'makhluk_hidup'  => 'boolean',
             'isi_per_satuan' => 'integer',
             'is_active'      => 'boolean',
         ];
@@ -104,6 +114,15 @@ class ProdukMaster extends Model implements HasMedia
     public function submittedBy(): BelongsTo
     {
         return $this->belongsTo(Zasha::class, 'submitted_by_zasha_id');
+    }
+
+    /**
+     * Nilai spesifikasi produk (RAM/Storage/Warna/dll) — key-value sesuai
+     * field yang didefinisikan admin per kategori. Sub-tugas case-11.
+     */
+    public function spesifikasis(): HasMany
+    {
+        return $this->hasMany(ProdukMasterSpesifikasiValue::class, 'produk_master_id');
     }
 
     /* =========================================================================

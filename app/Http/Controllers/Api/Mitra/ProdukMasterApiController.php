@@ -61,7 +61,7 @@ class ProdukMasterApiController extends Controller
             ], 422);
         }
 
-        $query = ProdukMaster::active()->approved()->with(['merek:id,nama', 'produkKategori:id,nama', 'satuanProduk:id,nama', 'barcodes:id,produk_master_id,barcode']);
+        $query = ProdukMaster::active()->approved()->with(['merek:id,nama', 'produkKategori:id,nama', 'satuanProduk:id,nama', 'barcodes:id,produk_master_id,barcode', 'spesifikasis.field']);
 
         if ($barcode !== '') {
             // Scan barcode: exact match lewat relasi (1 master bisa punya
@@ -125,11 +125,17 @@ class ProdukMasterApiController extends Controller
             'harga'              => $validated['harga'],
             'stok'               => (int) $validated['stok'],
             'berat'              => $master->berat,
+            'panjang'            => $master->panjang,
+            'lebar'              => $master->lebar,
+            'tinggi'             => $master->tinggi,
+            'mudah_pecah'        => $master->mudah_pecah,
+            'makhluk_hidup'      => $master->makhluk_hidup,
             'is_tersedia'        => true,
             'urutan'             => 0,
         ]);
 
         $produk->load('produkMaster', 'produkKategori:id,nama', 'satuanProduk:id,nama');
+        $master->load('spesifikasis.field');
 
         return response()->json([
             'message' => 'Produk berhasil ditambahkan dari master.',
@@ -143,6 +149,7 @@ class ProdukMasterApiController extends Controller
                 'foto_url'          => $master->foto_url,
                 'kategori_nama'     => $produk->produkKategori?->nama,
                 'satuan'            => $produk->satuanProduk?->nama,
+                'spesifikasi'       => $this->presentSpesifikasi($master),
             ],
         ], 201);
     }
@@ -259,7 +266,7 @@ class ProdukMasterApiController extends Controller
 
         return response()->json([
             'message' => 'Usulan produk terkirim. Menunggu review admin.',
-            'produk_master' => $this->presentMaster($master->fresh(['merek', 'produkKategori', 'satuanProduk', 'barcodes'])),
+            'produk_master' => $this->presentMaster($master->fresh(['merek', 'produkKategori', 'satuanProduk', 'barcodes', 'spesifikasis.field'])),
         ], 201);
     }
 
@@ -305,9 +312,28 @@ class ProdukMasterApiController extends Controller
             'kategori_nama' => $master->produkKategori?->nama,
             'satuan_nama'   => $master->satuanProduk?->nama,
             'berat'         => $master->berat !== null ? (float) $master->berat : null,
+            'panjang'       => $master->panjang !== null ? (float) $master->panjang : null,
+            'lebar'         => $master->lebar !== null ? (float) $master->lebar : null,
+            'tinggi'        => $master->tinggi !== null ? (float) $master->tinggi : null,
+            'mudah_pecah'   => (bool) $master->mudah_pecah,
+            'makhluk_hidup' => (bool) $master->makhluk_hidup,
             'isi_per_satuan' => $master->isi_per_satuan,
             'deskripsi'     => $master->deskripsi,
             'foto_url'      => $master->foto_url,
+            'spesifikasi'   => $this->presentSpesifikasi($master),
         ];
+    }
+
+    /**
+     * Spek produk (RAM/Storage/Warna/dll) jadi map label => nilai, siap
+     * tampil ke seller & pelanggan tanpa perlu tahu struktur field/value
+     * di baliknya. Case-11.
+     */
+    private function presentSpesifikasi(ProdukMaster $master): array
+    {
+        return $master->spesifikasis
+            ->filter(fn ($s) => $s->field !== null)
+            ->mapWithKeys(fn ($s) => [$s->field->label => $s->nilai])
+            ->all();
     }
 }

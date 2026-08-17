@@ -112,6 +112,11 @@ class ProdukApiController extends Controller
             'stok'               => ['required', 'integer', 'min:0'],
             'berat'              => ['nullable', 'integer', 'min:0'],
             'satuan_berat'       => ['nullable', Rule::in(array_keys(JastipProduk::SATUAN_BERAT_OPTIONS))],
+            'panjang'            => ['nullable', 'numeric', 'min:0'],
+            'lebar'              => ['nullable', 'numeric', 'min:0'],
+            'tinggi'             => ['nullable', 'numeric', 'min:0'],
+            'mudah_pecah'        => ['nullable', 'boolean'],
+            'makhluk_hidup'      => ['nullable', 'boolean'],
             'is_promo'           => ['nullable', 'boolean'],
             'harga_promo'        => ['nullable', 'numeric', 'min:0', 'lt:harga'],
             // Ongkir per produk — sama aturan dgn form Filament, lihat
@@ -175,6 +180,11 @@ class ProdukApiController extends Controller
             'stok'               => (int) $validated['stok'],
             'berat'              => $validated['berat'] ?? null,
             'satuan_berat'       => $validated['satuan_berat'] ?? null,
+            'panjang'            => $validated['panjang'] ?? null,
+            'lebar'              => $validated['lebar'] ?? null,
+            'tinggi'             => $validated['tinggi'] ?? null,
+            'mudah_pecah'        => $request->boolean('mudah_pecah'),
+            'makhluk_hidup'      => $request->boolean('makhluk_hidup'),
             'foto'               => $fotoPathPertama,
             'is_tersedia'        => true,
             'is_promo'           => $isPromo,
@@ -236,6 +246,11 @@ class ProdukApiController extends Controller
             'stok'               => ['required', 'integer', 'min:0'],
             'berat'              => ['nullable', 'integer', 'min:0'],
             'satuan_berat'       => ['nullable', Rule::in(array_keys(JastipProduk::SATUAN_BERAT_OPTIONS))],
+            'panjang'            => ['nullable', 'numeric', 'min:0'],
+            'lebar'              => ['nullable', 'numeric', 'min:0'],
+            'tinggi'             => ['nullable', 'numeric', 'min:0'],
+            'mudah_pecah'        => ['nullable', 'boolean'],
+            'makhluk_hidup'      => ['nullable', 'boolean'],
             'is_promo'           => ['nullable', 'boolean'],
             'harga_promo'        => ['nullable', 'numeric', 'min:0', 'lt:harga'],
             'ongkir_mode'              => ['nullable', Rule::in(array_keys(JastipProduk::ONGKIR_MODE_OPTIONS))],
@@ -377,6 +392,11 @@ class ProdukApiController extends Controller
             'stok'               => (int) $validated['stok'],
             'berat'              => $validated['berat'] ?? null,
             'satuan_berat'       => $validated['satuan_berat'] ?? null,
+            'panjang'            => $validated['panjang'] ?? null,
+            'lebar'              => $validated['lebar'] ?? null,
+            'tinggi'             => $validated['tinggi'] ?? null,
+            'mudah_pecah'        => $request->boolean('mudah_pecah'),
+            'makhluk_hidup'      => $request->boolean('makhluk_hidup'),
             'is_promo'           => $isPromo,
             'harga_promo'        => $isPromo ? $validated['harga_promo'] : null,
             'ongkir_mode'             => $ongkirMode,
@@ -457,7 +477,8 @@ class ProdukApiController extends Controller
     public function kategoriProduk(Request $request): JsonResponse
     {
         if (! $request->boolean('drilldown')) {
-            $kategoris = ProdukKategori::active()->ordered()->get(['id', 'nama', 'icon']);
+            $kategoris = ProdukKategori::active()->ordered()
+                ->get(['id', 'nama', 'icon', 'tampilkan_dimensi', 'tampilkan_sifat_barang']);
 
             return response()->json($kategoris);
         }
@@ -474,6 +495,8 @@ class ProdukApiController extends Controller
                 'id' => $k->id, 'nama' => $k->nama, 'icon' => $k->icon,
                 'parent_id' => $k->parent_id,
                 'has_children' => $k->children()->exists(),
+                'tampilkan_dimensi' => (bool) $k->tampilkan_dimensi,
+                'tampilkan_sifat_barang' => (bool) $k->tampilkan_sifat_barang,
             ])->all(),
         ]);
     }
@@ -736,6 +759,11 @@ class ProdukApiController extends Controller
             'stok'              => $produk->stok,
             'berat'             => $produk->berat,
             'satuan_berat'      => $produk->satuan_berat,
+            'panjang'           => $produk->panjang !== null ? (float) $produk->panjang : null,
+            'lebar'             => $produk->lebar !== null ? (float) $produk->lebar : null,
+            'tinggi'            => $produk->tinggi !== null ? (float) $produk->tinggi : null,
+            'mudah_pecah'       => (bool) $produk->mudah_pecah,
+            'makhluk_hidup'     => (bool) $produk->makhluk_hidup,
             'is_tersedia'       => $produk->is_tersedia,
             'urutan'            => $produk->urutan,
             'foto_url'          => $produk->foto ? Storage::disk('public')->url($produk->foto) : null,

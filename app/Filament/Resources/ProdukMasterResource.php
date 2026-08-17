@@ -179,6 +179,98 @@ class ProdukMasterResource extends Resource
                         ->suffix('gram'),
                 ]),
 
+            // Kategori-driven (sub-tugas 3.16) — hanya tampil kalau kategori
+            // yang dipilih menyalakan tampilkan_dimensi/tampilkan_sifat_barang.
+            // Murni info operasional untuk driver, BUKAN kalkulasi ongkir.
+            Forms\Components\Section::make('Dimensi & Sifat Barang')
+                ->columns(3)
+                ->visible(fn (Get $get) => self::kategoriPunyaDimensi($get('produk_kategori_id'))
+                    || self::kategoriPunyaSifatBarang($get('produk_kategori_id')))
+                ->schema([
+                    Forms\Components\TextInput::make('panjang')
+                        ->label('Panjang')
+                        ->numeric()
+                        ->minValue(0)
+                        ->nullable()
+                        ->suffix('cm')
+                        ->visible(fn (Get $get) => self::kategoriPunyaDimensi($get('produk_kategori_id'))),
+
+                    Forms\Components\TextInput::make('lebar')
+                        ->label('Lebar')
+                        ->numeric()
+                        ->minValue(0)
+                        ->nullable()
+                        ->suffix('cm')
+                        ->visible(fn (Get $get) => self::kategoriPunyaDimensi($get('produk_kategori_id'))),
+
+                    Forms\Components\TextInput::make('tinggi')
+                        ->label('Tinggi')
+                        ->numeric()
+                        ->minValue(0)
+                        ->nullable()
+                        ->suffix('cm')
+                        ->visible(fn (Get $get) => self::kategoriPunyaDimensi($get('produk_kategori_id'))),
+
+                    Forms\Components\Toggle::make('mudah_pecah')
+                        ->label('Mudah Pecah')
+                        ->default(false)
+                        ->visible(fn (Get $get) => self::kategoriPunyaSifatBarang($get('produk_kategori_id'))),
+
+                    Forms\Components\Toggle::make('makhluk_hidup')
+                        ->label('Makhluk Hidup (Hewan/Tumbuhan)')
+                        ->default(false)
+                        ->visible(fn (Get $get) => self::kategoriPunyaSifatBarang($get('produk_kategori_id'))),
+                ]),
+
+            // Kategori-driven (case-11) — field spek (RAM/Storage/Warna/dll)
+            // diambil dari field yang didefinisikan admin per kategori lewat
+            // ProdukKategoriResource > Spesifikasi Field. Section hanya
+            // muncul kalau kategori terpilih punya field spek terdaftar.
+            Forms\Components\Section::make('Spesifikasi Produk')
+                ->visible(fn (Get $get) => self::kategoriPunyaSpesifikasiFields($get('produk_kategori_id')))
+                ->schema([
+                    Forms\Components\Repeater::make('spesifikasis')
+                        ->relationship('spesifikasis')
+                        ->label('')
+                        ->schema([
+                            Forms\Components\Select::make('produk_kategori_spesifikasi_field_id')
+                                ->label('Field')
+                                ->options(fn (Get $get) => \App\Models\ProdukKategoriSpesifikasiField::query()
+                                    ->where('produk_kategori_id', $get('../../produk_kategori_id'))
+                                    ->ordered()
+                                    ->pluck('label', 'id'))
+                                ->required()
+                                ->live()
+                                ->distinct()
+                                ->disableOptionsWhenSelectedInSiblingRepeaterItems(),
+
+                            Forms\Components\Select::make('nilai')
+                                ->label('Nilai')
+                                ->options(function (Get $get) {
+                                    $field = \App\Models\ProdukKategoriSpesifikasiField::find($get('produk_kategori_spesifikasi_field_id'));
+                                    if (! $field || $field->tipe !== 'select') {
+                                        return [];
+                                    }
+                                    return collect($field->opsi ?? [])->mapWithKeys(fn ($opsi) => [$opsi => $opsi]);
+                                })
+                                ->visible(fn (Get $get) => optional(\App\Models\ProdukKategoriSpesifikasiField::find($get('produk_kategori_spesifikasi_field_id')))->tipe === 'select')
+                                ->dehydrated(fn (Get $get) => optional(\App\Models\ProdukKategoriSpesifikasiField::find($get('produk_kategori_spesifikasi_field_id')))->tipe === 'select')
+                                ->required(fn (Get $get) => filled($get('produk_kategori_spesifikasi_field_id')))
+                                ->live(),
+
+                            Forms\Components\TextInput::make('nilai')
+                                ->label('Nilai')
+                                ->maxLength(191)
+                                ->visible(fn (Get $get) => optional(\App\Models\ProdukKategoriSpesifikasiField::find($get('produk_kategori_spesifikasi_field_id')))->tipe !== 'select')
+                                ->dehydrated(fn (Get $get) => optional(\App\Models\ProdukKategoriSpesifikasiField::find($get('produk_kategori_spesifikasi_field_id')))->tipe !== 'select')
+                                ->required(fn (Get $get) => filled($get('produk_kategori_spesifikasi_field_id'))),
+                        ])
+                        ->columns(2)
+                        ->addActionLabel('Tambah Spesifikasi')
+                        ->defaultItems(0)
+                        ->columnSpanFull(),
+                ]),
+
             Forms\Components\Section::make('Detail')
                 ->schema([
                     Forms\Components\Textarea::make('deskripsi')
@@ -431,5 +523,40 @@ class ProdukMasterResource extends Resource
         }
 
         return '⚠️ Sudah ada yang mirip: ' . $mirip->implode(', ') . '. Yakin ini barang berbeda?';
+    }
+
+    /**
+     * Kategori-driven visibility (sub-tugas 3.16) — lihat
+     * ProdukKategori::$fillable tampilkan_dimensi/tampilkan_sifat_barang.
+     */
+    private static function kategoriPunyaDimensi(mixed $kategoriId): bool
+    {
+        if (! $kategoriId) {
+            return false;
+        }
+
+        return (bool) \App\Models\ProdukKategori::find($kategoriId)?->tampilkan_dimensi;
+    }
+
+    private static function kategoriPunyaSifatBarang(mixed $kategoriId): bool
+    {
+        if (! $kategoriId) {
+            return false;
+        }
+
+        return (bool) \App\Models\ProdukKategori::find($kategoriId)?->tampilkan_sifat_barang;
+    }
+
+    /**
+     * Kategori-driven visibility (case-11) — section Spesifikasi Produk
+     * hanya muncul kalau kategori terpilih punya field spek terdaftar.
+     */
+    private static function kategoriPunyaSpesifikasiFields(mixed $kategoriId): bool
+    {
+        if (! $kategoriId) {
+            return false;
+        }
+
+        return \App\Models\ProdukKategoriSpesifikasiField::where('produk_kategori_id', $kategoriId)->exists();
     }
 }

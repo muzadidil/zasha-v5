@@ -410,6 +410,7 @@ class JastipApiController extends Controller
                 'varians' => fn ($vq) => $vq->ordered(),
             ])])
             ->with('fotos')
+            ->with('produkMaster.spesifikasis.field')
             ->first();
 
         if ($produk === null) {
@@ -417,6 +418,14 @@ class JastipApiController extends Controller
         }
 
         $data = $this->presentProduk($produk);
+        // Spesifikasi produk (RAM/Storage/Warna/dll) — sifat produk yang
+        // ikut Produk Master, bukan produk mandiri (case-11). Kosong kalau
+        // produk tidak pakai Master atau kategorinya tidak punya field spek.
+        $data['spesifikasi'] = $produk->produkMaster
+            ?->spesifikasis
+            ->filter(fn ($s) => $s->field !== null)
+            ->mapWithKeys(fn ($s) => [$s->field->label => $s->nilai])
+            ->all() ?? [];
         // Galeri foto (Tahap A multi-gambar, di-expose ke pelanggan mulai
         // 18 Juli 2026): foto pertama (kolom `foto` lama) + relasi `fotos`
         // (urutan 1..N). `fotos` di `presentProduk()` cuma 1 string —
