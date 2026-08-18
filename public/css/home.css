@@ -1320,3 +1320,18 @@ a.home-banner-mini:hover {
   font-weight: 800;
   margin-bottom: 0.3rem;
 }
+
+/* ---------- Sub-tugas 12.2: search dalam warung + baris Merek ---------- */
+.home-warung-search {
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+  margin-bottom: 0;
+}
+
+.home-warung-search input {
+  cursor: text;
+}
+
+.home-panel--merek {
+  margin-top: -0.4rem;
+}

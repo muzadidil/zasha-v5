@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Pelanggan;
 
 use App\Http\Controllers\Controller;
 use App\Models\JastipWarung;
+use App\Models\Merek;
 use App\Models\ProdukKategori;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -46,15 +47,34 @@ class WarungPublicController extends Controller
         $kategoriId = $request->integer('kategori') ?: null;
         $kategoriAktif = $kategoriId ? $kategoris->firstWhere('id', $kategoriId) : null;
 
+        // Search nama produk DALAM warung ini saja (paritas
+        // JastipWarungSearchBar mobile), TIDAK search global — konvensi
+        // ?q= sama seperti endpoint lain di JastipApiController.
+        $q = trim((string) $request->input('q'));
+
         $produks = $warung->produks()
             ->tersedia()
-            ->when($kategoriAktif, fn ($q) => $q->where('produk_kategori_id', $kategoriAktif->id))
+            ->when($kategoriAktif, fn ($q2) => $q2->where('produk_kategori_id', $kategoriAktif->id))
+            ->when($q !== '', fn ($q2) => $q2->where('nama', 'like', '%' . $q . '%'))
             ->with([
                 'toko:id,zasha_id,nama_toko,foto',
                 'toko.zasha:id,rating_avg',
                 'produkMaster.spesifikasis.field:id,label',
             ])
             ->latest('created_at')
+            ->get();
+
+        // Merek yang benar-benar punya produk tersedia di warung ini
+        // (mirror JastipApiController::merekListWarung()).
+        $mereks = Merek::approved()
+            ->whereHas(
+                'produkMasters',
+                fn ($q2) => $q2->whereHas(
+                    'produks',
+                    fn ($q3) => $q3->where('warung_id', $warung->id)->where('is_tersedia', true)->whereNull('deleted_at')
+                )
+            )
+            ->ordered()
             ->get();
 
         $owner = $warung->tokos->first();
@@ -66,6 +86,8 @@ class WarungPublicController extends Controller
             'produks'       => $produks,
             'kategoris'     => $kategoris,
             'kategoriAktif' => $kategoriAktif,
+            'mereks'        => $mereks,
+            'q'             => $q,
         ]);
     }
 }

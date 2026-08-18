@@ -60,19 +60,54 @@
   </section>
 
   {{-- ===================================================================
+       SEARCH — cari produk DALAM warung ini saja (paritas
+       JastipWarungSearchBar mobile), server-rendered GET biasa.
+       =================================================================== --}}
+  <section class="home-panel home-panel--flat">
+    <form method="GET" action="{{ url('/warung/' . $warung->id) }}" class="home-navbar__search home-warung-search">
+      @if ($kategoriAktif)
+        <input type="hidden" name="kategori" value="{{ $kategoriAktif->id }}">
+      @endif
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/></svg>
+      <input type="text" name="q" value="{{ $q ?? '' }}" placeholder="Cari produk di warung ini..." aria-label="Cari produk di warung ini">
+    </form>
+  </section>
+
+  {{-- ===================================================================
        KATEGORI — HANYA kategori yang benar-benar dimiliki produk warung
        ini (WarungPublicController), bukan daftar kategori global.
        =================================================================== --}}
   @if ($kategoris->isNotEmpty())
     <section class="home-panel home-panel--flat">
       <div class="home-chip-row">
-        <a href="{{ url('/warung/' . $warung->id) }}"
+        <a href="{{ url('/warung/' . $warung->id) }}{{ ($q ?? '') !== '' ? '?q=' . urlencode($q) : '' }}"
            class="home-chip {{ empty($kategoriAktif) ? 'home-chip--active' : '' }}">Semua</a>
         @foreach ($kategoris as $kategori)
-          <a href="{{ url('/warung/' . $warung->id) }}?kategori={{ $kategori->id }}"
+          <a href="{{ url('/warung/' . $warung->id) }}?kategori={{ $kategori->id }}{{ ($q ?? '') !== '' ? '&q=' . urlencode($q) : '' }}"
              class="home-chip {{ ($kategoriAktif?->id === $kategori->id) ? 'home-chip--active' : '' }}">
             {{ $kategori->nama }}
           </a>
+        @endforeach
+      </div>
+    </section>
+  @endif
+
+  {{-- ===================================================================
+       MEREK — reuse class .home-chip-row--merek/.home-merek-pill dari
+       beranda (HomeViewServiceProvider::mereks()), scoped ke warung ini.
+       =================================================================== --}}
+  @if (($mereks ?? collect())->isNotEmpty())
+    <section class="home-panel home-panel--flat home-panel--merek">
+      <div class="home-chip-row home-chip-row--merek">
+        @foreach ($mereks as $merek)
+          <span class="home-merek-pill">
+            @if ($merek->logo_url)
+              <img src="{{ $merek->logo_url }}" alt="{{ $merek->nama }}" loading="lazy">
+            @else
+              <span class="home-merek-pill__inisial">{{ mb_substr($merek->nama, 0, 1) }}</span>
+            @endif
+            {{ $merek->nama }}
+          </span>
         @endforeach
       </div>
     </section>
@@ -84,7 +119,11 @@
   <section id="produk" class="home-panel home-panel--flat">
     <div class="home-panel__header">
       <h2 class="home-panel__title">
-        {{ $kategoriAktif ? $kategoriAktif->nama : 'Semua Produk' }}
+        @if (($q ?? '') !== '')
+          Hasil pencarian "{{ $q }}"
+        @else
+          {{ $kategoriAktif ? $kategoriAktif->nama : 'Semua Produk' }}
+        @endif
       </h2>
     </div>
 
@@ -130,12 +169,14 @@
       </div>
     @else
       <p class="home-empty">
-        @if ($kategoriAktif)
+        @if (($q ?? '') !== '')
+          Tidak ada produk yang cocok dengan pencarian <strong>"{{ $q }}"</strong> di warung ini.
+        @elseif ($kategoriAktif)
           Belum ada produk di kategori <strong>{{ $kategoriAktif->nama }}</strong> untuk warung ini.
-          <a href="{{ url('/warung/' . $warung->id) }}" class="home-empty__link">Lihat semua produk warung ini</a>
         @else
           Belum ada produk tersedia di warung ini.
         @endif
+        <a href="{{ url('/warung/' . $warung->id) }}" class="home-empty__link">Lihat semua produk warung ini</a>
       </p>
     @endif
   </section>
