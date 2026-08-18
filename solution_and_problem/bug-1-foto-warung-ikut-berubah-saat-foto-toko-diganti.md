@@ -1,5 +1,51 @@
 # Bug 1 — Foto warung ikut berubah/kacau saat foto TOKO diganti (padahal tiap warung beda lokasi)
-[TERJAWAB — bukan bug kode, fitur baru pertama kali live setelah APK seller dibuild ulang 18 Agustus 2026]
+[TERJAWAB & DIPERBAIKI 18 Agustus 2026 — root cause sebenarnya BUKAN
+"APK belum dibuild ulang" seperti kesimpulan awal (SALAH, sudah
+dikoreksi user), tapi: route `/toko/warung` (dan `/toko/pengaturan`)
+ADA di kode tapi TIDAK PERNAH dipasang tombol/link-nya di mana pun —
+navbar seller cuma "Produk" & "Akun" (`bottom_nav.dart`), jadi fitur
+upload foto per-warung tidak bisa diakses sama sekali walau APK sudah
+dibuild ulang. Fix: tambah tile "Pengaturan Toko" & "Kelola Warung" di
+`akun_screen.dart` section Katalog.]
+
+## Koreksi dari user (18 Agustus 2026)
+Kesimpulan awal di bawah ini (fitur baru live setelah rebuild APK)
+**SALAH** — user menegaskan APK memang baru dibuild, TAPI menu
+"Warung" tidak ada di navbar seller sama sekali, cuma ada "Produk" dan
+"Akun". Investigasi ulang (lihat bagian "Investigasi ulang" di bawah)
+mengonfirmasi: layar `warung_list_screen.dart` di route `/toko/warung`
+memang ada dan endpoint upload-nya benar, TAPI tidak ada satupun
+`context.push('/toko/warung')` di seluruh app — jadi user memang
+TIDAK BISA sampai ke situ, bukan salah lihat menu.
+
+## Investigasi ulang — kenapa tidak ketemu menunya
+Grep `context.push\(.*'/toko/warung'` ke seluruh `zasha_seller/lib` —
+NOL hasil. Komentar di `warung_list_screen.dart:17` ("Route:
+`/toko/warung`, dipasang di dalam tab Toko (tombol AppBar...") sudah
+BASI — tidak ada "tab Toko" di navbar (`kSellerNavItems` di
+`bottom_nav.dart` cuma `Produk` & `Akun`), dan tidak ada AppBar mana
+pun yang push ke situ. Route ada di `app_router.dart:129-132` tapi
+orphan — terdaftar tapi tidak dirujuk dari UI manapun.
+
+Dicek juga `/toko/pengaturan` (layar ganti foto TOKO) — **orphan juga**,
+NOL hasil push ke situ juga. Jadi sebelum fix ini, mitra sama sekali
+tidak bisa ganti foto toko ATAUPUN foto warung dari dalam app —
+kemungkinan foto toko yang user ganti sebelumnya masuk lewat panel
+admin Filament (disebut di komentar `pengaturan_toko_screen.dart:15`),
+bukan dari app seller.
+
+**Fix diterapkan (revisi kedua, setelah user minta nav button
+langsung)**:
+- "Kelola Warung" (`/toko/warung`) jadi tab bottom-nav ke-2 baru:
+  Produk → **Warung** → Akun (`bottom_nav.dart` `kSellerNavItems`,
+  branch baru di `app_router.dart` StatefulShellRoute). `WarungListScreen`
+  ditambah param `showBackButton` (default true, `false` saat dipasang
+  sebagai tab) — pola sama seperti `ProdukListScreen.showBackButton`.
+- "Pengaturan Toko" (`/toko/pengaturan`, ganti foto toko) tetap sebagai
+  tile di halaman Akun section "Katalog" — dianggap cukup jarang dipakai
+  jadi tidak perlu jadi nav button ke-4.
+
+## Investigasi & kesimpulan awal (18 Agustus 2026, SEBELUM dikoreksi user — disimpan sebagai riwayat, JANGAN dipakai sebagai kesimpulan final)
 
 ## Laporan user (verbatim, 18 Agustus 2026, dengan screenshot beranda pelanggan)
 
@@ -84,8 +130,10 @@ invalidasi saat foto warung diupload — kalau user test lewat WEBSITE
 muncul sampai 5 menit. Tidak berlaku untuk app Flutter (`zasha_mobile`/
 `zasha_seller`), yang tidak punya cache di endpoint ini. Perbaikan
 kecil opsional: tambah `Cache::forget('home.warung_aktif')` di
-`WarungApiController::uploadFoto()` setelah update sukses — BELUM
-dikerjakan, tunggu konfirmasi apakah perlu.
+`WarungApiController::uploadFoto()` setelah update sukses — SUDAH
+dikerjakan 18 Agustus 2026 (`Cache::forget('home.warung_aktif')`
+ditambahkan setelah `$warung->update(['foto' => $path])`, sebelum
+response dikembalikan).
 
 ## Yang perlu diverifikasi user sekarang
 

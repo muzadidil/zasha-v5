@@ -8,6 +8,7 @@ use App\Services\DistanceService;
 use App\Services\ProdukImageService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Validator;
 
 /**
@@ -376,6 +377,10 @@ class WarungApiController extends Controller
 
         $path = $imageService->store($request->file('foto'), $warung->foto, 'jastip/warung');
         $warung->update(['foto' => $path]);
+
+        // Web etalase (HomeViewServiceProvider::warungAktif()) cache 5 menit —
+        // invalidasi biar foto baru langsung muncul, tidak nunggu TTL habis.
+        Cache::forget('home.warung_aktif');
 
         return response()->json([
             'message' => 'Foto warung berhasil diperbarui.',

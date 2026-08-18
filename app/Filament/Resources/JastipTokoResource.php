@@ -4,6 +4,7 @@ namespace App\Filament\Resources;
 
 use App\Filament\Concerns\GatesAccessByPermission;
 use App\Filament\Resources\JastipTokoResource\Pages;
+use App\Models\JastipProduk;
 use App\Models\JastipToko;
 use App\Models\Zasha;
 use App\Services\ProdukImageService;
@@ -16,6 +17,9 @@ use Filament\Tables\Actions\Action;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 
 /**
@@ -284,6 +288,105 @@ class JastipTokoResource extends Resource
 
                         Notification::make()
                             ->title('Lokasi mitra berhasil disalin ke toko.')
+                            ->success()
+                            ->send();
+                    }),
+
+                Action::make('salin_produk')
+                    ->label('Salin Produk ke Toko Lain')
+                    ->icon('heroicon-o-document-duplicate')
+                    ->color('gray')
+                    ->visible(fn (JastipToko $record): bool => $record->produks()->exists())
+                    ->form([
+                        Forms\Components\Select::make('target_toko_id')
+                            ->label('Toko Tujuan')
+                            ->options(fn (JastipToko $record) => JastipToko::query()
+                                ->where('id', '!=', $record->id)
+                                ->with('zasha:id,nama')
+                                ->get()
+                                ->mapWithKeys(fn (JastipToko $t) => [
+                                    $t->id => $t->nama_toko . ' (' . ($t->zasha->nama ?? 'mitra tidak diketahui') . ')',
+                                ]))
+                            ->searchable()
+                            ->required(),
+                        Forms\Components\TextInput::make('default_stok')
+                            ->label('Stok produk hasil salinan')
+                            ->helperText('Stok ASLI tidak ikut disalin (fisik barangnya beda toko) — semua produk hasil salinan mulai dari angka ini.')
+                            ->numeric()
+                            ->minValue(0)
+                            ->default(10)
+                            ->required(),
+                    ])
+                    ->requiresConfirmation()
+                    ->modalHeading('Salin semua produk ke toko lain?')
+                    ->modalDescription('Semua produk toko ini (harga, deskripsi, foto, varian) disalin jadi produk BARU di toko tujuan. Stok di-reset ke nilai default, bukan ikut stok asli. Foto disalin sebagai file baru (tidak berbagi file dengan toko asal) — hapus/ganti foto di satu toko tidak akan memengaruhi toko lain. Tag "warung fisik" (pickup point) TIDAK ikut disalin karena warung itu belum tentu terhubung ke toko tujuan — atur manual kalau perlu.')
+                    ->action(function (JastipToko $record, array $data): void {
+                        $target = JastipToko::find($data['target_toko_id']);
+                        if ($target === null) {
+                            Notification::make()->title('Toko tujuan tidak ditemukan.')->danger()->send();
+
+                            return;
+                        }
+
+                        $disk = Storage::disk('public');
+                        $copyFile = function (?string $path) use ($disk): ?string {
+                            if ($path === null || $path === '' || ! $disk->exists($path)) {
+                                return null;
+                            }
+                            $ext = pathinfo($path, PATHINFO_EXTENSION);
+                            $newPath = pathinfo($path, PATHINFO_DIRNAME) . '/' . Str::uuid()->toString() . ($ext ? '.' . $ext : '');
+                            $disk->copy($path, $newPath);
+
+                            return $newPath;
+                        };
+
+                        $sumberProduks = $record->produks()->with('varianGroups.varians', 'fotos')->get();
+                        $disalin = 0;
+
+                        DB::transaction(function () use ($sumberProduks, $target, $data, $copyFile, &$disalin) {
+                            foreach ($sumberProduks as $sumber) {
+                                $baru = $sumber->replicate();
+                                $baru->toko_id = $target->id;
+                                $baru->warung_id = null; // pickup point beda toko, jangan diwariskan
+                                $baru->stok = (int) $data['default_stok'];
+                                $baru->terjual = 0;
+                                $baru->foto = $copyFile($sumber->foto);
+                                $baru->save();
+
+                                foreach ($sumber->fotos as $fotoLama) {
+                                    $baru->fotos()->create([
+                                        'path'   => $copyFile($fotoLama->path),
+                                        'urutan' => $fotoLama->urutan,
+                                    ]);
+                                }
+
+                                foreach ($sumber->varianGroups as $groupLama) {
+                                    $groupBaru = $baru->varianGroups()->create([
+                                        'nama'       => $groupLama->nama,
+                                        'wajib'      => $groupLama->wajib,
+                                        'maks_pilih' => $groupLama->maks_pilih,
+                                        'tipe_harga' => $groupLama->tipe_harga,
+                                        'urutan'     => $groupLama->urutan,
+                                    ]);
+
+                                    foreach ($groupLama->varians as $varianLama) {
+                                        $groupBaru->varians()->create([
+                                            'nama'         => $varianLama->nama,
+                                            'harga'        => $varianLama->harga,
+                                            'tambah_harga' => $varianLama->tambah_harga,
+                                            'foto'         => $copyFile($varianLama->foto),
+                                            'subopsi'      => $varianLama->subopsi,
+                                            'urutan'       => $varianLama->urutan,
+                                        ]);
+                                    }
+                                }
+
+                                $disalin++;
+                            }
+                        });
+
+                        Notification::make()
+                            ->title("{$disalin} produk berhasil disalin ke {$target->nama_toko}.")
                             ->success()
                             ->send();
                     }),

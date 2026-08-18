@@ -193,6 +193,7 @@ class MerekResource extends Resource
                             ->disk('local')
                             ->directory('imports/merek-logos')
                             ->visibility('private')
+                            ->preserveFilenames()
                             ->required()
                             ->helperText('Nama file (tanpa ekstensi) HARUS PERSIS sama dengan nama merek (case-insensitive). Maks 50 file, tiap file maks 10 MB, format JPG/PNG/WebP.'),
                     ])

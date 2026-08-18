@@ -397,7 +397,7 @@ class ProdukMasterResource extends Resource
                             ->directory('imports/produk-masters')
                             ->visibility('private')
                             ->required()
-                            ->helperText('Kolom: nama (wajib), barcode, merek, kategori, satuan, berat, isi_per_satuan, deskripsi. Pastikan Merek sudah ada dulu — import lewat menu Merek kalau belum. Foto TIDAK ikut bulk import, tambahkan manual lewat edit satu-satu.'),
+                            ->helperText('Kolom: nama (wajib), barcode, merek, kategori, satuan, berat, isi_per_satuan, deskripsi. Pastikan Merek sudah ada dulu — import lewat menu Merek kalau belum. Foto TIDAK ikut import Excel ini — pakai tombol "Upload Foto Massal" terpisah setelah nama produk master sudah ada.'),
                     ])
                     ->action(function (array $data) {
                         $import = new ProdukMasterImport;
@@ -425,6 +425,66 @@ class ProdukMasterResource extends Resource
                             ->title('Import Produk Master selesai')
                             ->body($body)
                             ->color(empty($import->errors) ? 'success' : ($import->jumlahBerhasil > 0 ? 'warning' : 'danger'))
+                            ->persistent()
+                            ->send();
+                    }),
+
+                Tables\Actions\Action::make('bulkFoto')
+                    ->label('Upload Foto Massal')
+                    ->icon('heroicon-o-photo')
+                    ->color('gray')
+                    ->form([
+                        Forms\Components\FileUpload::make('fotos')
+                            ->label('File Foto')
+                            ->multiple()
+                            ->image()
+                            ->maxSize(10240)
+                            ->maxFiles(50)
+                            ->disk('local')
+                            ->directory('imports/produk-master-fotos')
+                            ->visibility('private')
+                            ->preserveFilenames()
+                            ->required()
+                            ->helperText('Nama file (tanpa ekstensi) HARUS PERSIS sama dengan nama produk master (case-insensitive). Maks 50 file, tiap file maks 10 MB, format JPG/PNG/WebP. Foto lama (kalau ada) ditimpa.'),
+                    ])
+                    ->action(function (array $data) {
+                        $masterByNama = ProdukMaster::query()->get()
+                            ->keyBy(fn (ProdukMaster $m) => mb_strtolower(trim($m->nama)));
+
+                        $berhasil = 0;
+                        $gagal = [];
+
+                        foreach ($data['fotos'] as $filePath) {
+                            $namaAsli = basename($filePath);
+                            $namaFile = mb_strtolower(trim(pathinfo($namaAsli, PATHINFO_FILENAME)));
+                            $master = $masterByNama->get($namaFile);
+
+                            if ($master === null) {
+                                $gagal[$namaAsli] = 'Tidak ada produk master dengan nama persis "'.pathinfo($namaAsli, PATHINFO_FILENAME).'".';
+                                Storage::disk('local')->delete($filePath);
+
+                                continue;
+                            }
+
+                            $master->addMedia(Storage::disk('local')->path($filePath))
+                                ->preservingOriginal()
+                                ->toMediaCollection('foto');
+                            Storage::disk('local')->delete($filePath);
+                            $berhasil++;
+                        }
+
+                        $body = "{$berhasil} foto berhasil dipasang.";
+                        if (! empty($gagal)) {
+                            $detail = collect($gagal)
+                                ->map(fn ($pesan, $nama) => "{$nama}: {$pesan}")
+                                ->implode("\n");
+                            $body .= ' '.count($gagal).' file dilewati:'."\n".$detail;
+                        }
+
+                        Notification::make()
+                            ->title('Upload Foto Massal selesai')
+                            ->body($body)
+                            ->color(empty($gagal) ? 'success' : ($berhasil > 0 ? 'warning' : 'danger'))
                             ->persistent()
                             ->send();
                     }),

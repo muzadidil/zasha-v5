@@ -1,5 +1,5 @@
 # Bug 4 — SQL error aktif di produksi: validasi warung_id masih rujuk kolom `jastip_toko_id` yang sudah dihapus
-[DITEMUKAN TIDAK SENGAJA saat investigasi Bug 2, 18 Agustus 2026 — BUKAN laporan user, live error di server SEKARANG]
+[DIPERBAIKI 18 Agustus 2026 — DITEMUKAN TIDAK SENGAJA saat investigasi Bug 2, BUKAN laporan user, live error di server]
 
 ## Bagaimana ditemukan
 
@@ -86,3 +86,19 @@ JANGAN digabung antrian, kerjakan duluan dari bug 1-3. Terapkan
 perbaikan ke SEMUA 4 titik (`ProdukController.php` create+update,
 `ProdukApiController.php` create+update) konsisten, pola pivot
 `jastip_toko_warung` seperti sudah dirinci di atas.
+
+## Fix diterapkan (18 Agustus 2026)
+Semua 4 titik diganti persis sesuai rencana —
+`Rule::exists('jastip_warung', 'id')->where('jastip_toko_id', ...)` →
+`Rule::exists('jastip_toko_warung', 'jastip_warung_id')->where('jastip_toko_id', ...)`:
+
+- `ProdukController.php:149` (create) ✅
+- `ProdukController.php:288` (update) ✅
+- `ProdukApiController.php:110` (create) ✅
+- `ProdukApiController.php:244` (update) ✅
+
+`php -l` tidak bisa dijalankan lokal (PHP tidak terpasang di
+environment ini) — perlu smoke-test manual di server setelah deploy:
+submit form Tambah/Edit Produk (web & app) dengan `warung_id` terisi,
+pastikan tidak lagi SQL 500, dan validasi tetap menolak `warung_id`
+milik toko lain.

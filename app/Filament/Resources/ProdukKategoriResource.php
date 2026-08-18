@@ -280,6 +280,7 @@ class ProdukKategoriResource extends Resource
                             ->disk('local')
                             ->directory('imports/kategori-icons')
                             ->visibility('private')
+                            ->preserveFilenames()
                             ->required()
                             ->helperText('Nama file (tanpa ekstensi) HARUS PERSIS sama dengan nama kategori (case-insensitive). Maks 50 file, tiap file maks 2 MB, format JPG/PNG/WebP.'),
                     ])

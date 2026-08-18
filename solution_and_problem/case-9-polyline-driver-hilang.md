@@ -1,5 +1,5 @@
 # Case 9 — Polyline rute di sisi driver hilang, tidak disamakan dengan sisi pelanggan (bug BERULANG, sudah dilaporkan sebelumnya)
-[SELESAI kode (17 Agustus 2026), belum dicoba di device]
+[Bug ke-3 kalinya (18 Agustus 2026) — keputusan Opsi B diambil, BELUM dieksekusi. Riwayat sebelumnya: SELESAI kode (17 Agustus 2026), belum dicoba di device]
 
 ## Root cause ketemu
 
@@ -93,6 +93,32 @@ menambal lagi:**
    alasan teknis kenapa TIDAK BISA persis sama, laporkan dulu ke user
    SEBELUM eksekusi, jangan diam-diam bikin versi "mirip" lagi seperti
    sebelumnya (itu yang bikin bug ini berulang).
+
+## Bug ke-3 kalinya (18 Agustus 2026) — keputusan: Opsi B, satukan widget polyline
+
+Polyline sisi driver bermasalah/divergen LAGI — ini kali ke-3. Pola yang
+berulang: repository/logic sempat disamakan (lihat bagian atas), tapi
+widget yang me-render polyline di sisi driver vs pelanggan tetap
+DUA implementasi terpisah yang bisa diubah sendiri-sendiri dan
+perlahan divergen lagi tiap kali salah satu sisi di-edit.
+
+**Keputusan user: Opsi B** — extract widget polyline jadi SATU sumber
+kode bersama di `zasha_core`, dipakai oleh kedua sisi (pelanggan &
+driver/mitra), bukan dua widget terpisah yang "disamakan manual" tiap
+kali ada bug.
+
+- **Kenapa:** supaya tidak ada lagi celah untuk widget polyline
+  divergen — kalau cuma ADA SATU implementasi (di `zasha_core`), sisi
+  pelanggan dan driver otomatis konsisten karena pakai kode yang
+  sama, bukan disalin lalu diedit terpisah.
+- **Cara terapkan:** saat eksekusi, widget render polyline (bukan cuma
+  repository/fetch data rute yang sudah pernah disamakan) harus
+  dipindah ke `zasha_core` sebagai 1 widget bersama, lalu sisi
+  pelanggan (`zasha_mobile`) dan sisi driver/mitra (`zasha_driver`,
+  `zasha_mitra`) sama-sama import dari sana — bukan masing-masing
+  punya salinan widget sendiri lagi.
+- Belum dieksekusi — ini keputusan arah perbaikan, tab eksekusi yang
+  urus detail pemindahan kode.
 
 ## Pertanyaan balik (isi di sini kalau tab eksekusi menemukan keraguan besar)
 
