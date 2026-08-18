@@ -185,11 +185,69 @@ warung, tidak bisa respon hanya mendal"*.
    Aplikasi". Class `.js-warung` + `data-nama/-foto/-buka` di kartu,
    `openWarungModal()` di JS.
 
-File yang diubah: `home.blade.php` (banner + kartu warung + modal
-baru + JS), `public/css/home.css` (style modal warung + hover banner).
-Verifikasi: `php artisan view:cache` bersih, dikonfirmasi live via curl
-(elemen `Jelajah Kategori`/`js-warung`/`warung-modal` muncul di HTML
-setelah deploy) — BELUM dites klik sungguhan di browser oleh user.
+File yang diubah: `home.blade.php` (banner + kartu warung), `public/css/home.css`.
+Verifikasi: `php artisan view:cache` bersih, dikonfirmasi live via curl.
+
+## Koreksi — klik warung seharusnya halaman PENUH, bukan modal (18 Agustus 2026, sama sesi)
+
+**Klarifikasi user setelah modal info warung di atas di-deploy:**
+*"waduh bukan begitu maksud saya, ketika warung di klik itu sama
+seperti flutter akan menampilkan halaman warung, beserta produknya
+beserta filternya, nah untuk transaksi tetap lempar ke aplikasi"*.
+
+Modal info kecil (yang baru dibuat) **DIGANTI** halaman penuh
+`/warung/{id}` — paritas `DetailWarungScreen` di `zasha_mobile`
+(produk warung + filter kategori khusus warung itu), transaksi tetap
+lempar ke aplikasi (filosofi read-only funnel TIDAK berubah).
+
+**File baru:**
+- `app\Http\Controllers\Pelanggan\WarungPublicController.php` —
+  `show(int $id)`: kategori HANYA yang benar-benar dimiliki produk
+  warung ini (`ProdukKategori::whereHas('produks', fn ($q) =>
+  $q->where('warung_id', $id)...)`, mirror
+  `JastipApiController::kategoriListWarung()` sisi mobile), filter
+  produk via query string `?kategori={id}` (divalidasi terhadap daftar
+  kategori warung itu, bukan langsung dipakai mentah).
+- `resources\views\public\warung-detail.blade.php` — header warung
+  (foto/nama/status buka-tutup, paritas `_WarungHeroHeader` mobile),
+  chip kategori (flat, khusus kategori warung ini — TIDAK bertingkat
+  root/anak seperti beranda utama, karena scope-nya sudah dipersempit
+  ke 1 warung), grid produk (reuse styling `.home-rekomendasi-card`).
+- `resources\views\public\partials\produk-modal.blade.php` — modal
+  rincian produk (yang tadinya inline di `home.blade.php`) DIEKSTRAK
+  jadi partial, di-`@include` di KEDUA halaman (`home.blade.php` DAN
+  `warung-detail.blade.php`) — supaya tidak ada 2 salinan modal yang
+  bisa saling drift kalau ada perubahan lagi nanti.
+
+**File dihapus/dibalik:**
+- Modal `#warung-modal` di `home.blade.php` (baru dibuat di iterasi
+  sebelumnya) DIHAPUS total — kartu warung sekarang `<a
+  href="/warung/{id}">` polos (navigasi asli, bukan JS/modal). CSS
+  `.home-modal__box--warung`, `.home-modal__imgwrap--warung`,
+  `.home-modal__beli--link` (spesifik modal itu) ikut dihapus.
+  `.home-modal__warung-status`/`--buka`/`--tutup` DIPERTAHANKAN
+  (dipakai ulang di header halaman warung baru).
+
+**Route baru:** `GET /warung/{id}` → `warung.show`
+(`routes/web.php`, grup `$pelangganGroup`, sejajar
+`/jastip/produk/{id}` yang sudah ada).
+
+**Verifikasi:**
+- `php -l` bersih (controller, routes/web.php).
+- `php artisan view:cache` — **"Blade templates cached successfully"**
+  (home.blade.php, partial baru, warung-detail.blade.php semua bebas
+  syntax error).
+- `php artisan route:list --path=warung` — route `warung.show` →
+  `Pelanggan\WarungPublicController@show` terkonfirmasi terdaftar.
+- **Live di server** (setelah deploy + route:cache refresh): `curl
+  https://zasha.online/warung/1` → HTTP 200, `<title>PP. AIDA
+  BANGSALSARI — Zasha.online</title>` (data warung sungguhan dari DB
+  produksi), markup `home-warung-header`/`home-rekomendasi-card`
+  terkonfirmasi ada di HTML.
+
+**BELUM dites:** klik-through sungguhan di browser (mata manusia) —
+tampilan visual, filter kategori antar-klik, dan modal produk di
+dalam halaman warung belum dicek langsung oleh user.
 
 ## Di luar scope (sengaja TIDAK diubah)
 
