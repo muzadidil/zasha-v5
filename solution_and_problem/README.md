@@ -146,6 +146,7 @@ ada lanjutan/revisi, jangan bikin file baru.
 | 10 | Title & meta description landing zasha.online kurang menjual/tidak jelaskan Zasha (SEO snippet Google) | SELESAI — commit+push+deploy, live diverifikasi langsung di zasha.online 17 Agustus 2026 | ✅ | — | — |
 | 11 | Spesifikasi produk per kategori (mulai Hape — RAM/storage/warna/kondisi/garansi), sistem field fleksibel | BELUM (desain diusulkan tab otak, perlu konfirmasi user sebelum migration besar) | ✅ | — | — |
 | 12 | Etalase web (zasha.online) diselaraskan dengan fitur zasha_mobile (warung, kategori bertingkat, brand, spesifikasi, poles futuristik, halaman penuh /warung/{id}) | BAGIAN AWAL SELESAI (dikerjakan tab otak) — 3 temuan lanjutan (12.1-12.3) BELUM, kembali ke pola case-eksekusi-di-tab-sebelah | ✅ | — | — |
+| 13 | `warung_id` di produk seharusnya WAJIB, bukan opsional (produk hilang dari tampilan per-warung kalau warung tidak diisi) | BELUM — root cause terverifikasi ke kode, siap eksekusi, tunggu keputusan strategi backfill data lama | ✅ | — | — |
 
 ## Index `sub/` (split kerja sementara, lihat aturan poin 6)
 
