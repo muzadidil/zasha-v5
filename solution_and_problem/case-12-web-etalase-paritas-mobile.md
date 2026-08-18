@@ -1,5 +1,5 @@
 # Case 12 — Etalase web (zasha.online) diselaraskan dengan fitur zasha_mobile
-[SELESAI kode — dikerjakan langsung tab otak (izin eksplisit user, 18 Agustus 2026), `php artisan view:cache` bersih (Blade compile OK), `php -l` bersih, sudah commit+push, BELUM dites live/browser sungguhan (MySQL lokal tidak nyala saat eksekusi, semua verifikasi murni syntax/relasi)]
+[BAGIAN AWAL SELESAI (dikerjakan tab otak, izin eksplisit) — 3 TEMUAN LANJUTAN (18 Agustus 2026) BELUM DIKERJAKAN, kembali ke pola case-dulu-eksekusi-di-tab-sebelah, lihat "Sub-tugas 12.1-12.3" di bawah]
 
 ## Permintaan user (18 Agustus 2026)
 
@@ -263,3 +263,212 @@ dalam halaman warung belum dicek langsung oleh user.
   ditampilkan di web (murni info operasional driver, sama seperti
   keputusan di app mobile — case-3 sub-tugas 3.16 eksplisit bilang ini
   "TIDAK perlu tampil ke pelanggan").
+
+**⚠️ Catatan buat sub-tugas 12.2 di bawah:** poin "search bar navbar
+tetap dummy" di atas itu soal search GLOBAL (cari semua produk se-Zasha
+dari navbar) — TETAP berlaku, TIDAK berubah. Search yang diminta 12.2
+scope-nya BEDA: search SEMPIT di DALAM 1 halaman warung (cari produk
+warung itu saja), sama seperti `JastipWarungSearchBar` di mobile —
+tidak kontradiksi dengan keputusan di atas.
+
+---
+
+## Sub-tugas 12.1 — Tombol share produk (web modal) — paritas `_ShareButton` mobile
+[BELUM — spesifikasi lengkap, siap eksekusi]
+
+**Laporan user (18 Agustus 2026):** *"ketika produk di klik kan keluar
+pop up, ini ada tombol share di pojok kanan produk untuk di share di
+sosial media, sebelumnya sudah ada tapi kamu hapus"*.
+
+**Dikonfirmasi baca git history — TIDAK PERNAH ada tombol share di
+`home.blade.php` sepanjang riwayatnya** (`git log -p` untuk file itu,
+nol hasil untuk kata "share"/"bagikan"). User kemungkinan mengira ini
+"sudah ada" karena membandingkan dengan app Flutter — `_ShareButton`
+DI MOBILE memang sudah lama ada
+(`c:\xampp\htdocs\zasha.online\zasha_mobile\lib\features\pelanggan\jastip\detail_produk_screen.dart`
+baris 1101-1129, pakai package `share_plus`). **Kesimpulan: ini
+permintaan FITUR BARU untuk paritas web↔mobile, bukan bug/penghapusan
+— tapi TIDAK PERLU didebat ke user, cukup dikerjakan.**
+
+**Referensi persis dari mobile (`_ShareButton`):**
+```dart
+void _share() {
+  final namaToko = produk.toko?.namaToko ?? 'Zasha';
+  final link = 'https://zasha.online/jastip/produk/${produk.id}';
+  final teks = '${produk.nama} — ${_formatRp(produk.hargaFinal)} di $namaToko. '
+      'Pesan via Zasha!\n$link';
+  Share.share(teks);
+}
+```
+Link `https://zasha.online/jastip/produk/{id}` SUDAH ADA & berfungsi
+(`App\Http\Controllers\Pelanggan\ProdukShareController`, dipakai juga
+untuk OG meta tag preview WhatsApp/Telegram) — TIDAK perlu endpoint baru.
+
+**Yang perlu dikerjakan:**
+1. `resources\views\public\partials\produk-modal.blade.php` — tambah
+   tombol ikon share (SVG, pola sama ikon lain di file ini — search
+   ikon SVG existing di `home.blade.php` untuk gaya konsisten) di pojok
+   kanan-atas `#pm-detail` (sejajar tombol close `data-modal-close`,
+   TAPI beda posisi — close di kiri-atas/luar box, share ini di
+   DALAM area foto/body produk, "pojok kanan produk" sesuai laporan).
+2. **Web TIDAK punya `share_plus`** — pakai **Web Share API**
+   (`navigator.share()`) kalau browser support (kebanyakan browser
+   mobile modern support), fallback ke `navigator.clipboard.writeText()`
+   + toast/alert kecil "Link disalin" kalau `navigator.share` tidak
+   tersedia (browser desktop lama). JS ditambah di partial yang sama
+   (dalam `<script>` yang sudah ada), butuh akses ke produk yang lagi
+   dibuka di modal — simpan `id` produk juga di `data-id` kartu (BELUM
+   ada saat ini di `.js-produk` manapun, perlu ditambah di 3 tempat:
+   `home.blade.php` Terlaris card, `home.blade.php` Rekomendasi card,
+   `warung-detail.blade.php` produk card) supaya link share bisa dibentuk
+   `https://zasha.online/jastip/produk/{id}`.
+3. Teks share SAMA formatnya dengan mobile: `"{nama} — {harga} di {toko}.
+   Pesan via Zasha!\n{link}"`.
+4. Style tombol: ikon share (mis. Heroicons `share` outline SVG, sudah
+   ada beberapa SVG serupa di file ini untuk dicontek gaya `stroke-width`
+   dan ukurannya), background bulat semi-transparan, posisi
+   `position: absolute` di pojok kanan-atas area foto modal (`.home-modal__imgwrap`
+   sudah `position` context yang bisa dipakai — cek dulu apakah perlu
+   ditambah `position: relative` di situ juga).
+
+**Scope:** HANYA `produk-modal.blade.php` (partial, otomatis ke-apply
+ke `home.blade.php` DAN `warung-detail.blade.php` sekaligus karena
+keduanya `@include` partial yang sama — SATU perubahan, DUA halaman
+ke-update, tidak perlu diulang manual).
+
+---
+
+## Sub-tugas 12.2 — Halaman warung kurang search + baris Merek (paritas `DetailWarungScreen` mobile)
+[BELUM — spesifikasi lengkap, siap eksekusi]
+
+**Laporan user (18 Agustus 2026):** *"pencarian di warung itu tidak
+ada, kategori produk dan merek harusnya tetap di tampilkan di warung
+toko. bukankah ini ada di flutter"*.
+
+**Dikonfirmasi baca `DetailWarungScreen` mobile** — memang ADA 3
+komponen yang belum ke-port ke `warung-detail.blade.php` (baru dibuat
+di bagian awal case ini): `JastipWarungSearchBar`, `JastipCategoryRow`
+(✅ SUDAH ada versi web-nya, chip kategori sudah dikerjakan), dan
+`_MerekRow` (❌ BELUM ada di web). Search juga ❌ BELUM ada.
+
+**Backend yang perlu ditiru (SUDAH ADA & jalan di sisi mobile, tinggal
+dipanggil dari controller web):**
+- Merek per-warung: `JastipApiController::merekListWarung(int $id)`
+  baris 532-544
+  (`c:\xampp\htdocs\zasha.online\zasha-app\app\Http\Controllers\Api\Jastip\JastipApiController.php`)
+  — `Merek::approved()->whereHas('produkMasters', fn ($q) =>
+  $q->whereHas('produks', fn ($q2) => $q2->where('warung_id', $id)
+  ->where('is_tersedia', true)...))`.
+- Search produk pakai query param `?q=` (konvensi SUDAH dipakai di
+  banyak endpoint lain di file yang sama, mis. baris 70-71, 139,
+  350-351) — `where('nama', 'like', '%'.$q.'%')`.
+
+**Yang perlu dikerjakan (`WarungPublicController::show()` +
+`warung-detail.blade.php`):**
+1. Controller — terima query param `?q=` (search nama produk dalam
+   warung ini saja, TIDAK search global), tambah ke query `$produks`
+   yang sudah ada (`->when($request->filled('q'), fn ($q2) =>
+   $q2->where('nama', 'like', '%'.$request->input('q').'%'))`).
+2. Controller — tambah data `mereks` (query mirror `merekListWarung()`
+   di atas, scope ke `$warung->id`), pass ke view.
+3. View — form search sederhana (`<form method="GET">`, input `name="q"`,
+   submit GET — TIDAK perlu JS/AJAX, konsisten filosofi server-rendered
+   halaman ini), taruh DI ATAS chip kategori (posisi SAMA seperti mobile
+   — search dulu, baru filter kategori/merek, baru grid produk). Pola
+   visual boleh contek `.home-navbar__search` yang sudah ada (kotak
+   putih rounded + ikon kaca pembesar), TAPI versi ini AKTIF (bukan
+   `disabled`) karena scope-nya sempit (1 warung, bukan situs).
+4. View — baris Merek (pola SAMA seperti `home-chip-row--merek`/
+   `home-merek-pill` yang SUDAH ADA di `home.blade.php`/`home.css` dari
+   bagian awal case-12 — REUSE class yang sama, jangan bikin baru),
+   taruh di bawah chip kategori, sebelum grid produk.
+5. **Klarifikasi scope search vs keputusan "search navbar tetap dummy"**
+   — BUKAN kontradiksi, lihat catatan yang sudah ditambahkan di bagian
+   "Di luar scope" case ini (search GLOBAL tetap dummy, search DALAM 1
+   warung ini yang baru).
+
+---
+
+## Sub-tugas 12.3 — Sembunyikan kategori/merek yang TIDAK punya produk (mobile + web)
+[BELUM — spesifikasi lengkap, LINTAS REPO (zasha-app + zasha_mobile), siap eksekusi]
+
+**Laporan user (18 Agustus 2026):** *"ketika saya klik kategori produk
+di flutter dan web kan keluar anak produk, kan masih proses upload
+produk satu per satu, nah jika kategori tersebut tidak memiliki produk
+tidak usah di tampilkan, tampilkan saja kategori produk yg memiliki
+produk dan merk"*.
+
+**Konteks:** Bulk-kategori (sub-tugas 3.11) sudah upload puluhan
+kategori (15-22+ kategori root + turunannya) TAPI seller baru mengisi
+produk satu-per-satu secara manual — banyak kategori (dan merek) yang
+SAAT INI kosong sama sekali, bikin chip kategori/beranda "berisik"
+dengan pilihan yang begitu diklik ternyata kosong.
+
+**Root cause (dikonfirmasi baca kode, berlaku SAMA di 2 tempat):**
+- Mobile: `JastipApiController::kategoriList()` baris 469-479
+  (`c:\xampp\htdocs\zasha.online\zasha-app\app\Http\Controllers\Api\Jastip\JastipApiController.php`)
+  — `ProdukKategori::active()->ordered()` TIDAK ada filter "punya
+  produk", baik untuk root maupun anak.
+- Web: `HomeViewServiceProvider::kategoriRoots()`/`kategoriAnak()`
+  (`c:\xampp\htdocs\zasha.online\zasha-app\app\Providers\HomeViewServiceProvider.php`)
+  — sama persis, tidak ada filter.
+- Merek: `JastipApiController::merekList()` (mobile, dipakai baris Brand
+  beranda) dan `HomeViewServiceProvider::mereks()` (web) — filter HANYA
+  ke kategori assignment (`whereHas('kategoris', ...)`), TIDAK filter
+  apakah merek itu SUNGGUHAN punya produk yang dijual.
+
+**PENTING — endpoint kategori-SCOPE-WARUNG (`kategoriListWarung()`/
+`WarungPublicController` yang baru dibuat) TIDAK kena bug ini** — sudah
+otomatis benar (filter `whereHas('produks', ...where('warung_id', $id))`
+dari desainnya sejak awal). Sub-tugas ini HANYA untuk kategori/merek
+GLOBAL (beranda), bukan yang sudah di-scope ke 1 warung.
+
+**Keputusan desain (perlu — root category dengan 0 produk LANGSUNG
+tapi anaknya ADA produk, root itu HARUS tetap muncul supaya user bisa
+drill ke anaknya):**
+- **Root**: tampil kalau ADA produk langsung DI root itu, ATAU ADA
+  minimal 1 anak yang punya produk. (BUKAN cuma cek produk langsung —
+  root kosong dengan anak berisi harus tetap kelihatan, kalau tidak
+  user tidak akan pernah bisa drill ke anaknya sama sekali.)
+- **Anak** (sudah di-scope ke 1 root yang dipilih): tampil kalau ADA
+  produk langsung di kategori itu (asumsi 2 level max, sesuai konvensi
+  yang sudah dipakai di sub-tugas 3.16/3.18 — kalau ternyata ada
+  kategori 3 level ke depan, perlu revisi rekursif, TAPI cek dulu ke
+  DB apakah situasi itu ada sebelum over-engineer).
+- **Merek**: tampil kalau approved DAN benar-benar ADA produk
+  tersedia (`is_tersedia=true`) yang pakai Produk Master dari merek
+  itu — bukan cuma "terdaftar di kategori ini".
+
+**Yang perlu dikerjakan (backend `zasha-app`, 4 method):**
+1. `JastipApiController::kategoriList()` — tambah filter:
+   ```php
+   $query->where(function ($q) {
+       $q->whereHas('produks', fn ($q2) => $q2->where('is_tersedia', true)->whereNull('deleted_at'))
+         ->orWhereHas('children', fn ($q2) => $q2->whereHas('produks', fn ($q3) => $q3->where('is_tersedia', true)->whereNull('deleted_at')));
+   });
+   ```
+   (untuk mode ROOT — cek langsung ATAU anak. Untuk mode ANAK/`parent_id`
+   diisi, cukup `whereHas('produks', ...)` langsung, tidak perlu
+   `orWhereHas('children', ...)`.)
+2. `HomeViewServiceProvider::kategoriRoots()`/`kategoriAnak()` — filter
+   SAMA PERSIS (method beda file, logic identik) supaya web & mobile
+   konsisten.
+3. `JastipApiController::merekList()` — ganti/tambah filter dari
+   `whereHas('kategoris', ...)` jadi (atau ditambah)
+   `whereHas('produkMasters', fn ($q) => $q->whereHas('produks', fn ($q2) =>
+   $q2->where('is_tersedia', true)->whereNull('deleted_at')))`.
+4. `HomeViewServiceProvider::mereks()` — filter sama.
+
+**Cache note:** semua 4 method di atas SUDAH pakai `Cache::remember()`
+5 menit — perubahan query butuh cache lama di-clear setelah deploy
+(`php artisan cache:clear` di server, SAMA seperti langkah deploy
+case-12 sebelumnya) supaya efeknya langsung kelihatan, bukan nunggu
+TTL habis sendiri.
+
+**Uji kasus wajib sebelum dianggap selesai:** (a) kategori root yang
+0 produk langsung + 0 anak berisi produk → TIDAK muncul sama sekali.
+(b) kategori root yang 0 produk langsung TAPI anaknya ada yang berisi
+produk → TETAP muncul (supaya bisa di-drill), tap masuk anaknya →
+HANYA anak yang berisi produk yang tampil, anak kosong disembunyikan.
+(c) merek yang di-assign ke kategori tapi belum ada Produk Master/
+produk sungguhan yang tersedia → TIDAK muncul di baris Brand.

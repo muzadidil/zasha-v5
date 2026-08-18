@@ -4585,3 +4585,67 @@ kategori langsung final, (2) edit produk existing → root+anak
 otomatis terisi sesuai kategori produk itu, (3) field dimensi/sifat
 barang (3.16) tetap muncul/hilang dengan benar sesuai kategori yang
 akhirnya dipilih.
+
+---
+
+## Sub-tugas 3.19 — Bulk upload icon Kategori Produk & logo Merek (Filament admin) — contek pola bulk foto produk seller
+[BELUM — spesifikasi lengkap, siap eksekusi]
+
+**Laporan user (18 Agustus 2026):** *"kamu cek bagian seller produk
+ada bulk upload gambar. kamu contoh itu dan terapkan di kategori
+produk dan merek produk"*.
+
+**Pola yang dicontek — SUDAH ADA & jalan, `ProdukController::
+fotoBulkForm()`/`fotoBulkStore()` baris 534-597+
+(`c:\xampp\htdocs\zasha.online\zasha-app\app\Http\Controllers\Mitra\ProdukController.php`)**:
+upload BANYAK file gambar sekaligus (max 50), tiap file dicocokkan ke
+record existing lewat **NAMA FILE (tanpa ekstensi) == NAMA record**
+(case-insensitive, trim) — kolektif (file yang cocok tetap diproses
+walau ada yang gagal cocok, bukan fail-all), laporan hasil per-file di
+akhir (berapa berhasil, daftar gagal + alasan).
+
+**⚠️ PERBEDAAN PENTING yang HARUS diperhatikan tab eksekusi:**
+`JastipProduk::foto` itu kolom STRING biasa (`ProdukImageService::store()`
+simpan path manual) — TAPI `ProdukKategori` dan `Merek` pakai **Spatie
+Media Library** (`implements HasMedia`, collection `icon` dan `logo`,
+lihat `registerMediaCollections()` di masing-masing model). **JANGAN**
+pakai `ProdukImageService::store()` untuk ini — pakai API Spatie:
+`$record->addMedia($file)->toMediaCollection('icon')` (kategori) atau
+`->toMediaCollection('logo')` (merek). Kalau record sudah punya media
+lama di collection itu, Spatie otomatis replace. **DIKONFIRMASI:
+keduanya PAKAI `singleFile()`** (`ProdukKategori.php` baris 147,
+`Merek.php` baris 103) — `addMedia()` otomatis replace media lama,
+TIDAK perlu `clearMediaCollection()` manual duluan.
+
+**Yang perlu dikerjakan (2 fitur paralel, pola sama, beda model):**
+
+**A. Bulk icon Kategori Produk** (Filament, `ProdukKategoriResource`):
+1. Custom Filament Action/Page baru "Upload Icon Massal" — mirip pola
+   halaman `mitra.produk.foto-massal` TAPI versi Filament (form upload
+   `SpatieMediaLibraryFileUpload` bisa `multiple()`, atau
+   `Forms\Components\FileUpload::make('icons')->multiple()` biasa kalau
+   lebih mudah dikontrol manual, sesuaikan API Filament 3.3.50 yang
+   terpasang — cek `composer.json` untuk versi pasti).
+2. Cocokkan tiap file ke `ProdukKategori` by nama file == `nama` kolom
+   (case-insensitive, trim) — SAMA PERSIS logic `fotoBulkStore()` baris
+   576-595, cuma ganti target model & cara simpan (`addMedia()` bukan
+   `ProdukImageService::store()`).
+3. Laporan hasil sama format (berhasil: N, gagal: daftar nama
+   file+alasan) — via `Notification::make()` Filament, bukan flash
+   session seperti versi web mitra.
+
+**B. Bulk logo Merek** (Filament, `MerekResource`):
+4. SAMA PERSIS poin A, target model `Merek`, collection `logo`, cocokkan
+   by nama file == `Merek::nama`.
+
+**Di luar scope:**
+- Bulk upload gambar PRODUK MASTER (beda konteks, kalau perlu itu
+  sub-tugas terpisah — cek dulu apakah ada demand-nya sebelum kerja
+  ekstra).
+- Ubah `fotoBulkStore()` versi web mitra yang sudah ada — TIDAK
+  disentuh, cuma jadi REFERENSI pola.
+
+**Pertanyaan balik (JANGAN putuskan sepihak kalau ragu):**
+- Batas jumlah file per-upload — ikut `max:50` seperti versi produk,
+  atau beda (kategori/merek biasanya jumlahnya lebih sedikit dari
+  produk, mungkin cukup `max:30` atau tanpa batas ketat)?

@@ -145,7 +145,7 @@ ada lanjutan/revisi, jangan bikin file baru.
 | 9 | Polyline rute driver hilang, tidak disamakan dengan pelanggan (bug berulang) | SELESAI kode (17 Agustus 2026, `route_repository.dart` di `zasha_core` ditulis ulang pakai OSRM langsung), flutter analyze bersih, belum dicoba di device | ✅ | — | — |
 | 10 | Title & meta description landing zasha.online kurang menjual/tidak jelaskan Zasha (SEO snippet Google) | SELESAI — commit+push+deploy, live diverifikasi langsung di zasha.online 17 Agustus 2026 | ✅ | — | — |
 | 11 | Spesifikasi produk per kategori (mulai Hape — RAM/storage/warna/kondisi/garansi), sistem field fleksibel | BELUM (desain diusulkan tab otak, perlu konfirmasi user sebelum migration besar) | ✅ | — | — |
-| 12 | Etalase web (zasha.online) diselaraskan dengan fitur zasha_mobile (warung, kategori bertingkat, brand, spesifikasi, poles futuristik) | SELESAI kode — dikerjakan tab otak (izin eksplisit user), `php artisan view:cache` + `php -l` bersih, commit+push, belum dites live/browser | ✅ | — | — |
+| 12 | Etalase web (zasha.online) diselaraskan dengan fitur zasha_mobile (warung, kategori bertingkat, brand, spesifikasi, poles futuristik, halaman penuh /warung/{id}) | BAGIAN AWAL SELESAI (dikerjakan tab otak) — 3 temuan lanjutan (12.1-12.3) BELUM, kembali ke pola case-eksekusi-di-tab-sebelah | ✅ | — | — |
 
 ## Index `sub/` (split kerja sementara, lihat aturan poin 6)
 
@@ -180,3 +180,7 @@ ada lanjutan/revisi, jangan bikin file baru.
 | 3.16 | Dimensi (panjang/lebar/tinggi) + sifat barang (mudah pecah/makhluk hidup), kategori-driven, badge ke driver | [[case-3-detail-produk]] | BELUM (siap eksekusi, desain dikonfirmasi user) |
 | 3.17 | Samakan upload foto produk web (seller, cuma 1) dengan Flutter (sudah 5 foto) | [[case-3-detail-produk]] | SELESAI kode 17 Agustus 2026, `php -l`+Blade compile bersih, belum commit/push, belum dites live |
 | 3.18 | Dropdown kategori form produk manual (zasha_seller) diganti bertingkat root→sub kategori | [[case-3-detail-produk]] | SELESAI — dikerjakan tab otak (izin eksplisit user), `flutter analyze` bersih, commit+push, belum dites live |
+| 3.19 | Bulk upload icon Kategori Produk & logo Merek (Filament) — contek pola bulk foto produk seller | [[case-3-detail-produk]] | BELUM (siap eksekusi) |
+| 12.1 | Tombol share produk di modal web — paritas `_ShareButton` mobile | [[case-12-web-etalase-paritas-mobile]] | BELUM (siap eksekusi) |
+| 12.2 | Halaman warung kurang search + baris Merek — paritas `DetailWarungScreen` mobile | [[case-12-web-etalase-paritas-mobile]] | BELUM (siap eksekusi) |
+| 12.3 | Sembunyikan kategori/merek tanpa produk (mobile + web, LINTAS REPO) | [[case-12-web-etalase-paritas-mobile]] | BELUM (siap eksekusi) |
