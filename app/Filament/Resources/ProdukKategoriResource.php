@@ -265,6 +265,65 @@ class ProdukKategoriResource extends Resource
                             ->persistent()
                             ->send();
                     }),
+
+                Tables\Actions\Action::make('bulkIcon')
+                    ->label('Upload Icon Massal')
+                    ->icon('heroicon-o-photo')
+                    ->color('gray')
+                    ->form([
+                        Forms\Components\FileUpload::make('icons')
+                            ->label('File Icon')
+                            ->multiple()
+                            ->image()
+                            ->maxSize(2048)
+                            ->maxFiles(50)
+                            ->disk('local')
+                            ->directory('imports/kategori-icons')
+                            ->visibility('private')
+                            ->required()
+                            ->helperText('Nama file (tanpa ekstensi) HARUS PERSIS sama dengan nama kategori (case-insensitive). Maks 50 file, tiap file maks 2 MB, format JPG/PNG/WebP.'),
+                    ])
+                    ->action(function (array $data) {
+                        $kategoriByNama = ProdukKategori::query()->get()
+                            ->keyBy(fn (ProdukKategori $k) => mb_strtolower(trim($k->nama)));
+
+                        $berhasil = 0;
+                        $gagal = [];
+
+                        foreach ($data['icons'] as $filePath) {
+                            $namaAsli = basename($filePath);
+                            $namaFile = mb_strtolower(trim(pathinfo(Storage::disk('local')->path($filePath), PATHINFO_FILENAME)));
+                            $kategori = $kategoriByNama->get($namaFile);
+
+                            if ($kategori === null) {
+                                $gagal[$namaAsli] = 'Tidak ada kategori dengan nama persis "'.pathinfo($namaAsli, PATHINFO_FILENAME).'".';
+                                Storage::disk('local')->delete($filePath);
+
+                                continue;
+                            }
+
+                            $kategori->addMedia(Storage::disk('local')->path($filePath))
+                                ->preservingOriginal()
+                                ->toMediaCollection('icon');
+                            Storage::disk('local')->delete($filePath);
+                            $berhasil++;
+                        }
+
+                        $body = "{$berhasil} icon berhasil dipasang.";
+                        if (! empty($gagal)) {
+                            $detail = collect($gagal)
+                                ->map(fn ($pesan, $nama) => "{$nama}: {$pesan}")
+                                ->implode("\n");
+                            $body .= ' '.count($gagal).' file dilewati:'."\n".$detail;
+                        }
+
+                        Notification::make()
+                            ->title('Upload Icon Massal selesai')
+                            ->body($body)
+                            ->color(empty($gagal) ? 'success' : ($berhasil > 0 ? 'warning' : 'danger'))
+                            ->persistent()
+                            ->send();
+                    }),
             ])
             ->filters([
                 Tables\Filters\TernaryFilter::make('is_active'),

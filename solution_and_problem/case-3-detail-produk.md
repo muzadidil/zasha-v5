@@ -4589,7 +4589,18 @@ akhirnya dipilih.
 ---
 
 ## Sub-tugas 3.19 — Bulk upload icon Kategori Produk & logo Merek (Filament admin) — contek pola bulk foto produk seller
-[BELUM — spesifikasi lengkap, siap eksekusi]
+[SELESAI — 18 Agustus 2026]
+
+**Implementasi:** headerAction baru "Upload Icon Massal" di
+`ProdukKategoriResource::table()` dan "Upload Logo Massal" di
+`MerekResource::table()` — pola sama dengan action `importExcel` yang
+sudah ada di kedua resource itu (form Filament Action + Notification,
+bukan halaman terpisah). Cocokkan nama file (tanpa ekstensi, lowercase,
+trim) ke `nama` kolom, kolektif (gagal cocok tidak menghentikan file
+lain), pakai `addMedia()->toMediaCollection('icon'|'logo')` (Spatie
+Media Library, BUKAN `ProdukImageService`), `maxFiles(50)` sesuai
+konfirmasi user. File temp di-upload ke disk `local` lalu dihapus
+setelah diproses (baik cocok maupun gagal).
 
 **Laporan user (18 Agustus 2026):** *"kamu cek bagian seller produk
 ada bulk upload gambar. kamu contoh itu dan terapkan di kategori

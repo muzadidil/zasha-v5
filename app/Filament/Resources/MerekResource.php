@@ -178,6 +178,65 @@ class MerekResource extends Resource
                             ->persistent()
                             ->send();
                     }),
+
+                Tables\Actions\Action::make('bulkLogo')
+                    ->label('Upload Logo Massal')
+                    ->icon('heroicon-o-photo')
+                    ->color('gray')
+                    ->form([
+                        Forms\Components\FileUpload::make('logos')
+                            ->label('File Logo')
+                            ->multiple()
+                            ->image()
+                            ->maxSize(10240)
+                            ->maxFiles(50)
+                            ->disk('local')
+                            ->directory('imports/merek-logos')
+                            ->visibility('private')
+                            ->required()
+                            ->helperText('Nama file (tanpa ekstensi) HARUS PERSIS sama dengan nama merek (case-insensitive). Maks 50 file, tiap file maks 10 MB, format JPG/PNG/WebP.'),
+                    ])
+                    ->action(function (array $data) {
+                        $merekByNama = Merek::query()->get()
+                            ->keyBy(fn (Merek $m) => mb_strtolower(trim($m->nama)));
+
+                        $berhasil = 0;
+                        $gagal = [];
+
+                        foreach ($data['logos'] as $filePath) {
+                            $namaAsli = basename($filePath);
+                            $namaFile = mb_strtolower(trim(pathinfo(Storage::disk('local')->path($filePath), PATHINFO_FILENAME)));
+                            $merek = $merekByNama->get($namaFile);
+
+                            if ($merek === null) {
+                                $gagal[$namaAsli] = 'Tidak ada merek dengan nama persis "'.pathinfo($namaAsli, PATHINFO_FILENAME).'".';
+                                Storage::disk('local')->delete($filePath);
+
+                                continue;
+                            }
+
+                            $merek->addMedia(Storage::disk('local')->path($filePath))
+                                ->preservingOriginal()
+                                ->toMediaCollection('logo');
+                            Storage::disk('local')->delete($filePath);
+                            $berhasil++;
+                        }
+
+                        $body = "{$berhasil} logo berhasil dipasang.";
+                        if (! empty($gagal)) {
+                            $detail = collect($gagal)
+                                ->map(fn ($pesan, $nama) => "{$nama}: {$pesan}")
+                                ->implode("\n");
+                            $body .= ' '.count($gagal).' file dilewati:'."\n".$detail;
+                        }
+
+                        Notification::make()
+                            ->title('Upload Logo Massal selesai')
+                            ->body($body)
+                            ->color(empty($gagal) ? 'success' : ($berhasil > 0 ? 'warning' : 'danger'))
+                            ->persistent()
+                            ->send();
+                    }),
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('status')

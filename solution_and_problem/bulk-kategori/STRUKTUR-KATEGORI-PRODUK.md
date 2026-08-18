@@ -24,13 +24,22 @@ mau upload ke Filament, pakai file `.xlsx`-nya langsung, bukan file ini.
 14. [Alat Tulis & Kebutuhan Sekolah/Kantor (ATK)](#14-alat-tulis-kebutuhan-sekolah-kantor-atk)
 15. [Pulsa, Voucher & Aksesoris Elektronik Ringan](#15-pulsa-voucher-aksesoris-elektronik-ringan)
 16. [Handphone & Aksesoris](#16-handphone-aksesoris)
+17. [Makanan Hewan](#17-makanan-hewan)
+18. [Bahan Bangunan & Perkakas](#18-bahan-bangunan-perkakas)
+19. [Kosmetik & Skincare](#19-kosmetik-skincare)
+20. [Perlengkapan Bayi & Anak](#20-perlengkapan-bayi-anak)
+21. [Aksesoris & Perlengkapan Motor](#21-aksesoris-perlengkapan-motor)
+22. [Alat Dapur & Rumah Tangga](#22-alat-dapur-rumah-tangga)
 
 **Total (Kat.1-15, toko sembako/minimarket): 15 kategori utama, 94 sub,
 239 sub-sub kategori (348 baris data).**
 
-**Kat.16 (Handphone & Aksesoris) dibuat terpisah (18 Agustus 2026)** —
-tema BEDA dari sembako, ditambahkan belakangan. Lihat bagian tersendiri
-di bawah, tidak dihitung dalam total 348 baris di atas.
+**Kat.16-22 dibuat terpisah** (18 Agustus 2026) — tema BEDA dari
+sembako, ditambahkan belakangan satu-satu: Handphone & Aksesoris,
+Makanan Hewan, Bahan Bangunan & Perkakas, Kosmetik & Skincare,
+Perlengkapan Bayi & Anak, Aksesoris & Perlengkapan Motor, Alat Dapur &
+Rumah Tangga. Lihat bagian tersendiri masing-masing di bawah, TIDAK
+dihitung dalam total 348 baris di atas.
 
 ---
 
@@ -524,6 +533,275 @@ menutup celah yang belum ada di Kat.15: unit handphone-nya sendiri
 (baru/second), sparepart servis, dan smart device lain. Kalau nanti
 mau assign Merek (Samsung, Xiaomi, dst) ke Kat.16, JANGAN duplikat
 Merek yang sudah ada assignment ke sub Aksesoris HP Kat.15.
+
+## 17. Makanan Hewan
+
+*5 sub, 15 sub-sub — file: `kategori-17-makanan-hewan.xlsx`*
+
+```
+Makanan Hewan
+├── Makanan Kucing
+│   ├── Makanan Kucing Kering (Dry Food)
+│   ├── Makanan Kucing Basah (Wet Food/Sachet)
+│   └── Snack/Treat Kucing
+├── Makanan Anjing
+│   ├── Makanan Anjing Kering (Dry Food)
+│   ├── Makanan Anjing Basah (Wet Food/Kaleng)
+│   └── Snack/Treat Anjing
+├── Makanan Burung
+│   ├── Voer/Pakan Racikan
+│   ├── Pakan Biji-bijian (Millet/Canary Seed)
+│   └── Extra Fooding (EF)
+├── Makanan Ikan
+│   ├── Pelet Ikan Hias
+│   └── Pakan Ikan Konsumsi/Kolam
+└── Makanan Hewan Kecil & Ternak
+    ├── Pakan Kelinci
+    ├── Pakan Hamster
+    ├── Pakan Kura-kura
+    └── Pakan Ayam/Unggas
+```
+
+**Scope sengaja dibatasi ke MAKANAN saja** (sesuai nama kategori) —
+TIDAK termasuk perlengkapan non-pangan (pasir kucing, kandang, akuarium,
+mainan, obat hewan, dll). Kalau nanti mau diperluas jadi "Makanan &
+Perlengkapan Hewan", itu perubahan scope terpisah, belum dikerjakan di
+sini.
+
+Dicek otomatis — 0 tabrakan nama dengan Kat.1-16 yang sudah ada.
+Belum ada data Merek untuk kategori ini.
+
+## 18. Bahan Bangunan & Perkakas
+
+*8 sub, 24 sub-sub — file: `kategori-18-bahan-bangunan-perkakas.xlsx`*
+
+```
+Bahan Bangunan & Perkakas
+├── Semen & Bahan Pengikat
+│   ├── Semen
+│   ├── Semen Instan/Mortar
+│   └── Kapur & Kaptan
+├── Cat & Pelapis
+│   ├── Cat Tembok
+│   ├── Cat Kayu & Besi
+│   ├── Plamir & Dempul
+│   └── Thinner & Pengencer
+├── Pipa & Instalasi Air
+│   ├── Pipa PVC
+│   ├── Fitting & Sambungan Pipa
+│   └── Kran & Stop Kran
+├── Perkakas Tangan
+│   ├── Palu, Obeng & Tang
+│   ├── Gergaji
+│   └── Meteran & Waterpass
+├── Perkakas Listrik
+│   ├── Bor Listrik
+│   ├── Gerinda
+│   └── Mesin Potong
+├── Paku, Baut & Perekat
+│   ├── Paku
+│   ├── Baut, Mur & Sekrup
+│   └── Lem & Perekat Bangunan
+├── Kelistrikan Bangunan
+│   ├── Kabel Listrik
+│   ├── Saklar & Stop Kontak
+│   └── MCB & Sekring
+└── Kunci & Engsel
+    ├── Kunci Pintu & Gembok
+    └── Engsel & Grendel
+```
+
+**Catatan cakupan:** fokus ke barang eceran toko bangunan skala
+kelurahan/kecamatan (bahan dasar + perkakas + kelistrikan/plumbing
+ringan) — TIDAK termasuk material berat/besar yang biasanya
+dipesan khusus (besi beton per batang, hebel/bata ringan per pallet,
+genteng/atap, keramik, kusen/pintu jadi) karena beda skala bisnis
+(depo bangunan/distributor, bukan toko eceran).
+
+Dicek otomatis — 0 tabrakan nama dengan Kat.1-17 yang sudah ada.
+Belum ada data Merek untuk kategori ini.
+
+## 19. Kosmetik & Skincare
+
+*6 sub, 21 sub-sub — file: `kategori-19-kosmetik-skincare.xlsx`*
+
+```
+Kosmetik & Skincare
+├── Rias Wajah
+│   ├── Foundation & BB Cream
+│   ├── Concealer
+│   ├── Bedak Tabur & Bedak Padat
+│   ├── Blush On & Highlighter
+│   └── Setting Spray & Primer
+├── Rias Mata & Alis
+│   ├── Eyeliner
+│   ├── Maskara
+│   ├── Eyeshadow
+│   └── Pensil Alis
+├── Rias Bibir
+│   ├── Lipstik
+│   ├── Lip Cream/Lip Tint
+│   └── Lip Balm & Lip Gloss
+├── Skincare Perawatan Lanjutan
+│   ├── Serum
+│   ├── Toner
+│   ├── Essence
+│   ├── Eye Cream
+│   └── Sunscreen/Sunblock
+├── Alat & Aksesoris Makeup
+│   ├── Kuas Makeup
+│   └── Spons/Beauty Blender
+└── Perawatan Kuku
+    ├── Kutek/Nail Polish
+    └── Gunting & Kikir Kuku
+```
+
+**Beda dari Kat.9 (Perawatan Tubuh & Kecantikan)** — Kat.9 fokus ke
+basic skincare/toiletries (sabun, sampo, pasta gigi, facial wash,
+pelembab, bedak generik). Kat.19 ini fokus ke MAKEUP dekoratif (rias
+wajah/mata/bibir) + skincare LANJUTAN yang belum ada di Kat.9 (serum,
+toner, essence, eye cream) — sengaja dipisah biar tidak tumpang tindih
+dengan "Bedak" (leaf di Kat.9), makanya di sini namanya lebih spesifik
+"Bedak Tabur & Bedak Padat".
+
+Dicek otomatis — 0 tabrakan nama dengan Kat.1-18 yang sudah ada.
+Belum ada data Merek untuk kategori ini.
+
+## 20. Perlengkapan Bayi & Anak
+
+*5 sub, 19 sub-sub — file: `kategori-20-perlengkapan-bayi-anak.xlsx`*
+
+```
+Perlengkapan Bayi & Anak
+├── Pakaian Bayi
+│   ├── Baju Bayi & Setelan
+│   ├── Popok Kain
+│   └── Kaos Kaki & Sarung Tangan Bayi
+├── Perlengkapan Menyusui & Makan Bayi
+│   ├── Pompa ASI
+│   ├── Sterilisator Botol
+│   ├── Kursi Makan Bayi (Booster Seat)
+│   └── Piring & Sendok Bayi (Peralatan Makan)
+├── Perlengkapan Tidur & Gendong
+│   ├── Kereta Dorong (Stroller)
+│   ├── Gendongan Bayi
+│   ├── Kasur & Bantal Bayi
+│   └── Kelambu Bayi
+├── Mainan Anak
+│   ├── Mainan Edukasi Balita
+│   ├── Boneka
+│   ├── Mainan Mobil-mobilan & Robot
+│   ├── Puzzle & Mainan Susun
+│   └── Alat Mewarnai & Menggambar Anak
+└── Perlengkapan Sekolah Anak
+    ├── Tas Sekolah Anak
+    ├── Kotak Bekal & Botol Minum Anak
+    └── Seragam & Perlengkapan PAUD/TK
+```
+
+**Beda dari Kat.10** (Kebutuhan Wanita, Bayi & Anak, sudah ada) — Kat.10
+isinya makanan/konsumsi bayi (susu formula, MPASI) + toiletries dasar
+(sabun/sampo bayi, minyak telon, bedak bayi, popok sekali pakai, tisu
+basah, botol susu & dot). Kat.20 ini NON-KONSUMSI: pakaian, perlengkapan
+menyusui/makan (alat, bukan makanannya), stroller/gendongan, mainan,
+perlengkapan sekolah. Dicek eksplisit TIDAK bentrok dengan "Botol Susu &
+Dot" (leaf Kat.10) — di sini namanya "Piring & Sendok Bayi (Peralatan
+Makan)".
+
+Dicek otomatis — 0 tabrakan nama dengan Kat.1-19 yang sudah ada.
+Belum ada data Merek untuk kategori ini.
+
+## 21. Aksesoris & Perlengkapan Motor
+
+*6 sub, 21 sub-sub — file: `kategori-21-aksesoris-perlengkapan-motor.xlsx`*
+
+```
+Aksesoris & Perlengkapan Motor
+├── Oli & Cairan Motor
+│   ├── Oli Mesin Motor
+│   ├── Oli Gardan/Gear
+│   ├── Air Radiator/Coolant
+│   └── Minyak Rem
+├── Aki & Kelistrikan Motor
+│   ├── Aki Motor
+│   ├── Bohlam & Lampu Motor
+│   └── Busi
+├── Ban & Roda
+│   ├── Ban Luar Motor
+│   ├── Ban Dalam Motor
+│   └── Pentil & Aksesoris Ban
+├── Perlengkapan Keselamatan Berkendara
+│   ├── Helm
+│   ├── Jas Hujan
+│   ├── Sarung Tangan Motor
+│   └── Masker & Kacamata Motor
+├── Aksesoris Tampilan & Kenyamanan
+│   ├── Sarung Jok Motor
+│   ├── Cover/Sarung Motor
+│   ├── Kunci Pengaman Motor
+│   └── Kaca Spion
+└── Spare Part Ringan
+    ├── Rantai & Gear Set
+    ├── Kampas Rem
+    └── Filter Udara/Saringan Udara
+```
+
+**Fokus motor (bukan mobil)** — sesuai skala toko kelontong/kios
+pinggir jalan yang biasa jual oli, aki, ban dalam, helm, dsb. Tidak
+termasuk sparepart mesin berat (blok mesin, CVT, karburator/injektor)
+karena itu skala bengkel spesialis, bukan toko eceran.
+
+Dicek otomatis — 0 tabrakan nama dengan Kat.1-20 yang sudah ada
+(termasuk dicek "Aki Motor" vs "Baterai" Kat.13 — beda istilah, tidak
+bentrok).
+
+Belum ada data Merek untuk kategori ini.
+
+## 22. Alat Dapur & Rumah Tangga
+
+*5 sub, 20 sub-sub — file: `kategori-22-alat-dapur-rumah-tangga.xlsx`*
+
+```
+Alat Dapur & Rumah Tangga
+├── Peralatan Masak
+│   ├── Panci & Wajan
+│   ├── Kompor Gas Rumah Tangga
+│   ├── Pisau Dapur & Talenan
+│   ├── Alat Masak Kecil (Sutil, Serok, Centong)
+│   └── Termos & Panci Presto
+├── Peralatan Makan & Minum
+│   ├── Piring & Mangkuk
+│   ├── Gelas & Cangkir
+│   ├── Sendok, Garpu & Sumpit
+│   └── Termos Air Minum
+├── Penyimpanan & Wadah
+│   ├── Toples & Wadah Plastik
+│   ├── Rak Piring & Rak Dapur
+│   └── Keranjang & Container Serbaguna
+├── Perabot Rumah Tangga
+│   ├── Ember & Gayung
+│   ├── Tempat Sampah Rumah Tangga
+│   ├── Gantungan & Jemuran Baju
+│   └── Payung
+└── Tekstil Rumah Tangga
+    ├── Sprei & Sarung Bantal
+    ├── Handuk
+    ├── Selimut
+    └── Taplak Meja
+```
+
+**Beda dari kategori yang sudah ada:**
+- Kat.11 (Kebersihan Rumah Tangga) sudah punya "Sapu & Pel", "Kain Lap
+  & Kemoceng" — SENGAJA TIDAK diulang di sini walau beda kata (mis.
+  "Sapu, Pel & Serokan" awalnya mau ditambah, dibatalkan).
+- Kat.13 (Kebutuhan Rumah Tangga Lainnya) sudah punya "Piring & Gelas
+  Plastik/Kertas" dan "Sendok & Garpu Plastik" — itu KHUSUS SEKALI
+  PAKAI (pesta/piknik). "Piring & Mangkuk"/"Gelas & Cangkir"/"Sendok,
+  Garpu & Sumpit" di Kat.22 ini KHUSUS PAKAI ULANG (keramik/melamin/
+  stainless) — beda konsep produk meski mirip nama.
+
+Dicek otomatis — 0 tabrakan nama dengan Kat.1-21 yang sudah ada.
+Belum ada data Merek untuk kategori ini.
 
 ---
 
