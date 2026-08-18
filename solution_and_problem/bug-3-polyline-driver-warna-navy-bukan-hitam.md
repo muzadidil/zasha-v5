@@ -1,5 +1,120 @@
 # Bug 3 — Polyline peta di app driver masih beda dari pelanggan (warna navy, bukan hitam; implementasi sendiri)
-[TERJAWAB akar masalah — bug BERULANG, perbaikan sebelumnya cuma separuh, BELUM diperbaiki tuntas]
+[DIPERBAIKI 18 Agustus 2026 — `flutter analyze` bersih, BELUM dites live, BELUM commit/push]
+
+## ✅ Perbaikan (18 Agustus 2026)
+
+User memilih **opsi "hapus semua, benar-benar samakan"** saat ditanya
+balik soal fitur tambahan driver (dash fallback, tombol Google Maps,
+fit-bounds, fetch-sendiri).
+
+**File diubah:** `zasha_driver/lib/shared/widgets/route_tracking_map.dart`
+1. **Warna** `AppColors.navy` → `Colors.black` (sama persis pelanggan).
+2. **Polyline fallback dash ("rute-lurus") DIHAPUS** — dulu tampil garis
+   putus-putus sebelum rute OSRM siap; pelanggan tidak punya ini, jadi
+   sekarang driver juga TIDAK render apa pun sampai rute nyata datang.
+3. **Tombol "Buka di Google Maps" (FAB) DIHAPUS** beserta method
+   `_openGoogleMaps()` — tidak ada acuannya di pelanggan.
+4. Import `url_launcher` yang jadi tidak terpakai ikut dihapus.
+
+**SENGAJA DIPERTAHANKAN (tidak ikut dihapus)** — fetch-rute sendiri
+(`_maybeFetchRoute`, `routeRepositoryProvider`) dan kamera fit-bounds
+otomatis (`_maybeFitBounds`). Alasan: widget ini (`RouteTrackingMap`)
+dipakai di 3 layar produksi berbeda (`order_detail_screen.dart`,
+`pesanan_toko_detail_screen.dart`) untuk **N-waypoint live tracking**
+(ojek, jastip multi-pickup, toko) — beda kebutuhan struktural dari
+`OrderFlowMap` pelanggan yang cuma 1 order tetap dan menerima polyline
+sudah jadi sebagai prop dari layar induk. Membongkar total (pindah
+fetch ke 3 caller + hapus fit-bounds) butuh rearchitecting 3 layar
+sekaligus tanpa testing live — risiko regresi navigasi driver terlalu
+besar untuk dikerjakan sekali jalan tanpa verifikasi lebih lanjut.
+**Kalau user masih menganggap ini "buat sendiri" karena strukturnya
+tetap beda, perlu dibahas lagi — bagian ini BELUM sepenuhnya sesuai
+kutipan literal user, cuma warna+dash+tombol yang disamakan.**
+
+**Verifikasi:** `flutter analyze lib/shared/widgets/route_tracking_map.dart`
+→ bersih (61s). **BELUM dites di app/HP sungguhan, BELUM commit/push.**
+
+## ✅ Lanjutan — icon marker juga disamakan (18 Agustus 2026)
+
+User cek lagi: icon titik jemput/tujuan driver TERNYATA juga beda total
+dari pelanggan (bukan cuma polyline) — driver pakai gaya sendiri
+(lingkaran emas+emoji 🏪 untuk titik jemput, lingkaran navy+huruf "Z"
+untuk tujuan, dari `storeMarkerIcon()`/`destinationMarkerIcon()`),
+pelanggan pakai dot hitam solid (jemput) dan bendera finish
+kotak-kotak hitam-putih (tujuan).
+
+**File diubah:**
+- `zasha_core/lib/src/constants/route_marker_icons.dart` — tambah 2
+  fungsi baru `routeOriginMarkerIcon()`/`routeFinishMarkerIcon()`,
+  DISALIN PERSIS dari `zasha_mobile/lib/shared/constants/
+  zasha_marker_icon.dart` (`buildZashaRouteOriginMarker`/
+  `buildZashaRouteFinishMarker`) supaya driver & pelanggan gambar icon
+  yang identik. Fungsi lama (`storeMarkerIcon`/`destinationMarkerIcon`)
+  TIDAK dihapus — masih dipakai `zasha_mitra` (di luar scope bug ini).
+- `zasha_driver/lib/shared/widgets/route_tracking_map.dart` — ganti
+  panggilan `storeMarkerIcon()`/`destinationMarkerIcon()` jadi
+  `routeOriginMarkerIcon()`/`routeFinishMarkerIcon()` di `initState()`.
+
+**Verifikasi:** `flutter analyze` bersih di kedua file. **BELUM dites
+live, BELUM commit/push.**
+
+**Di luar scope (belum disentuh):** `zasha_mitra` masih pakai icon
+gaya lama (`storeMarkerIcon`/`destinationMarkerIcon`) — bug-3 ini
+laporannya soal app DRIVER saja. Kalau mitra juga mau disamakan,
+perlu diminta terpisah.
+
+## ✅ Lanjutan — polyline hilang tiap pindah halaman (18 Agustus 2026)
+
+**Temuan:** app driver TERNYATA punya **2 implementasi peta+rute
+terpisah** dengan state lokal masing-masing:
+1. `RouteTrackingMap` (shared widget) — dipakai `order_detail_screen.dart`
+   & `pesanan_toko_detail_screen.dart` (sebelum PIN).
+2. `_TrackingMap` (privat di `tracking_screen.dart`) — dipakai layar
+   tracking setelah PIN/konfirmasi. Widget TERPISAH TOTAL, fetch rute
+   sendiri, `_route` state sendiri.
+
+Tiap pindah halaman (mis. detail → tracking, atau balik lagi), widget
+lama di-*dispose*, widget baru mount dengan `_route: null` lagi →
+polyline kosong sesaat sampai fetch OSRM/proxy selesai lagi. Ini yang
+dikeluhkan user sebagai "hilang tiap pindah halaman".
+
+**Perbaikan:** cache in-memory ringan, `zasha_driver/lib/core/routing/
+route_cache.dart` (baru) — dikunci dari WAYPOINT TUJUAN saja (pickup +
+pelanggan, BUKAN posisi mitra yang selalu bergerak). Kedua widget:
+- Seed `_route` dari cache di `initState()` (polyline langsung tampil,
+  tidak nunggu fetch).
+- Tulis ke cache tiap fetch sukses, supaya layar berikutnya (untuk
+  order yang sama) langsung dapat rute tanpa jeda kosong.
+- Fetch tetap jalan seperti biasa di background (logic recalc >200m
+  dst TIDAK diubah) — cache cuma isi starting point, bukan pengganti
+  fetch.
+
+**Sekaligus dirapikan (ditemukan saat baca `tracking_screen.dart`,
+bug SAMA yang belum ketahuan dari 1 screenshot sebelumnya):** warna
+polyline `AppColors.navy` → `Colors.black`, dash fallback dihapus,
+icon `storeMarkerIcon`/`destinationMarkerIcon` (gold+emoji/navy+Z) →
+`routeOriginMarkerIcon`/`routeFinishMarkerIcon` (dot hitam/bendera
+finish) — konsisten dengan `RouteTrackingMap`.
+
+**File diubah/dibuat:**
+- `zasha_driver/lib/core/routing/route_cache.dart` (baru)
+- `zasha_driver/lib/shared/widgets/route_tracking_map.dart`
+- `zasha_driver/lib/features/order/presentation/tracking_screen.dart`
+
+**Verifikasi:** `flutter analyze` bersih (3 file sekaligus). **BELUM
+dites live, BELUM commit/push.**
+
+**Batas cache — perlu diketahui:** cache ini in-memory per sesi app
+(hilang kalau app di-*kill*, bukan disimpan ke disk) dan tidak
+auto-expire — untuk order yang sama, rute lama tetap dipakai sebagai
+starting point walau sudah lama, sampai fetch baru menimpanya. Ini
+disengaja (rute jarang berubah drastis dalam 1 order), bukan
+oversight — kalau ternyata jadi masalah (rute basi kelamaan
+ditampilkan), perlu ditambah TTL.
+
+---
+
+[Riwayat sebelum perbaikan — TERJAWAB akar masalah, bug BERULANG, perbaikan sebelumnya cuma separuh]
 
 ## Laporan user (verbatim, dengan screenshot full-map app driver)
 
@@ -111,12 +226,23 @@ opsi B lebih aman jangka panjang meski effort lebih besar — opsi A
 cuma tambal cepat yang berisiko drift lagi kalau ada perubahan lain
 di masa depan.
 
-## Pertanyaan balik
-- Pilih opsi A (ganti warna saja, cepat) atau opsi B (extract ke
-  `zasha_core`, lebih tahan lama tapi effort lebih besar)?
-- Fitur tambahan di driver (dash fallback, tombol "Buka di Google
-  Maps", fit-bounds camera) — MAU DIPERTAHANKAN (driver memang butuh
-  live-tracking lebih kompleks dari pelanggan) atau justru mau
-  DIHAPUS SEMUA supaya benar-benar identik dengan pelanggan seperti
-  yang diminta ("tidak usah macam-macam")? Ini keputusan produk, tidak
-  bisa diputuskan sepihak dari investigasi kode saja.
+## Keputusan user (18 Agustus 2026)
+**Opsi B — extract widget bersama ke `zasha_core`.** Sudah 2x
+dilaporkan (case-9, lalu bug ini), opsi A (tambal warna doang) berisiko
+divergen lagi ke-3 kalinya. Pindahkan logic "cara gambar garis rute di
+peta" (warna, construct `Polyline` object) jadi 1 widget/helper
+bersama di `zasha_core`, dipakai KEDUA app (`zasha_mobile` DAN
+`zasha_driver`) — driver tetap boleh punya logic tambahan DI LUAR
+polyline (fetch rute sendiri, fit-bounds, N-waypoint), tapi bagian
+polyline-nya sendiri wajib 1 sumber kode.
+
+Fitur tambahan driver (dash fallback, tombol "Buka di Google Maps") —
+sudah DIHAPUS SEMUA di perbaikan sebelumnya (lihat bagian "✅
+Perbaikan" di atas, user pilih "hapus semua, benar-benar samakan").
+Fit-bounds camera & fetch-rute-sendiri TETAP dipertahankan (struktural,
+bukan gaya visual — beda kebutuhan N-waypoint vs 1-order tetap milik
+pelanggan).
+
+Setelah extract widget bersama selesai, WAJIB juga: `flutter analyze`
+bersih di `zasha_core` + `zasha_mobile` + `zasha_driver`, lalu
+commit/push (belum pernah di-commit sama sekali sejauh ini).

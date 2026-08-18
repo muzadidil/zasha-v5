@@ -80,8 +80,9 @@ Perlu diterapkan konsisten ke SEMUA 4 titik yang disebutkan di atas,
 supaya web dan API (create dan update) tidak drift lagi satu sama
 lain.
 
-## Pertanyaan balik
-Tidak ada keraguan desain — perbaikannya jelas (ganti target tabel
-validasi ke pivot). Cuma perlu konfirmasi user: mau saya lanjut
-eksekusi perbaikan 4 titik ini sekarang (severity tinggi, sedang
-aktif error di production), atau digabung ke antrian bug 1-3 dulu?
+## Keputusan user (18 Agustus 2026)
+**Lanjut SEKARANG** — severity tinggi (500 error aktif di produksi),
+JANGAN digabung antrian, kerjakan duluan dari bug 1-3. Terapkan
+perbaikan ke SEMUA 4 titik (`ProdukController.php` create+update,
+`ProdukApiController.php` create+update) konsisten, pola pivot
+`jastip_toko_warung` seperti sudah dirinci di atas.

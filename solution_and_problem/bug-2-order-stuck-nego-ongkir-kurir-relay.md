@@ -1,5 +1,56 @@
 # Bug 2 — Order jastip macet di "Nego Ongkir" / "Mencari kurir...", kedua sisi menunggu tanpa progres
-[TERJAWAB akar masalah, BELUM diperbaiki — root cause dikonfirmasi ke data produksi 18 Agustus 2026]
+[DIPERBAIKI — root cause dikonfirmasi ke data produksi 18 Agustus 2026, fix di-push ke produksi hari yang sama]
+
+## FIX (18 Agustus 2026)
+
+**Root cause dikonfirmasi via query langsung ke server produksi** (order
+955, `jastip_toko_id=1`, pemilik `zasha_id=17`): **25 dari 25 mitra
+aktif di seluruh sistem tidak punya `lokasi_lat`/`lokasi_lng`
+terisi** — tidak satupun pernah mengisi lokasi operasi. Karena
+`wajib_punya_lokasi=true`, filter radius di
+`JastipKurirService::alasanTidakBoleh()` otomatis menggugurkan SEMUA
+kurir kecuali pemilik toko sendiri (yang di-bypass radius karena
+"tokonya sendiri") — dan pemilik toko itu justru sedang sibuk
+mengantar order lain, itu sebabnya order di-relay sejak awal. Fitur
+"boleh diantar kurir lain" jadi mati total secara praktik untuk
+SEMUA order relay di sistem, bukan cuma order 955.
+
+**Perbaikan (atas arahan user):** filter jarak/radius di
+`alasanTidakBoleh()` DIHAPUS. Sekarang begitu produk
+`boleh_kurir_lain=true` dan order masuk jalur relay, order ditawarkan
+ke SEMUA kurir aktif yang tidak sedang mengerjakan order lain — tanpa
+syarat lokasi/jarak. File yang diubah:
+- `app/Services/JastipKurirService.php` — `alasanTidakBoleh()`, blok
+  radius (baris ~183-197 versi lama) diganti `return null;`.
+- `routes/api.php`, `app/Http/Controllers/Api/Auth/ZashaAuthController.php`
+  — komentar diperbarui, endpoint `/zasha/mitra/lokasi-operasi` tetap
+  ada (masih dipakai `jarakKeToko()` untuk info jarak di papan kurir,
+  bukan lagi gerbang kelayakan).
+
+**Perbaikan lanjutan, sama hari (atas arahan user):** cek "kurir
+kandidat sedang sibuk order toko lain" (`terkunciOrderLuarToko()` di
+`alasanTidakBoleh()` baris ~169) juga DIHAPUS. Fungsi ini dipakai DUA
+tempat — filter penerima notifikasi (`kandidatKurir()`) DAN validasi
+saat kurir beneran tap "Ambil" (`JastipKurirController`) — jadi
+efeknya bukan cuma "tetap dapat notif", tapi **kurir yang sedang aktif
+antar order toko lain sekarang BISA benar-benar ambil order relay ini
+juga (dobel order berjalan bersamaan)**. Dikonfirmasi ke user, ini
+keputusan sadar ("kurir bisa terima 2 order, gak masalah") — bukan
+bug.
+
+Sudah di-push ke server produksi (`php -l` lolos, `route:clear` +
+`config:cache` dijalankan, dua kali — sekali untuk fix radius, sekali
+lagi untuk fix cek-sibuk-kandidat). **Belum dites end-to-end di app**
+— perlu verifikasi manual: buat order dengan produk
+`boleh_kurir_lain=true`, terima ongkir saat toko sibuk, pastikan
+tersebar ke semua kurir aktif (termasuk yang sedang jalan antar order
+lain), dan pastikan kurir sibuk itu bisa ambil order kedua tanpa
+ditolak.
+
+**Catatan:** rekomendasi lain di bagian bawah dokumen ini (timeout
+otomatis, logging FCM, fix UI stepper) BELUM dikerjakan — fix ini
+cuma menutup akar masalah "kandidat kosong", bukan penambah
+timeout/logging.
 
 ## Laporan user (verbatim, alur "bahasa anak SD", dengan 2 screenshot)
 
@@ -159,10 +210,24 @@ mengambil, sampai akhirnya user membatalkan sendiri lewat tombol
    ke dia begitu order aktifnya selesai (bukan cuma sekali kirim FCM
    di awal relay lalu diam).
 
-## Pertanyaan balik
-- Mau saya lanjut cek data `zashas` (lokasi + fcm_token) untuk toko
-  terkait order 955, supaya bisa pastikan apakah kandidatnya cuma
-  pemilik toko sendiri atau ada kurir lain juga yang harusnya
-  dapat notif? Ini query read-only, aman dijalankan kapan saja.
-- Prioritas perbaikan yang mana dulu (kalau nanti lanjut ke eksekusi)
-  — timeout otomatis, logging FCM, atau perbaikan UI stepper dulu?
+## Keputusan user (18 Agustus 2026)
+**Kerjakan SEMUA 4 rekomendasi**, bukan pilih salah satu — saling
+melengkapi (logging bantu diagnosis kejadian berikutnya, timeout
+mencegah macet selamanya, UI stepper kurangi kebingungan). Urutan
+kerja yang disarankan (severity/effort):
+1. **Logging FCM sukses/gagal per kandidat di `sebarKeKurir()`** —
+   paling murah, langsung kepakai buat diagnosis kejadian berikutnya
+   (termasuk kalau bug ini muncul lagi).
+2. **Timeout otomatis** untuk order `menungguKurir()` terlalu lama
+   (15-30 menit) — auto-batal ATAU auto-notify ulang. Perlu scheduled
+   command/cron baru (belum ada cron sama sekali di project, cek dulu
+   `app/Console/Kernel.php` sebelum nambah).
+3. **Notifikasi ulang otomatis ke pemilik toko** begitu order aktifnya
+   selesai, KALAU dia adalah satu-satunya kandidat kurir yang sempat
+   di-notif tapi lagi sibuk.
+4. **Perbaikan UI stepper** driver — jangan tampilkan "Diambil" sebagai
+   next-step untuk order yang masuk jalur relay (tidak akan pernah
+   tercapai lewat jalur itu).
+
+Query diagnosis `zashas` (lokasi/fcm_token order 955) — TIDAK perlu
+dilanjutkan, cukup kerjakan 4 perbaikan di atas langsung.
