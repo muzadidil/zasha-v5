@@ -53,6 +53,7 @@ class ProdukMaster extends Model implements HasMedia
         'mudah_pecah',
         'makhluk_hidup',
         'isi_per_satuan',
+        'harga_referensi',
         'deskripsi',
         'is_active',
         'status',
@@ -70,6 +71,7 @@ class ProdukMaster extends Model implements HasMedia
             'mudah_pecah'    => 'boolean',
             'makhluk_hidup'  => 'boolean',
             'isi_per_satuan' => 'integer',
+            'harga_referensi' => 'integer',
             'is_active'      => 'boolean',
         ];
     }

@@ -130,6 +130,14 @@
             </div>
 
             <div>
+                <label class="block text-xs font-semibold text-navy-800 mb-1">Harga Referensi (opsional)</label>
+                <input type="number" name="harga_referensi" min="0" value="{{ old('harga_referensi') }}"
+                       placeholder="mis. 12000"
+                       class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition">
+                <p class="text-xs text-slate-400 mt-1">Bantu warung lain kasih estimasi harga wajar saat mereka pakai master ini — bukan harga jual yang dipaksa, tiap toko tetap bebas set harga sendiri.</p>
+            </div>
+
+            <div>
                 <label class="block text-xs font-semibold text-navy-800 mb-1">Deskripsi</label>
                 <textarea name="deskripsi" rows="3" maxlength="1000"
                           class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition">{{ old('deskripsi') }}</textarea>

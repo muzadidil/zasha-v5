@@ -180,7 +180,8 @@ ada lanjutan/revisi, jangan bikin file baru.
 | 3.16 | Dimensi (panjang/lebar/tinggi) + sifat barang (mudah pecah/makhluk hidup), kategori-driven, badge ke driver | [[case-3-detail-produk]] | BELUM (siap eksekusi, desain dikonfirmasi user) |
 | 3.17 | Samakan upload foto produk web (seller, cuma 1) dengan Flutter (sudah 5 foto) | [[case-3-detail-produk]] | SELESAI kode 17 Agustus 2026, `php -l`+Blade compile bersih, belum commit/push, belum dites live |
 | 3.18 | Dropdown kategori form produk manual (zasha_seller) diganti bertingkat root→sub kategori | [[case-3-detail-produk]] | SELESAI — dikerjakan tab otak (izin eksplisit user), `flutter analyze` bersih, commit+push, belum dites live |
-| 3.19 | Bulk upload icon Kategori Produk & logo Merek (Filament) — contek pola bulk foto produk seller | [[case-3-detail-produk]] | BELUM (siap eksekusi) |
+| 3.19 | Bulk upload icon Kategori Produk & logo Merek (Filament) — contek pola bulk foto produk seller | [[case-3-detail-produk]] | SELESAI 18 Agustus 2026, commit+push+deploy |
+| 3.20 | Katalog Produk Master: filter/sort merek+kategori, pilih banyak sekaligus ke toko, kolom harga referensi | [[case-3-detail-produk]] | BELUM (siap eksekusi) |
 | 12.1 | Tombol share produk di modal web — paritas `_ShareButton` mobile | [[case-12-web-etalase-paritas-mobile]] | BELUM (siap eksekusi) |
 | 12.2 | Halaman warung kurang search + baris Merek — paritas `DetailWarungScreen` mobile | [[case-12-web-etalase-paritas-mobile]] | BELUM (siap eksekusi) |
 | 12.3 | Sembunyikan kategori/merek tanpa produk (mobile + web, LINTAS REPO) | [[case-12-web-etalase-paritas-mobile]] | BELUM (siap eksekusi) |

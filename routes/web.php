@@ -324,6 +324,9 @@ $sellerGroup = function (): void {
         Route::get('/produk/master/nama-mirip',  [MitraProdukMasterWebController::class, 'namaMirip'])->name('produk.master.nama-mirip');
         Route::post('/produk/master/{id}/pakai', [MitraProdukMasterWebController::class, 'pakaiMaster'])->name('produk.master.pakai')->whereNumber('id');
 
+        // Sub-tugas 3.20 — pilih BANYAK master sekaligus dari katalog.
+        Route::post('/produk/master/pakai-massal', [MitraProdukMasterWebController::class, 'pakaiMassal'])->name('produk.master.pakai-massal');
+
         // Sub-tugas 3.4 — seller usul Merek/Produk Master baru (masuk
         // antrian review admin). /produk/master/usul HARUS sebelum
         // /produk/master/{id}/pakai tidak bentrok (prefix beda literal).

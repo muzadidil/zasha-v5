@@ -4660,3 +4660,129 @@ TIDAK perlu `clearMediaCollection()` manual duluan.
 - Batas jumlah file per-upload — ikut `max:50` seperti versi produk,
   atau beda (kategori/merek biasanya jumlahnya lebih sedikit dari
   produk, mungkin cukup `max:30` atau tanpa batas ketat)?
+
+---
+
+## Sub-tugas 3.20 — Katalog Produk Master: filter/sort merek+kategori, PILIH BANYAK sekaligus ke toko, harga referensi
+[BELUM DIKERJAKAN — 18 Agustus 2026]
+
+**Laporan user (verbatim):** *"ketika mau input produk menggunakan
+mater produk, ini hanya bisa satu per satu, ini akan mudah jika produk
+hanya puluhan, bagaimana jika ribuan produk ayolah, buat pencarian di
+master produk bisa sortir berdasarkan merek ataupun kategori, dan bisa
+tandai banyak produk untuk di input ke dalam toko atau produk saya, dan
+master produk seharusnya sudah ada harganya, ini untuk refrensi warung
+lain ketika akan input produk."*
+
+### Kondisi sekarang (diverifikasi baca kode langsung, bukan asumsi)
+
+**1. Katalog cuma bisa cari teks bebas, TIDAK BISA filter kategori/merek.**
+`ProdukMasterWebController::index()` (baris 316-349) query-nya cuma
+`where nama/merek LIKE %q%` — tidak ada parameter kategori atau merek
+sama sekali. View `resources/views/mitra/produk/master-index.blade.php`
+(baris 75-81) cuma render 1 kotak search teks, tidak ada dropdown/chip
+filter kategori maupun merek.
+
+**2. "Pakai Produk Master" cuma 1-per-1, dan tombolnya BAHKAN TIDAK ADA
+di katalog ini.** `pakaiMaster(Request $request, int $id)` (baris 147-182)
+menerima SATU `$id` master, minta input `harga` + `stok` per-submit,
+lalu `create()` SATU baris `JastipProduk`. Tapi anehnya di
+`master-index.blade.php` baris 94-108 (grid katalog), tidak ada
+tombol/link ke route `pakaiMaster` sama sekali — kartu master di
+katalog ini murni informasi, tidak actionable. (Kemungkinan alur
+"pakai master" yang sungguhan dipakai sekarang lewat
+`cariMaster()`/modal barcode-scan di form tambah produk manual — beda
+halaman dari katalog ini. Tab eksekusi WAJIB `grep` dulu ke semua
+`route($prefix.'.produk.master.pakai'` sebelum ubah apa pun, supaya
+tidak merusak alur yang sudah jalan.)
+
+**3. `ProdukMaster` TIDAK PUNYA kolom harga sama sekali.** Cek model
+(`app/Models/ProdukMaster.php` `$fillable`, baris 44-61) dan semua
+migration `produk_masters` (`2026_08_16_100001_create_produk_masters_table.php`
++ 2 migration tambahan kolom setelahnya) — tidak ada `harga` di mana
+pun. Yang ada harga cuma di `JastipProduk::harga` (harga JUAL toko
+masing-masing, per baris produk hasil `pakaiMaster()`), yang memang
+BEDA konsep dari harga referensi katalog.
+
+### Yang perlu dikerjakan (3 bagian, independen tapi saling melengkapi)
+
+**A. Filter + sortir katalog Produk Master (kategori & merek)**
+- Tambah dropdown/chip filter `produk_kategori_id` dan `merek_id` di
+  `master-index.blade.php`, query string `?kategori=&merek=&q=`.
+- `ProdukMasterWebController::index()`: tambah `->when($kategoriId, ...)`
+  dan `->when($merekId, ...)` ke query `$katalog`, plus opsi sortir
+  (nama A-Z default, atau by merek/kategori) — pola `when()` sudah
+  banyak dicontohkan di file yang sama (lihat `cariMaster()`).
+- Sumber dropdown: `ProdukKategori::active()->ordered()->get()` dan
+  `Merek::approved()->ordered()->get()` — SAMA seperti yang sudah
+  dipakai di `usulProdukMasterForm()` (baris 239-241), tinggal reuse.
+- Kalau katalog akhirnya ribuan baris (sesuai keluhan user), WAJIB
+  tambah pagination (`paginate()` bukan `get()`) — jangan render semua
+  row sekaligus ke Blade.
+
+**B. Pilih banyak (checkbox) → tambah SEKALIGUS ke toko**
+- Checkbox per kartu master di grid katalog + toolbar "N dipilih —
+  Tambah ke Toko" (mengambang/sticky di bawah, pola umum bulk-select).
+- Klik "Tambah ke Toko" → form/modal isi harga+stok. Karena harga JUAL
+  bisa beda per produk, opsi paling aman: modal tabel — 1 baris per
+  produk terpilih, kolom harga+stok diisi manual per baris (BUKAN 1
+  harga global dipaksa ke semua, produk beda jelas beda harga wajar).
+  Kalau user maunya cukup 1 harga massal, itu keputusan UX yang perlu
+  dikonfirmasi balik ke user dulu (lihat bagian C, harga referensi bisa
+  jadi default value awal supaya tidak input dari nol).
+- Endpoint baru, MISALNYA `POST /produk/master/pakai-massal` — terima
+  array `[{id, harga, stok}, ...]`, validasi tiap baris sama seperti
+  `pakaiMaster()` existing (`harga required numeric min:0`,
+  `stok required integer min:0`), lalu `$toko->produks()->createMany([...])`
+  dalam SATU transaction (`DB::transaction`) supaya kalau 1 baris gagal
+  validasi, tidak ada yang setengah-nyangkut.
+- JANGAN hapus/ubah `pakaiMaster()` yang lama (1-per-1) — kemungkinan
+  masih dipakai alur cari-barcode existing (lihat poin 2 di atas),
+  cukup TAMBAH endpoint baru di sampingnya.
+
+**C. Kolom harga referensi di Produk Master**
+- Migration baru: tambah kolom `harga_referensi` (decimal/unsignedBigInteger,
+  nullable — banyak master lama belum ada datanya) ke `produk_masters`.
+  JANGAN pakai nama polos `harga` supaya tidak ambigu sama
+  `JastipProduk::harga` (harga jual aktual toko) saat dibaca ulang nanti.
+- Field ini attribut REFERENSI/rekomendasi, BUKAN harga jual yang
+  dipaksa — filosofi 1.1 CLAUDE.md tetap: "pelanggan/toko yang tentukan
+  harga", jadi field ini cuma bantu warung lain kasih estimasi wajar,
+  sama filosofinya kayak Haversine di 7.1.1 (bantu, bukan mengunci).
+- Tambah field ini ke: form Filament `ProdukMasterResource` (admin
+  input/edit), form usul `usulProdukMasterForm()`/`usulProdukMasterStore()`
+  (seller usul, nullable — opsional isi saat usul), dan tampilkan di
+  kartu katalog `master-index.blade.php` ("Harga referensi: Rp xxx")
+  supaya kegunaannya kelihatan saat browsing/filter bagian A.
+  Saat modal "Tambah ke Toko" (bagian B) dibuka, prefill input harga
+  per baris dengan `harga_referensi` kalau ada (mitra tinggal edit
+  kalau mau beda, bukan mulai dari kosong).
+- `presentMaster()` (baris 388-402) juga perlu tambah field ini kalau
+  dipakai response JSON `cariMaster()` (dicek dulu apakah UI existing
+  yang consume `cariMaster()` butuh field ini ditampilkan juga).
+- **JANGAN LUPA — Template Excel & Importer bulk Produk Master (admin,
+  Filament, sub-tugas 3.6) BELUM ikut disesuaikan, harus ikut disentuh:**
+  dicek langsung (18 Agustus 2026), `app/Exports/ProdukMasterTemplateExport.php`
+  (`headings()` baris 28-33 & `array()` baris 21-26) dan
+  `app/Imports/ProdukMasterImport.php` (`collection()` baris 69-162,
+  khususnya baca kolom baris 140-141 & `ProdukMaster::create()` baris
+  143-154) SAMA SEKALI TIDAK PUNYA kolom harga — kalau kolom
+  `harga_referensi` ditambah ke tabel tapi 2 file ini tidak diupdate,
+  admin yang bulk-import via Excel tidak akan bisa isi harga referensi
+  lewat situ (cuma bisa lewat form single-edit Filament). Tambah kolom
+  `harga_referensi` ke heading+contoh baris template, dan baca+parse
+  di importer pakai `sanitizeNumeric()` yang sudah ada (pola sama
+  seperti `berat`, baris 140 & 148).
+
+### Di luar scope
+- Import Excel massal Produk Master baru (beda dari "pakai master yang
+  sudah ada ke toko" — kalau perlu itu sub-tugas terpisah).
+- Ubah `JastipProduk::harga` jadi read-only/terkunci ke harga referensi
+  — TETAP bebas diedit mitra, harga referensi cuma bantu isi awal.
+
+### Pertanyaan balik (isi di sini kalau tab eksekusi ragu, JANGAN putuskan sepihak)
+- Bagian B: modal isi harga PER-BARIS (aman tapi lebih ribet UI) vs 1
+  harga massal dipaksa sama untuk semua produk terpilih (simpel tapi
+  bisa aneh kalau produk beda kategori/beda harga wajar) — perlu
+  konfirmasi user kalau ragu mana yang dimaksud "tandai banyak produk
+  untuk di input".

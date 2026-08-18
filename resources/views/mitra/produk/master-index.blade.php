@@ -69,31 +69,60 @@
         </div>
 
         {{-- Katalog --}}
-        <div>
+        <div x-data="produkMasterMassal('{{ route($prefix.'.produk.master.pakai-massal') }}')">
             <h2 class="text-sm font-bold text-navy-800 mb-3">Katalog Produk Master</h2>
 
-            <form method="GET" class="mb-4">
+            <form method="GET" class="space-y-2 mb-4">
                 <div class="relative">
                     <x-zicon name="magnifying-glass" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"/>
                     <input type="text" name="q" value="{{ $q }}" placeholder="Cari nama atau merek..."
                            class="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition">
+                </div>
+                <div class="flex gap-2 flex-wrap">
+                    <select name="kategori" onchange="this.form.submit()"
+                            class="flex-1 min-w-[8rem] px-3 py-2 rounded-lg border border-slate-200 text-xs focus:border-emerald-500 outline-none">
+                        <option value="">Semua Kategori</option>
+                        @foreach ($kategoris as $k)
+                            <option value="{{ $k->id }}" @selected((string) $kategoriId === (string) $k->id)>{{ $k->nama }}</option>
+                        @endforeach
+                    </select>
+                    <select name="merek" onchange="this.form.submit()"
+                            class="flex-1 min-w-[8rem] px-3 py-2 rounded-lg border border-slate-200 text-xs focus:border-emerald-500 outline-none">
+                        <option value="">Semua Merek</option>
+                        @foreach ($mereks as $m)
+                            <option value="{{ $m->id }}" @selected((string) $merekId === (string) $m->id)>{{ $m->nama }}</option>
+                        @endforeach
+                    </select>
+                    <select name="sort" onchange="this.form.submit()"
+                            class="flex-1 min-w-[8rem] px-3 py-2 rounded-lg border border-slate-200 text-xs focus:border-emerald-500 outline-none">
+                        <option value="nama" @selected($sort === 'nama')>Urutkan: Nama A-Z</option>
+                        <option value="merek" @selected($sort === 'merek')>Urutkan: Merek</option>
+                        <option value="kategori" @selected($sort === 'kategori')>Urutkan: Kategori</option>
+                    </select>
                 </div>
             </form>
 
             @if ($katalog->isEmpty())
                 <div class="bg-white rounded-xl ring-1 ring-slate-200 p-8 text-center">
                     <p class="text-sm text-slate-500">
-                        @if ($q !== '')
-                            Tidak ada Produk Master yang cocok dengan "{{ $q }}".
+                        @if ($q !== '' || $kategoriId || $merekId)
+                            Tidak ada Produk Master yang cocok dengan filter ini.
                         @else
                             Belum ada Produk Master yang disetujui. Jadi yang pertama usul!
                         @endif
                     </p>
                 </div>
             @else
-                <div class="grid sm:grid-cols-2 gap-3">
+                <div class="grid sm:grid-cols-2 gap-3 pb-20">
                     @foreach ($katalog as $m)
-                        <div class="bg-white rounded-xl ring-1 ring-slate-200 p-4 flex items-center gap-3">
+                        <label class="bg-white rounded-xl ring-1 ring-slate-200 p-4 flex items-center gap-3 cursor-pointer transition"
+                               :class="dipilih[{{ $m->id }}] ? 'ring-2 ring-emerald-500 bg-emerald-50/40' : ''">
+                            <input type="checkbox"
+                                   class="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 shrink-0"
+                                   @change="toggle({{ $m->id }}, $event.target.checked, {
+                                        nama: @js($m->nama),
+                                        harga: {{ $m->harga_referensi ?? 'null' }},
+                                   })">
                             @if ($m->foto_url)
                                 <img src="{{ $m->foto_url }}" class="w-12 h-12 rounded-lg object-cover bg-slate-100 shrink-0">
                             @else
@@ -102,12 +131,103 @@
                             <div class="min-w-0">
                                 <p class="text-sm font-semibold text-navy-800 truncate">{{ $m->nama }}</p>
                                 <p class="text-xs text-slate-500 truncate">{{ collect([$m->merek?->nama, $m->produkKategori?->nama])->filter()->implode(' · ') ?: '—' }}</p>
+                                @if ($m->harga_referensi)
+                                    <p class="text-xs text-emerald-700 font-semibold mt-0.5">Harga referensi: Rp {{ number_format($m->harga_referensi, 0, ',', '.') }}</p>
+                                @endif
                             </div>
-                        </div>
+                        </label>
                     @endforeach
                 </div>
+
+                <div class="mt-4">
+                    {{ $katalog->onEachSide(1)->links() }}
+                </div>
             @endif
+
+            {{-- Toolbar sticky bulk-select --}}
+            <div x-show="jumlah > 0" x-cloak
+                 class="fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-slate-200 shadow-lg px-4 py-3">
+                <div class="max-w-4xl mx-auto flex items-center justify-between gap-3">
+                    <span class="text-sm font-semibold text-navy-800" x-text="jumlah + ' dipilih'"></span>
+                    <div class="flex gap-2">
+                        <button type="button" @click="reset()" class="text-xs font-semibold text-slate-500 px-3 py-2">Batal</button>
+                        <button type="button" @click="bukaModal()"
+                                class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold px-4 py-2.5 rounded-lg shadow-sm transition">
+                            Tambah ke Toko
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            {{-- Modal isi harga+stok per baris --}}
+            <div x-show="modalTerbuka" x-cloak
+                 class="fixed inset-0 z-40 bg-black/40 flex items-end sm:items-center justify-center p-0 sm:p-4">
+                <div @click.outside="modalTerbuka = false"
+                     class="bg-white rounded-t-2xl sm:rounded-2xl w-full sm:max-w-lg max-h-[85vh] flex flex-col">
+                    <div class="p-4 border-b border-slate-100 flex items-center justify-between shrink-0">
+                        <h3 class="text-sm font-bold text-navy-800">Tambah ke Toko</h3>
+                        <button type="button" @click="modalTerbuka = false" class="text-slate-400"><x-zicon name="x-mark" class="w-5 h-5"/></button>
+                    </div>
+
+                    <form :action="pakaiMassalUrl" method="POST" class="overflow-y-auto p-4 space-y-3">
+                        @csrf
+                        <template x-for="(item, id) in dipilih" :key="id">
+                            <div class="bg-slate-50 rounded-xl p-3">
+                                <p class="text-xs font-semibold text-navy-800 mb-2" x-text="item.nama"></p>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <div>
+                                        <label class="text-[10px] text-slate-500">Harga</label>
+                                        <input type="number" min="0" required
+                                               :name="'items['+id+'][harga]'" x-model.number="item.harga"
+                                               class="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-sm">
+                                    </div>
+                                    <div>
+                                        <label class="text-[10px] text-slate-500">Stok</label>
+                                        <input type="number" min="0" required
+                                               :name="'items['+id+'][stok]'" x-model.number="item.stok"
+                                               class="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-sm">
+                                    </div>
+                                </div>
+                                <input type="hidden" :name="'items['+id+'][id]'" :value="id">
+                            </div>
+                        </template>
+
+                        <button type="submit"
+                                class="w-full bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold py-2.5 rounded-lg shadow-sm transition">
+                            Tambah <span x-text="jumlah"></span> Produk ke Toko
+                        </button>
+                    </form>
+                </div>
+            </div>
         </div>
     </div>
 </section>
+
+<script>
+function produkMasterMassal(pakaiMassalUrl) {
+    return {
+        pakaiMassalUrl,
+        dipilih: {},
+        modalTerbuka: false,
+        get jumlah() {
+            return Object.keys(this.dipilih).length;
+        },
+        toggle(id, checked, data) {
+            if (checked) {
+                this.dipilih[id] = { nama: data.nama, harga: data.harga, stok: null };
+            } else {
+                delete this.dipilih[id];
+            }
+        },
+        bukaModal() {
+            this.modalTerbuka = true;
+        },
+        reset() {
+            this.dipilih = {};
+            this.modalTerbuka = false;
+            document.querySelectorAll('input[type=checkbox]').forEach(c => c.checked = false);
+        },
+    };
+}
+</script>
 @endsection

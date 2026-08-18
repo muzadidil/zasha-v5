@@ -11,6 +11,7 @@ use App\Models\SatuanProduk;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 /**
@@ -265,6 +266,7 @@ class ProdukMasterWebController extends Controller
             'produk_kategori_id' => ['nullable', 'integer', 'exists:produk_kategoris,id'],
             'satuan_produk_id'   => ['nullable', 'integer', 'exists:satuan_produks,id'],
             'isi_per_satuan'     => ['nullable', 'integer', 'min:1'],
+            'harga_referensi'    => ['nullable', 'numeric', 'min:0'],
             'berat'              => ['nullable', 'numeric', 'min:0'],
             'deskripsi'          => ['nullable', 'string', 'max:1000'],
             'foto'               => ['nullable', 'image', 'max:10240', 'mimes:jpg,jpeg,png,webp'],
@@ -280,6 +282,7 @@ class ProdukMasterWebController extends Controller
             'produk_kategori_id'    => $validated['produk_kategori_id'] ?? null,
             'satuan_produk_id'      => $validated['satuan_produk_id'] ?? null,
             'isi_per_satuan'        => $validated['isi_per_satuan'] ?? null,
+            'harga_referensi'       => $validated['harga_referensi'] ?? null,
             'berat'                 => $validated['berat'] ?? null,
             'deskripsi'             => $validated['deskripsi'] ?? null,
             'is_active'             => true,
@@ -309,9 +312,13 @@ class ProdukMasterWebController extends Controller
      | =======================================================================*/
 
     /**
-     * GET /produk/master — katalog master approved (bisa dicari) + riwayat
-     * usulan MILIK SELLER YANG LOGIN sendiri (semua status, bukan cuma
-     * approved — dia berhak lihat punya dia yang masih pending/rejected).
+     * GET /produk/master — katalog master approved (bisa dicari, difilter
+     * kategori/merek, disortir) + riwayat usulan MILIK SELLER YANG LOGIN
+     * sendiri (semua status, bukan cuma approved — dia berhak lihat punya
+     * dia yang masih pending/rejected).
+     *
+     * Sub-tugas 3.20 — filter kategori/merek + sortir + pagination, supaya
+     * katalog ribuan baris tetap bisa dicari mitra tanpa render semua row.
      */
     public function index(Request $request)
     {
@@ -321,6 +328,9 @@ class ProdukMasterWebController extends Controller
         }
 
         $q = trim((string) $request->query('q', ''));
+        $kategoriId = $request->query('kategori');
+        $merekId = $request->query('merek');
+        $sort = $request->query('sort', 'nama');
 
         $katalog = ProdukMaster::query()
             ->active()
@@ -330,8 +340,17 @@ class ProdukMasterWebController extends Controller
                 $sub->where('nama', 'like', "%{$q}%")
                     ->orWhereHas('merek', fn ($m) => $m->where('nama', 'like', "%{$q}%"));
             }))
-            ->orderBy('nama')
-            ->get();
+            ->when($kategoriId, fn ($query) => $query->where('produk_kategori_id', $kategoriId))
+            ->when($merekId, fn ($query) => $query->where('merek_id', $merekId))
+            ->when($sort === 'merek', fn ($query) => $query->orderBy(
+                Merek::select('nama')->whereColumn('mereks.id', 'produk_masters.merek_id')
+            ))
+            ->when($sort === 'kategori', fn ($query) => $query->orderBy(
+                ProdukKategori::select('nama')->whereColumn('produk_kategoris.id', 'produk_masters.produk_kategori_id')
+            ))
+            ->when(! in_array($sort, ['merek', 'kategori'], true), fn ($query) => $query->orderBy('nama'))
+            ->paginate(30)
+            ->withQueryString();
 
         $riwayat = ProdukMaster::query()
             ->where('submitted_by_zasha_id', Auth::guard('zasha')->id())
@@ -339,13 +358,80 @@ class ProdukMasterWebController extends Controller
             ->get();
 
         return view('mitra.produk.master-index', [
-            'toko'    => $toko,
-            'prefix'  => $this->domainPrefix(),
-            'layout'  => $this->domainPrefix() === 'seller' ? 'layouts.seller' : 'layouts.mitra',
-            'q'       => $q,
-            'katalog' => $katalog,
-            'riwayat' => $riwayat,
+            'toko'       => $toko,
+            'prefix'     => $this->domainPrefix(),
+            'layout'     => $this->domainPrefix() === 'seller' ? 'layouts.seller' : 'layouts.mitra',
+            'q'          => $q,
+            'kategoriId' => $kategoriId,
+            'merekId'    => $merekId,
+            'sort'       => $sort,
+            'katalog'    => $katalog,
+            'riwayat'    => $riwayat,
+            'kategoris'  => ProdukKategori::active()->ordered()->get(['id', 'nama']),
+            'mereks'     => Merek::approved()->ordered()->get(['id', 'nama']),
         ]);
+    }
+
+    /**
+     * POST /produk/master/pakai-massal — tambah BANYAK produk sekaligus ke
+     * toko dari Produk Master terpilih, satu harga+stok per baris.
+     *
+     * Sub-tugas 3.20 bagian B — mendampingi pakaiMaster() (1-per-1) yang
+     * TETAP dipertahankan apa adanya untuk alur cari-barcode existing
+     * (lihat create.blade.php).
+     */
+    public function pakaiMassal(Request $request)
+    {
+        $toko = $this->resolveTokoOrRedirect();
+        if ($toko instanceof \Illuminate\Http\RedirectResponse) {
+            return $toko;
+        }
+
+        $validated = $request->validate([
+            'items'             => ['required', 'array', 'min:1'],
+            'items.*.id'        => ['required', 'integer', 'distinct'],
+            'items.*.harga'     => ['required', 'numeric', 'min:0'],
+            'items.*.stok'      => ['required', 'integer', 'min:0'],
+        ], [
+            'items.required'      => 'Pilih minimal satu produk.',
+            'items.*.harga.required' => 'Harga wajib diisi untuk semua produk terpilih.',
+            'items.*.stok.required'  => 'Stok wajib diisi untuk semua produk terpilih.',
+        ]);
+
+        $masters = ProdukMaster::active()->approved()
+            ->whereIn('id', collect($validated['items'])->pluck('id'))
+            ->get()
+            ->keyBy('id');
+
+        $ditambahkan = 0;
+
+        DB::transaction(function () use ($validated, $masters, $toko, &$ditambahkan) {
+            foreach ($validated['items'] as $item) {
+                $master = $masters->get($item['id']);
+                if (! $master) {
+                    continue;
+                }
+
+                $toko->produks()->create([
+                    'nama'               => $master->nama,
+                    'deskripsi'          => $master->deskripsi,
+                    'kategori'           => $master->produkKategori?->nama,
+                    'produk_kategori_id' => $master->produk_kategori_id,
+                    'produk_master_id'   => $master->id,
+                    'satuan_produk_id'   => $master->satuan_produk_id,
+                    'harga'              => $item['harga'],
+                    'stok'               => (int) $item['stok'],
+                    'berat'              => $master->berat,
+                    'is_tersedia'        => true,
+                    'urutan'             => 0,
+                ]);
+
+                $ditambahkan++;
+            }
+        });
+
+        return redirect()->route($this->routeName('produk.master.index'))
+            ->with('success', $ditambahkan.' produk berhasil ditambahkan dari Produk Master.');
     }
 
     /**
@@ -396,6 +482,7 @@ class ProdukMasterWebController extends Controller
             'satuan_nama'    => $master->satuanProduk?->nama,
             'berat'          => $master->berat !== null ? (float) $master->berat : null,
             'isi_per_satuan' => $master->isi_per_satuan,
+            'harga_referensi' => $master->harga_referensi,
             'deskripsi'      => $master->deskripsi,
             'foto_url'       => $master->foto_url,
         ];

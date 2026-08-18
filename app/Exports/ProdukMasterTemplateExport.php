@@ -21,14 +21,14 @@ class ProdukMasterTemplateExport implements FromArray, WithHeadings, WithStyles,
     public function array(): array
     {
         return [
-            ['Sabun Giv 100gr', '8991234567890', 'Wings', 'Sembako', 'Pcs', 100, 24, 'Sabun batang wangi 100 gram'],
+            ['Sabun Giv 100gr', '8991234567890', 'Wings', 'Sembako', 'Pcs', 100, 24, 12000, 'Sabun batang wangi 100 gram'],
         ];
     }
 
     public function headings(): array
     {
         return [
-            'nama', 'barcode', 'merek', 'kategori', 'satuan', 'berat', 'isi_per_satuan', 'deskripsi',
+            'nama', 'barcode', 'merek', 'kategori', 'satuan', 'berat', 'isi_per_satuan', 'harga_referensi', 'deskripsi',
         ];
     }
 

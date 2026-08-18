@@ -171,6 +171,14 @@ class ProdukMasterResource extends Resource
                         ->nullable()
                         ->helperText('Mis. 1 dus = 24 pcs → isi 24. Kosongkan kalau tidak dijual grosiran.'),
 
+                    Forms\Components\TextInput::make('harga_referensi')
+                        ->label('Harga Referensi')
+                        ->numeric()
+                        ->minValue(0)
+                        ->prefix('Rp')
+                        ->nullable()
+                        ->helperText('Bantu warung lain kasih estimasi harga wajar — bukan harga jual yang dipaksa.'),
+
                     Forms\Components\TextInput::make('berat')
                         ->label('Berat')
                         ->numeric()

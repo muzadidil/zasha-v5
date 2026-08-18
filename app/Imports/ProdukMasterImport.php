@@ -139,6 +139,7 @@ class ProdukMasterImport implements ToCollection, WithHeadingRow
 
             $berat = $this->sanitizeNumeric($row['berat'] ?? null);
             $isiPerSatuan = $this->sanitizeNumeric($row['isi_per_satuan'] ?? null);
+            $hargaReferensi = $this->sanitizeNumeric($row['harga_referensi'] ?? null);
 
             $master = ProdukMaster::create([
                 'nama'                  => $nama,
@@ -147,6 +148,7 @@ class ProdukMasterImport implements ToCollection, WithHeadingRow
                 'satuan_produk_id'      => $satuanId,
                 'berat'                 => is_numeric($berat) ? (float) $berat : null,
                 'isi_per_satuan'        => is_numeric($isiPerSatuan) ? (int) $isiPerSatuan : null,
+                'harga_referensi'       => is_numeric($hargaReferensi) ? (int) $hargaReferensi : null,
                 'deskripsi'             => trim((string) ($row['deskripsi'] ?? '')) ?: null,
                 'is_active'             => true,
                 'status'                => ProdukMaster::STATUS_APPROVED,
