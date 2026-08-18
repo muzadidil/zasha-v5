@@ -29,6 +29,7 @@ use App\Http\Controllers\Pelanggan\DashboardController as PelangganDashboardCont
 use App\Http\Controllers\Pelanggan\NotifikasiController as PelangganNotifikasiController;
 use App\Http\Controllers\Pelanggan\PlacesController as PelangganPlacesController;
 use App\Http\Controllers\Pelanggan\ProdukShareController;
+use App\Http\Controllers\Pelanggan\WarungPublicController;
 use App\Http\Controllers\TokopayWebhookController;
 use Illuminate\Routing\RouteRegistrar;
 use Illuminate\Support\Facades\Route;
@@ -87,6 +88,13 @@ $pelangganGroup = function () use ($useMultiDomain, $mitraDomain): void {
     Route::get('/jastip/produk/{id}', [ProdukShareController::class, 'show'])
         ->whereNumber('id')
         ->name('jastip.produk.share');
+
+    // Halaman publik 1 warung — paritas DetailWarungScreen zasha_mobile
+    // (case-12 lanjutan, 18 Agustus 2026): produk + filter kategori warung
+    // itu, transaksi tetap lempar ke aplikasi.
+    Route::get('/warung/{id}', [WarungPublicController::class, 'show'])
+        ->whereNumber('id')
+        ->name('warung.show');
 
     // Auth pelanggan — web ditutup, redirect ke halaman download
     // Controller/view tetap ada untuk rollback. Flutter pakai /api/v1/auth/*.

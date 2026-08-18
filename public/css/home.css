@@ -120,6 +120,7 @@
 .home-navbar__cta {
   display: none;
   flex-shrink: 0;
+  margin-left: auto;
   background: var(--gold);
   color: #fff;
   font-size: 0.82rem;
@@ -127,6 +128,30 @@
   padding: 0.55rem 1.1rem;
   border-radius: 10px;
   transition: background 0.2s;
+}
+
+/* Tombol kembali — halaman warung (case-12 lanjutan), menggantikan search
+   bar dummy karena halaman ini fokus 1 warung, bukan pencarian global. */
+.home-navbar__back {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  transition: background 0.2s;
+}
+
+.home-navbar__back:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.home-navbar__back svg {
+  width: 1.15rem;
+  height: 1.15rem;
 }
 
 .home-navbar__cta:hover {
@@ -915,20 +940,7 @@ a.home-banner-mini:hover {
   background: var(--gold-dark);
 }
 
-/* Dipakai saat elemennya <a> bukan <button> (modal warung) — <a> tidak
-   center-align teks secara default seperti <button>. */
-.home-modal__beli--link {
-  text-align: center;
-}
-
-/* ---------- Modal info WARUNG ---------- */
-.home-modal__imgwrap--warung {
-  aspect-ratio: 16 / 9;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
+/* ---------- Halaman warung (avatar header + status buka/tutup) ---------- */
 .home-toko-avatar--modal {
   width: 5rem;
   height: 5rem;
@@ -1250,4 +1262,34 @@ a.home-banner-mini:hover {
 
 .home-chip--sub.home-chip--active {
   box-shadow: 0 4px 14px rgba(201, 162, 39, 0.4);
+}
+
+/* =====================================================================
+   HALAMAN WARUNG (/warung/{id}) — case-12 lanjutan, 18 Agustus 2026.
+   Paritas DetailWarungScreen zasha_mobile: produk + filter kategori
+   warung itu, transaksi tetap lempar ke aplikasi.
+   ===================================================================== */
+.home-warung-header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  background: var(--card);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  padding: 1.1rem 1.2rem;
+  margin-bottom: 1.1rem;
+}
+
+.home-warung-header__avatar img,
+.home-warung-header__avatar .home-toko-avatar {
+  width: 4.5rem;
+  height: 4.5rem;
+  border-radius: 999px;
+  object-fit: cover;
+}
+
+.home-warung-header__nama {
+  font-size: 1.05rem;
+  font-weight: 800;
+  margin-bottom: 0.3rem;
 }
