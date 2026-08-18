@@ -1,5 +1,40 @@
 # Case 13 — `warung_id` di produk seharusnya WAJIB, bukan opsional (produk "hilang" dari tampilan per-warung)
-[BELUM]
+[SELESAI — 18 Agustus 2026]
+
+## Ringkasan eksekusi (18 Agustus 2026)
+
+User pilih opsi (a) untuk backfill: auto-assign ke warung pertama
+(warung tunggal langsung; kalau toko punya banyak warung, prioritas
+role `owner` di pivot `jastip_toko_warung`, fallback warung dengan
+`jastip_toko_warung.created_at` paling awal).
+
+Yang dikerjakan:
+1. **Backfill command baru**: `app/Console/Commands/BackfillJastipProdukWarung.php`
+   — `php artisan jastip:backfill-produk-warung`, idempotent, skip +
+   `Log::warning` untuk toko yang sama sekali tidak punya warung.
+   **BELUM DIJALANKAN di server** — jalankan manual sebelum poin 4.
+2. **Validasi `warung_id` diubah `nullable` → `required`** di
+   `app/Http/Controllers/Mitra/ProdukController.php` (store + update)
+   dan `app/Http/Controllers/Api/Mitra/ProdukApiController.php`
+   (store + update), plus pesan error `warung_id.required`.
+3. **Auto-pilih warung kalau toko cuma 1**:
+   - `resources/views/mitra/produk/create.blade.php` &
+     `edit.blade.php` — kalau 1 warung, tampilkan read-only + hidden
+     input; kalau >1, dropdown wajib pilih; kalau 0, pesan peringatan
+     "tambahkan warung dulu".
+   - `zasha_seller/lib/features/toko/presentation/produk_form_screen.dart`
+     — auto-assign `_warungId` di `initState()` kalau warung cuma 1,
+     dropdown dikunci (`onChanged: null`) dalam kasus itu, ditambah
+     `validator` di form key supaya submit gagal kalau `_warungId`
+     masih null.
+
+**BELUM dikerjakan (poin 4, sesuai catatan asli — jangan jalankan
+sebelum backfill selesai)**: migration `ALTER` kolom `warung_id` jadi
+`NOT NULL` di level DB.
+
+**Di luar scope, belum dicek ulang** (lihat "Di luar scope case ini"
+di bawah): endpoint `produkList` per-warung & titik lain yang baca
+`warung_id`.
 
 ## Latar belakang
 

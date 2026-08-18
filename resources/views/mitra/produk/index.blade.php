@@ -93,6 +93,23 @@
                 </div>
             </div>
 
+            {{-- Filter warung --}}
+            @if ($warungs->isNotEmpty())
+                <form method="GET" action="{{ route($prefix.'.produk.index') }}" class="flex items-center gap-2 mb-5">
+                    <label for="warung_id" class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Sortir Warung</label>
+                    <select name="warung_id" id="warung_id" onchange="this.form.submit()"
+                            class="text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        <option value="">Semua Warung</option>
+                        @foreach ($warungs as $warung)
+                            <option value="{{ $warung->id }}" @selected($warungId === $warung->id)>{{ $warung->nama }}</option>
+                        @endforeach
+                    </select>
+                    @if ($warungId)
+                        <a href="{{ route($prefix.'.produk.index') }}" class="text-xs text-slate-500 hover:text-slate-700 transition">Reset</a>
+                    @endif
+                </form>
+            @endif
+
             {{-- Baris yang dilewati saat import terakhir --}}
             @if (session('import_errors') && count(session('import_errors')) > 0)
                 <div class="bg-amber-50 border-l-4 border-amber-500 rounded-xl p-4 mb-5 text-amber-800 text-sm">
@@ -108,7 +125,11 @@
             {{-- Daftar produk --}}
             @if ($produks->isEmpty())
                 <div class="bg-white rounded-xl ring-1 ring-slate-200 shadow-sm p-10 text-center">
-                    <p class="text-sm text-slate-400">Belum ada produk. Klik <strong>Tambah Produk</strong> untuk mulai.</p>
+                    @if ($warungId)
+                        <p class="text-sm text-slate-400">Tidak ada produk di warung ini. <a href="{{ route($prefix.'.produk.index') }}" class="text-emerald-700 font-semibold hover:underline">Lihat semua warung</a></p>
+                    @else
+                        <p class="text-sm text-slate-400">Belum ada produk. Klik <strong>Tambah Produk</strong> untuk mulai.</p>
+                    @endif
                 </div>
             @else
                 {{-- Tabel data ala Filament (desktop) --}}
@@ -141,6 +162,11 @@
                                                 <p class="font-semibold text-slate-900 truncate">{{ $produk->nama }}</p>
                                                 @if ($produk->kategori)
                                                     <p class="text-xs text-slate-500">{{ $produk->kategori }}</p>
+                                                @endif
+                                                @if ($produk->warung)
+                                                    <span class="inline-flex items-center gap-1 text-xs text-slate-500 mt-0.5">
+                                                        <x-zicon name="map-pin" class="w-3 h-3"/>{{ $produk->warung->nama }}
+                                                    </span>
                                                 @endif
                                             </div>
                                         </div>
@@ -231,6 +257,11 @@
                                         &nbsp;·&nbsp; {{ $produk->kategori }}
                                     @endif
                                 </p>
+                                @if ($produk->warung)
+                                    <p class="text-xs text-slate-500 mt-0.5 flex items-center gap-1">
+                                        <x-zicon name="map-pin" class="w-3 h-3"/>{{ $produk->warung->nama }}
+                                    </p>
+                                @endif
                                 <div class="mt-1.5">
                                     @if ($produk->is_tersedia)
                                         <span class="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">

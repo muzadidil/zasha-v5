@@ -85,7 +85,7 @@ class ProdukController extends Controller
     /* =========================================================================
      | GET /mitra/produk — daftar produk
      | =======================================================================*/
-    public function index()
+    public function index(Request $request)
     {
         $zasha = Auth::guard('zasha')->user();
 
@@ -93,14 +93,21 @@ class ProdukController extends Controller
 
         // Tidak punya toko atau belum diizinkan → tampilkan view dengan pesan
         $produks = null;
+        $warungs = collect();
+        $warungId = $request->integer('warung_id') ?: null;
+
         if ($toko && $toko->boleh_kelola_produk) {
+            $warungs = $toko->warungs()->get();
+
             $produks = $toko->produks()
+                ->with('warung:id,nama')
+                ->when($warungId !== null, fn ($q) => $q->where('warung_id', $warungId))
                 ->orderBy('urutan')
                 ->orderBy('nama')
                 ->get();
         }
 
-        return view('mitra.produk.index', compact('toko', 'produks'), [
+        return view('mitra.produk.index', compact('toko', 'produks', 'warungs', 'warungId'), [
             'prefix' => $this->domainPrefix(),
             'layout' => $this->layoutName(),
         ]);
@@ -141,10 +148,13 @@ class ProdukController extends Controller
             'deskripsi'           => ['nullable', 'string', 'max:1000'],
             'produk_kategori_id'  => ['nullable', 'integer', 'exists:produk_kategoris,id'],
             'satuan_produk_id'    => ['nullable', 'integer', 'exists:satuan_produks,id'],
-            // Warung asal produk — kosong = pakai lokasi/jam toko langsung.
-            // Rule::exists ikut where jastip_toko_id supaya mitra tidak bisa
-            // assign warung milik toko lain.
-            'warung_id'           => ['nullable', 'integer', Rule::exists('jastip_warung', 'id')->where('jastip_toko_id', $toko->id)],
+            // Warung asal produk — WAJIB (case-13: warung_id nullable
+            // bikin produk hilang dari etalase per-warung pelanggan).
+            // Cek kepemilikan lewat tabel pivot jastip_toko_warung (bukan
+            // kolom jastip_toko_id di jastip_warung — sudah dihapus migration
+            // 2026_08_16_150000, lihat bug-4 solution_and_problem) supaya
+            // mitra tidak bisa assign warung milik toko lain.
+            'warung_id'           => ['required', 'integer', Rule::exists('jastip_toko_warung', 'jastip_warung_id')->where('jastip_toko_id', $toko->id)],
             'harga'               => ['required', 'numeric', 'min:0'],
             'stok'                => ['required', 'integer', 'min:0'],
             'berat'               => ['nullable', 'integer', 'min:0'],
@@ -171,6 +181,7 @@ class ProdukController extends Controller
             'stok.required'    => 'Stok wajib diisi.',
             'stok.min'         => 'Stok tidak boleh negatif.',
             'berat.min'        => 'Berat tidak boleh negatif.',
+            'warung_id.required' => 'Pilih warung asal produk.',
             'warung_id.exists' => 'Warung tidak ditemukan.',
             'harga_promo.lt'   => 'Harga promo harus lebih murah dari harga asli.',
             'harga_promo.min'  => 'Harga promo tidak boleh negatif.',
@@ -283,7 +294,7 @@ class ProdukController extends Controller
             'deskripsi'          => ['nullable', 'string', 'max:1000'],
             'produk_kategori_id' => ['nullable', 'integer', 'exists:produk_kategoris,id'],
             'satuan_produk_id'   => ['nullable', 'integer', 'exists:satuan_produks,id'],
-            'warung_id'          => ['nullable', 'integer', Rule::exists('jastip_warung', 'id')->where('jastip_toko_id', $toko->id)],
+            'warung_id'          => ['required', 'integer', Rule::exists('jastip_toko_warung', 'jastip_warung_id')->where('jastip_toko_id', $toko->id)],
             'harga'              => ['required', 'numeric', 'min:0'],
             'stok'               => ['required', 'integer', 'min:0'],
             'berat'              => ['nullable', 'integer', 'min:0'],
@@ -309,6 +320,7 @@ class ProdukController extends Controller
             'stok.required'  => 'Stok wajib diisi.',
             'stok.min'       => 'Stok tidak boleh negatif.',
             'berat.min'      => 'Berat tidak boleh negatif.',
+            'warung_id.required' => 'Pilih warung asal produk.',
             'warung_id.exists' => 'Warung tidak ditemukan.',
             'harga_promo.lt'   => 'Harga promo harus lebih murah dari harga asli.',
             'harga_promo.min'  => 'Harga promo tidak boleh negatif.',

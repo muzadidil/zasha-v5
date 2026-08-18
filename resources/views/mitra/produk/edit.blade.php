@@ -188,13 +188,21 @@
                     </div>
                 </div>
 
-                {{-- Warung Asal --}}
-                @if ($warungs->isNotEmpty())
+                {{-- Warung Asal (wajib — case-13) --}}
+                @if ($warungs->count() === 1)
                     <div>
-                        <label for="warung_id" class="block text-sm font-semibold text-navy-800 mb-1.5">Warung Asal (opsional)</label>
-                        <select id="warung_id" name="warung_id"
+                        <label class="block text-sm font-semibold text-navy-800 mb-1.5">Warung Asal</label>
+                        <div class="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-700">
+                            {{ $warungs->first()->nama }}
+                        </div>
+                        <input type="hidden" name="warung_id" value="{{ $warungs->first()->id }}">
+                    </div>
+                @elseif ($warungs->isNotEmpty())
+                    <div>
+                        <label for="warung_id" class="block text-sm font-semibold text-navy-800 mb-1.5">Warung Asal</label>
+                        <select id="warung_id" name="warung_id" required
                                 class="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition @error('warung_id') border-red-400 @enderror">
-                            <option value="">— Pakai lokasi toko —</option>
+                            <option value="">— Pilih warung —</option>
                             @foreach ($warungs as $warung)
                                 <option value="{{ $warung->id }}" @selected((string) old('warung_id', $produk->warung_id) === (string) $warung->id)>{{ $warung->nama }}</option>
                             @endforeach
@@ -202,6 +210,10 @@
                         @error('warung_id')
                             <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
                         @enderror
+                    </div>
+                @else
+                    <div class="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                        Toko ini belum punya warung. Tambahkan warung dulu sebelum bisa menyimpan produk.
                     </div>
                 @endif
 

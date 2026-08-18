@@ -104,10 +104,10 @@ class ProdukApiController extends Controller
             // scan-tidak-ketemu-master) — TIDAK unique, murni jejak untuk
             // admin mencocokkan & mengangkat jadi ProdukMaster nanti.
             'barcode'            => ['nullable', 'string', 'max:64'],
-            // Warung asal produk — kosong = pakai lokasi/jam toko langsung.
-            // Rule::exists ikut where jastip_toko_id supaya mitra tidak bisa
-            // assign warung milik toko lain.
-            'warung_id'          => ['nullable', 'integer', Rule::exists('jastip_warung', 'id')->where('jastip_toko_id', $toko->id)],
+            // Warung asal produk — WAJIB (case-13). Rule::exists ikut where
+            // jastip_toko_id supaya mitra tidak bisa assign warung milik
+            // toko lain.
+            'warung_id'          => ['required', 'integer', Rule::exists('jastip_toko_warung', 'jastip_warung_id')->where('jastip_toko_id', $toko->id)],
             'harga'              => ['required', 'numeric', 'min:0'],
             'stok'               => ['required', 'integer', 'min:0'],
             'berat'              => ['nullable', 'integer', 'min:0'],
@@ -136,6 +136,7 @@ class ProdukApiController extends Controller
             'stok.required'    => 'Stok wajib diisi.',
             'stok.min'         => 'Stok tidak boleh negatif.',
             'berat.min'        => 'Berat tidak boleh negatif.',
+            'warung_id.required' => 'Pilih warung asal produk.',
             'warung_id.exists' => 'Warung tidak ditemukan.',
             'harga_promo.lt'   => 'Harga promo harus lebih murah dari harga asli.',
             'harga_promo.min'  => 'Harga promo tidak boleh negatif.',
@@ -241,7 +242,7 @@ class ProdukApiController extends Controller
             'produk_kategori_id' => ['nullable', 'integer', 'exists:produk_kategoris,id'],
             'satuan_produk_id'   => ['nullable', 'integer', 'exists:satuan_produks,id'],
             'barcode'            => ['nullable', 'string', 'max:64'],
-            'warung_id'          => ['nullable', 'integer', Rule::exists('jastip_warung', 'id')->where('jastip_toko_id', $toko->id)],
+            'warung_id'          => ['required', 'integer', Rule::exists('jastip_toko_warung', 'jastip_warung_id')->where('jastip_toko_id', $toko->id)],
             'harga'              => ['required', 'numeric', 'min:0'],
             'stok'               => ['required', 'integer', 'min:0'],
             'berat'              => ['nullable', 'integer', 'min:0'],
@@ -268,6 +269,7 @@ class ProdukApiController extends Controller
             'stok.required'  => 'Stok wajib diisi.',
             'stok.min'       => 'Stok tidak boleh negatif.',
             'berat.min'      => 'Berat tidak boleh negatif.',
+            'warung_id.required' => 'Pilih warung asal produk.',
             'warung_id.exists' => 'Warung tidak ditemukan.',
             'harga_promo.lt'  => 'Harga promo harus lebih murah dari harga asli.',
             'harga_promo.min' => 'Harga promo tidak boleh negatif.',
