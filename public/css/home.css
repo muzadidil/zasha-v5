@@ -260,6 +260,14 @@
   display: flex;
   align-items: center;
   gap: 0.8rem;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+/* Sekarang navigasi nyata (link ke #produk), bukan lagi teks statis —
+   beri afordansi hover/klik yang jelas. */
+a.home-banner-mini:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
 }
 
 .home-banner-mini__icon {
@@ -905,6 +913,41 @@
 
 .home-modal__beli:hover {
   background: var(--gold-dark);
+}
+
+/* Dipakai saat elemennya <a> bukan <button> (modal warung) — <a> tidak
+   center-align teks secara default seperti <button>. */
+.home-modal__beli--link {
+  text-align: center;
+}
+
+/* ---------- Modal info WARUNG ---------- */
+.home-modal__imgwrap--warung {
+  aspect-ratio: 16 / 9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.home-toko-avatar--modal {
+  width: 5rem;
+  height: 5rem;
+  font-size: 1.8rem;
+  border: none;
+}
+
+.home-modal__warung-status {
+  font-size: 0.78rem;
+  font-weight: 800;
+  margin-bottom: 0.75rem;
+}
+
+.home-modal__warung-status--buka {
+  color: #2e9e5b;
+}
+
+.home-modal__warung-status--tutup {
+  color: #c94a4a;
 }
 
 /* State 2: ajakan download */

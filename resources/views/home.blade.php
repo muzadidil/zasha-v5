@@ -56,13 +56,16 @@
       <a href="#download" class="home-banner__btn">Mulai Belanja</a>
     </div>
     <div class="home-banner-side">
-      <div class="home-banner home-banner--gold home-banner-mini">
-        <span class="home-banner-mini__icon">🏪</span>
+      {{-- Diganti dari banner statis "Toko Lokal" (tidak berguna, cuma
+           teks) jadi tautan navigasi nyata ke section Kategori & Produk —
+           laporan user 18 Agustus 2026. --}}
+      <a href="#produk" class="home-banner home-banner--gold home-banner-mini">
+        <span class="home-banner-mini__icon">🗂️</span>
         <div>
-          <h3>Toko Lokal</h3>
-          <p>Mitra jastip terpercaya di sekitarmu</p>
+          <h3>Jelajah Kategori</h3>
+          <p>{{ ($kategorisJastip ?? collect())->count() }}+ kategori produk siap pesan</p>
         </div>
-      </div>
+      </a>
       <div class="home-banner home-banner--white home-banner-mini">
         <span class="home-banner-mini__icon">⚡</span>
         <div>
@@ -142,7 +145,14 @@
     @if (($warungAktif ?? collect())->isNotEmpty())
       <div class="home-scroll-row home-scroll-row--toko">
         @foreach ($warungAktif as $warung)
-          <a href="#download" class="home-toko-card">
+          {{-- Sebelumnya href="#download" polos — klik terasa "tidak
+               merespon" (cuma lompat anchor, tanpa info apa pun). Sekarang
+               buka modal info warung dulu (laporan user 18 Agustus 2026),
+               sama pola dengan .js-produk. href tetap ada sbg fallback no-JS. --}}
+          <a href="#download" class="home-toko-card js-warung"
+             data-nama="{{ $warung->nama }}"
+             data-foto="{{ $warung->fotoUrl ?? '' }}"
+             data-buka="{{ $warung->sedangBuka ? '1' : '' }}">
             @if ($warung->fotoUrl)
               <img src="{{ $warung->fotoUrl }}" alt="{{ $warung->nama }}" class="home-toko-avatar" loading="lazy">
             @else
@@ -377,6 +387,31 @@
   </div>
 </div>
 
+{{-- =====================================================================
+     MODAL INFO WARUNG — diisi via JS dari data-* kartu warung yang
+     diklik. Sebelumnya kartu warung langsung href="#download" tanpa info
+     apa pun (terasa "tidak merespon", laporan user 18 Agustus 2026).
+     ===================================================================== --}}
+<div id="warung-modal" class="home-modal" hidden>
+  <div class="home-modal__backdrop" data-modal-close></div>
+  <div class="home-modal__box home-modal__box--warung" role="dialog" aria-modal="true" aria-labelledby="wm-nama">
+    <button type="button" class="home-modal__close" data-modal-close aria-label="Tutup">✕</button>
+
+    <div class="home-modal__imgwrap home-modal__imgwrap--warung">
+      <img id="wm-foto" src="" alt="" hidden>
+      <div id="wm-foto-placeholder" class="home-toko-avatar home-toko-avatar--placeholder home-toko-avatar--modal" hidden></div>
+    </div>
+    <div class="home-modal__body">
+      <h3 id="wm-nama" class="home-modal__nama"></h3>
+      <p id="wm-status" class="home-modal__warung-status"></p>
+      <p class="home-modal__deskripsi">Lihat semua produk dari warung ini dan pesan langsung lewat aplikasi Zasha.</p>
+      <a href="https://zasha.online/downloads/pelanggan.apk" class="home-modal__beli home-modal__beli--link">
+        Buka di Aplikasi
+      </a>
+    </div>
+  </div>
+</div>
+
 <script>
 (function () {
   var modal       = document.getElementById('produk-modal');
@@ -432,8 +467,8 @@
     document.body.style.overflow = 'hidden';
   }
 
-  function closeModal() {
-    modal.hidden = true;
+  function closeModal(el) {
+    el.hidden = true;
     document.body.style.overflow = '';
   }
 
@@ -449,12 +484,59 @@
     downloadPane.hidden = false;
   });
 
-  modal.querySelectorAll('[data-modal-close]').forEach(function (el) {
-    el.addEventListener('click', closeModal);
+  // Modal info WARUNG — laporan user 18 Agustus 2026: kartu warung
+  // sebelumnya cuma href="#download" polos, terasa "tidak merespon" saat
+  // diklik. Sekarang tampilkan info singkat dulu (foto/nama/status buka).
+  var warungModal    = document.getElementById('warung-modal');
+  var warungFoto      = document.getElementById('wm-foto');
+  var warungFotoPh    = document.getElementById('wm-foto-placeholder');
+
+  function openWarungModal(card) {
+    var d = card.dataset;
+    document.getElementById('wm-nama').textContent = d.nama || '';
+
+    var status = document.getElementById('wm-status');
+    if (d.buka) {
+      status.textContent = '● Buka sekarang';
+      status.className = 'home-modal__warung-status home-modal__warung-status--buka';
+    } else {
+      status.textContent = '● Tutup';
+      status.className = 'home-modal__warung-status home-modal__warung-status--tutup';
+    }
+
+    if (d.foto) {
+      warungFoto.src = d.foto;
+      warungFoto.alt = d.nama || '';
+      warungFoto.hidden = false;
+      warungFotoPh.hidden = true;
+    } else {
+      warungFotoPh.textContent = (d.nama || '?').charAt(0).toUpperCase();
+      warungFoto.hidden = true;
+      warungFotoPh.hidden = false;
+    }
+
+    warungModal.hidden = false;
+    document.body.style.overflow = 'hidden';
+  }
+
+  document.querySelectorAll('.js-warung').forEach(function (card) {
+    card.addEventListener('click', function (e) {
+      e.preventDefault();
+      openWarungModal(card);
+    });
+  });
+
+  // Tombol tutup/backdrop berlaku untuk KEDUA modal (produk & warung).
+  document.querySelectorAll('.home-modal').forEach(function (m) {
+    m.querySelectorAll('[data-modal-close]').forEach(function (el) {
+      el.addEventListener('click', function () { closeModal(m); });
+    });
   });
 
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && !modal.hidden) closeModal();
+    if (e.key !== 'Escape') return;
+    if (!modal.hidden) closeModal(modal);
+    if (!warungModal.hidden) closeModal(warungModal);
   });
 })();
 </script>
