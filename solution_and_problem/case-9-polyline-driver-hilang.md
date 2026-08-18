@@ -1,5 +1,5 @@
 # Case 9 — Polyline rute di sisi driver hilang, tidak disamakan dengan sisi pelanggan (bug BERULANG, sudah dilaporkan sebelumnya)
-[Bug ke-3 kalinya (18 Agustus 2026) — keputusan Opsi B diambil, BELUM dieksekusi. Riwayat sebelumnya: SELESAI kode (17 Agustus 2026), belum dicoba di device]
+[Bug ke-3 kalinya — Opsi B SELESAI kode (18 Agustus 2026), belum dicoba di device. Riwayat sebelumnya: SELESAI kode (17 Agustus 2026), belum dicoba di device]
 
 ## Root cause ketemu
 
@@ -117,8 +117,51 @@ kali ada bug.
   pelanggan (`zasha_mobile`) dan sisi driver/mitra (`zasha_driver`,
   `zasha_mitra`) sama-sama import dari sana — bukan masing-masing
   punya salinan widget sendiri lagi.
-- Belum dieksekusi — ini keputusan arah perbaikan, tab eksekusi yang
-  urus detail pemindahan kode.
+### Eksekusi selesai (18 Agustus 2026)
+
+Widget `RouteTrackingMap` dibuat di `zasha_core/lib/src/routing/route_tracking_map.dart`
+(satu widget, dipakai `zasha_driver`, `zasha_mitra`, `zasha_mobile` via
+parameter — bukan 3 salinan lagi). `route_cache.dart` (sebelumnya cuma
+ada di `zasha_driver`) ikut dipindah ke `zasha_core` supaya cache rute
+dipakai bareng — sekarang `zasha_mitra` juga dapat cache yang
+sebelumnya tidak ada.
+
+**Keputusan gaya polyline final** (dikonfirmasi user sebelum eksekusi):
+pakai versi `zasha_driver` — garis SOLID HITAM, width 5, TANPA garis
+putus-putus fallback. Ini berarti sisi PELANGGAN (`zasha_mobile`)
+yang berubah tampilannya (dari navy+dash jadi hitam solid), bukan
+sebaliknya — catatan penting: komentar lama di kode driver yang
+bilang "sudah disamakan dengan pelanggan" ternyata KELIRU, kode
+pelanggan yang sebenarnya saat itu masih navy+dash. Sekarang sudah
+benar-benar 1 gaya yang sama di ketiga sisi.
+
+Ditambahkan `zasha_core: path: ../zasha_core` ke `zasha_mobile/pubspec.yaml`
+(sebelumnya `zasha_mobile` sama sekali tidak depend ke `zasha_core`
+untuk area ini). File duplikat lama dihapus:
+`zasha_driver/lib/shared/widgets/route_tracking_map.dart`,
+`zasha_mitra/lib/shared/widgets/route_tracking_map.dart`,
+`zasha_driver/lib/core/routing/route_cache.dart`.
+
+Animasi marker mitra yang bergerak (sebelumnya cuma ada di sisi
+pelanggan) dipertahankan sebagai fitur OPSIONAL widget
+(`animateDriverMarker`), dipakai `zasha_mobile`, tidak dipaksakan ke
+driver/mitra. Tombol "buka di Google Maps" (dulu cuma ada di
+`zasha_mitra`) SENGAJA TIDAK dibawa ke widget bersama — driver sudah
+lebih dulu menghapusnya sebagai bagian dari fix bug-3, jadi dianggap
+keputusan yang disengaja, bukan hilang tanpa sadar.
+
+`RouteRepository` (fetch data rute) SENGAJA TIDAK disatukan — sesuai
+keputusan user, scope Opsi B cuma widget render-nya. `zasha_mobile`
+masih punya `route_repository.dart` lokal sendiri, dipakai juga oleh
+`order_flow_map.dart` dan `order_matched_content.dart` (di luar scope
+tracking pasca-matched).
+
+`flutter analyze` bersih di keempat package (`zasha_core`,
+`zasha_driver`, `zasha_mitra`, `zasha_mobile`) — 0 issue di file yang
+diubah. **Belum dicoba jalan di device** — perlu App matched-order
+sungguhan di ketiga sisi (pelanggan, driver, mitra) buat verifikasi
+polyline hitam solid benar-benar tampil konsisten, dan animasi marker
+mitra di sisi pelanggan tidak rusak.
 
 ## Pertanyaan balik (isi di sini kalau tab eksekusi menemukan keraguan besar)
 
