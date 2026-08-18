@@ -166,6 +166,31 @@ browser sungguhan:
 5. Tampilan CSS baru tidak merusak layout existing di berbagai lebar
    layar (mobile & desktop, breakpoint `900px` yang sudah ada).
 
+## Lanjutan — 2 perbaikan UX (18 Agustus 2026, sama sesi)
+
+**Laporan user setelah case-12 awal deploy** (screenshot mini-banner):
+*"ini tidak berguna, alihkan ke fungsi yang lain, dan ketika saya klik
+warung, tidak bisa respon hanya mendal"*.
+
+1. **Mini-banner gold "Toko Lokal / Mitra jastip terpercaya"** —
+   sebelumnya `<div>` statis tanpa fungsi apa pun. User delegasikan
+   penggantiannya ("ganti total isinya, kamu tentukan") — diganti jadi
+   `<a href="#produk">` sungguhan, isi "Jelajah Kategori" + jumlah
+   kategori dinamis (`{{ $kategorisJastip->count() }}+ kategori`).
+2. **Klik kartu warung tidak merespon** — sebelumnya `<a
+   href="#download">` polos, tidak ada info apa pun ditampilkan
+   sebelum lompat ke section download (terasa "diam"). Ditambah modal
+   info warung baru (`#warung-modal`, pola sama `#produk-modal`) —
+   tampilkan foto/nama/status buka-tutup dulu, baru tombol "Buka di
+   Aplikasi". Class `.js-warung` + `data-nama/-foto/-buka` di kartu,
+   `openWarungModal()` di JS.
+
+File yang diubah: `home.blade.php` (banner + kartu warung + modal
+baru + JS), `public/css/home.css` (style modal warung + hover banner).
+Verifikasi: `php artisan view:cache` bersih, dikonfirmasi live via curl
+(elemen `Jelajah Kategori`/`js-warung`/`warung-modal` muncul di HTML
+setelah deploy) — BELUM dites klik sungguhan di browser oleh user.
+
 ## Di luar scope (sengaja TIDAK diubah)
 
 - Filosofi "read-only funnel ke app" — semua tombol tetap mengarah ke
