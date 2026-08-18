@@ -37,7 +37,13 @@
           <p class="home-modal__spesifikasi-title">Spesifikasi</p>
           <dl id="pm-spesifikasi-list"></dl>
         </div>
-        <button type="button" id="pm-beli" class="home-modal__beli">Beli Sekarang</button>
+        <div class="home-modal__actions">
+          <button type="button" id="pm-beli" class="home-modal__beli">Beli Sekarang</button>
+          <button type="button" id="pm-share" class="home-modal__share" aria-label="Bagikan produk">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M7.217 10.907a2.25 2.25 0 100 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186l9.566-5.314m-9.566 7.5l9.566 5.314m0 0a2.25 2.25 0 103.935 2.186 2.25 2.25 0 00-3.935-2.186zm0-12.814a2.25 2.25 0 103.933-2.185 2.25 2.25 0 00-3.933 2.185z"/></svg>
+            Bagikan
+          </button>
+        </div>
       </div>
     </div>
 
@@ -63,9 +69,12 @@
   var downloadPane= document.getElementById('pm-download');
   var foto        = document.getElementById('pm-foto');
   var fotoPh      = document.getElementById('pm-foto-placeholder');
+  var shareBtn    = document.getElementById('pm-share');
+  var currentCard = null;
 
   function openModal(card) {
     var d = card.dataset;
+    currentCard = card;
 
     document.getElementById('pm-nama').textContent  = d.nama || '';
     document.getElementById('pm-harga').textContent = d.harga || '';
@@ -126,6 +135,19 @@
   document.getElementById('pm-beli').addEventListener('click', function () {
     detailPane.hidden = true;
     downloadPane.hidden = false;
+  });
+
+  shareBtn.addEventListener('click', function () {
+    if (!currentCard || !currentCard.dataset.id) return;
+    var d = currentCard.dataset;
+    var link = window.location.origin + '/jastip/produk/' + d.id;
+    var text = (d.nama || '') + (d.harga ? (' — ' + d.harga) : '') + '. Pesan via Zasha!';
+
+    if (navigator.share) {
+      navigator.share({ title: d.nama || 'Zasha', text: text, url: link }).catch(function () {});
+    } else {
+      window.location.href = link;
+    }
   });
 
   modal.querySelectorAll('[data-modal-close]').forEach(function (el) {

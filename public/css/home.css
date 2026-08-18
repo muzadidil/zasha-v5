@@ -921,9 +921,14 @@ a.home-banner-mini:hover {
   margin-bottom: 1.1rem;
 }
 
+.home-modal__actions {
+  display: flex;
+  gap: 0.6rem;
+}
+
 .home-modal__beli {
   display: block;
-  width: 100%;
+  flex: 1;
   border: none;
   cursor: pointer;
   background: var(--gold);
@@ -938,6 +943,28 @@ a.home-banner-mini:hover {
 
 .home-modal__beli:hover {
   background: var(--gold-dark);
+}
+
+.home-modal__share {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border: 1.5px solid var(--border, #e2e8f0);
+  cursor: pointer;
+  background: #fff;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  padding: 0.85rem 1rem;
+  border-radius: 12px;
+  transition: background 0.2s, border-color 0.2s;
+}
+
+.home-modal__share:hover {
+  background: #f8fafc;
+  border-color: var(--gold);
 }
 
 /* ---------- Halaman warung (avatar header + status buka/tutup) ---------- */

@@ -90,6 +90,7 @@
       <div class="home-scroll-row">
         @foreach ($produkTerlaris as $produk)
           <a href="#download" class="home-produk-card js-produk"
+             data-id="{{ $produk->id }}"
              data-nama="{{ $produk->nama }}"
              data-harga="Rp{{ number_format((float) $produk->harga, 0, ',', '.') }}"
              data-foto="{{ $produk->foto ? \Illuminate\Support\Facades\Storage::url($produk->foto) : '' }}"
@@ -232,6 +233,7 @@
       <div class="home-rekomendasi-grid">
         @foreach ($produkTerbaru as $produk)
           <a href="#download" class="home-rekomendasi-card js-produk"
+             data-id="{{ $produk->id }}"
              data-nama="{{ $produk->nama }}"
              data-harga="Rp{{ number_format((float) $produk->harga, 0, ',', '.') }}"
              data-foto="{{ $produk->foto ? \Illuminate\Support\Facades\Storage::url($produk->foto) : '' }}"
