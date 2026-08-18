@@ -132,25 +132,42 @@ class HomeViewServiceProvider extends ServiceProvider
         });
     }
 
-    /** Kategori ROOT (parent_id null) — level pertama chip. */
+    /**
+     * Kategori ROOT (parent_id null) — level pertama chip. Sub-tugas 12.3:
+     * sembunyikan root yang 0 produk langsung DAN 0 anak berisi produk —
+     * root tetap tampil kalau anaknya ada yang berisi produk, supaya user
+     * bisa drill ke situ (bukan cuma cek produk langsung di root).
+     */
     private function kategoriRoots()
     {
         return Cache::remember('home.kategoris.root', 300, function () {
             return ProdukKategori::query()
                 ->active()
                 ->roots()
+                ->where(function ($q) {
+                    $q->whereHas('produks', fn ($q2) => $q2->where('is_tersedia', true)->whereNull('deleted_at'))
+                        ->orWhereHas('children', fn ($q2) => $q2->whereHas(
+                            'produks',
+                            fn ($q3) => $q3->where('is_tersedia', true)->whereNull('deleted_at')
+                        ));
+                })
                 ->ordered()
                 ->get();
         });
     }
 
-    /** Kategori ANAK dari 1 root — level kedua chip, dipanggil kalau root aktif. */
+    /**
+     * Kategori ANAK dari 1 root — level kedua chip, dipanggil kalau root
+     * aktif. Sub-tugas 12.3: anak kosong disembunyikan (2 level max, sesuai
+     * konvensi sub-tugas 3.16/3.18 — tidak rekursif ke cucu).
+     */
     private function kategoriAnak(int $rootId)
     {
         return Cache::remember("home.kategoris.anak.$rootId", 300, function () use ($rootId) {
             return ProdukKategori::query()
                 ->active()
                 ->where('parent_id', $rootId)
+                ->whereHas('produks', fn ($q) => $q->where('is_tersedia', true)->whereNull('deleted_at'))
                 ->ordered()
                 ->get();
         });
@@ -175,6 +192,15 @@ class HomeViewServiceProvider extends ServiceProvider
             return Merek::query()
                 ->approved()
                 ->whereHas('kategoris', fn ($q) => $q->where('produk_kategoris.id', $kategoriId))
+                // Sub-tugas 12.3: merek terdaftar di kategori tapi belum
+                // sungguhan punya produk tersedia → sembunyikan.
+                ->whereHas(
+                    'produkMasters',
+                    fn ($q) => $q->whereHas(
+                        'produks',
+                        fn ($q2) => $q2->where('is_tersedia', true)->whereNull('deleted_at')
+                    )
+                )
                 ->ordered()
                 ->get();
         });

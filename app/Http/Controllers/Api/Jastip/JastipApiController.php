@@ -471,10 +471,26 @@ class JastipApiController extends Controller
         // Drill-down (sub-tugas 5.2, hierarki dari case-3 sub-tugas 3.9):
         // parent_id kosong/tidak dikirim → kategori ROOT (scopeRoots).
         // parent_id diisi → anak langsung dari kategori itu.
+        $isRootMode = ! $request->filled('parent_id');
+
         $query = ProdukKategori::active()->ordered();
-        $query = $request->filled('parent_id')
-            ? $query->where('parent_id', $request->input('parent_id'))
-            : $query->roots();
+        $query = $isRootMode
+            ? $query->roots()
+            : $query->where('parent_id', $request->input('parent_id'));
+
+        // Sub-tugas 12.3: sembunyikan kategori kosong (bulk-upload kategori
+        // sub-tugas 3.11 vs seller isi produk satu-per-satu — banyak masih
+        // kosong). ROOT tetap tampil kalau ADA anak berisi produk (supaya
+        // bisa di-drill), bukan cuma cek produk langsung di root itu.
+        $query->where(function ($q) use ($isRootMode) {
+            $q->whereHas('produks', fn ($q2) => $q2->where('is_tersedia', true)->whereNull('deleted_at'));
+            if ($isRootMode) {
+                $q->orWhereHas('children', fn ($q2) => $q2->whereHas(
+                    'produks',
+                    fn ($q3) => $q3->where('is_tersedia', true)->whereNull('deleted_at')
+                ));
+            }
+        });
 
         $kategoris = $query->get();
 
@@ -595,6 +611,15 @@ class JastipApiController extends Controller
                 'kategoris',
                 fn ($q2) => $q2->where('produk_kategoris.id', $request->input('produk_kategori_id'))
             ))
+            // Sub-tugas 12.3: merek terdaftar di kategori tapi belum
+            // sungguhan punya Produk Master/produk tersedia → sembunyikan.
+            ->whereHas(
+                'produkMasters',
+                fn ($q) => $q->whereHas(
+                    'produks',
+                    fn ($q2) => $q2->where('is_tersedia', true)->whereNull('deleted_at')
+                )
+            )
             ->ordered()
             ->get();
 
