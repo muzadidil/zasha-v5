@@ -3,54 +3,87 @@
 namespace App\Providers;
 
 use App\Models\JastipProduk;
-use App\Models\JastipToko;
+use App\Models\JastipWarung;
+use App\Models\Merek;
 use App\Models\ProdukKategori;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
 /**
- * Suplai data etalase (produk/kategori/toko) ke view public.landing lewat
- * View Composer — bukan lewat controller, karena route `/` sudah bind
+ * Suplai data etalase (produk/kategori/warung/merek) ke view public.landing
+ * lewat View Composer — bukan lewat controller, karena route `/` sudah bind
  * closure langsung ke view (`fn () => view('public.landing')`) dan tidak
  * boleh diubah (lihat routes/web.php grup pelanggan).
  *
  * Homepage jadi etalase read-only (mirip Shopee, no cart/order/login di
- * web): semua tombol produk/toko mengarah ke ajakan download aplikasi.
+ * web): semua tombol produk/warung mengarah ke ajakan download aplikasi.
  * Query di-cache 5 menit — homepage adalah halaman paling sering diakses,
  * jangan sampai tiap hit query ulang di shared hosting.
  *
- * Filter kategori: chip kategori di atas grid produk berupa link
- * `/?kategori={slug}#produk`. Slug divalidasi terhadap daftar kategori
- * aktif (bukan langsung dipakai di query) supaya cache key tidak bisa
- * dibanjiri nilai sembarang dari luar.
+ * 18 Agustus 2026 — porting paritas fitur zasha_mobile (case-5/6/11, lihat
+ * solution_and_problem/case-12-web-etalase-paritas-mobile.md):
+ * 1. WARUNG (lokasi fisik) menggantikan TOKO (identitas reseller) sebagai
+ *    unit tampilan, sama seperti case-6 di app pelanggan — kalau 2+ mitra
+ *    gabung jualan di 1 warung fisik yang sama, muncul SATU kartu warung,
+ *    bukan dua kartu toko terpisah.
+ * 2. Kategori BERTINGKAT (root → anak) — chip kategori sekarang 2 level,
+ *    sama seperti drill-down di beranda mobile (case-5 sub-tugas 5.2).
+ * 3. Baris MEREK/BRAND — terfilter ke kategori anak yang aktif, sama
+ *    seperti case-5 sub-tugas 5.4.
+ * 4. Spesifikasi produk (RAM/Storage/dst, case-11) disertakan di data
+ *    produk untuk ditampilkan di modal rincian.
+ *
+ * Filter kategori: chip di atas grid produk berupa link
+ * `/?kategori={slug-root}&sub={slug-anak}#produk`. Slug divalidasi
+ * terhadap daftar kategori aktif (bukan langsung dipakai di query) supaya
+ * cache key tidak bisa dibanjiri nilai sembarang dari luar.
  */
 class HomeViewServiceProvider extends ServiceProvider
 {
     public function boot(): void
     {
         View::composer('public.landing', function ($view) {
-            $kategoris = $this->kategoris();
+            $rootKategoris = $this->kategoriRoots();
 
-            // Validasi slug dari query string terhadap kategori aktif.
-            // Slug tak dikenal dianggap tanpa filter ("Semua").
-            $requestSlug   = (string) request()->query('kategori', '');
-            $kategoriAktif = $kategoris->firstWhere('slug', $requestSlug);
+            // Validasi slug root dari query string terhadap kategori ROOT
+            // aktif. Slug tak dikenal dianggap tanpa filter ("Semua").
+            $rootSlug = (string) request()->query('kategori', '');
+            $kategoriRootAktif = $rootKategoris->firstWhere('slug', $rootSlug);
+
+            // Anak HANYA valid kalau root-nya juga valid & anak itu memang
+            // milik root tersebut (cegah kombinasi acak dari query string
+            // yang membanjiri cache key dengan pasangan slug tak masuk akal).
+            $anakKategoris = $kategoriRootAktif
+                ? $this->kategoriAnak($kategoriRootAktif->id)
+                : collect();
+            $subSlug = (string) request()->query('sub', '');
+            $kategoriAnakAktif = $anakKategoris->firstWhere('slug', $subSlug);
+
+            // Kategori EFEKTIF untuk filter produk/merek: anak kalau dipilih
+            // (paling spesifik), fallback ke root, fallback null (semua).
+            $kategoriEfektifId = $kategoriAnakAktif?->id ?? $kategoriRootAktif?->id;
 
             $view->with([
-                'produkTerbaru'   => $this->produkTerbaru($kategoriAktif?->id),
-                'produkTerlaris'  => $this->produkTerlaris(),
-                'kategorisJastip' => $kategoris,
-                'tokoAktif'       => $this->tokoAktif(),
-                'kategoriAktif'   => $kategoriAktif,
+                'produkTerbaru'     => $this->produkTerbaru($kategoriEfektifId),
+                'produkTerlaris'    => $this->produkTerlaris(),
+                'kategorisJastip'   => $rootKategoris,
+                'anakKategoris'     => $anakKategoris,
+                'mereks'            => $this->mereks($kategoriEfektifId),
+                'warungAktif'       => $this->warungAktif(),
+                'kategoriAktif'     => $kategoriRootAktif,
+                'kategoriAnakAktif' => $kategoriAnakAktif,
             ]);
         });
     }
 
     /**
      * Produk untuk grid "Rekomendasi". Kalau $kategoriId diisi (filter chip
-     * kategori), scope ke kategori itu. Cache key per kategori — aman dari
-     * cache-flooding karena id sudah tervalidasi dari daftar kategori aktif.
+     * kategori root ATAU anak), scope ke kategori itu. Cache key per
+     * kategori — aman dari cache-flooding karena id sudah tervalidasi dari
+     * daftar kategori aktif. Eager-load spesifikasi (case-11) supaya modal
+     * rincian bisa tampilkan RAM/Storage/dst tanpa query tambahan per-klik.
      */
     private function produkTerbaru(?int $kategoriId = null)
     {
@@ -62,8 +95,14 @@ class HomeViewServiceProvider extends ServiceProvider
                 ->when($kategoriId, fn ($q) => $q->where('produk_kategori_id', $kategoriId))
                 // zasha_id wajib ikut di select toko supaya nested eager load
                 // toko.zasha resolve (dipakai rating di kartu produk — tanpa
-                // ini jadi lazy-load N+1 per kartu).
-                ->with(['toko:id,zasha_id,nama_toko,foto', 'toko.zasha:id,rating_avg'])
+                // ini jadi lazy-load N+1 per kartu). warung dieager-load
+                // untuk foto/nama warung EFEKTIF (case-6 paritas).
+                ->with([
+                    'toko:id,zasha_id,nama_toko,foto',
+                    'toko.zasha:id,rating_avg',
+                    'warung:id,nama,foto',
+                    'produkMaster.spesifikasis.field:id,label',
+                ])
                 ->latest('created_at')
                 ->limit(10)
                 ->get();
@@ -81,36 +120,94 @@ class HomeViewServiceProvider extends ServiceProvider
         return Cache::remember('home.produk_terlaris', 300, function () {
             return JastipProduk::query()
                 ->tersedia()
-                ->with(['toko:id,zasha_id,nama_toko,foto', 'toko.zasha:id,rating_avg'])
+                ->with([
+                    'toko:id,zasha_id,nama_toko,foto',
+                    'toko.zasha:id,rating_avg',
+                    'warung:id,nama,foto',
+                    'produkMaster.spesifikasis.field:id,label',
+                ])
                 ->orderByDesc('terjual')
                 ->limit(6)
                 ->get();
         });
     }
 
-    private function kategoris()
+    /** Kategori ROOT (parent_id null) — level pertama chip. */
+    private function kategoriRoots()
     {
-        return Cache::remember('home.kategoris', 300, function () {
+        return Cache::remember('home.kategoris.root', 300, function () {
             return ProdukKategori::query()
                 ->active()
+                ->roots()
+                ->ordered()
+                ->get();
+        });
+    }
+
+    /** Kategori ANAK dari 1 root — level kedua chip, dipanggil kalau root aktif. */
+    private function kategoriAnak(int $rootId)
+    {
+        return Cache::remember("home.kategoris.anak.$rootId", 300, function () use ($rootId) {
+            return ProdukKategori::query()
+                ->active()
+                ->where('parent_id', $rootId)
                 ->ordered()
                 ->get();
         });
     }
 
     /**
-     * Rating toko = rating_avg milik mitra (Zasha) pemilik toko — tidak
-     * ada rating khusus produk/toko terpisah di skema saat ini.
+     * Merek/brand approved, terfilter ke kategori (root ATAU anak) yang
+     * sedang aktif — kosong kalau belum ada kategori dipilih (sama seperti
+     * baris Brand di beranda mobile, case-5 sub-tugas 5.4: sengaja
+     * disembunyikan saat "Semua" aktif supaya tidak jadi daftar merek
+     * kepanjangan tak terkurasi).
      */
-    private function tokoAktif()
+    private function mereks(?int $kategoriId)
     {
-        return Cache::remember('home.toko_aktif', 300, function () {
-            return JastipToko::query()
-                ->aktif()
-                ->with(['zasha:id,nama,rating_avg,avatar'])
-                ->latest('created_at')
-                ->limit(8)
+        if ($kategoriId === null) {
+            return collect();
+        }
+
+        $cacheKey = "home.mereks.$kategoriId";
+
+        return Cache::remember($cacheKey, 300, function () use ($kategoriId) {
+            return Merek::query()
+                ->approved()
+                ->whereHas('kategoris', fn ($q) => $q->where('produk_kategoris.id', $kategoriId))
+                ->ordered()
                 ->get();
+        });
+    }
+
+    /**
+     * Warung fisik aktif (case-6) — menggantikan toko/reseller sebagai unit
+     * tampilan, mirror App\Http\Controllers\Api\Jastip\JastipApiController
+     * ::warungList() (foto EFEKTIF: kolom foto warung sendiri kalau sudah
+     * diupload, fallback ke foto toko owner — non-breaking untuk warung
+     * yang belum upload foto sendiri).
+     */
+    private function warungAktif()
+    {
+        return Cache::remember('home.warung_aktif', 300, function () {
+            return JastipWarung::query()
+                ->where('is_aktif', true)
+                ->whereNull('deleted_at')
+                ->whereHas('produks', fn ($q) => $q->where('is_tersedia', true)->whereNull('deleted_at'))
+                ->with(['tokos' => fn ($q) => $q->wherePivot('role', 'owner')])
+                ->orderBy('nama')
+                ->limit(8)
+                ->get(['id', 'nama', 'foto', 'jam_buka', 'jam_tutup']);
+        })->map(function (JastipWarung $w) {
+            $owner = $w->tokos->first();
+            $fotoPath = $w->foto ?: $owner?->foto;
+
+            return (object) [
+                'id'          => $w->id,
+                'nama'        => $w->nama,
+                'fotoUrl'     => $fotoPath ? Storage::url($fotoPath) : null,
+                'sedangBuka'  => $w->sedangBuka(),
+            ];
         });
     }
 }

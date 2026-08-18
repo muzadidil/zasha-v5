@@ -91,9 +91,10 @@
              data-harga="Rp{{ number_format((float) $produk->harga, 0, ',', '.') }}"
              data-foto="{{ $produk->foto ? \Illuminate\Support\Facades\Storage::url($produk->foto) : '' }}"
              data-deskripsi="{{ $produk->deskripsi }}"
-             data-toko="{{ $produk->toko?->nama_toko }}"
+             data-toko="{{ $produk->warung?->nama ?? $produk->toko?->nama_toko }}"
              data-rating="{{ $produk->toko?->zasha ? number_format((float) $produk->toko->zasha->rating_avg, 1) : '' }}"
-             data-terjual="{{ number_format($produk->terjual, 0, ',', '.') }} terjual">
+             data-terjual="{{ number_format($produk->terjual, 0, ',', '.') }} terjual"
+             data-spesifikasi='@json($produk->produkMaster?->spesifikasis?->map(fn ($s) => ["label" => $s->field?->label, "nilai" => $s->nilai])->filter(fn ($s) => $s["label"])->values() ?? [])'>
             <div class="home-produk-card__imgwrap">
               @if ($produk->foto)
                 <img src="{{ \Illuminate\Support\Facades\Storage::url($produk->foto) }}" alt="{{ $produk->nama }}" loading="lazy">
@@ -102,6 +103,13 @@
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909M3 3h18M3 21h18"/></svg>
                 </div>
               @endif
+              @if ($produk->mudah_pecah || $produk->makhluk_hidup)
+                <div class="home-produk-card__sifat">
+                  @if ($produk->mudah_pecah)<span title="Mudah Pecah">⚠️</span>@endif
+                  @if ($produk->makhluk_hidup)<span title="Makhluk Hidup">🌱</span>@endif
+                </div>
+              @endif
+              <span class="home-produk-card__badge-terlaris">🔥 Terlaris</span>
             </div>
             <div class="home-produk-card__body">
               <p class="home-produk-card__nama">{{ $produk->nama }}</p>
@@ -120,32 +128,35 @@
   </section>
 
   {{-- ===================================================================
-       TOKO AKTIF — panel putih, avatar bulat scroll horizontal
+       WARUNG AKTIF — panel putih, avatar bulat scroll horizontal.
+       WARUNG (lokasi fisik), BUKAN toko/reseller — paritas case-6 app
+       pelanggan: kalau 2+ mitra gabung jualan di 1 warung fisik yang sama,
+       tetap SATU kartu di sini (bukan duplikat per-mitra).
        =================================================================== --}}
   <section id="toko" class="home-panel">
     <div class="home-panel__header">
-      <h2 class="home-panel__title">Toko Aktif</h2>
+      <h2 class="home-panel__title">Warung Aktif</h2>
       <a href="#download" class="home-panel__link">Lihat semua ›</a>
     </div>
 
-    @if (($tokoAktif ?? collect())->isNotEmpty())
+    @if (($warungAktif ?? collect())->isNotEmpty())
       <div class="home-scroll-row home-scroll-row--toko">
-        @foreach ($tokoAktif as $toko)
+        @foreach ($warungAktif as $warung)
           <a href="#download" class="home-toko-card">
-            @if ($toko->foto)
-              <img src="{{ \Illuminate\Support\Facades\Storage::url($toko->foto) }}" alt="{{ $toko->nama_toko }}" class="home-toko-avatar" loading="lazy">
+            @if ($warung->fotoUrl)
+              <img src="{{ $warung->fotoUrl }}" alt="{{ $warung->nama }}" class="home-toko-avatar" loading="lazy">
             @else
-              <div class="home-toko-avatar home-toko-avatar--placeholder">{{ mb_strtoupper(mb_substr($toko->nama_toko, 0, 1)) }}</div>
+              <div class="home-toko-avatar home-toko-avatar--placeholder">{{ mb_strtoupper(mb_substr($warung->nama, 0, 1)) }}</div>
             @endif
-            <p class="home-toko-card__nama">{{ $toko->nama_toko }}</p>
-            @if ($toko->zasha)
-              <p class="home-toko-card__rating">★ {{ number_format((float) $toko->zasha->rating_avg, 1) }}</p>
-            @endif
+            <p class="home-toko-card__nama">{{ $warung->nama }}</p>
+            @unless ($warung->sedangBuka)
+              <p class="home-toko-card__tutup">Tutup</p>
+            @endunless
           </a>
         @endforeach
       </div>
     @else
-      <p class="home-empty">Belum ada toko aktif.</p>
+      <p class="home-empty">Belum ada warung aktif.</p>
     @endif
   </section>
 
@@ -160,6 +171,9 @@
       <h2 class="home-panel__title">Rekomendasi Untukmu</h2>
     </div>
 
+    {{-- Kategori bertingkat (root → anak), paritas drill-down beranda
+         mobile (case-5 sub-tugas 5.2). Pilih root → baris kedua muncul
+         berisi anak kategori root itu SAJA (tidak campur kategori lain). --}}
     @if (($kategorisJastip ?? collect())->isNotEmpty())
       <div class="home-chip-row">
         <a href="{{ url('/') }}#produk"
@@ -173,6 +187,38 @@
       </div>
     @endif
 
+    @if ($kategoriAktif && ($anakKategoris ?? collect())->isNotEmpty())
+      <div class="home-chip-row home-chip-row--sub">
+        <a href="{{ url('/') }}?kategori={{ $kategoriAktif->slug }}#produk"
+           class="home-chip home-chip--sub {{ empty($kategoriAnakAktif) ? 'home-chip--active' : '' }}">Semua {{ $kategoriAktif->nama }}</a>
+        @foreach ($anakKategoris as $anak)
+          <a href="{{ url('/') }}?kategori={{ $kategoriAktif->slug }}&sub={{ $anak->slug }}#produk"
+             class="home-chip home-chip--sub {{ ($kategoriAnakAktif?->id === $anak->id) ? 'home-chip--active' : '' }}">
+            {{ $anak->nama }}
+          </a>
+        @endforeach
+      </div>
+    @endif
+
+    {{-- Baris Brand/Merek — terfilter ke kategori aktif (root/anak), sama
+         seperti beranda mobile case-5 sub-tugas 5.4. Sengaja kosong/
+         disembunyikan saat "Semua" aktif (lihat HomeViewServiceProvider
+         ::mereks()). --}}
+    @if (($mereks ?? collect())->isNotEmpty())
+      <div class="home-chip-row home-chip-row--merek">
+        @foreach ($mereks as $merek)
+          <span class="home-merek-pill">
+            @if ($merek->logo_url)
+              <img src="{{ $merek->logo_url }}" alt="{{ $merek->nama }}" loading="lazy">
+            @else
+              <span class="home-merek-pill__inisial">{{ mb_substr($merek->nama, 0, 1) }}</span>
+            @endif
+            {{ $merek->nama }}
+          </span>
+        @endforeach
+      </div>
+    @endif
+
     @if (($produkTerbaru ?? collect())->isNotEmpty())
       <div class="home-rekomendasi-grid">
         @foreach ($produkTerbaru as $produk)
@@ -181,15 +227,22 @@
              data-harga="Rp{{ number_format((float) $produk->harga, 0, ',', '.') }}"
              data-foto="{{ $produk->foto ? \Illuminate\Support\Facades\Storage::url($produk->foto) : '' }}"
              data-deskripsi="{{ $produk->deskripsi }}"
-             data-toko="{{ $produk->toko?->nama_toko }}"
+             data-toko="{{ $produk->warung?->nama ?? $produk->toko?->nama_toko }}"
              data-rating="{{ $produk->toko?->zasha ? number_format((float) $produk->toko->zasha->rating_avg, 1) : '' }}"
-             data-terjual="{{ number_format($produk->terjual, 0, ',', '.') }} terjual">
+             data-terjual="{{ number_format($produk->terjual, 0, ',', '.') }} terjual"
+             data-spesifikasi='@json($produk->produkMaster?->spesifikasis?->map(fn ($s) => ["label" => $s->field?->label, "nilai" => $s->nilai])->filter(fn ($s) => $s["label"])->values() ?? [])'>
             <div class="home-rekomendasi-card__imgwrap">
               @if ($produk->foto)
                 <img src="{{ \Illuminate\Support\Facades\Storage::url($produk->foto) }}" alt="{{ $produk->nama }}" loading="lazy">
               @else
                 <div class="home-img-placeholder">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909M3 3h18M3 21h18"/></svg>
+                </div>
+              @endif
+              @if ($produk->mudah_pecah || $produk->makhluk_hidup)
+                <div class="home-produk-card__sifat">
+                  @if ($produk->mudah_pecah)<span title="Mudah Pecah">⚠️</span>@endif
+                  @if ($produk->makhluk_hidup)<span title="Makhluk Hidup">🌱</span>@endif
                 </div>
               @endif
             </div>
@@ -200,7 +253,7 @@
                 @if ($produk->toko?->zasha)
                   <span class="home-rekomendasi-card__rating">★ {{ number_format((float) $produk->toko->zasha->rating_avg, 1) }}</span>
                 @endif
-                <span class="home-rekomendasi-card__toko">{{ $produk->toko?->nama_toko }}</span>
+                <span class="home-rekomendasi-card__toko">{{ $produk->warung?->nama ?? $produk->toko?->nama_toko }}</span>
               </div>
             </div>
           </a>
@@ -208,7 +261,10 @@
       </div>
     @else
       <p class="home-empty">
-        @if ($kategoriAktif ?? null)
+        @if ($kategoriAnakAktif ?? null)
+          Belum ada produk di kategori <strong>{{ $kategoriAnakAktif->nama }}</strong>.
+          <a href="{{ url('/') }}#produk" class="home-empty__link">Lihat semua produk</a>
+        @elseif ($kategoriAktif ?? null)
           Belum ada produk di kategori <strong>{{ $kategoriAktif->nama }}</strong>.
           <a href="{{ url('/') }}#produk" class="home-empty__link">Lihat semua produk</a>
         @else
@@ -296,6 +352,12 @@
           <span id="pm-toko" class="home-modal__toko"></span>
         </div>
         <p id="pm-deskripsi" class="home-modal__deskripsi"></p>
+        {{-- Spesifikasi (case-11) — key-value, cuma tampil kalau produk
+             punya data spek dari Produk Master terkait. --}}
+        <div id="pm-spesifikasi" class="home-modal__spesifikasi" hidden>
+          <p class="home-modal__spesifikasi-title">Spesifikasi</p>
+          <dl id="pm-spesifikasi-list"></dl>
+        </div>
         <button type="button" id="pm-beli" class="home-modal__beli">Beli Sekarang</button>
       </div>
     </div>
@@ -341,6 +403,27 @@
     } else {
       foto.hidden = true;
       fotoPh.hidden = false;
+    }
+
+    // Spesifikasi (case-11) — parse JSON dari data-spesifikasi, render
+    // sebagai daftar label:nilai. Kosong/gagal parse → section disembunyikan.
+    var specWrap = document.getElementById('pm-spesifikasi');
+    var specList = document.getElementById('pm-spesifikasi-list');
+    specList.innerHTML = '';
+    var specs = [];
+    try { specs = JSON.parse(d.spesifikasi || '[]'); } catch (e) { specs = []; }
+    if (specs.length) {
+      specs.forEach(function (s) {
+        var dt = document.createElement('dt');
+        dt.textContent = s.label;
+        var dd = document.createElement('dd');
+        dd.textContent = s.nilai;
+        specList.appendChild(dt);
+        specList.appendChild(dd);
+      });
+      specWrap.hidden = false;
+    } else {
+      specWrap.hidden = true;
     }
 
     detailPane.hidden = false;
