@@ -4790,7 +4790,27 @@ BEDA konsep dari harga referensi katalog.
 ---
 
 ## Sub-tugas 3.21 — Tombol "Download Nama (Belum Ada Foto)" .txt di 3 resource Filament (Kategori Produk, Merek, Produk) — bantu penamaan file sebelum bulk upload
-[BELUM DIKERJAKAN — 18 Agustus 2026]
+[SELESAI — dicek 18 Agustus 2026, ketiga tombol sudah ada di kode]
+
+**Verifikasi kode (tab otak, 18 Agustus 2026):** ketiga action sudah
+terpasang, cocok dengan brief di bawah:
+- `ProdukKategoriResource.php` baris 328 — `downloadNamaTanpaIcon`,
+  pakai `whereDoesntHave('media', ...'icon')` (Spatie), sesuai bagian A.
+- `MerekResource.php` baris 241 — `downloadNamaTanpaLogo`, pola sama,
+  collection `'logo'`, sesuai bagian B.
+- `JastipProdukResource.php` baris 309-334 — `headerActions()` baru
+  (resource ini belum punya sebelumnya), action `downloadNamaTanpaFoto`
+  pakai `whereNull('foto')->orWhere('foto', '')` (bukan `whereDoesntHave`,
+  karena `foto` kolom string biasa, bukan Spatie — sesuai bagian C poin
+  2). **Pertanyaan balik soal scoping toko sudah dijawab langsung di
+  kode via komentar**: resource ini TIDAK di-scope per-toko (lintas
+  SEMUA toko), didokumentasikan sebagai keterbatasan yang diketahui,
+  bukan diblokir sampai user jawab.
+
+**Belum diverifikasi:** `php -l`/testing live (tidak ada PHP CLI/browser
+di environment tab otak, sama seperti sub-tugas lain). Belum dicek
+apakah sudah di-commit/push atau masih di working tree — user perlu
+cek `git status` sendiri.
 
 **Laporan user (verbatim):** *"sekarang di kategori produk merk dan
 produk tambahkan tombol download untuk download judul buat file txt
