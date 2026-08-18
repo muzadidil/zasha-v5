@@ -324,6 +324,23 @@ class ProdukKategoriResource extends Resource
                             ->persistent()
                             ->send();
                     }),
+
+                Tables\Actions\Action::make('downloadNamaTanpaIcon')
+                    ->label('Download Nama (Belum Ada Icon)')
+                    ->icon('heroicon-o-document-arrow-down')
+                    ->color('gray')
+                    ->action(function () {
+                        $nama = ProdukKategori::query()
+                            ->whereDoesntHave('media', fn ($q) => $q->where('collection_name', 'icon'))
+                            ->orderBy('nama')
+                            ->pluck('nama')
+                            ->implode("\n");
+
+                        return response()->streamDownload(
+                            fn () => print($nama),
+                            'kategori-produk-belum-ada-icon.txt',
+                        );
+                    }),
             ])
             ->filters([
                 Tables\Filters\TernaryFilter::make('is_active'),

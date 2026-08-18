@@ -182,6 +182,7 @@ ada lanjutan/revisi, jangan bikin file baru.
 | 3.18 | Dropdown kategori form produk manual (zasha_seller) diganti bertingkat root→sub kategori | [[case-3-detail-produk]] | SELESAI — dikerjakan tab otak (izin eksplisit user), `flutter analyze` bersih, commit+push, belum dites live |
 | 3.19 | Bulk upload icon Kategori Produk & logo Merek (Filament) — contek pola bulk foto produk seller | [[case-3-detail-produk]] | SELESAI 18 Agustus 2026, commit+push+deploy |
 | 3.20 | Katalog Produk Master: filter/sort merek+kategori, pilih banyak sekaligus ke toko, kolom harga referensi | [[case-3-detail-produk]] | BELUM (siap eksekusi) |
+| 3.21 | Tombol "Download Nama (Belum Ada Foto)" .txt di Kategori Produk, Merek, Produk (Filament) — bantu penamaan file sebelum bulk upload | [[case-3-detail-produk]] | BELUM (siap eksekusi, ada 1 pertanyaan balik) |
 | 12.1 | Tombol share produk di modal web — paritas `_ShareButton` mobile | [[case-12-web-etalase-paritas-mobile]] | BELUM (siap eksekusi) |
 | 12.2 | Halaman warung kurang search + baris Merek — paritas `DetailWarungScreen` mobile | [[case-12-web-etalase-paritas-mobile]] | BELUM (siap eksekusi) |
 | 12.3 | Sembunyikan kategori/merek tanpa produk (mobile + web, LINTAS REPO) | [[case-12-web-etalase-paritas-mobile]] | BELUM (siap eksekusi) |

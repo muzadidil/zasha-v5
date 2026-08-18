@@ -306,6 +306,32 @@ class JastipProdukResource extends Resource
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->defaultSort('toko_id')
+            ->headerActions([
+                // Sub-tugas 3.21 — bantu admin rename file foto sebelum bulk
+                // upload (pola fotoBulkStore() mitra, cocokkan by nama file).
+                // `foto` kolom STRING biasa (bukan Spatie Media Library
+                // seperti Kategori/Merek) — cek NULL maupun string kosong
+                // legacy, keduanya dianggap "belum ada foto". Lintas SEMUA
+                // toko (resource ini tidak di-scope per-toko) — kalau ada 2
+                // toko dengan nama produk sama persis, daftar nama ini TIDAK
+                // bisa membedakan keduanya.
+                Tables\Actions\Action::make('downloadNamaTanpaFoto')
+                    ->label('Download Nama (Belum Ada Foto)')
+                    ->icon('heroicon-o-document-arrow-down')
+                    ->color('gray')
+                    ->action(function () {
+                        $nama = JastipProduk::query()
+                            ->where(fn (Builder $q) => $q->whereNull('foto')->orWhere('foto', ''))
+                            ->orderBy('nama')
+                            ->pluck('nama')
+                            ->implode("\n");
+
+                        return response()->streamDownload(
+                            fn () => print($nama),
+                            'produk-belum-ada-foto.txt',
+                        );
+                    }),
+            ])
             ->filters([
                 Tables\Filters\SelectFilter::make('toko_id')
                     ->label('Toko')

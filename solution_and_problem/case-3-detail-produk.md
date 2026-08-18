@@ -4786,3 +4786,126 @@ BEDA konsep dari harga referensi katalog.
   bisa aneh kalau produk beda kategori/beda harga wajar) — perlu
   konfirmasi user kalau ragu mana yang dimaksud "tandai banyak produk
   untuk di input".
+
+---
+
+## Sub-tugas 3.21 — Tombol "Download Nama (Belum Ada Foto)" .txt di 3 resource Filament (Kategori Produk, Merek, Produk) — bantu penamaan file sebelum bulk upload
+[BELUM DIKERJAKAN — 18 Agustus 2026]
+
+**Laporan user (verbatim):** *"sekarang di kategori produk merk dan
+produk tambahkan tombol download untuk download judul buat file txt
+saja supaya saya mudah memberikan nama ke produk foto, tapi kalo yg
+sudah ada fotonya gak perlu di download atau intinya yang ke download
+itu yg tidak ada gambar saja."*
+
+**Konteks kenapa ini berguna:** bulk upload icon/logo/foto yang sudah
+ada (sub-tugas 3.19 untuk Kategori+Merek, pola sama `ProdukController::
+fotoBulkForm()` untuk Produk web mitra) semuanya cocokkan file ke
+record lewat **NAMA FILE == NAMA record** (case-insensitive). User
+capek cek manual nama-nama mana yang belum ada gambarnya sebelum kasih
+nama ke file — makanya minta tombol yang langsung expor DAFTAR NAMA
+yang butuh foto, tinggal dipakai sebagai acuan waktu rename file di
+komputer.
+
+### Yang perlu dikerjakan — 3 tombol terpisah, pola SAMA PERSIS, taruh di `headerActions()`
+
+**A. `ProdukKategoriResource.php`** (`app/Filament/Resources/ProdukKategoriResource.php`,
+sudah ada `headerActions()` baris 225, sudah ada tombol `bulkIcon` baris
+269 sebagai referensi lokasi/gaya) — tambah action baru
+`downloadNamaTanpaIcon`:
+```php
+Tables\Actions\Action::make('downloadNamaTanpaIcon')
+    ->label('Download Nama (Belum Ada Icon)')
+    ->icon('heroicon-o-document-arrow-down')
+    ->color('gray')
+    ->action(function () {
+        $nama = ProdukKategori::query()
+            ->whereDoesntHave('media', fn ($q) => $q->where('collection_name', 'icon'))
+            ->orderBy('nama')
+            ->pluck('nama')
+            ->implode("\n");
+
+        return response()->streamDownload(
+            fn () => print($nama),
+            'kategori-produk-belum-ada-icon.txt',
+        );
+    }),
+```
+Cek dulu `ProdukKategori` pakai trait `InteractsWithMedia` (Spatie) —
+relasi `media()` otomatis tersedia dari trait itu, TIDAK perlu
+didefinisikan manual. `whereDoesntHave('media', ...collection_name)`
+adalah cara standar Spatie Media Library cek "belum ada file di
+collection tertentu" — JANGAN cek kolom lain yang tidak ada (kategori
+TIDAK punya kolom `icon` string biasa, murni lewat Spatie).
+
+**B. `MerekResource.php`** (`app/Filament/Resources/MerekResource.php`,
+`headerActions()` baris 129, tombol `bulkLogo` baris 182 jadi
+referensi) — SAMA PERSIS pola A, ganti target `Merek::class`,
+`collection_name` jadi `'logo'`, nama file
+`merek-belum-ada-logo.txt`.
+
+**C. Produk (`JastipProdukResource.php`, `app/Filament/Resources/
+JastipProdukResource.php`)** — **BEDA POLA**, PENTING dibaca dulu
+sebelum eksekusi:
+1. Resource ini **BELUM PUNYA `headerActions()` sama sekali** (dicek
+   18 Agustus 2026, `table()` baris 219 langsung ke kolom lalu
+   `->actions([...])` baris 332 — tidak ada blok `headerActions`).
+   Tambah blok baru sebelum/di dekat `->actions([...])`.
+2. `JastipProduk::foto` itu **kolom STRING BIASA** (bukan Spatie Media
+   Library seperti kategori/merek — lihat catatan PENTING di
+   sub-tugas 3.19 di atas, `ProdukImageService::store()` yang isi
+   kolom ini manual). JANGAN pakai `whereDoesntHave('media', ...)`
+   untuk produk — pakai `whereNull('foto')` biasa (atau `->orWhere('foto', '')`
+   kalau ternyata ada baris legacy string kosong, cek dulu data
+   sungguhan sebelum asumsi).
+3. Produk jumlahnya berpotensi RIBUAN (sesuai keluhan user di
+   sub-tugas 3.20) — kalau resource ini scoped ke SEMUA toko (bukan
+   per-toko), pertimbangkan apakah export ini perlu di-scope juga
+   (mis. per toko yang login, kalau resource ini memang dipakai
+   multi-tenant) — TAB EKSEKUSI WAJIB baca dulu apakah
+   `JastipProdukResource` di Filament admin ini menampilkan produk
+   SEMUA toko atau ada scoping tertentu, sebelum putuskan query final.
+   Kalau ragu, tanya balik di bagian Pertanyaan Balik di bawah,
+   JANGAN asumsi sepihak.
+4. Contoh action (sesuaikan nama variabel/model sesuai hasil poin 3):
+```php
+Tables\Actions\Action::make('downloadNamaTanpaFoto')
+    ->label('Download Nama (Belum Ada Foto)')
+    ->icon('heroicon-o-document-arrow-down')
+    ->color('gray')
+    ->action(function () {
+        $nama = JastipProduk::query()
+            ->whereNull('foto')
+            ->orderBy('nama')
+            ->pluck('nama')
+            ->implode("\n");
+
+        return response()->streamDownload(
+            fn () => print($nama),
+            'produk-belum-ada-foto.txt',
+        );
+    }),
+```
+
+### Format file .txt
+1 nama per baris, urut alfabet (`orderBy('nama')`) — SESUAI kebutuhan
+user (siap dipakai langsung sebagai acuan rename file foto satu-satu),
+tanpa nomor urut/header/kolom tambahan supaya gampang di-copy nama per
+baris.
+
+### Di luar scope
+- Tidak perlu tombol kebalikannya ("download nama yang SUDAH ada
+  foto") — user eksplisit cuma minta yang belum ada.
+- Tidak perlu ubah action `bulkIcon`/`bulkLogo`/`fotoBulkForm` yang
+  sudah ada — sub-tugas ini MURNI nambah tombol baru di sampingnya.
+
+### Pertanyaan balik (isi di sini kalau tab eksekusi ragu, JANGAN putuskan sepihak)
+- Bagian C poin 3: `JastipProdukResource` di Filament (admin, BUKAN
+  halaman mitra `ProdukController` yang beda) itu nampilkan produk
+  SEMUA toko sekaligus atau di-filter tertentu? Kalau semua toko dan
+  ada 2 toko dengan produk NAMA SAMA PERSIS (misal keduanya jual
+  "Sabun Giv 100gr" tapi beda toko, satu sudah ada foto satu belum),
+  query `whereNull('foto')` tetap benar ambil yang belum ada fotonya,
+  TAPI file .txt hasil download tidak bisa bedakan itu toko yang mana
+  cuma dari NAMA doang — user perlu tahu keterbatasan ini kalau
+  skalanya sudah lintas-toko dengan nama produk yang sama.
