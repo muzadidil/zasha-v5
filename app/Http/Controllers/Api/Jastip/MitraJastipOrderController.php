@@ -416,11 +416,20 @@ class MitraJastipOrderController extends Controller
             $namaToko = $order->jastipToko?->nama_toko ?? 'toko';
             $ongkir   = (int) ($order->harga_ajuan ?? 0);
 
+            // Logging sukses/gagal per kandidat (bug-2, 18 Agustus 2026) —
+            // sebelumnya jalur ini NOL log kalau kandidat tidak kosong (baik
+            // sukses maupun gagal kirim), jadi kejadian "FCM terkirim tapi
+            // tidak ada yang ambil" vs "FCM sebenarnya gagal terkirim" tidak
+            // bisa dibedakan dari log. Sekarang tiap kandidat dicatat.
+            $hasilKirim = [];
+
             foreach ($kandidat as $kurir) {
                 $isPemilik = $kurir->id === $order->jastipToko?->zasha_id;
+                $adaToken  = ! empty($kurir->fcm_token);
+                $terkirim  = false;
 
-                if (! empty($kurir->fcm_token)) {
-                    FcmService::send(
+                if ($adaToken) {
+                    $terkirim = FcmService::send(
                         token: $kurir->fcm_token,
                         title: $isPemilik ? 'Order Masuk!' : 'Order Kurir Tersedia',
                         body:  $isPemilik
@@ -436,10 +445,24 @@ class MitraJastipOrderController extends Controller
                     );
                 }
 
+                $hasilKirim[] = [
+                    'kurir_id'   => $kurir->id,
+                    'is_pemilik' => $isPemilik,
+                    'ada_token'  => $adaToken,
+                    'terkirim'   => $terkirim,
+                ];
+
                 $this->broadcastSafely(
                     fn () => event(new JastipKurirDibuka($order, $kurir->id, $talangan))
                 );
             }
+
+            Log::info('JastipKurir: sebar ke kandidat', [
+                'order_id' => $order->id,
+                'toko_id'  => $order->jastip_toko_id,
+                'jumlah'   => $kandidat->count(),
+                'hasil'    => $hasilKirim,
+            ]);
         } catch (\Throwable $e) {
             Log::warning('JastipKurir: sebar ke kurir gagal', [
                 'order_id' => $order->id,
@@ -742,6 +765,21 @@ class MitraJastipOrderController extends Controller
         $this->broadcastSafely(fn () => event(new OrderStatusChanged($order)));
 
         $this->notifPelangganJastipSelesai($order);
+
+        // Bug-2 rekomendasi #3 (18 Agustus 2026): mitra yang baru selesai
+        // order ini mungkin PEMILIK toko lain yang order-nya sempat
+        // dilempar ke kurir relay karena dia sedang sibuk (order INI).
+        // Sekarang dia bebas — re-notify kalau masih ada yang menggantung.
+        // Best-effort, tidak boleh gagalkan response confirmPin.
+        try {
+            app(\App\Services\JastipKurirService::class)
+                ->notifyPemilikTokoBebasKembali($mitra);
+        } catch (\Throwable $e) {
+            Log::warning('JastipOrder: re-notify pemilik toko gagal dipanggil', [
+                'mitra_id' => $mitra->id,
+                'error'    => $e->getMessage(),
+            ]);
+        }
 
         return response()->json([
             'message'         => 'Pesanan selesai! Komisi sudah dipotong.',

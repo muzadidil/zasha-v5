@@ -341,12 +341,13 @@ class ZashaAuthController extends Controller
      * Sebelum endpoint ini ada, kolom ini HANYA terisi sebagai efek samping
      * `LocationTrackingController` (Flutter) saat mitra punya order bidding
      * status `sepakat` — mitra yang belum pernah dapat order lewat jalur itu
-     * (mis. baru daftar, atau baru mau jadi kurir-talangan) selalu lolos
-     * dengan lokasi kosong. `JastipKurirService::alasanTidakBoleh()` menolak
-     * kandidat kurir tanpa lokasi (`wajib_punya_lokasi=true` default) —
-     * endpoint ini kasih cara mandiri supaya requirement itu realistis
-     * dipenuhi. TIDAK mengganti `LocationTrackingController` — itu tetap
-     * jalan seperti biasa untuk live tracking selama order aktif.
+     * (mis. baru daftar, atau baru mau jadi kurir-talangan) selalu punya
+     * lokasi kosong. Lokasi ini TIDAK LAGI jadi syarat kelayakan kandidat
+     * kurir-talangan (`JastipKurirService::alasanTidakBoleh()` — filter
+     * radius/lokasi dihapus 18 Agustus 2026, lihat catatan di sana), cuma
+     * dipakai sebagai info jarak di papan kurir. Endpoint ini TIDAK
+     * mengganti `LocationTrackingController` — itu tetap jalan seperti
+     * biasa untuk live tracking selama order aktif.
      */
     public function updateLokasiOperasi(Request $request): JsonResponse
     {

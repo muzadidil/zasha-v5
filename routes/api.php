@@ -318,8 +318,11 @@ Route::prefix('v1')->group(function () {
             // Toggle online/istirahat mitra. Saat off, mitra dikecualikan dari FCM order baru.
             Route::patch('/zasha/status-online',     [ZashaAuthController::class, 'toggleOnline']);
             // Mitra atur sendiri lokasi operasi (zashas.lokasi_lat/lng) — independen
-            // dari order bidding aktif. Dipakai gerbang radius kurir-talangan
-            // (JastipKurirService::alasanTidakBoleh, wajib_punya_lokasi=true).
+            // dari order bidding aktif. Dulu dipakai gerbang radius kurir-talangan
+            // (JastipKurirService::alasanTidakBoleh), tapi filter radius/lokasi
+            // sudah dihapus 18 Agustus 2026 (lihat catatan di alasanTidakBoleh) —
+            // endpoint ini sekarang cuma dipakai jarakKeToko() untuk info jarak
+            // di papan kurir, bukan lagi syarat kelayakan.
             Route::post('/zasha/mitra/lokasi-operasi', [ZashaAuthController::class, 'updateLokasiOperasi']);
             Route::put('/zasha/referral/code',       [ZashaReferralController::class, 'updateCode']);
             // CRUD produk toko jastip (varian ditunda — lihat ProdukApiController).

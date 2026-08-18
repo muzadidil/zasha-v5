@@ -40,6 +40,18 @@ Schedule::command('firebase:purge')
     ->runInBackground();
 
 /**
+ * Auto-batal order jastip yang menggantung menunggu kurir relay (bug-2,
+ * 18 Agustus 2026) — batas waktu `config('jastip.kurir.timeout_menit')`
+ * (default 20 menit). Tiap 5 menit cukup rapat untuk order yang macet
+ * tidak menggantung terlalu lama, tanpa membebani server (query kecil,
+ * biasanya nol/beberapa baris).
+ */
+Schedule::command('jastip:kurir-timeout')
+    ->everyFiveMinutes()
+    ->withoutOverlapping()
+    ->runInBackground();
+
+/**
  * Reminder FCM ke pelanggan yang sudah 7+ hari tidak order (docs: diskusi
  * fitur "logo FCM ala inDrive" 2 Agustus 2026). Tiap 3 hari jam 9 pagi.
  *

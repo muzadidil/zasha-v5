@@ -7,6 +7,7 @@ use App\Models\JastipToko;
 use App\Models\Order;
 use App\Models\Zasha;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Log;
 
 /**
  * JastipKurirService — aturan "order toko boleh diantar kurir lain".
@@ -161,15 +162,16 @@ class JastipKurirService
             return 'Akun kamu belum aktif.';
         }
 
-        // Multi-order satu toko: kurir yang sedang menunggu pesanan dibuat di
-        // toko INI boleh menerima pesanan tambahan dari toko yang sama (satu
-        // titik jemput, antar satu per satu). Order aktif dari toko lain atau
-        // dari bidding biasa tetap mengunci — lihat
-        // BiddingService::terkunciOrderLuarToko.
-        if ($this->bidding->terkunciOrderLuarToko($kurir, $toko->id)) {
-            return 'Selesaikan dulu order kamu yang sedang berjalan.';
-        }
-
+        // Cek "kurir kandidat sedang sibuk order lain" SENGAJA DIHAPUS
+        // (keputusan user 18 Agustus 2026). PENTING: `alasanTidakBoleh()`
+        // dipakai DUA tempat — menyaring penerima notifikasi
+        // (`kandidatKurir()`) DAN memvalidasi saat kurir benar-benar tap
+        // "Ambil" (`JastipKurirController` baris ~126). Karena satu fungsi
+        // dipakai berdua, menghapus cek ini juga menghapus proteksi di
+        // "Ambil" — kurir yang sedang aktif mengantar order toko lain
+        // SEKARANG BISA benar-benar ambil order relay ini juga (dobel
+        // order berjalan bersamaan). Ini keputusan sadar, bukan bug.
+        //
         // Pemilik toko SENGAJA diizinkan mengambil ordernya sendiri yang
         // terlanjur dilempar. Kasusnya nyata: order dilempar karena dia sedang
         // mengantar, tidak ada kurir yang mengambil, lalu dia selesai dan
@@ -180,20 +182,13 @@ class JastipKurirService
             return null;
         }
 
-        $jarak = $this->jarakKeToko($toko, $kurir);
-
-        if ($jarak === null) {
-            return config('jastip.kurir.wajib_punya_lokasi', true)
-                ? 'Atur dulu lokasi operasi kamu sebelum bisa ambil order talangan.'
-                : null;
-        }
-
-        $radius = (float) config('jastip.kurir.radius_km', 3);
-        if ($jarak > $radius) {
-            return 'Toko terlalu jauh dari lokasi kamu ('
-                . round($jarak, 1) . ' km, maksimal ' . round($radius, 1) . ' km).';
-        }
-
+        // Filter radius/lokasi SENGAJA DIHAPUS (keputusan user 18 Agustus 2026,
+        // setelah dikonfirmasi ke data produksi: 25/25 mitra aktif tidak punya
+        // lokasi operasi, jadi filter radius bikin kandidat SELALU kosong
+        // kecuali pemilik toko sendiri — fitur "boleh_kurir_lain" jadi mati
+        // total dalam praktik). Order dengan produk boleh_kurir_lain=true
+        // sekarang dilempar ke SEMUA kurir aktif yang tidak sedang mengerjakan
+        // order lain, tanpa syarat jarak.
         return null;
     }
 
@@ -240,5 +235,85 @@ class JastipKurirService
             ->get()
             ->filter(fn (Zasha $kurir) => $this->alasanTidakBoleh($order, $kurir, $toko) === null)
             ->values();
+    }
+
+    /**
+     * Notif ulang ke pemilik toko begitu order aktifnya (yang membuatnya
+     * "sibuk") selesai — KALAU dia punya order toko sendiri lain yang masih
+     * menggantung menunggu kurir (bug-2, rekomendasi #3, 18 Agustus 2026).
+     *
+     * Kasus nyata yang melatarbelakangi: order A pemilik toko dilempar ke
+     * kurir lain karena dia sedang antar order B. Pemilik toko SENDIRI
+     * selalu jadi kandidat sah (self-reclaim, lihat `alasanTidakBoleh()`),
+     * tapi FCM ke dia cuma dikirim SEKALI di awal relay (`sebarKeKurir`,
+     * dipanggil dari `terimaOngkir`) — begitu dia selesai order B, tidak
+     * ada reminder otomatis bahwa order A masih menunggunya. Satu-satunya
+     * cara dia sadar adalah buka app manual & cek papan kurir.
+     *
+     * Dipanggil dari `MitraJastipOrderController::confirmPin()` setelah
+     * order SELESAI — $mitra di sana adalah kurir/pengantar yang baru saja
+     * menyelesaikan order (bisa order toko sendiri ATAU order relay milik
+     * toko lain), fungsi ini re-notify SEMUA order toko miliknya sendiri
+     * yang masih menggantung, bukan cuma satu.
+     */
+    public function notifyPemilikTokoBebasKembali(Zasha $mitra): void
+    {
+        try {
+            $tokoIds = JastipToko::query()
+                ->where('zasha_id', $mitra->id)
+                ->pluck('id');
+
+            if ($tokoIds->isEmpty()) {
+                return;
+            }
+
+            $ordersMenggantung = Order::query()
+                ->whereIn('jastip_toko_id', $tokoIds)
+                ->where('status', Order::STATUS_NEGO)
+                ->whereNotNull('kurir_dibuka_at')
+                ->whereNull('zasha_id')
+                ->get();
+
+            if ($ordersMenggantung->isEmpty()) {
+                return;
+            }
+
+            if (empty($mitra->fcm_token)) {
+                Log::info('JastipKurir: re-notify pemilik toko dilewati, fcm_token kosong', [
+                    'zasha_id'      => $mitra->id,
+                    'jumlah_order'  => $ordersMenggantung->count(),
+                ]);
+
+                return;
+            }
+
+            foreach ($ordersMenggantung as $order) {
+                $ongkir = (int) ($order->harga_ajuan ?? 0);
+
+                $terkirim = FcmService::send(
+                    token: $mitra->fcm_token,
+                    title: 'Order Masih Menunggumu!',
+                    body:  'Kamu sudah bebas — pesanan Rp '
+                        . number_format($ongkir, 0, ',', '.')
+                        . ' di tokomu masih menunggu kurir, buruan ambil.',
+                    data:  [
+                        'type'       => 'jastip_kurir_dibuka',
+                        'order_uuid' => $order->uuid,
+                    ],
+                    channelId: 'panggilan_jastip',
+                );
+
+                Log::info('JastipKurir: re-notify pemilik toko bebas kembali', [
+                    'zasha_id' => $mitra->id,
+                    'order_id' => $order->id,
+                    'terkirim' => $terkirim,
+                ]);
+            }
+        } catch (\Throwable $e) {
+            Log::warning('JastipKurir: re-notify pemilik toko gagal', [
+                'zasha_id' => $mitra->id,
+                'error'    => $e->getMessage(),
+            ]);
+        }
     }
 }

@@ -820,6 +820,40 @@ class BiddingService
                     Notification::send($pelanggan, OrderStatusNotification::orderSelesai($fresh));
                 }
             });
+
+            $this->reNotifyPemilikTokoJikaBebas($fresh);
+        }
+    }
+
+    /**
+     * Bug-2 rekomendasi #3 (18 Agustus 2026): mitra yang baru menyelesaikan
+     * order INI mungkin pemilik toko jastip lain yang order-nya sempat
+     * dilempar ke kurir relay karena dia sedang sibuk mengantar order INI.
+     * Sekarang dia bebas — re-notify kalau masih ada order tokonya sendiri
+     * yang menggantung menunggu kurir. Dipanggil dari tiap jalur order
+     * benar-benar SELESAI (confirmPin, confirmPinVerbal, selesaikanHandover)
+     * — bukan cuma jalur Jastip TANPA-PIN sendiri
+     * (`MitraJastipOrderController::confirmPin`), karena mitra bisa jadi
+     * sibuk karena order kategori APA PUN, bukan cuma order jastip lain.
+     * Best-effort, tidak boleh gagalkan flow utama.
+     */
+    private function reNotifyPemilikTokoJikaBebas(Order $fresh): void
+    {
+        if ($fresh->zasha_id === null) {
+            return;
+        }
+
+        try {
+            $mitra = Zasha::find($fresh->zasha_id);
+            if ($mitra !== null) {
+                app(\App\Services\JastipKurirService::class)
+                    ->notifyPemilikTokoBebasKembali($mitra);
+            }
+        } catch (\Throwable $e) {
+            Log::warning('BiddingService: re-notify pemilik toko gagal', [
+                'mitra_id' => $fresh->zasha_id,
+                'error'    => $e->getMessage(),
+            ]);
         }
     }
 
@@ -951,6 +985,8 @@ class BiddingService
                 Notification::send($pelanggan, OrderStatusNotification::orderSelesai($fresh));
             }
         });
+
+        $this->reNotifyPemilikTokoJikaBebas($fresh);
 
         return $fresh;
     }

@@ -36,17 +36,22 @@ class FcmService
      * @param  string  $body       Isi notif
      * @param  array   $data       Data payload tambahan (opsional)
      * @param  string  $channelId  Android notification channel (default: zasha_notif)
+     * @return bool  true kalau berhasil DIKIRIM ke Firebase (bukan jaminan device
+     *               terima — cuma jaminan API call sukses). false kalau token
+     *               kosong, credential belum ada, token invalid/expired, atau
+     *               exception lain. Dipakai caller yang perlu log per-token
+     *               (mis. `MitraJastipOrderController::sebarKeKurir()`, bug-2).
      */
-    public static function send(string $token, string $title, string $body, array $data = [], string $channelId = 'zasha_notif'): void
+    public static function send(string $token, string $title, string $body, array $data = [], string $channelId = 'zasha_notif'): bool
     {
         if (empty($token)) {
-            return;
+            return false;
         }
 
         try {
             $messaging = self::messaging();
             if ($messaging === null) {
-                return;
+                return false;
             }
 
             $message = CloudMessage::withTarget('token', $token)
@@ -65,16 +70,22 @@ class FcmService
             }
 
             $messaging->send($message);
+
+            return true;
         } catch (NotFound $e) {
             // Token expired/unregistered — bersihkan dari DB supaya tidak
             // terus-menerus dicoba kirim ke token mati (lihat clearStaleToken).
             Log::info('FcmService: token tidak valid/expired.', ['token_prefix' => substr($token, 0, 20)]);
             self::clearStaleToken($token);
+
+            return false;
         } catch (Throwable $e) {
             Log::warning('FcmService: gagal kirim notif (single).', [
                 'error'        => $e->getMessage(),
                 'token_prefix' => substr($token, 0, 20),
             ]);
+
+            return false;
         }
     }
 

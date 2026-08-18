@@ -1,5 +1,97 @@
 # Bug 2 — Order jastip macet di "Nego Ongkir" / "Mencari kurir...", kedua sisi menunggu tanpa progres
-[DIPERBAIKI — root cause dikonfirmasi ke data produksi 18 Agustus 2026, fix di-push ke produksi hari yang sama]
+[DIPERBAIKI — root cause + 4 rekomendasi lanjutan dikerjakan 18 Agustus 2026. BELUM dites end-to-end, BELUM commit/push]
+
+## ✅ 4 rekomendasi lanjutan dikerjakan (18 Agustus 2026)
+
+Urutan sesuai keputusan user (lihat bagian bawah dokumen).
+
+### 1. Logging FCM sukses/gagal per kandidat
+- `app/Services/FcmService.php` — `send()` sekarang `return bool` (dulu
+  `void`): `true` kalau API call ke Firebase sukses, `false` kalau token
+  kosong/credential belum ada/token invalid/exception lain. Semua 12
+  caller lain TIDAK terpengaruh (tidak ada yang pakai return value
+  sebelumnya, PHP tidak strict soal itu).
+- `app/Http/Controllers/Api/Jastip/MitraJastipOrderController.php`
+  `sebarKeKurir()` — tiap kandidat dicatat (`kurir_id`, `is_pemilik`,
+  `ada_token`, `terkirim`), di-log sekali per order lewat
+  `Log::info('JastipKurir: sebar ke kandidat', ...)`. Sebelumnya jalur
+  ini NOL log kalau kandidat tidak kosong.
+
+### 2. Timeout otomatis
+- `config/jastip.php` — key baru `kurir.timeout_menit` (default 20,
+  env `JASTIP_KURIR_TIMEOUT_MENIT`).
+- `app/Console/Commands/JastipKurirTimeoutCommand.php` (baru,
+  `jastip:kurir-timeout`) — cari order `status=nego` +
+  `kurir_dibuka_at` terisi + `zasha_id` null + `kurir_dibuka_at` lebih
+  lama dari batas, PROSES SATU-SATU (bukan bulk update, supaya tiap
+  order dapat broadcast + FCM), re-cek kondisi di dalam
+  `lockForUpdate()` (jaga-jaga kurir ambil PERSIS di detik yang sama),
+  set `status=batal` + `batal_at` + `batal_reason`, broadcast
+  `OrderStatusChanged`, FCM ke pelanggan.
+- `routes/console.php` — `Schedule::command('jastip:kurir-timeout')
+  ->everyFiveMinutes()`. Project sudah pakai `routes/console.php`
+  (Laravel 12, bukan `app/Console/Kernel.php` lama) — dicek dulu
+  sebelum nambah, konsisten dengan `order:expire`/`firebase:purge`
+  yang sudah ada.
+
+**Keputusan implementasi (tidak eksplisit di rekomendasi awal "auto-batal
+ATAU auto-notify"):** dipilih **auto-batal**, bukan re-notify berulang
+tanpa akhir — lebih jelas untuk pelanggan (dapat kepastian, bukan
+nunggu tanpa batas) dan konsisten dengan pola "batal" yang sudah ada
+(`tolak()`, endpoint batal manual). Reminder ulang tetap ada tapi
+lewat rekomendasi #3 (trigger spesifik: begitu toko bebas), bukan
+polling generik.
+
+### 3. Notifikasi ulang otomatis ke pemilik toko
+- `app/Services/JastipKurirService.php` — method baru
+  `notifyPemilikTokoBebasKembali(Zasha $mitra)`: cari semua toko milik
+  `$mitra`, cari order toko itu yang masih `nego` +
+  `kurir_dibuka_at` terisi + `zasha_id` null (masih menggantung), kirim
+  FCM ulang ke `$mitra` per order yang menggantung.
+- Dipanggil dari **DUA tempat** (supaya cover semua jalur "order
+  selesai", bukan cuma jastip):
+  1. `MitraJastipOrderController::confirmPin()` (jalur Jastip
+     TANPA-PIN sendiri) — setelah order selesai.
+  2. `BiddingService::reNotifyPemilikTokoJikaBebas()` (helper baru),
+     dipanggil dari `broadcastDanNotifikasiSetelahKonfirmasiPin()`
+     (cover `confirmPin`+`confirmPinVerbal` generik) DAN
+     `selesaikanHandover()` (multi-pickup) — supaya mitra yang sibuk
+     karena order KATEGORI APA PUN (bukan cuma jastip lain) tetap
+     kena re-notify begitu order itu selesai. Method legacy
+     `selesai()` SENGAJA tidak disentuh (komentar kode: "sudah tidak
+     dipakai di alur bidding").
+
+### 4. Perbaikan UI — pesan status salah, BUKAN literal "Diambil"
+Investigasi ulang kode SEKARANG (18 Agustus 2026): tidak ada widget
+stepper literal yang menampilkan teks "Diambil" sebagai next-step (beda
+dari dugaan awal rekomendasi #1 — mungkin sudah berubah sejak dugaan
+itu ditulis, atau salah baca UI). Bug SEBENARNYA yang ketemu: pesan
+status di layar toko/mitra
+(`zasha_driver/lib/features/toko/presentation/pesanan_toko_detail_screen.dart`,
+blok `if (s.contains('nego'))`) SELALU menampilkan "Menunggu konfirmasi
+pelanggan…" — padahal begitu `menunggu_kurir=true` (order sudah masuk
+jalur relay, pelanggan SUDAH konfirmasi ongkir), pesan itu salah total:
+yang sebenarnya ditunggu adalah KURIR, bukan pelanggan.
+
+**Fix:** branch `order.menungguKurir` (field sudah ada di
+`JastipOrder` domain model, `jastip_order.dart:54`, dari field API
+`menunggu_kurir`) → tampilkan "Menunggu kurir mengambil pesanan…"
+kalau true, pesan lama kalau false. `flutter analyze` bersih.
+
+**Verifikasi semua 4:** kode PHP tidak bisa di-lint (`php` CLI tidak
+tersedia di environment ini, konsisten dengan catatan sebelumnya).
+`flutter analyze` bersih untuk file Dart yang diubah. **BELUM dites
+end-to-end, BELUM commit/push.** Perlu verifikasi manual: buat order
+relay, cek log `sebar ke kandidat` muncul; biarkan order menggantung
+>20 menit, cek auto-batal jalan (atau percepat
+`JASTIP_KURIR_TIMEOUT_MENIT` untuk tes cepat); selesaikan order sibuk
+pemilik toko, cek dia dapat notif ulang; cek pesan UI toko berubah
+sesuai `menunggu_kurir`.
+
+---
+
+## FIX ROOT CAUSE (18 Agustus 2026)
+[Bagian di bawah — perbaikan pertama sebelum 4 rekomendasi lanjutan]
 
 ## FIX (18 Agustus 2026)
 
