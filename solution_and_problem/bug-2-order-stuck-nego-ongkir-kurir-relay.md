@@ -323,3 +323,70 @@ kerja yang disarankan (severity/effort):
 
 Query diagnosis `zashas` (lokasi/fcm_token order 955) — TIDAK perlu
 dilanjutkan, cukup kerjakan 4 perbaikan di atas langsung.
+
+---
+
+## ✅ ROOT CAUSE SESUNGGUHNYA ditemukan & diperbaiki (19 Agustus 2026)
+
+Setelah 4 rekomendasi di atas dikerjakan (18 Agustus), user tetap
+mengalami order langsung dilempar ke kurir ("Toko sedang mengantar
+pesanan lain...") **padahal user (pemilik toko) sedang benar-benar
+free, tidak mengantar apapun**. Dicek langsung ke server: order
+terbaru (id 959) DAN 3 order test sebelumnya (955, 957, 958) di toko
+yang sama — **TIDAK ADA SATUPUN** order lain berstatus `sepakat`/
+`berjalan` untuk zasha itu (query `Order::whereIn('status', ['sepakat','berjalan'])`
+return kosong). Jadi toko memang TIDAK sibuk, tapi tetap saja
+dilempar ke kurir.
+
+**Bug sesungguhnya ditemukan di `MitraJastipOrderController::terimaOngkir()`**
+(sebelum baris ~316-327 versi lama): urutan cek KEBALIK dari yang
+seharusnya. Kode lama:
+
+```php
+if ($adaProdukBolehKurir && $alasanTidakBolehDilempar === null) {
+    return $kurirService->bukaKeKurir($locked)->refresh();
+}
+// cek toko sibuk cuma di SINI, di cabang SEBALIKNYA
+```
+
+Artinya: order **SELALU** langsung dilempar ke kurir kalau produknya
+punya toggle `boleh_kurir_lain = true` — **TIDAK PEDULI toko sedang
+sibuk atau free sama sekali.** Cek `terkunciOrderLuarToko()` (toko
+sibuk) cuma dipakai di cabang sebaliknya (order yang TIDAK boleh
+dilempar), jadi efeknya sama sekali tidak pernah mencegah relay bahkan
+saat toko free. Pesan "Toko sedang mengantar pesanan lain" yang
+ditampilkan ke pelanggan jadi BOHONG/menyesatkan — alasan asli order
+dilempar itu semata karena toggle produk, bukan status sibuk toko.
+
+### Perbaikan (19 Agustus 2026, dieksekusi langsung — izin eksplisit user karena limit mingguan menipis)
+
+`app/Http/Controllers/Api/Jastip/MitraJastipOrderController.php`,
+method `terimaOngkir()` — urutan cek dibalik total:
+
+1. Hitung `$tokoSedangSibuk` (`terkunciOrderLuarToko()`) **DI DEPAN**,
+   sebelum menentukan apa pun soal relay.
+2. **Kalau toko FREE** → order jalan seperti biasa ke pemilik toko
+   (path normal `forceFill(status=sepakat, zasha_id=$tokoZashaId, ...)`),
+   **TIDAK PEDULI** toggle `boleh_kurir_lain` sama sekali — toggle itu
+   sekarang cuma relevan SAAT toko beneran sibuk.
+3. **Kalau toko SIBUK** → BARU cek syarat lama (produk boleh kurir
+   lain + tidak ada alasan lock lain) untuk tentukan boleh dilempar ke
+   kurir atau tidak (pesan error "tunggu toko selesai" kalau tidak
+   boleh).
+
+Efek: pesan "Toko sedang mengantar pesanan lain" sekarang otomatis
+JADI AKURAT lagi — cuma muncul saat toko BENAR-BENAR sibuk, karena itu
+satu-satunya jalur yang bisa mencapai `bukaKeKurir()`/`sebarKeKurir()`
+sekarang.
+
+**Verifikasi:** `php -l` bersih, `php artisan view:cache` (Blade
+compile check) bersih. **BELUM dites end-to-end dengan order
+sungguhan setelah deploy** — perlu dicoba lagi: order produk yang
+`boleh_kurir_lain=true` saat toko FREE, pastikan LANGSUNG sepakat ke
+toko (bukan dilempar kurir).
+
+**Catatan untuk 4 perbaikan 18 Agustus di atas:** logging FCM,
+timeout otomatis, dan notifikasi-ulang tetap berguna sebagai lapis
+pengaman untuk kasus toko BENAR-BENAR sibuk (skenario itu tetap valid
+dan masih bisa terjadi) — tidak jadi sia-sia, cuma sekarang jalur
+relay itu jauh lebih jarang ke-trigger karena syaratnya sudah benar.

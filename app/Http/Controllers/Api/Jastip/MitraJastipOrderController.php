@@ -310,34 +310,51 @@ class MitraJastipOrderController extends Controller
                 $locked->loadMissing('jastipItems.produk');
                 $kurirService = app(\App\Services\JastipKurirService::class);
 
-                // Cek DUA syarat sebelum boleh dilempar ke kurir mode "rebutan penuh":
-                //  1. Ada produk boleh_kurir_lain=true di order ini.
-                //  2. Tidak ada alasan order-level yang mengunci ke pemilik toko (voucher
-                //     gratis ongkir, nilai di atas talangan_max, fitur nonaktif, dll).
-                // Voucher WAJIB dicek di sini juga — sebelumnya order voucher ikut
-                // terbuka ke kurir padahal seharusnya terkunci ke toko sendiri.
-                $adaProdukBolehKurir = $locked->jastipItems->pluck('produk')
-                    ->filter()
-                    ->contains(fn ($p) => $p->boleh_kurir_lain === true);
-
-                $alasanTidakBolehDilempar = $kurirService->alasanTidakBolehDilempar($locked);
-
-                if ($adaProdukBolehKurir && $alasanTidakBolehDilempar === null) {
-                    return $kurirService->bukaKeKurir($locked)->refresh();
-                }
-
-                // Order tidak boleh dilempar ke kurir (produk locked, voucher, dll).
-                // Kalau toko lagi sibuk, pelanggan harus tunggu — bukan otomatis
-                // ditawarkan ke kurir. Kalau toko bebas, lanjut auto-assign di bawah.
+                // Cek dulu apakah TOKO SUNGGUHAN sedang sibuk (punya order lain
+                // aktif di luar toko ini, status sepakat/berjalan) — SEBELUM
+                // menentukan boleh/tidaknya dilempar ke kurir. Bug 18-19
+                // Agustus 2026: sebelumnya urutan cek ini kebalik, order
+                // dengan produk boleh_kurir_lain=true SELALU langsung dilempar
+                // ke kurir lain tanpa peduli toko lagi sibuk atau free —
+                // pemilik toko yang sedang free pun tidak pernah kebagian
+                // ordernya sendiri untuk produk semacam itu. Sekarang: toko
+                // free → order tetap ke pemilik toko dulu (path normal di
+                // bawah), TIDAK PEDULI toggle boleh_kurir_lain. Cuma toko yang
+                // BENAR-BENAR sibuk yang boleh dilempar ke kurir lain.
                 $mitraToko = Zasha::find($tokoZashaId);
-                if ($mitraToko !== null
+                $tokoSedangSibuk = $mitraToko !== null
                     && app(\App\Services\BiddingService::class)
-                        ->terkunciOrderLuarToko($mitraToko, (int) $locked->jastip_toko_id)) {
+                        ->terkunciOrderLuarToko($mitraToko, (int) $locked->jastip_toko_id);
+
+                if ($tokoSedangSibuk) {
+                    // Cek DUA syarat sebelum boleh dilempar ke kurir mode "rebutan penuh":
+                    //  1. Ada produk boleh_kurir_lain=true di order ini.
+                    //  2. Tidak ada alasan order-level yang mengunci ke pemilik toko (voucher
+                    //     gratis ongkir, nilai di atas talangan_max, fitur nonaktif, dll).
+                    // Voucher WAJIB dicek di sini juga — sebelumnya order voucher ikut
+                    // terbuka ke kurir padahal seharusnya terkunci ke toko sendiri.
+                    $adaProdukBolehKurir = $locked->jastipItems->pluck('produk')
+                        ->filter()
+                        ->contains(fn ($p) => $p->boleh_kurir_lain === true);
+
+                    $alasanTidakBolehDilempar = $kurirService->alasanTidakBolehDilempar($locked);
+
+                    if ($adaProdukBolehKurir && $alasanTidakBolehDilempar === null) {
+                        return $kurirService->bukaKeKurir($locked)->refresh();
+                    }
+
+                    // Toko sibuk DAN order ini tidak boleh dilempar ke kurir
+                    // (produk locked ke toko sendiri, voucher, dll) — pelanggan
+                    // harus tunggu toko selesai dulu.
                     throw new BiddingException(
                         'Mitra toko sedang mengerjakan order lain. '
                         . ($alasanTidakBolehDilempar ?? 'Tunggu sampai toko selesai mengantar pesanan sebelumnya.')
                     );
                 }
+
+                // Toko FREE — lanjut auto-assign ke pemilik toko di bawah,
+                // tidak peduli toggle boleh_kurir_lain (toggle itu cuma
+                // relevan SAAT toko sibuk, bukan syarat wajib tiap order).
 
                 // komisi = preview 5% — pemotongan saldo aktual di confirmPin.
                 $komisiPreview = round($hargaAjuan * Order::KOMISI_PERCENT / 100, 2);
