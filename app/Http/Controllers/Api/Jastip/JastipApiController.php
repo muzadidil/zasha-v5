@@ -273,7 +273,7 @@ class JastipApiController extends Controller
             // langsung di closure supaya tidak N+1 lewat method owner().
             ->with(['tokos' => fn ($q) => $q->wherePivot('role', 'owner')])
             ->orderBy('nama')
-            ->get(['id', 'nama', 'foto', 'alamat', 'lat', 'lng', 'jam_buka', 'jam_tutup']);
+            ->get(['id', 'nama', 'deskripsi', 'foto', 'sampul', 'alamat', 'lat', 'lng', 'jam_buka', 'jam_tutup']);
 
         return response()->json([
             'items' => $warungs->map(function (JastipWarung $w) {
@@ -281,6 +281,7 @@ class JastipApiController extends Controller
                 return [
                     'id'          => $w->id,
                     'nama'        => $w->nama,
+                    'deskripsi'   => $w->deskripsi,
                     'alamat'      => $w->alamat,
                     'lat'         => $w->latEfektif(),
                     'lng'         => $w->lngEfektif(),
@@ -289,6 +290,9 @@ class JastipApiController extends Controller
                     // owner (perilaku lama, non-breaking untuk warung yang
                     // belum upload foto sendiri).
                     'foto'        => $this->fotoUrl($w->foto) ?? $this->fotoUrl($owner?->foto),
+                    // Sampul (case-17) — TIDAK fallback ke toko (toko tidak
+                    // punya kolom sampul) — kosong/null apa adanya.
+                    'sampul'      => $this->fotoUrl($w->sampul),
                     'jam_buka'    => $w->jam_buka,
                     'jam_tutup'   => $w->jam_tutup,
                     'sedang_buka' => $w->sedangBuka(),
@@ -374,10 +378,12 @@ class JastipApiController extends Controller
             'warung' => [
                 'id'          => $warung->id,
                 'nama'        => $warung->nama,
+                'deskripsi'   => $warung->deskripsi,
                 'alamat'      => $warung->alamat,
                 'lat'         => $warung->latEfektif(),
                 'lng'         => $warung->lngEfektif(),
                 'foto'        => $this->fotoUrl($warung->foto) ?? $this->fotoUrl($owner?->foto),
+                'sampul'      => $this->fotoUrl($warung->sampul),
                 'jam_buka'    => $warung->jam_buka,
                 'jam_tutup'   => $warung->jam_tutup,
                 'sedang_buka' => $warung->sedangBuka(),

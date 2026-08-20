@@ -370,6 +370,7 @@ Route::prefix('v1')->group(function () {
                 Route::post('/{id}/transfer-owner', [\App\Http\Controllers\Api\Mitra\WarungApiController::class, 'transferOwner'])->whereNumber('id');
                 Route::put('/{id}',                 [\App\Http\Controllers\Api\Mitra\WarungApiController::class, 'update'])->whereNumber('id');
                 Route::post('/{id}/foto',            [\App\Http\Controllers\Api\Mitra\WarungApiController::class, 'uploadFoto'])->whereNumber('id');
+                Route::post('/{id}/sampul',           [\App\Http\Controllers\Api\Mitra\WarungApiController::class, 'uploadSampul'])->whereNumber('id');
                 Route::delete('/{id}',              [\App\Http\Controllers\Api\Mitra\WarungApiController::class, 'destroy'])->whereNumber('id');
             });
         });

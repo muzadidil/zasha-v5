@@ -83,6 +83,8 @@ class WarungPublicController extends Controller
         return view('public.warung-detail', [
             'warung'        => $warung,
             'fotoUrl'       => $fotoPath ? Storage::url($fotoPath) : null,
+            // Sampul (case-17) — TIDAK fallback ke toko, kosong apa adanya.
+            'sampulUrl'     => $warung->sampul ? Storage::url($warung->sampul) : null,
             'produks'       => $produks,
             'kategoris'     => $kategoris,
             'kategoriAktif' => $kategoriAktif,

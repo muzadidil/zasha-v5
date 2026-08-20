@@ -292,10 +292,11 @@ class WarungApiController extends Controller
             ], 422);
         }
 
-        $data = $request->only(['nama', 'alamat', 'lat', 'lng', 'jam_buka', 'jam_tutup', 'is_aktif']);
+        $data = $request->only(['nama', 'deskripsi', 'alamat', 'lat', 'lng', 'jam_buka', 'jam_tutup', 'is_aktif']);
 
         $warung = JastipWarung::create([
             'nama'           => $data['nama'],
+            'deskripsi'      => $data['deskripsi'] ?? null,
             'alamat'         => $data['alamat'] ?? null,
             'lat'            => $data['lat'] ?? null,
             'lng'            => $data['lng'] ?? null,
@@ -331,10 +332,11 @@ class WarungApiController extends Controller
             return $validationResponse;
         }
 
-        $data = $request->only(['nama', 'alamat', 'lat', 'lng', 'jam_buka', 'jam_tutup', 'is_aktif']);
+        $data = $request->only(['nama', 'deskripsi', 'alamat', 'lat', 'lng', 'jam_buka', 'jam_tutup', 'is_aktif']);
 
         $warung->update([
             'nama'      => $data['nama'],
+            'deskripsi' => $data['deskripsi'] ?? null,
             'alamat'    => $data['alamat'] ?? null,
             'lat'       => $data['lat'] ?? null,
             'lng'       => $data['lng'] ?? null,
@@ -384,6 +386,42 @@ class WarungApiController extends Controller
 
         return response()->json([
             'message' => 'Foto warung berhasil diperbarui.',
+            'warung'  => $this->present($warung->refresh(), $myRole),
+        ]);
+    }
+
+    /* =========================================================================
+     | POST /api/v1/zasha/toko/warungs/{id}/sampul — ganti foto sampul warung
+     | (case-17, 21 Agustus 2026). COPY PERSIS pola uploadFoto() di atas,
+     | target kolom `sampul` (header besar di detail warung) bukan `foto`
+     | (profil kecil) — 2 gambar independen, tidak saling fallback.
+     | =======================================================================*/
+    public function uploadSampul(Request $request, int $id, ProdukImageService $imageService): JsonResponse
+    {
+        $toko   = $request->user()->jastipToko;
+        $warung = $toko !== null ? $this->findOwnedOr404($toko, $id) : null;
+        if ($warung === null) {
+            return response()->json(['message' => 'Warung tidak ditemukan, atau Anda tidak punya izin edit (role Anda di warung ini bukan owner/kontributor).'], 404);
+        }
+
+        $myRole = $warung->pivot->role;
+
+        $request->validate([
+            'sampul' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
+        ], [
+            'sampul.required' => 'Pilih foto dulu.',
+            'sampul.image'    => 'File harus berupa gambar.',
+            'sampul.mimes'    => 'Format harus JPG, PNG, atau WebP.',
+            'sampul.max'      => 'Ukuran maksimal 10 MB.',
+        ]);
+
+        $path = $imageService->store($request->file('sampul'), $warung->sampul, 'jastip/warung');
+        $warung->update(['sampul' => $path]);
+
+        Cache::forget('home.warung_aktif');
+
+        return response()->json([
+            'message' => 'Foto sampul warung berhasil diperbarui.',
             'warung'  => $this->present($warung->refresh(), $myRole),
         ]);
     }
@@ -443,6 +481,7 @@ class WarungApiController extends Controller
         // TIDAK boleh dianggap "lengkap" tanpa koordinat sendiri.
         $validator = Validator::make($request->all(), [
             'nama'       => ['required', 'string', 'max:150'],
+            'deskripsi'  => ['nullable', 'string', 'max:1000'],
             'alamat'     => ['nullable', 'string', 'max:500'],
             'lat'        => ['required', 'numeric', 'between:-90,90'],
             'lng'        => ['required', 'numeric', 'between:-180,180'],
@@ -515,7 +554,9 @@ class WarungApiController extends Controller
         return [
             'id'            => $warung->id,
             'nama'          => $warung->nama,
+            'deskripsi'     => $warung->deskripsi,
             'foto_url'      => $warung->foto ? \Illuminate\Support\Facades\Storage::disk('public')->url($warung->foto) : null,
+            'sampul_url'    => $warung->sampul ? \Illuminate\Support\Facades\Storage::disk('public')->url($warung->sampul) : null,
             'alamat'        => $warung->alamat,
             'lat'           => $warung->lat !== null ? (float) $warung->lat : null,
             'lng'           => $warung->lng !== null ? (float) $warung->lng : null,

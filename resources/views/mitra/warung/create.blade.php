@@ -102,7 +102,7 @@
                     <h2 class="text-sm font-bold text-navy-800">Atau Buat Warung Baru</h2>
                 </div>
 
-                <form method="POST" action="{{ route($prefix.'.warung.store') }}" class="space-y-5 ml-8">
+                <form method="POST" action="{{ route($prefix.'.warung.store') }}" enctype="multipart/form-data" class="space-y-5 ml-8">
                     @csrf
 
                     {{-- Nama --}}
@@ -118,6 +118,40 @@
                         @error('nama')
                             <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
                         @enderror
+                    </div>
+
+                    {{-- Deskripsi --}}
+                    <div>
+                        <label for="deskripsi" class="block text-sm font-semibold text-navy-800 mb-1.5">Deskripsi (opsional)</label>
+                        <textarea id="deskripsi" name="deskripsi" rows="3" maxlength="1000"
+                                  placeholder="cth. Warung sembako lengkap, buka tiap hari..."
+                                  class="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition @error('deskripsi') border-red-400 @enderror">{{ old('deskripsi') }}</textarea>
+                        @error('deskripsi')
+                            <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
+                        @enderror
+                        <p class="mt-1 text-xs text-slate-400">Tampil di halaman detail warung — app & web pelanggan.</p>
+                    </div>
+
+                    {{-- Foto Profil & Sampul --}}
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label for="foto" class="block text-sm font-semibold text-navy-800 mb-1.5">Foto Profil (opsional)</label>
+                            <input type="file" id="foto" name="foto" accept="image/jpeg,image/png,image/webp"
+                                   class="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 @error('foto') border-red-400 @enderror">
+                            @error('foto')
+                                <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
+                            @enderror
+                        </div>
+
+                        <div>
+                            <label for="sampul" class="block text-sm font-semibold text-navy-800 mb-1.5">Foto Sampul (opsional)</label>
+                            <input type="file" id="sampul" name="sampul" accept="image/jpeg,image/png,image/webp"
+                                   class="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 @error('sampul') border-red-400 @enderror">
+                            @error('sampul')
+                                <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
+                            @enderror
+                            <p class="mt-1 text-xs text-slate-400">Header besar di halaman detail warung.</p>
+                        </div>
                     </div>
 
                     {{-- Lokasi (map picker, wajib) --}}

@@ -7,6 +7,7 @@ use App\Models\JastipToko;
 use App\Models\JastipWarung;
 use App\Models\Zasha;
 use App\Services\DistanceService;
+use App\Services\ProdukImageService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -325,7 +326,7 @@ class WarungController extends Controller
     /* =========================================================================
      | POST /mitra/warung — simpan warung baru
      | =======================================================================*/
-    public function store(Request $request)
+    public function store(Request $request, ProdukImageService $imageService)
     {
         $toko = $this->resolveTokoOrRedirect();
         if ($toko instanceof \Illuminate\Http\RedirectResponse) {
@@ -339,11 +340,21 @@ class WarungController extends Controller
 
         $validated = $this->validated($request);
 
+        $fotoPath = $request->hasFile('foto')
+            ? $imageService->store($request->file('foto'), null, 'jastip/warung')
+            : null;
+        $sampulPath = $request->hasFile('sampul')
+            ? $imageService->store($request->file('sampul'), null, 'jastip/warung')
+            : null;
+
         // belongsToMany::create() otomatis attach pivot juga, tapi ditulis
         // eksplisit di sini biar konsisten dengan WarungApiController::store()
         // (tidak diam-diam bergantung pada perilaku implisit Eloquent).
         $warung = \App\Models\JastipWarung::create([
             'nama'      => $validated['nama'],
+            'deskripsi' => $validated['deskripsi'] ?? null,
+            'foto'      => $fotoPath,
+            'sampul'    => $sampulPath,
             'alamat'    => $validated['alamat'] ?? null,
             'lat'       => $validated['lat'],
             'lng'       => $validated['lng'],
@@ -380,7 +391,7 @@ class WarungController extends Controller
     /* =========================================================================
      | PUT /mitra/warung/{id} — simpan perubahan warung
      | =======================================================================*/
-    public function update(Request $request, int $id)
+    public function update(Request $request, int $id, ProdukImageService $imageService)
     {
         $toko = $this->resolveTokoOrRedirect();
         if ($toko instanceof \Illuminate\Http\RedirectResponse) {
@@ -391,8 +402,20 @@ class WarungController extends Controller
 
         $validated = $this->validated($request);
 
+        // Upload baru overwrite (hapus file lama) — kosongkan input file di
+        // form berarti "biarkan foto/sampul lama apa adanya", bukan hapus.
+        $fotoPath = $request->hasFile('foto')
+            ? $imageService->store($request->file('foto'), $warung->foto, 'jastip/warung')
+            : $warung->foto;
+        $sampulPath = $request->hasFile('sampul')
+            ? $imageService->store($request->file('sampul'), $warung->sampul, 'jastip/warung')
+            : $warung->sampul;
+
         $warung->update([
             'nama'      => $validated['nama'],
+            'deskripsi' => $validated['deskripsi'] ?? null,
+            'foto'      => $fotoPath,
+            'sampul'    => $sampulPath,
             'alamat'    => $validated['alamat'] ?? null,
             'lat'       => $validated['lat'],
             'lng'       => $validated['lng'],
@@ -447,6 +470,9 @@ class WarungController extends Controller
     {
         return $request->validate([
             'nama'      => ['required', 'string', 'max:150'],
+            'deskripsi' => ['nullable', 'string', 'max:1000'],
+            'foto'      => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
+            'sampul'    => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
             'alamat'    => ['nullable', 'string', 'max:500'],
             'lat'       => ['required', 'numeric', 'between:-90,90'],
             'lng'       => ['required', 'numeric', 'between:-180,180'],
@@ -457,6 +483,12 @@ class WarungController extends Controller
             'nama.required' => 'Nama warung wajib diisi.',
             'lat.required'  => 'Lokasi warung wajib diisi — pilih di peta dulu.',
             'lng.required'  => 'Lokasi warung wajib diisi — pilih di peta dulu.',
+            'foto.image'    => 'Foto profil harus berupa gambar.',
+            'foto.mimes'    => 'Format foto profil: JPG, PNG, atau WebP.',
+            'foto.max'      => 'Ukuran foto profil maksimal 10 MB.',
+            'sampul.image'  => 'Foto sampul harus berupa gambar.',
+            'sampul.mimes'  => 'Format foto sampul: JPG, PNG, atau WebP.',
+            'sampul.max'    => 'Ukuran foto sampul maksimal 10 MB.',
         ]);
     }
 }

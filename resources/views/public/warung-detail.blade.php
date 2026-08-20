@@ -38,6 +38,15 @@
 <main class="home-main">
 
   {{-- ===================================================================
+       SAMPUL — header besar background (case-17), tampil HANYA kalau
+       warung sudah upload. Kosong = tidak ada section ini sama sekali
+       (bukan placeholder kosong).
+       =================================================================== --}}
+  @if ($sampulUrl)
+    <section class="home-warung-sampul" style="background-image: url('{{ $sampulUrl }}');"></section>
+  @endif
+
+  {{-- ===================================================================
        HEADER WARUNG — foto/nama/status, paritas _WarungHeroHeader di
        zasha_mobile DetailWarungScreen.
        =================================================================== --}}
@@ -58,6 +67,12 @@
       @endif
     </div>
   </section>
+
+  @if ($warung->deskripsi)
+    <section class="home-panel home-panel--flat home-warung-deskripsi">
+      <p>{{ $warung->deskripsi }}</p>
+    </section>
+  @endif
 
   {{-- ===================================================================
        SEARCH — cari produk DALAM warung ini saja (paritas
