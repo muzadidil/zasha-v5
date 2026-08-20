@@ -5,6 +5,7 @@ namespace App\Imports;
 use App\Models\JastipProduk;
 use App\Models\JastipToko;
 use App\Models\JastipWarung;
+use App\Models\Merek;
 use App\Models\ProdukKategori;
 use App\Models\SatuanProduk;
 use Illuminate\Support\Collection;
@@ -46,6 +47,8 @@ class JastipProdukImport implements ToCollection, WithHeadingRow
 
     private Collection $satuanMap;
 
+    private Collection $merekMap;
+
     private Collection $warungMap;
 
     public function __construct(private readonly JastipToko $toko)
@@ -56,9 +59,19 @@ class JastipProdukImport implements ToCollection, WithHeadingRow
         $this->satuanMap = SatuanProduk::query()->pluck('id', 'nama')
             ->mapWithKeys(fn ($id, $nama) => [mb_strtolower(trim($nama)) => $id]);
 
+        $this->merekMap = Merek::query()->approved()->pluck('id', 'nama')
+            ->mapWithKeys(fn ($id, $nama) => [mb_strtolower(trim($nama)) => $id]);
+
         // Warung di-scope ke toko ini saja — nama warung tidak unik lintas toko.
-        $this->warungMap = JastipWarung::query()->where('jastip_toko_id', $this->toko->id)
-            ->pluck('id', 'nama')
+        // Bug 20 Agustus 2026: sebelumnya query langsung ke kolom
+        // jastip_warung.jastip_toko_id yang SUDAH DIHAPUS sejak migration
+        // 16 Agustus (warung jadi many-to-many via pivot jastip_toko_warung,
+        // lihat bug-4) — bikin constructor ini SELALU crash SQL 500 untuk
+        // SEMUA import Excel produk jastip, apapun isinya. Ganti ke relasi
+        // pivot yang benar (JastipToko::warungs()), pola sama seperti
+        // WarungApiController::findOwnedOr404().
+        $this->warungMap = $this->toko->warungs()
+            ->pluck('jastip_warung.id', 'jastip_warung.nama')
             ->mapWithKeys(fn ($id, $nama) => [mb_strtolower(trim($nama)) => $id]);
     }
 
@@ -100,6 +113,16 @@ class JastipProdukImport implements ToCollection, WithHeadingRow
             $satuanId = $satuanNama !== ''
                 ? $this->satuanMap->get(mb_strtolower($satuanNama))
                 : null;
+
+            $merekNama = trim((string) ($row['merek'] ?? ''));
+            $merekId = $merekNama !== ''
+                ? $this->merekMap->get(mb_strtolower($merekNama))
+                : null;
+
+            $isiPerSatuan = $this->sanitizeNumeric($row['isi_per_satuan'] ?? null);
+            $isiPerSatuan = is_numeric($isiPerSatuan) ? (int) $isiPerSatuan : null;
+
+            $barcode = trim((string) ($row['barcode'] ?? '')) ?: null;
 
             $warungNama = trim((string) ($row['warung_asal'] ?? ''));
             $warungId = $warungNama !== ''
@@ -143,7 +166,10 @@ class JastipProdukImport implements ToCollection, WithHeadingRow
                 'deskripsi'              => trim((string) ($row['deskripsi'] ?? '')) ?: null,
                 'kategori'               => $kategoriId ? $kategoriNama : null,
                 'produk_kategori_id'     => $kategoriId,
+                'merek_id'               => $merekId,
+                'barcode'                => $barcode,
                 'satuan_produk_id'       => $satuanId,
+                'isi_per_satuan'         => $isiPerSatuan,
                 'warung_id'              => $warungId,
                 'harga'                  => (float) $harga,
                 'harga_promo'            => $hargaPromo !== null ? (float) $hargaPromo : null,

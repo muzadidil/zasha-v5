@@ -73,7 +73,7 @@ class ProdukApiController extends Controller
         }
 
         $produks = $toko->produks()
-            ->with(['produkKategori:id,nama', 'satuanProduk:id,nama', 'warung:id,nama', 'fotos', 'varianGroups.varians'])
+            ->with(['produkKategori:id,nama', 'merek:id,nama', 'satuanProduk:id,nama', 'warung:id,nama', 'fotos', 'varianGroups.varians'])
             ->orderBy('urutan')
             ->orderBy('nama')
             ->get();
@@ -99,7 +99,9 @@ class ProdukApiController extends Controller
             'nama'               => ['required', 'string', 'max:200'],
             'deskripsi'          => ['nullable', 'string', 'max:1000'],
             'produk_kategori_id' => ['nullable', 'integer', 'exists:produk_kategoris,id'],
+            'merek_id'           => ['nullable', 'integer', 'exists:mereks,id'],
             'satuan_produk_id'   => ['nullable', 'integer', 'exists:satuan_produks,id'],
+            'isi_per_satuan'     => ['nullable', 'integer', 'min:0'],
             // Hasil scan barcode sisi seller (case-3 "Produk Master", jalur
             // scan-tidak-ketemu-master) — TIDAK unique, murni jejak untuk
             // admin mencocokkan & mengangkat jadi ProdukMaster nanti.
@@ -174,7 +176,9 @@ class ProdukApiController extends Controller
             'deskripsi'          => $validated['deskripsi'] ?? null,
             'kategori'           => $kategoriNama,
             'produk_kategori_id' => $kategoriId,
+            'merek_id'           => $validated['merek_id'] ?? null,
             'satuan_produk_id'   => $validated['satuan_produk_id'] ?? null,
+            'isi_per_satuan'     => $validated['isi_per_satuan'] ?? null,
             'barcode'            => $validated['barcode'] ?? null,
             'warung_id'          => $validated['warung_id'] ?? null,
             'harga'              => $validated['harga'],
@@ -213,7 +217,7 @@ class ProdukApiController extends Controller
         }
         $this->upsertVarianGroups($produk, $varianGroupsInput, $request);
 
-        $produk->load('produkKategori:id,nama', 'satuanProduk:id,nama', 'fotos', 'varianGroups.varians');
+        $produk->load('produkKategori:id,nama', 'merek:id,nama', 'satuanProduk:id,nama', 'fotos', 'varianGroups.varians');
 
         return response()->json([
             'message' => 'Produk berhasil ditambahkan.',
@@ -240,7 +244,9 @@ class ProdukApiController extends Controller
             'nama'               => ['required', 'string', 'max:200'],
             'deskripsi'          => ['nullable', 'string', 'max:1000'],
             'produk_kategori_id' => ['nullable', 'integer', 'exists:produk_kategoris,id'],
+            'merek_id'           => ['nullable', 'integer', 'exists:mereks,id'],
             'satuan_produk_id'   => ['nullable', 'integer', 'exists:satuan_produks,id'],
+            'isi_per_satuan'     => ['nullable', 'integer', 'min:0'],
             'barcode'            => ['nullable', 'string', 'max:64'],
             'warung_id'          => ['required', 'integer', Rule::exists('jastip_toko_warung', 'jastip_warung_id')->where('jastip_toko_id', $toko->id)],
             'harga'              => ['required', 'numeric', 'min:0'],
@@ -387,7 +393,9 @@ class ProdukApiController extends Controller
             'deskripsi'          => $validated['deskripsi'] ?? null,
             'kategori'           => $kategoriNama,
             'produk_kategori_id' => $kategoriId,
+            'merek_id'           => $validated['merek_id'] ?? null,
             'satuan_produk_id'   => $validated['satuan_produk_id'] ?? null,
+            'isi_per_satuan'     => $validated['isi_per_satuan'] ?? null,
             'barcode'            => $validated['barcode'] ?? null,
             'warung_id'          => $validated['warung_id'] ?? null,
             'harga'              => $validated['harga'],
@@ -418,7 +426,7 @@ class ProdukApiController extends Controller
             $this->upsertVarianGroups($produk, $varianGroupsInput, $request);
         }
 
-        $produk->load('produkKategori:id,nama', 'satuanProduk:id,nama', 'fotos', 'varianGroups.varians');
+        $produk->load('produkKategori:id,nama', 'merek:id,nama', 'satuanProduk:id,nama', 'fotos', 'varianGroups.varians');
 
         return response()->json([
             'message' => 'Produk berhasil diperbarui.',
@@ -777,10 +785,13 @@ class ProdukApiController extends Controller
             'varian_groups'     => $varianGroups,
             'kategori_nama'      => $produk->produkKategori?->nama ?? $produk->kategori,
             'produk_kategori_id' => $produk->produk_kategori_id,
+            'merek_id'          => $produk->merek_id,
+            'merek_nama'        => $produk->merek?->nama,
             'produk_master_id'  => $produk->produk_master_id,
             'barcode'           => $produk->barcode,
             'satuan'            => $produk->satuanProduk?->nama,
             'satuan_produk_id'  => $produk->satuan_produk_id,
+            'isi_per_satuan'    => $produk->isi_per_satuan,
             'warung_id'         => $produk->warung_id,
             'warung_nama'       => $produk->warung?->nama,
             'ongkir_mode'             => $produk->ongkir_mode,

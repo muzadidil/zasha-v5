@@ -45,9 +45,11 @@ class JastipProduk extends Model
         'deskripsi',
         'kategori',
         'produk_kategori_id',
+        'merek_id',
         'produk_master_id',
         'barcode',
         'satuan_produk_id',
+        'isi_per_satuan',
         'harga',
         'harga_promo',
         'stok',
@@ -106,6 +108,7 @@ class JastipProduk extends Model
             'harga_promo'            => 'decimal:2',
             'stok'                   => 'integer',
             'berat'                  => 'integer',
+            'isi_per_satuan'         => 'integer',
             'panjang'                => 'decimal:2',
             'lebar'                  => 'decimal:2',
             'tinggi'                 => 'decimal:2',
@@ -142,6 +145,11 @@ class JastipProduk extends Model
     public function produkKategori(): BelongsTo
     {
         return $this->belongsTo(ProdukKategori::class, 'produk_kategori_id');
+    }
+
+    public function merek(): BelongsTo
+    {
+        return $this->belongsTo(Merek::class, 'merek_id');
     }
 
     /**

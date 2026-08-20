@@ -72,6 +72,39 @@ class JastipProdukResource extends Resource
                         })
                         ->live(),
 
+                    // Dropdown mengerucut sesuai kategori — pola sama persis
+                    // ProdukMasterResource, fallback ke SEMUA merek approved
+                    // kalau kategori kosong/tidak ada merek terkait.
+                    Forms\Components\Select::make('merek_id')
+                        ->label('Merek')
+                        ->options(function (Forms\Get $get) {
+                            $kategoriId = $get('produk_kategori_id');
+
+                            $query = \App\Models\Merek::query()->approved()->ordered();
+
+                            if ($kategoriId) {
+                                $adaMerekTerkait = \App\Models\Merek::approved()
+                                    ->whereHas('kategoris', fn ($q) => $q->where('produk_kategoris.id', $kategoriId))
+                                    ->exists();
+
+                                if ($adaMerekTerkait) {
+                                    $query->whereHas('kategoris', fn ($q) => $q->where('produk_kategoris.id', $kategoriId));
+                                }
+                            }
+
+                            return $query->pluck('nama', 'id');
+                        })
+                        ->searchable()
+                        ->live()
+                        ->createOptionForm([
+                            Forms\Components\TextInput::make('nama')->required()->maxLength(100),
+                        ])
+                        ->createOptionUsing(fn (array $data) => \App\Models\Merek::create([
+                            ...$data,
+                            'status' => \App\Models\Merek::STATUS_APPROVED,
+                        ])->getKey())
+                        ->nullable(),
+
                     Forms\Components\Toggle::make('is_tersedia')
                         ->label('Tersedia')
                         ->default(true)
@@ -137,6 +170,18 @@ class JastipProdukResource extends Resource
                         ->label('Satuan Berat')
                         ->options(JastipProduk::SATUAN_BERAT_OPTIONS)
                         ->nullable(),
+
+                    Forms\Components\TextInput::make('isi_per_satuan')
+                        ->label('Isi per Satuan Grosir')
+                        ->numeric()
+                        ->nullable()
+                        ->minValue(0),
+
+                    Forms\Components\TextInput::make('barcode')
+                        ->label('Barcode')
+                        ->maxLength(64)
+                        ->nullable()
+                        ->helperText('Biasanya terisi otomatis dari scan di app seller. Boleh diisi/ubah manual di sini.'),
 
                     Forms\Components\TextInput::make('biaya_admin')
                         ->label('Biaya Admin')
