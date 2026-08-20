@@ -18,6 +18,7 @@ use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 use Maatwebsite\Excel\Facades\Excel;
 
@@ -524,6 +525,20 @@ class ProdukMasterResource extends Resource
                     ->relationship('produkKategori', 'nama')
                     ->searchable()
                     ->preload(),
+                Tables\Filters\TernaryFilter::make('kategori_kosong')
+                    ->label('Kategori Kosong')
+                    ->queries(
+                        true: fn ($query) => $query->whereNull('produk_kategori_id'),
+                        false: fn ($query) => $query->whereNotNull('produk_kategori_id'),
+                        blank: fn ($query) => $query,
+                    ),
+                Tables\Filters\TernaryFilter::make('merek_kosong')
+                    ->label('Merek Kosong')
+                    ->queries(
+                        true: fn ($query) => $query->whereNull('merek_id'),
+                        false: fn ($query) => $query->whereNotNull('merek_id'),
+                        blank: fn ($query) => $query,
+                    ),
                 Tables\Filters\TrashedFilter::make(),
             ])
             ->actions([
@@ -558,6 +573,36 @@ class ProdukMasterResource extends Resource
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
+                    Tables\Actions\BulkAction::make('ubahKategori')
+                        ->label('Ubah Kategori')
+                        ->icon('heroicon-o-tag')
+                        ->form([
+                            Forms\Components\Select::make('produk_kategori_id')
+                                ->label('Kategori')
+                                ->relationship('produkKategori', 'nama')
+                                ->searchable()
+                                ->preload()
+                                ->required(),
+                        ])
+                        ->action(function (Collection $records, array $data) {
+                            $records->each->update(['produk_kategori_id' => $data['produk_kategori_id']]);
+                        })
+                        ->deselectRecordsAfterCompletion(),
+                    Tables\Actions\BulkAction::make('ubahMerek')
+                        ->label('Ubah Merek')
+                        ->icon('heroicon-o-tag')
+                        ->form([
+                            Forms\Components\Select::make('merek_id')
+                                ->label('Merek')
+                                ->relationship('merek', 'nama')
+                                ->searchable()
+                                ->preload()
+                                ->required(),
+                        ])
+                        ->action(function (Collection $records, array $data) {
+                            $records->each->update(['merek_id' => $data['merek_id']]);
+                        })
+                        ->deselectRecordsAfterCompletion(),
                     Tables\Actions\DeleteBulkAction::make()->requiresConfirmation(),
                     Tables\Actions\ForceDeleteBulkAction::make()->requiresConfirmation(),
                     Tables\Actions\RestoreBulkAction::make(),
