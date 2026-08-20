@@ -1,5 +1,46 @@
 # Case 15 — Selaraskan template Excel & field Produk Jastip dengan Produk Master (merek, isi_per_satuan, urutan kolom)
-[SIAP EKSEKUSI — rencana disepakati user 19 Agustus 2026]
+[SELESAI — dikerjakan tab sebelah, dicek+commit+push+deploy 20 Agustus 2026]
+
+## ✅ Implementasi terkonfirmasi
+
+Semua 6 poin rencana dikerjakan lengkap, dicek satu-satu, `php -l` +
+`flutter analyze` bersih:
+- Migration `2026_08_20_100000_add_merek_isi_per_satuan_to_jastip_produk_table.php`
+  (dijalankan di server, kolom `merek_id`+`isi_per_satuan` terkonfirmasi
+  ada di `jastip_produk`).
+- `JastipProduk.php` — fillable + relasi `merek()`.
+- `JastipProdukImport.php` — `merekMap` pola sama kategori/satuan,
+  baca `barcode`+`isi_per_satuan` dari Excel.
+- `JastipProdukTemplateExport.php` — urutan kolom disamakan gaya
+  Master: `nama, barcode, merek, kategori, satuan, berat, isi_per_satuan, harga, stok, warung_asal, boleh_kurir_lain, harga_promo, ongkir_mode, ongkir_potongan_persen, deskripsi`.
+- `JastipProdukResource.php` (Filament) — field Merek (dropdown
+  mengerucut sesuai kategori) + Isi per Satuan + Barcode manual.
+- `ProdukApiController.php` — validasi+payload+eager-load `merek_id`/
+  `isi_per_satuan` di create & update, `warung_id` sudah pakai pola
+  pivot yang benar (konsisten fix bug-4).
+- App seller Flutter (`produk_form_screen.dart`,
+  `produk_repository.dart`, `jastip_produk.dart` domain model) — field
+  Merek + Isi per Satuan Grosir di form tambah/edit produk.
+
+**Bug tambahan ditemukan & diperbaiki saat review (20 Agustus 2026,
+TIDAK terkait rencana case-15 — kode lama yang kebetulan ketahuan):**
+`JastipProdukImport.php` baris 66 (sebelum fix) query langsung ke
+`jastip_warung.jastip_toko_id` — kolom itu SUDAH DIHAPUS sejak
+migration 16 Agustus (refactor pivot `jastip_toko_warung`, sama akar
+masalah dengan [[bug-4-sql-error-jastip-toko-id-kolom-sudah-dihapus]]
+tapi di file yang berbeda, tidak ikut kena fix bug-4 sebelumnya).
+Query ini jalan UNCONDITIONAL di constructor `JastipProdukImport` —
+efeknya SEMUA import Excel produk jastip (apapun isinya) selalu crash
+SQL 500, bukan cuma yang isi kolom `warung_asal`. Diganti ke relasi
+pivot `$this->toko->warungs()` (pola sama `WarungApiController::findOwnedOr404()`).
+
+Commit `1783698` (zasha-app) + `a91a977` (zasha_seller), push + deploy
+ke server sukses (migration jalan, `php -l` bersih).
+
+**Belum dites end-to-end** — perlu dicoba: download template Excel
+baru, isi kolom merek/isi_per_satuan/barcode, import, pastikan produk
+terisi benar. APK seller BARU PERLU DIBUILD ULANG supaya field Merek
+di form manual kepakai di device (belum dibuild sejak perubahan ini).
 
 ## Latar belakang
 
