@@ -488,6 +488,23 @@ class ProdukMasterResource extends Resource
                             ->persistent()
                             ->send();
                     }),
+
+                Tables\Actions\Action::make('downloadNamaTanpaFoto')
+                    ->label('Download Nama (Belum Ada Foto)')
+                    ->icon('heroicon-o-document-arrow-down')
+                    ->color('gray')
+                    ->action(function () {
+                        $nama = ProdukMaster::query()
+                            ->whereDoesntHave('media', fn ($q) => $q->where('collection_name', 'foto'))
+                            ->orderBy('nama')
+                            ->pluck('nama')
+                            ->implode("\n");
+
+                        return response()->streamDownload(
+                            fn () => print($nama),
+                            'produk-master-belum-ada-foto.txt',
+                        );
+                    }),
             ])
             ->filters([
                 Tables\Filters\TernaryFilter::make('is_active')->label('Aktif'),
