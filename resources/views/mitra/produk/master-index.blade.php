@@ -4,7 +4,7 @@
 
 @section('content')
 <section class="min-h-screen pb-12">
-    <div class="max-w-4xl mx-auto px-4 sm:px-6 pt-6">
+    <div class="{{ $layout === 'layouts.seller' ? '' : 'max-w-4xl mx-auto' }} px-4 sm:px-6 pt-6">
 
         {{-- Breadcrumb --}}
         <nav class="flex items-center gap-1.5 text-xs text-slate-500 mb-5">
@@ -147,7 +147,7 @@
             {{-- Toolbar sticky bulk-select --}}
             <div x-show="jumlah > 0" x-cloak
                  class="fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-slate-200 shadow-lg px-4 py-3">
-                <div class="max-w-4xl mx-auto flex items-center justify-between gap-3">
+                <div class="{{ $layout === 'layouts.seller' ? '' : 'max-w-4xl mx-auto' }} flex items-center justify-between gap-3">
                     <span class="text-sm font-semibold text-navy-800" x-text="jumlah + ' dipilih'"></span>
                     <div class="flex gap-2">
                         <button type="button" @click="reset()" class="text-xs font-semibold text-slate-500 px-3 py-2">Batal</button>

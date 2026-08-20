@@ -4,7 +4,7 @@
 
 @section('content')
 <section class="min-h-screen pb-12">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+    <div class="{{ $layout === 'layouts.seller' ? '' : 'max-w-6xl mx-auto' }} px-4 sm:px-6 lg:px-8 pt-6">
 
         {{-- Breadcrumb --}}
         <nav class="flex items-center gap-1.5 text-xs text-slate-500 mb-5">
