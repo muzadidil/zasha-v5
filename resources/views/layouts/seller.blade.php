@@ -12,25 +12,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<script src="https://cdn.tailwindcss.com"></script>
-<script>
-  tailwind.config = { theme: { extend: {
-    fontFamily: { sans: ['Plus Jakarta Sans', 'sans-serif'] },
-    colors: {
-      navy: { 50:'#f0f3fa', 100:'#dde4f3', 200:'#b8c5e3', 300:'#92a3d0', 400:'#5c70b3', 500:'#3a4f9d', 600:'#2a3d80', 700:'#1f2f65', 800:'#172548', 900:'#0f1a33' },
-      gold: { 50:'#fdf9ed', 100:'#fbeec9', 200:'#f6dc8e', 300:'#f0c453', 400:'#dba835', 500:'#c9a227', 600:'#a8841f', 700:'#85661c', 800:'#5f4914', 900:'#3e2f0d' },
-    },
-  }}};
-</script>
-<style>
-  body { font-family: 'Plus Jakarta Sans', sans-serif; -webkit-font-smoothing: antialiased; }
-  [x-cloak] { display: none !important; }
-</style>
+@vite(['resources/css/app.css', 'resources/js/app.js'])
 {{-- Sengaja TIDAK ada Pusher/Echo di sini — beda dari layouts.mitra.
      zasha_seller/mitra.zasha.online sisi mitra dengar notif order realtime,
      seller cuma kelola warung+produk, tidak ada event apa pun yang perlu
      didengar. Lihat catatan "seller TIDAK register FCM" di case-2. --}}
-<script defer src="https://unpkg.com/alpinejs@3.13.3/dist/cdn.min.js"></script>
 @stack('head')
 </head>
 <body class="bg-slate-50 text-slate-900">

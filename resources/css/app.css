@@ -6,6 +6,60 @@
 @source '../**/*.js';
 
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+    --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
+
+    --color-navy-50: #f0f3fa;
+    --color-navy-100: #dde4f3;
+    --color-navy-200: #b8c5e3;
+    --color-navy-300: #92a3d0;
+    --color-navy-400: #5c70b3;
+    --color-navy-500: #3a4f9d;
+    --color-navy-600: #2a3d80;
+    --color-navy-700: #1f2f65;
+    --color-navy-800: #172548;
+    --color-navy-900: #0f1a33;
+
+    --color-gold-50: #fdf9ed;
+    --color-gold-100: #fbeec9;
+    --color-gold-200: #f6dc8e;
+    --color-gold-300: #f0c453;
+    --color-gold-400: #dba835;
+    --color-gold-500: #c9a227;
+    --color-gold-600: #a8841f;
+    --color-gold-700: #85661c;
+    --color-gold-800: #5f4914;
+    --color-gold-900: #3e2f0d;
 }
+
+/* Mobile-web layouts (pelanggan/mitra/seller/public) — bekas Tailwind CDN, dimigrasikan ke build Vite. */
+body { font-family: 'Plus Jakarta Sans', sans-serif; -webkit-font-smoothing: antialiased; }
+
+.gradient-text { background: linear-gradient(135deg, #1f2f65 0%, #c9a227 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+
+.blob { position: absolute; border-radius: 50%; filter: blur(80px); opacity: 0.35; z-index: 0; }
+
+.card-hover { transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+.card-hover:hover { transform: translateY(-4px); box-shadow: 0 12px 24px -8px rgba(31, 47, 101, 0.15); }
+
+[x-cloak] { display: none !important; }
+
+/* .legal = wrapper untuk konten markdown halaman TOS/Privacy/FAQ/Tentang/Kontak (public + mitra). */
+.legal h1 { color:#0f1a33; font-size:1.875rem; font-weight:800; margin-bottom:1rem; }
+.legal h2 { color:#172548; font-size:1.5rem; font-weight:800; margin-top:2rem; margin-bottom:1rem; }
+.legal h3 { color:#1f2f65; font-size:1.125rem; font-weight:700; margin-top:1.5rem; margin-bottom:0.5rem; }
+.legal p { color:#334155; line-height:1.75; margin-bottom:1rem; }
+.legal ul { margin-bottom:1rem; padding-left:1.5rem; list-style:disc; }
+.legal li { color:#334155; line-height:1.75; margin-bottom:0.5rem; }
+.legal strong { color:#172548; }
+.legal em { color:#64748b; }
+.legal a { color:#1f2f65; text-decoration:underline; }
+.legal a:hover { color:#c9a227; }
+.legal hr { border:none; border-top:1px solid #e2e8f0; margin:2rem 0; }
+.legal table { width:100%; border-collapse:collapse; margin-bottom:1.5rem; font-size:0.875rem; }
+.legal th, .legal td { border:1px solid #e2e8f0; padding:0.6rem 0.9rem; text-align:left; }
+.legal th { background:#f0f3fa; color:#172548; font-weight:700; }
+
+details[open] summary svg { transform: rotate(180deg); }
+details summary { list-style: none; cursor: pointer; }
+details summary::-webkit-details-marker { display: none; }

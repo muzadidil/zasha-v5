@@ -116,8 +116,4 @@
   </div>
 </section>
 
-@push('head')
-<script defer src="https://unpkg.com/alpinejs@3.13.3/dist/cdn.min.js"></script>
-@endpush
-
 @endsection
