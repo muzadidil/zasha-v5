@@ -167,24 +167,43 @@
                         <button type="button" @click="reset()" class="text-xs font-semibold text-slate-500 px-3 py-2">Batal</button>
                         <button type="button" @click="bukaModal()"
                                 class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold px-4 py-2.5 rounded-lg shadow-sm transition">
-                            Tambah ke Toko
+                            Tambah ke Warung
                         </button>
                     </div>
                 </div>
             </div>
 
-            {{-- Modal isi harga+stok per baris --}}
+            {{-- Modal isi warung tujuan + harga+stok per baris --}}
             <div x-show="modalTerbuka" x-cloak
                  class="fixed inset-0 z-40 bg-black/40 flex items-end sm:items-center justify-center p-0 sm:p-4">
                 <div @click.outside="modalTerbuka = false"
                      class="bg-white rounded-t-2xl sm:rounded-2xl w-full sm:max-w-lg max-h-[85vh] flex flex-col">
                     <div class="p-4 border-b border-slate-100 flex items-center justify-between shrink-0">
-                        <h3 class="text-sm font-bold text-navy-800">Tambah ke Toko</h3>
+                        <h3 class="text-sm font-bold text-navy-800">Tambah ke Warung</h3>
                         <button type="button" @click="modalTerbuka = false" class="text-slate-400"><x-zicon name="x-mark" class="w-5 h-5"/></button>
                     </div>
 
                     <form :action="pakaiMassalUrl" method="POST" class="overflow-y-auto p-4 space-y-3">
                         @csrf
+
+                        {{-- Warung tetap (lokasi fisik) — 1 pilihan berlaku untuk
+                             SEMUA produk yang dicentang, toko bisa punya banyak
+                             warung berbeda lokasi. --}}
+                        <div>
+                            <label class="text-[10px] text-slate-500">Warung Tujuan</label>
+                            @if ($toko->warungs->isEmpty())
+                                <p class="text-xs text-red-600 mt-1">Toko belum punya warung. Buat warung dulu di menu Kelola Warung sebelum menambah produk.</p>
+                            @else
+                                <select name="warung_id" required
+                                        class="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-sm">
+                                    <option value="">— Pilih warung —</option>
+                                    @foreach ($toko->warungs as $w)
+                                        <option value="{{ $w->id }}">{{ $w->nama }}</option>
+                                    @endforeach
+                                </select>
+                            @endif
+                        </div>
+
                         <template x-for="(item, id) in dipilih" :key="id">
                             <div class="bg-slate-50 rounded-xl p-3">
                                 <p class="text-xs font-semibold text-navy-800 mb-2" x-text="item.nama"></p>
@@ -206,9 +225,9 @@
                             </div>
                         </template>
 
-                        <button type="submit"
-                                class="w-full bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold py-2.5 rounded-lg shadow-sm transition">
-                            Tambah <span x-text="jumlah"></span> Produk ke Toko
+                        <button type="submit" :disabled="{{ $toko->warungs->isEmpty() ? 'true' : 'false' }}"
+                                class="w-full bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-sm font-semibold py-2.5 rounded-lg shadow-sm transition">
+                            Tambah <span x-text="jumlah"></span> Produk ke Warung
                         </button>
                     </form>
                 </div>
@@ -236,7 +255,7 @@ function produkMasterMassal(pakaiMassalUrl, halamanIni) {
         },
         toggle(id, checked, data) {
             if (checked) {
-                this.dipilih[id] = { nama: data.nama, harga: data.harga, stok: null };
+                this.dipilih[id] = { nama: data.nama, harga: data.harga, stok: 5 };
             } else {
                 delete this.dipilih[id];
             }
@@ -246,7 +265,7 @@ function produkMasterMassal(pakaiMassalUrl, halamanIni) {
         // halaman berikutnya (dipilih tetap kesimpan lintas halaman).
         pilihSemua() {
             this.halamanIni.forEach(p => {
-                this.dipilih[p.id] = { nama: p.nama, harga: p.harga, stok: null };
+                this.dipilih[p.id] = { nama: p.nama, harga: p.harga, stok: 5 };
             });
         },
         // Cuma lepas centang produk di HALAMAN INI — beda dari reset() yang

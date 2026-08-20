@@ -388,17 +388,26 @@ class ProdukMasterWebController extends Controller
         }
 
         $validated = $request->validate([
+            // Warung TETAP (lokasi fisik) — 1 warung berlaku untuk SEMUA
+            // produk yang dicentang dalam 1 proses bulk ini (keputusan user
+            // 21 Agustus 2026, beda dari toko yang bisa punya banyak warung).
+            // Pola exists sama seperti findOwnedOr404() — cek kepemilikan
+            // lewat pivot jastip_toko_warung, BUKAN kolom jastip_warung.jastip_toko_id
+            // (kolom itu sudah dihapus, lihat bug-4).
+            'warung_id'         => ['required', 'integer', Rule::exists('jastip_toko_warung', 'jastip_warung_id')->where('jastip_toko_id', $toko->id)],
             'items'             => ['required', 'array', 'min:1'],
             'items.*.id'        => ['required', 'integer', 'distinct'],
             'items.*.harga'     => ['required', 'numeric', 'min:0'],
             'items.*.stok'      => ['required', 'integer', 'min:0'],
         ], [
+            'warung_id.required'  => 'Pilih warung tujuan dulu.',
             'items.required'      => 'Pilih minimal satu produk.',
             'items.*.harga.required' => 'Harga wajib diisi untuk semua produk terpilih.',
             'items.*.stok.required'  => 'Stok wajib diisi untuk semua produk terpilih.',
         ]);
 
         $masters = ProdukMaster::active()->approved()
+            ->with('barcodes:id,produk_master_id,barcode')
             ->whereIn('id', collect($validated['items'])->pluck('id'))
             ->get()
             ->keyBy('id');
@@ -417,8 +426,16 @@ class ProdukMasterWebController extends Controller
                     'deskripsi'          => $master->deskripsi,
                     'kategori'           => $master->produkKategori?->nama,
                     'produk_kategori_id' => $master->produk_kategori_id,
+                    'merek_id'           => $master->merek_id,
                     'produk_master_id'   => $master->id,
+                    // Master barcode itu 1:BANYAK (pabrik ganti kemasan) —
+                    // ambil yang pertama saja sebagai jejak awal, mitra bisa
+                    // ubah/tambah manual lewat form edit kalau perlu barcode
+                    // lain.
+                    'barcode'            => $master->barcodes->first()?->barcode,
                     'satuan_produk_id'   => $master->satuan_produk_id,
+                    'isi_per_satuan'     => $master->isi_per_satuan,
+                    'warung_id'          => $validated['warung_id'],
                     'harga'              => $item['harga'],
                     'stok'               => (int) $item['stok'],
                     'berat'              => $master->berat,
