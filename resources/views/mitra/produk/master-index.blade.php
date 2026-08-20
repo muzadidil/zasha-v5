@@ -69,7 +69,7 @@
         </div>
 
         {{-- Katalog --}}
-        <div x-data="produkMasterMassal('{{ route($prefix.'.produk.master.pakai-massal') }}')">
+        <div x-data="produkMasterMassal('{{ route($prefix.'.produk.master.pakai-massal') }}', @js($katalog->map(fn ($m) => ['id' => $m->id, 'nama' => $m->nama, 'harga' => $m->harga_referensi])->values()))">
             <h2 class="text-sm font-bold text-navy-800 mb-3">Katalog Produk Master</h2>
 
             <form method="GET" class="space-y-2 mb-4">
@@ -113,12 +113,26 @@
                     </p>
                 </div>
             @else
+                <div class="flex items-center justify-between mb-3">
+                    <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-600 cursor-pointer">
+                        <input type="checkbox"
+                               class="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                               :checked="semuaTerpilih"
+                               @change="$event.target.checked ? pilihSemua() : batalSemuaHalamanIni()">
+                        Pilih semua di halaman ini ({{ $katalog->count() }} produk)
+                    </label>
+                    @if ($katalog->hasPages())
+                        <span class="text-[11px] text-slate-400">Filter cocok {{ $katalog->total() }} produk di {{ $katalog->lastPage() }} halaman — checklist ini cuma pilih yang tampil di halaman ini.</span>
+                    @endif
+                </div>
+
                 <div class="grid sm:grid-cols-2 gap-3 pb-20">
                     @foreach ($katalog as $m)
                         <label class="bg-white rounded-xl ring-1 ring-slate-200 p-4 flex items-center gap-3 cursor-pointer transition"
                                :class="dipilih[{{ $m->id }}] ? 'ring-2 ring-emerald-500 bg-emerald-50/40' : ''">
                             <input type="checkbox"
                                    class="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 shrink-0"
+                                   :checked="!!dipilih[{{ $m->id }}]"
                                    @change="toggle({{ $m->id }}, $event.target.checked, {
                                         nama: @js($m->nama),
                                         harga: {{ $m->harga_referensi ?? 'null' }},
@@ -204,13 +218,21 @@
 </section>
 
 <script>
-function produkMasterMassal(pakaiMassalUrl) {
+function produkMasterMassal(pakaiMassalUrl, halamanIni) {
     return {
         pakaiMassalUrl,
+        halamanIni,
         dipilih: {},
         modalTerbuka: false,
         get jumlah() {
             return Object.keys(this.dipilih).length;
+        },
+        // Semua produk di HALAMAN INI sudah tercentang — dipakai checkbox
+        // "Pilih semua di halaman ini" supaya reflect balik kalau user
+        // sempat uncheck satu-satu manual setelah pilih semua.
+        get semuaTerpilih() {
+            return this.halamanIni.length > 0
+                && this.halamanIni.every(p => !!this.dipilih[p.id]);
         },
         toggle(id, checked, data) {
             if (checked) {
@@ -218,6 +240,19 @@ function produkMasterMassal(pakaiMassalUrl) {
             } else {
                 delete this.dipilih[id];
             }
+        },
+        // Cuma pilih produk yang tampil di HALAMAN INI (setelah filter +
+        // pagination) — kalau hasil filter lebih dari 1 halaman, ulangi di
+        // halaman berikutnya (dipilih tetap kesimpan lintas halaman).
+        pilihSemua() {
+            this.halamanIni.forEach(p => {
+                this.dipilih[p.id] = { nama: p.nama, harga: p.harga, stok: null };
+            });
+        },
+        // Cuma lepas centang produk di HALAMAN INI — beda dari reset() yang
+        // hapus SEMUA pilihan termasuk dari halaman lain.
+        batalSemuaHalamanIni() {
+            this.halamanIni.forEach(p => { delete this.dipilih[p.id]; });
         },
         bukaModal() {
             this.modalTerbuka = true;
