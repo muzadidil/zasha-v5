@@ -149,6 +149,7 @@ ada lanjutan/revisi, jangan bikin file baru.
 | 13 | `warung_id` di produk seharusnya WAJIB, bukan opsional (produk hilang dari tampilan per-warung kalau warung tidak diisi) | BELUM — root cause terverifikasi ke kode, siap eksekusi, tunggu keputusan strategi backfill data lama | ✅ | — | — |
 | 14 | Bulk edit Kategori & Merek di Produk Master (Filament) — banyak baris kosong akibat bulk upload lama | SELESAI — commit+push+deploy 19-20 Agustus 2026, belum dites manual di browser | ✅ | — | — |
 | 15 | Selaraskan template Excel & field Produk Jastip dengan Produk Master (tambah merek, isi_per_satuan, barcode manual — Filament + app seller) | SELESAI — commit+push+deploy+migration jalan 20 Agustus 2026, sekalian fix bug import crash ([[bug-4]] pattern). APK seller perlu dibuild ulang, belum dites end-to-end | ✅ | — | — |
+| 16 | Bulk upload Varian/Topping (ganti harga vs tambahan) lewat Excel Produk Jastip — multi-sheet | SIAP EKSEKUSI — rencana disepakati user 20 Agustus 2026, rekomendasi extract service sync varian bersama dulu (cegah bug duplikasi ke-3 pola 3.13) | ✅ | — | — |
 
 ## Index `sub/` (split kerja sementara, lihat aturan poin 6)
 
