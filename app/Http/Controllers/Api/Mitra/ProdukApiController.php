@@ -10,6 +10,7 @@ use App\Models\JastipProdukVarianGroup;
 use App\Models\ProdukKategori;
 use App\Models\SatuanProduk;
 use App\Services\ProdukImageService;
+use App\Services\VarianGroupSyncService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -561,162 +562,22 @@ class ProdukApiController extends Controller
     /**
      * UPSERT grup varian + varian dari payload `varian_groups` (JSON,
      * sudah di-decode) + file `varian_fotos[groupIndex][varianIndex]`.
+     * Logic sesungguhnya di `VarianGroupSyncService::sync()` (case-16,
+     * di-extract dari sini supaya importer Excel varian bisa reuse tanpa
+     * jadi implementasi ketiga yang independen) — method ini cuma jembatan
+     * resolve foto per index dari $request.
      *
-     * Beda dengan syncVarianGroups() di web (replace-all): di sini match
-     * by `id` → update existing (foto lama dipertahankan kalau tidak ada
-     * file baru), `id` null/tidak ada → create baru. Group/varian existing
-     * yang id-nya TIDAK muncul di payload → dihapus (hard delete — foto
-     * fisiknya juga dihapus dari disk). Snapshot order jastip
-     * (`order_jastip_item_varians`) sudah independen dari row ini (nama+
-     * harga di-copy saat order dibuat), jadi order lama tidak terpengaruh
-     * walau variannya dihapus di sini kemudian.
-     *
-     * `tambah_harga` (delta) dihitung otomatis dari `harga - $produk->harga`
-     * setiap kali varian dibuat/diupdate — supaya JastipOrderApiController
-     * (checkout pelanggan, endpoint TERPISAH, TIDAK disentuh) tetap hitung
-     * total harga order dengan benar tanpa perlu tahu soal harga absolut.
+     * Snapshot order jastip (`order_jastip_item_varians`) sudah independen
+     * dari row ini (nama+harga di-copy saat order dibuat), jadi order lama
+     * tidak terpengaruh walau variannya dihapus di sini kemudian.
      */
     private function upsertVarianGroups(JastipProduk $produk, array $groupsInput, Request $request): void
     {
-        $hargaDasarProduk = (float) $produk->harga;
-        $imageService = app(ProdukImageService::class);
-
-        DB::transaction(function () use ($produk, $groupsInput, $request, $hargaDasarProduk, $imageService) {
-            $groupIdsDipakai = [];
-
-            foreach (array_values($groupsInput) as $groupIdx => $groupData) {
-                if (! is_array($groupData)) {
-                    continue;
-                }
-
-                $namaGroup = trim((string) ($groupData['nama'] ?? ''));
-                $variansInput = is_array($groupData['varians'] ?? null) ? $groupData['varians'] : [];
-
-                if ($namaGroup === '' || empty($variansInput)) {
-                    // Grup tanpa nama atau tanpa varian di-skip (sama
-                    // seperti syncVarianGroups web) — bukan error keras,
-                    // biar mitra bisa nyicil isi form tanpa gagal submit.
-                    continue;
-                }
-
-                $groupId = isset($groupData['id']) ? (int) $groupData['id'] : null;
-                $existingGroup = $groupId
-                    ? $produk->varianGroups()->whereKey($groupId)->first()
-                    : null;
-
-                // 'tambahan' kalau tidak dikirim/tidak valid — default aman
-                // untuk grup baru (form mitra kirim eksplisit; klien lama yang
-                // belum update tetap dapat semantik "tambahan", BUKAN "ganti"
-                // yang jadi biang minus besar kalau harga varian kecil).
-                $tipeHarga = in_array($groupData['tipe_harga'] ?? null, ['ganti', 'tambahan'], true)
-                    ? $groupData['tipe_harga']
-                    : 'tambahan';
-
-                $groupAttrs = [
-                    'jastip_produk_id' => $produk->id,
-                    'nama'             => $namaGroup,
-                    'wajib'            => ! empty($groupData['wajib']),
-                    'maks_pilih'       => max(1, (int) ($groupData['maks_pilih'] ?? 1)),
-                    'tipe_harga'       => $tipeHarga,
-                    'urutan'           => $groupIdx,
-                ];
-
-                if ($existingGroup) {
-                    $existingGroup->update($groupAttrs);
-                    $group = $existingGroup;
-                } else {
-                    $group = JastipProdukVarianGroup::create($groupAttrs);
-                }
-
-                $groupIdsDipakai[] = $group->id;
-                $varianIdsDipakai = [];
-
-                foreach (array_values($variansInput) as $varianIdx => $varianData) {
-                    if (! is_array($varianData)) {
-                        continue;
-                    }
-
-                    $namaVarian = trim((string) ($varianData['nama'] ?? ''));
-                    if ($namaVarian === '' || ! isset($varianData['harga'])) {
-                        continue;
-                    }
-
-                    $hargaVarian = (float) $varianData['harga'];
-                    // 'ganti': harga varian MENGGANTIKAN harga dasar (grup
-                    // ukuran, mis. Standard/Extra beda harga produk).
-                    // 'tambahan': harga varian DITAMBAHKAN ke harga dasar
-                    // (grup topping/addon, boleh 0 = gratis) — sengaja
-                    // TIDAK dikurangi hargaDasarProduk, itu akar bug lama
-                    // (mitra isi harga topping kecil mis. Rp 1 → delta jadi
-                    // minus besar kalau selalu dianggap "ganti").
-                    $tambahHarga = $tipeHarga === 'ganti'
-                        ? $hargaVarian - $hargaDasarProduk
-                        : $hargaVarian;
-
-                    $varianId = isset($varianData['id']) ? (int) $varianData['id'] : null;
-                    $existingVarian = $varianId
-                        ? $group->varians()->whereKey($varianId)->first()
-                        : null;
-
-                    // Foto varian: file baru di request (key
-                    // varian_fotos[groupIdx][varianIdx]) → upload + hapus
-                    // foto lama. Tidak ada file baru → pertahankan foto lama.
-                    $fotoFile = $request->file("varian_fotos.$groupIdx.$varianIdx");
-                    $fotoPath = $existingVarian?->foto;
-                    if ($fotoFile) {
-                        $fotoPath = $imageService->store($fotoFile, $existingVarian?->foto);
-                    }
-
-                    // Sub-opsi: array of string "nama" atau "nama=harga"
-                    // (harga opsional, mis. "Extra cabe=5000") atau object
-                    // {nama, harga}. Disimpan [{nama, harga}], sanitasi di
-                    // JastipProdukVarian::sanitizeSubopsi (trim, dedup,
-                    // cap 100 char & 20 opsi).
-                    $subopsi = JastipProdukVarian::sanitizeSubopsi($varianData['subopsi'] ?? null);
-
-                    $varianAttrs = [
-                        'group_id'     => $group->id,
-                        'nama'         => $namaVarian,
-                        'harga'        => $hargaVarian,
-                        'tambah_harga' => $tambahHarga,
-                        'foto'         => $fotoPath,
-                        'subopsi'      => $subopsi,
-                        'urutan'       => $varianIdx,
-                    ];
-
-                    if ($existingVarian) {
-                        $existingVarian->update($varianAttrs);
-                        $varian = $existingVarian;
-                    } else {
-                        $varian = JastipProdukVarian::create($varianAttrs);
-                    }
-
-                    $varianIdsDipakai[] = $varian->id;
-                }
-
-                // Varian existing grup ini yang TIDAK ada di payload → hapus
-                // (file foto fisik ikut dihapus).
-                $variansToDelete = $group->varians()->whereNotIn('id', $varianIdsDipakai)->get();
-                foreach ($variansToDelete as $v) {
-                    if ($v->foto) {
-                        Storage::disk('public')->delete($v->foto);
-                    }
-                    $v->delete();
-                }
-            }
-
-            // Grup produk ini yang TIDAK ada di payload → hapus (cascade
-            // varians di dalamnya, termasuk foto fisiknya).
-            $groupsToDelete = $produk->varianGroups()->whereNotIn('id', $groupIdsDipakai)->get();
-            foreach ($groupsToDelete as $g) {
-                foreach ($g->varians as $v) {
-                    if ($v->foto) {
-                        Storage::disk('public')->delete($v->foto);
-                    }
-                }
-                $g->delete();
-            }
-        });
+        app(VarianGroupSyncService::class)->sync(
+            $produk,
+            $groupsInput,
+            fn (int $groupIdx, int $varianIdx) => $request->file("varian_fotos.$groupIdx.$varianIdx"),
+        );
     }
 
     /* =========================================================================

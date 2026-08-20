@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Mitra;
 
 use App\Exports\JastipProdukTemplateExport;
 use App\Http\Controllers\Controller;
-use App\Imports\JastipProdukImport;
+use App\Imports\JastipProdukVarianImport;
 use App\Models\JastipProduk;
 use App\Models\JastipProdukFoto;
 use App\Models\JastipProdukVarian;
@@ -13,6 +13,7 @@ use App\Models\JastipToko;
 use App\Models\ProdukKategori;
 use App\Models\SatuanProduk;
 use App\Services\ProdukImageService;
+use App\Services\VarianGroupSyncService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -521,23 +522,25 @@ class ProdukController extends Controller
             'file.max'      => 'Ukuran file maksimal 5 MB.',
         ]);
 
-        $import = new JastipProdukImport($toko);
+        $import = new JastipProdukVarianImport($toko, app(VarianGroupSyncService::class));
         Excel::import($import, $request->file('file'));
 
-        if ($import->jumlahBerhasil === 0 && ! empty($import->errors)) {
+        $errors = $import->errors();
+
+        if ($import->jumlahProdukBerhasil() === 0 && ! empty($errors)) {
             return redirect()->route($this->routeName('produk.import.form'))
                 ->with('warning', 'Tidak ada produk yang berhasil diimpor. Periksa kembali file Anda.')
-                ->with('import_errors', $import->errors);
+                ->with('import_errors', $errors);
         }
 
-        $pesan = "{$import->jumlahBerhasil} produk berhasil diimpor.";
-        if (! empty($import->errors)) {
-            $pesan .= ' '.count($import->errors).' baris dilewati karena tidak valid.';
+        $pesan = "{$import->jumlahProdukBerhasil()} produk berhasil diimpor.";
+        if (! empty($errors)) {
+            $pesan .= ' '.count($errors).' baris dilewati karena tidak valid.';
         }
 
         return redirect()->route($this->routeName('produk.index'))
             ->with('success', $pesan)
-            ->with('import_errors', $import->errors);
+            ->with('import_errors', $errors);
     }
 
     /* =========================================================================

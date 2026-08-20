@@ -2,48 +2,27 @@
 
 namespace App\Exports;
 
-use Maatwebsite\Excel\Concerns\FromArray;
-use Maatwebsite\Excel\Concerns\ShouldAutoSize;
-use Maatwebsite\Excel\Concerns\WithHeadings;
-use Maatwebsite\Excel\Concerns\WithStyles;
-use Maatwebsite\Excel\Concerns\WithTitle;
-use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
+use Maatwebsite\Excel\Concerns\WithMultipleSheets;
 
 /**
- * Template Excel kosong (+ 1 baris contoh) untuk bulk upload produk jastip
- * mitra. Kolom kategori/satuan diisi bebas teks — dicocokkan by nama saat
- * import (lihat JastipProdukImport), tidak wajib ada di master.
+ * Template Excel bulk upload produk jastip mitra (case-16, 20 Agustus
+ * 2026) — 2 sheet dalam 1 file:
+ *  - "Produk" (`JastipProdukSheetExport`) — field produk dasar, sama
+ *    seperti template single-sheet lama (case-15).
+ *  - "Varian" (`JastipProdukVarianSheetExport`) — grup varian/topping per
+ *    produk (baru, case-16), 1 baris = 1 varian.
+ *
+ * Dikonsumsi bareng `JastipProdukVarianImport` (importer sisi lain,
+ * pasangan sheet "Produk"/"Varian" harus SAMA persis nama & urutan kolom
+ * dengan yang dibaca importer itu).
  */
-class JastipProdukTemplateExport implements FromArray, WithHeadings, WithStyles, WithTitle, ShouldAutoSize
+class JastipProdukTemplateExport implements WithMultipleSheets
 {
-    public function array(): array
+    public function sheets(): array
     {
         return [
-            ['Kopi Susu Gula Aren', '', 'Minuman', 'Minuman', 'Cup', '', '', 15000, 50, '', 'ya', '', 'normal', '', 'Kopi susu kekinian, dingin/panas'],
+            new JastipProdukSheetExport,
+            new JastipProdukVarianSheetExport,
         ];
-    }
-
-    public function headings(): array
-    {
-        return [
-            'nama', 'barcode', 'merek', 'kategori', 'satuan', 'berat', 'isi_per_satuan',
-            'harga', 'stok', 'warung_asal', 'boleh_kurir_lain', 'harga_promo',
-            'ongkir_mode', 'ongkir_potongan_persen', 'deskripsi',
-        ];
-    }
-
-    public function styles(Worksheet $sheet): array
-    {
-        return [
-            1 => [
-                'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
-                'fill' => ['fillType' => 'solid', 'startColor' => ['rgb' => '1F2F65']],
-            ],
-        ];
-    }
-
-    public function title(): string
-    {
-        return 'Template Produk';
     }
 }

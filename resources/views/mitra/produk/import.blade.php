@@ -53,18 +53,30 @@
                 <div class="flex-1">
                     <h2 class="text-sm font-bold text-slate-900 mb-1">Unduh template Excel</h2>
                     <p class="text-xs text-slate-500 mb-3">
-                        Isi kolom <strong>nama_produk, deskripsi, kategori, satuan, harga, stok</strong>.
-                        Kolom kategori &amp; satuan bebas diisi teks (dicocokkan otomatis).
-                        Kolom <strong>harga</strong> dan <strong>stok</strong> harus diisi angka polos tanpa
-                        "Rp", titik, atau koma (contoh: <strong>15000</strong>, bukan Rp 15.000).
+                        Template berisi 2 sheet. Sheet <strong>"Produk"</strong> — isi kolom
+                        <strong>nama, barcode, merek, kategori, satuan, berat, isi_per_satuan, harga, stok,
+                        warung_asal, boleh_kurir_lain, harga_promo, ongkir_mode, ongkir_potongan_persen,
+                        deskripsi</strong>. Kolom merek/kategori/satuan/warung_asal bebas diisi teks
+                        (dicocokkan otomatis) — kosongkan kalau tidak ada. Kolom angka
+                        (<strong>harga, stok, berat, isi_per_satuan, harga_promo</strong>) diisi angka polos
+                        tanpa "Rp", titik, atau koma (contoh: <strong>15000</strong>, bukan Rp 15.000).
+                        <strong>boleh_kurir_lain</strong> isi "ya"/"tidak" (default ya kalau kosong).
+                        <strong>ongkir_mode</strong> "normal"/"gratis"/"potongan" (default normal),
+                        <strong>ongkir_potongan_persen</strong> angka 1-99 cuma dipakai kalau ongkir_mode
+                        "potongan".
                     </p>
                     <p class="text-xs text-slate-500 mb-3">
-                        Kolom tambahan (opsional): <strong>warung_asal</strong> — nama warung asal produk
-                        (kosongkan kalau tidak pakai warung). <strong>boleh_kurir_lain</strong> — isi
-                        "ya"/"tidak" (default ya kalau kosong). <strong>harga_promo</strong> — angka polos,
-                        kosongkan kalau produk tidak sedang promo. <strong>ongkir_mode</strong> —
-                        "normal"/"gratis"/"potongan" (default normal). <strong>ongkir_potongan_persen</strong>
-                        — angka 1-99, cuma dipakai kalau ongkir_mode diisi "potongan".
+                        Sheet <strong>"Varian"</strong> (opsional) — untuk isi varian/topping produk, mis.
+                        pilihan ukuran (ganti harga) atau topping tambahan. 1 baris = 1 varian, kolom:
+                        <strong>nama_produk, grup_nama, grup_wajib, grup_maks_pilih, grup_tipe_harga,
+                        varian_nama, varian_harga, subopsi</strong>. <strong>nama_produk</strong> harus
+                        SAMA PERSIS (tidak peduli besar-kecil huruf) dengan kolom nama di sheet "Produk" —
+                        boleh produk baru yang diupload bareng, boleh produk lama yang sudah ada.
+                        <strong>grup_tipe_harga</strong> isi "ganti" (harga varian mengganti harga dasar,
+                        cocok untuk pilihan ukuran) atau "tambahan" (harga varian ditambahkan ke harga
+                        dasar, cocok untuk topping). Upload ulang untuk grup yang sama akan MENIMPA isi
+                        grup itu (varian lama diganti persis baris baru) — grup lain milik produk yang
+                        sama tidak ikut berubah.
                     </p>
                     <a href="{{ route($prefix.'.produk.import.template') }}"
                        class="inline-flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold px-4 py-2.5 rounded-lg transition">

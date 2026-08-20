@@ -43,6 +43,16 @@ class JastipProdukImport implements ToCollection, WithHeadingRow
 
     public int $jumlahBerhasil = 0;
 
+    /**
+     * nama produk (lowercase, trim) => id — produk BARU yang dibuat sheet
+     * ini. Dipakai `JastipProdukVarianSheetImport` (case-16, multi-sheet)
+     * supaya bisa langsung resolve produk_id tanpa re-query DB untuk produk
+     * yang baru saja dibuat di sheet "Produk" yang sama. Mutable in-place
+     * (put(), bukan reassign) — instance ini dibagi ke sub-import lain lewat
+     * referensi objek Collection yang sama.
+     */
+    public Collection $produkIdMap;
+
     private Collection $kategoriMap;
 
     private Collection $satuanMap;
@@ -53,6 +63,8 @@ class JastipProdukImport implements ToCollection, WithHeadingRow
 
     public function __construct(private readonly JastipToko $toko)
     {
+        $this->produkIdMap = new Collection();
+
         $this->kategoriMap = ProdukKategori::query()->pluck('id', 'nama')
             ->mapWithKeys(fn ($id, $nama) => [mb_strtolower(trim($nama)) => $id]);
 
@@ -161,7 +173,7 @@ class JastipProdukImport implements ToCollection, WithHeadingRow
                 }
             }
 
-            $this->toko->produks()->create([
+            $produk = $this->toko->produks()->create([
                 'nama'                   => $nama,
                 'deskripsi'              => trim((string) ($row['deskripsi'] ?? '')) ?: null,
                 'kategori'               => $kategoriId ? $kategoriNama : null,
@@ -182,6 +194,7 @@ class JastipProdukImport implements ToCollection, WithHeadingRow
                 'urutan'                 => 0,
             ]);
 
+            $this->produkIdMap->put(mb_strtolower($nama), $produk->id);
             $this->jumlahBerhasil++;
         }
     }
