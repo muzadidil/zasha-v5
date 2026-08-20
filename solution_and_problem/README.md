@@ -147,6 +147,8 @@ ada lanjutan/revisi, jangan bikin file baru.
 | 11 | Spesifikasi produk per kategori (mulai Hape — RAM/storage/warna/kondisi/garansi), sistem field fleksibel | BELUM (desain diusulkan tab otak, perlu konfirmasi user sebelum migration besar) | ✅ | — | — |
 | 12 | Etalase web (zasha.online) diselaraskan dengan fitur zasha_mobile (warung, kategori bertingkat, brand, spesifikasi, poles futuristik, halaman penuh /warung/{id}) | BAGIAN AWAL SELESAI (dikerjakan tab otak) — 3 temuan lanjutan (12.1-12.3) BELUM, kembali ke pola case-eksekusi-di-tab-sebelah | ✅ | — | — |
 | 13 | `warung_id` di produk seharusnya WAJIB, bukan opsional (produk hilang dari tampilan per-warung kalau warung tidak diisi) | BELUM — root cause terverifikasi ke kode, siap eksekusi, tunggu keputusan strategi backfill data lama | ✅ | — | — |
+| 14 | Bulk edit Kategori & Merek di Produk Master (Filament) — banyak baris kosong akibat bulk upload lama | SELESAI — commit+push+deploy 19-20 Agustus 2026, belum dites manual di browser | ✅ | — | — |
+| 15 | Selaraskan template Excel & field Produk Jastip dengan Produk Master (tambah merek, isi_per_satuan, barcode manual — Filament + app seller) | SIAP EKSEKUSI — rencana disepakati user 19 Agustus 2026, butuh migration baru | ✅ | — | — |
 
 ## Index `sub/` (split kerja sementara, lihat aturan poin 6)
 
