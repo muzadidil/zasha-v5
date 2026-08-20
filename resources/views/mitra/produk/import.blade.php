@@ -63,7 +63,11 @@
                         <strong>boleh_kurir_lain</strong> isi "ya"/"tidak" (default ya kalau kosong).
                         <strong>ongkir_mode</strong> "normal"/"gratis"/"potongan" (default normal),
                         <strong>ongkir_potongan_persen</strong> angka 1-99 cuma dipakai kalau ongkir_mode
-                        "potongan".
+                        "potongan". Kolom <strong>nama</strong> dicocokkan ke produk yang SUDAH ADA di
+                        toko kamu (case-insensitive) — kalau ketemu, baris itu MEMPERBARUI produk lama
+                        (bukan bikin produk baru), cocok untuk update harga/stok massal lewat re-upload.
+                        2 baris dengan nama sama persis dalam 1 file akan ditolak salah satunya (dicatat
+                        di daftar baris dilewati) supaya tidak bikin produk dobel.
                     </p>
                     <p class="text-xs text-slate-500 mb-3">
                         Sheet <strong>"Varian"</strong> (opsional) — untuk isi varian/topping produk, mis.

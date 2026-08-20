@@ -24,6 +24,16 @@ use Maatwebsite\Excel\Concerns\WithHeadingRow;
  * gagal). Warung di-scope ke toko pengimpor (nama warung tidak unik lintas
  * toko).
  *
+ * Dedup nama produk (case-insensitive, di-scope ke toko ini), 20 Agustus
+ * 2026:
+ *  - Nama sudah ada di DATABASE (produk lama toko ini) → baris ini
+ *    meng-UPDATE produk itu (bukan bikin produk baru duplikat). Cocok untuk
+ *    upload ulang file yang sama buat perbarui harga/stok massal.
+ *  - Nama SUDAH DIPAKAI BARIS LAIN dalam file yang SAMA (duplikat internal)
+ *    → baris kedua dst DITOLAK (dicatat ke $errors), TIDAK memproses atau
+ *    menimpa apa pun — supaya deterministik & baris pertama yang menang
+ *    tidak diam-diam ketiban isi baris duplikat berikutnya.
+ *
  * harga_promo & ongkir_mode/ongkir_potongan_persen: sama seperti
  * kategori/satuan, nilai tidak valid diabaikan diam-diam (fallback ke
  * "tidak promo" / "ongkir normal"), tidak menggagalkan baris.
@@ -89,6 +99,10 @@ class JastipProdukImport implements ToCollection, WithHeadingRow
 
     public function collection(Collection $rows): void
     {
+        // Nama produk (lowercase) yang SUDAH diproses baris sebelumnya dalam
+        // file yang sama — tolak baris duplikat berikutnya, jangan diproses.
+        $namaDiprosesFileIni = [];
+
         foreach ($rows as $i => $row) {
             $baris = $i + 2; // +1 heading row, +1 index 0-based → nomor baris asli di Excel
 
@@ -100,6 +114,13 @@ class JastipProdukImport implements ToCollection, WithHeadingRow
 
             if ($nama === '') {
                 $this->errors[$baris] = 'Nama produk kosong.';
+
+                continue;
+            }
+
+            $namaKey = mb_strtolower($nama);
+            if (isset($namaDiprosesFileIni[$namaKey])) {
+                $this->errors[$baris] = "Nama produk '{$nama}' duplikat dalam file ini (baris {$namaDiprosesFileIni[$namaKey]} sudah dipakai) — baris ini dilewati.";
 
                 continue;
             }
@@ -173,7 +194,7 @@ class JastipProdukImport implements ToCollection, WithHeadingRow
                 }
             }
 
-            $produk = $this->toko->produks()->create([
+            $attrs = [
                 'nama'                   => $nama,
                 'deskripsi'              => trim((string) ($row['deskripsi'] ?? '')) ?: null,
                 'kategori'               => $kategoriId ? $kategoriNama : null,
@@ -186,15 +207,31 @@ class JastipProdukImport implements ToCollection, WithHeadingRow
                 'harga'                  => (float) $harga,
                 'harga_promo'            => $hargaPromo !== null ? (float) $hargaPromo : null,
                 'stok'                   => (int) $stok,
-                'is_tersedia'            => true,
                 'is_promo'               => $isPromo,
                 'ongkir_mode'            => $ongkirMode,
                 'ongkir_potongan_persen' => $ongkirPotonganPersen,
                 'boleh_kurir_lain'       => $bolehKurirLain,
-                'urutan'                 => 0,
-            ]);
+            ];
 
-            $this->produkIdMap->put(mb_strtolower($nama), $produk->id);
+            // Nama sudah dipakai produk lama toko ini → UPDATE produk itu
+            // (bukan bikin duplikat baru). is_tersedia/urutan SENGAJA tidak
+            // disentuh saat update — jangan diam-diam un-hide produk yang
+            // mitra sembunyikan manual, atau reset urutan tampil kustom,
+            // cuma gara-gara re-upload buat update harga/stok massal.
+            $existing = $this->toko->produks()->whereRaw('LOWER(nama) = ?', [$namaKey])->first();
+            if ($existing) {
+                $existing->update($attrs);
+                $produk = $existing;
+            } else {
+                $produk = $this->toko->produks()->create([
+                    ...$attrs,
+                    'is_tersedia' => true,
+                    'urutan'      => 0,
+                ]);
+            }
+
+            $namaDiprosesFileIni[$namaKey] = $baris;
+            $this->produkIdMap->put($namaKey, $produk->id);
             $this->jumlahBerhasil++;
         }
     }
