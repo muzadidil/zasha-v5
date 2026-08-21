@@ -151,10 +151,15 @@ ada lanjutan/revisi, jangan bikin file baru.
 | 15 | Selaraskan template Excel & field Produk Jastip dengan Produk Master (tambah merek, isi_per_satuan, barcode manual — Filament + app seller) | SELESAI — commit+push+deploy+migration jalan 20 Agustus 2026, sekalian fix bug import crash ([[bug-4]] pattern). APK seller perlu dibuild ulang, belum dites end-to-end | ✅ | — | — |
 | 16 | Bulk upload Varian/Topping (ganti harga vs tambahan) lewat Excel Produk Jastip — multi-sheet | SIAP EKSEKUSI — rencana disepakati user 20 Agustus 2026, rekomendasi extract service sync varian bersama dulu (cegah bug duplikasi ke-3 pola 3.13) | ✅ | — | — |
 | 17 | Warung: tambah foto sampul + deskripsi, foto profil bisa diupload lewat web (bukan cuma app seller) | SIAP EKSEKUSI — rencana disepakati user 21 Agustus 2026, LINTAS REPO (zasha-app + zasha_mobile + zasha_seller) | ✅ | — | — |
+| 19 | Ajuan perubahan harga produk saat kurir belanja (Jastip Katalog, per-item) | SELESAI — backend+zasha_driver+zasha_mobile, commit+push+deploy 21 Agustus 2026, zasha_mitra sengaja tidak disentuh, belum dites di device | ✅ | — | — |
 | 18 | Isi `icon` kategori produk yang masih kosong pakai emoji (300+ kategori, HANYA yang belum ada gambar) | SELESAI — 389 kategori diupdate, 7 di-skip (sudah ada icon) | ✅ | — | — |
 | 19 | Ajuan perubahan harga produk saat kurir belanja (Jastip KATALOG, per-item) | BACKEND SELESAI — Flutter (kurir + pelanggan) belum | ✅ | — | — |
 | 20 | Panel KATEGORI di beranda web gaya Shopee (grid ikon, bukan chip teks nyempil) | SELESAI — commit `ff4a268`, belum dites visual di browser | ✅ | — | — |
 | 21 | Tombol "Download Nama Belum Ada Foto/Icon/Logo" harus ikut filter tabel Filament yang aktif | BELUM — root cause + fix jelas, siap eksekusi | ✅ | — | — |
+| 22 | Hapus mini map preview di sheet "Kirim Tawaran Ongkir" (zasha_driver, tidak dipakai) | SELESAI kode (diverifikasi `git diff`), belum commit/push, belum dites live | — | ✅ | — |
+| 23 | Tawaran ongkir mitra ke-reset ke estimasi GPS (10.000), harusnya mulai dari harga ajuan pelanggan | SELESAI kode (diverifikasi `git diff`), belum commit/push, belum dites live | — | ✅ | — |
+| 24 | "Server Error" saat mitra konfirmasi "Pesanan Selesai" (jastip) | SIAP EKSEKUSI — kandidat root cause di kode, exception persis perlu cek log server dulu | ✅ | ✅ | — |
+| 25 | Search bar beranda pelanggan: kaku (default) vs bermotif kuas di pojok (saat fokus) — samakan + usulan konsistensi lain | SIAP EKSEKUSI — butuh aset baru & konfirmasi visual detail dari user | — | ✅ | — |
 
 ## Index `sub/` (split kerja sementara, lihat aturan poin 6)
 

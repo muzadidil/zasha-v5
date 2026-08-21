@@ -1,5 +1,54 @@
 # Case 19 — Ajuan perubahan harga produk saat kurir belanja (Jastip KATALOG, per-item)
-[BACKEND SELESAI — Flutter belum, dikerjakan SEKARANG untuk zasha_driver + zasha_mobile SAJA]
+[SELESAI — backend + zasha_driver + zasha_mobile, commit+push+deploy 21 Agustus 2026. zasha_mitra sengaja tidak disentuh (keputusan user)]
+
+## ✅ Implementasi Flutter selesai (21 Agustus 2026)
+
+**zasha_driver** (`021f099`) — UI "Koreksi Harga Belanja" di
+`pesanan_toko_detail_screen.dart`, dikelompokkan per warung (nama
+warung, bukan cuma ID — lihat poin backend tambahan di bawah). Item
+tanpa ajuan → ikon edit; sedang diajukan → badge kuning "menunggu
+konfirmasi"; disepakati → badge hijau; ditolak → badge merah. Endpoint
++ model baru: `JastipRepository.ajukanHargaItem()`,
+`JastipOrderItem.id/warungId/warungNama/hargaAjuan/statusAjuan/koreksiExpiredAt`
++ `statusAjuanEfektif` (lazy-expiry client-side, cermin
+`OrderJastipItem::statusEfektif()`).
+
+**zasha_mobile** (`7d56d04`) — event Pusher baru
+`RincianItemKatalogDikoreksiEvent` (payload beda dari versi pickup:
+`nama_produk`/`harga_lama`/`harga_ajuan`, ADA `warung_id`). Banner
+"Kunci"/"Tolak" di `jastip_order_screen.dart`, diturunkan LANGSUNG dari
+`BiddingOrder.jastipItems` (state order, bukan queue event lokal —
+lebih tahan app-restart daripada pola `_koreksiQueue` di
+`matched_screen.dart`). **Punya tombol Tolak eksplisit** (beda dari
+case-32 yang di re-investigasi ternyata UI-nya cuma diam/kunci, TIDAK
+ada tombol Tolak walau backend/repo sudah support — case-19 sengaja
+tetap include Tolak sesuai desain awal §3). 4 file lain
+(`matched_screen.dart`, `form_order_screen.dart`,
+`order_bidding_content.dart`, `order_matched_content.dart`) ikut
+disentuh HANYA untuk switch-exhaustiveness (`OrderRealtimeEvent` sealed
+class) — event baru di-refetch/diabaikan sesuai konteks masing-masing
+layar, TIDAK ada UI baru di situ.
+
+**Backend tambahan (`52bad89`, ditemukan+dikerjakan saat implementasi
+Flutter, bukan bagian rencana awal):** field `warung_nama` ditambah ke
+`presentOrder()` — tanpa ini pengelompokan per-warung di UI kurir cuma
+nunjukin ID mentah yang tidak berarti apa-apa buat kurir di lapangan.
+Sekalian dibetulkan: eager-load endpoint LIST order
+(`jastipItems.produk`) sebelumnya TIDAK select kolom `warung_id` sama
+sekali (`select id,nama,foto,produk_master_id` doang) — jadi
+`warung_id` per item SELALU null di endpoint list itu sebelum fix ini
+(endpoint detail/aksi lain aman, pakai lazy-load unrestricted).
+
+**Verifikasi:** `flutter analyze` bersih 0 error di kedua app
+(zasha_driver, zasha_mobile — cek juga seluruh proyek, bukan cuma file
+yang disentuh, untuk tangkap efek switch-exhaustiveness di file lain).
+`php -l` bersih. **BELUM dites end-to-end di device sungguhan** — APK
+driver DAN mobile perlu dibuild ulang supaya fitur ini kepakai.
+
+**Belum ditinjau (dari catatan backend sebelumnya, masih menggantung):**
+soal komisi mitra 0 saat SEMUA item ditolak dan order auto-batal — lihat
+poin di bagian "Backend selesai" di bawah, BELUM ada keputusan
+eksplisit dari user.
 
 ## Keputusan scope Flutter (21 Agustus 2026)
 User eksplisit: **JANGAN sentuh `zasha_mitra`** — cukup `zasha_driver`
