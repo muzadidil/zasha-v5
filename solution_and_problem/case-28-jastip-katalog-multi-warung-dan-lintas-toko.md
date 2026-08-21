@@ -541,6 +541,96 @@ diikuti (`jastip_toko_id` tetap terisi). Yang membuat estimasi awal
 membengkak adalah skenario "toko NULL + tabel pivot + split uang", dan
 skenario itu **tidak diperlukan**.
 
+## 6d. ✅ LAPORAN EKSEKUSI — TAHAP A SELESAI (22 Agustus 2026)
+
+Dikerjakan langsung oleh tab otak atas permintaan eksplisit pemilik produk
+("kamu saja yg kerjakan"). Tahap B & C **belum** disentuh.
+
+### Bukti bugnya nyata di produksi
+Diuji ke order sungguhan **#980**: ternyata berisi **3 warung berbeda** —
+UMKM DEPAN UIN JEMBER, IHM PET SHOP TANGGUL, AHA BANGSALSARI. Anchor lama
+yang selama ini dikirim ke kurir (`-8.1935306, 113.6571059`) = warung
+UMKM saja. **Dua warung lain tidak pernah muncul di peta kurir.** Jadi ini
+bukan masalah teoretis, sudah terjadi di data nyata.
+
+### Yang dikerjakan
+
+**Backend** (`zasha-app`, commit `4eb3c33`)
+- **`app/Services/JastipTitikJemputService.php` (BARU)** — menurunkan
+  daftar titik jemput dari `warung_id` tiap item. **TIDAK** memakai tabel
+  `order_jastip_pickups` (alasan lengkap di docblock + §3: bahaya komisi).
+  Dikelompokkan per `warung_id` (bukan `toko_id`, lihat §5), diurutkan
+  terjauh-dulu secara deterministik supaya nomor titik stabil.
+- Field **`titik_jemput`** diekspos di **dua** presenter:
+  `MitraJastipOrderController::presentOrder()` (kurir) dan
+  `BiddingPresenter::order()` (pelanggan). `toko_lat`/`toko_lng` lama
+  **tetap dikirim** — klien lama tidak pecah.
+- **Perbaikan senyap yang penting:** eager-load `warung` sebelumnya cuma
+  `id,nama`. Relasi berkolom-terbatas **tidak dimuat ulang** oleh
+  `loadMissing()`, jadi lat/lng akan null **diam-diam tanpa error**.
+  Sekarang `warung:id,nama,lat,lng` + `produk:...,toko_id` (fallback
+  koordinat toko butuh `toko_id` ikut ter-select).
+- **Guard baru** saat order dibuat: titik yang koordinatnya tidak lengkap
+  sekarang **ditolak eksplisit** dengan menyebut nama warungnya. Dulu
+  di-skip diam-diam → ongkir dihitung tanpa titik itu DAN kurir tidak
+  pernah diarahkan ke sana (§6 poin 6).
+
+**zasha_core** (commit `801d004`)
+- **`routeFinishTextMarkerIcon()` (BARU)** — papan bertuliskan "FINISH",
+  sekeluarga visual dengan bendera kotak-kotak.
+- `RouteTrackingMap` dapat parameter **`gayaTitikJemput`**. Default
+  `GayaTitikJemput.dot` = **perilaku lama PERSIS** → Jastip Custom, ojek,
+  dan semua layar tracking lama **nol perubahan**. Hanya layar katalog
+  yang mengoper `GayaTitikJemput.bendera`.
+- **Bagian rute/polyline/kamera TIDAK disentuh sama sekali** — ini
+  pemenuhan langsung kekhawatiran pemilik produk soal polyline.
+
+**zasha_driver** (commit `6c2203f`)
+- Peta detail pesanan memakai `titik_jemput[]` (N titik) dengan gaya
+  bendera. Fallback ke anchor tunggal kalau backend lama.
+- **Perbaikan senyap:** dua helper salinan `JastipOrder` di
+  `jastip_detail_provider.dart` tidak menyalin field baru — titik jemput
+  akan **hilang tiap status berubah**. Sudah ditambahkan.
+- Peringatan talangan di panel koreksi harga (§6b Jawaban 2): *"Tunggu
+  konfirmasi pelanggan dulu sebelum membeli..."*.
+
+**zasha_mobile** (commit `88a850f`)
+- `_JastipCustomerMap` (±240 baris peta buatan sendiri) **DIGANTI** jadi
+  pembungkus tipis `RouteTrackingMap`. Peta itu ternyata **implementasi
+  peta KEEMPAT** dan sudah menyimpang — masih punya polyline garis
+  putus-putus fallback, padahal itu justru sudah dihapus dari sisi driver
+  di [[bug-3-polyline-driver-warna-navy-bukan-hitam]] supaya seragam.
+  → Jadi Tahap A **mengurangi** satu peta divergen, bukan menambah
+  (kekhawatiran §4 keputusan #4 risiko 1 terjawab). Bukti bersihnya:
+  3 import langsung jadi tidak terpakai.
+- `BiddingOrder` + `JastipTitikJemput` model baru, fallback berlapis:
+  `titik_jemput[]` → `alamat_pickup` → lokasi toko.
+
+### Verifikasi
+- `php -l` bersih; `flutter analyze` **0 error** di `zasha_core`,
+  `zasha_driver`, dan `zasha_mobile` (dicek seluruh proyek, bukan cuma
+  file yang disentuh).
+- **Uji ujung-ke-ujung ke data produksi** (order #980): kedua presenter
+  mengeluarkan 3 titik warung yang **identik**, dan `toko_lat/lng` lama
+  tetap terkirim. Backend sudah deploy.
+
+### ⚠️ Catatan kejujuran — kesalahan kebersihan commit
+Commit `6c2203f` (zasha_driver) **ikut menyertakan kerjaan tab sebelah**
+(case-27 realtime papan: `pusher_controller.dart`, `pusher_service.dart`,
+`papan_screen.dart`, `pesanan_toko_screen.dart`) karena saya memakai
+`git add lib/` alih-alih menyebut file satu per satu. **Kodenya benar dan
+tidak rusak**, cuma pesan commit-nya jadi campur antara case-28 dan
+case-27. Riwayat **sengaja tidak ditulis ulang** karena sudah ter-push dan
+tab lain mungkin sudah menariknya.
+
+### Belum dikerjakan (sengaja)
+- **Pelacakan kunjungan per warung** (§6 Tahap A poin 5, tabel
+  `order_warung_kunjungan`) — belum. Peta sudah menunjukkan N titik, tapi
+  kurir belum bisa mencentang "sudah mampir sini".
+- **Tahap B** (ongkir per-leg) dan **Tahap C** (lintas toko) — belum.
+- **Belum dites di HP sungguhan.** APK driver & pelanggan perlu dibuild
+  ulang.
+
 ## 7. Pertanyaan yang HARUS dijawab pemilik produk sebelum eksekusi
 
 1. **Gaya marker** — semua titik jemput dapat bendera finish (gaya
