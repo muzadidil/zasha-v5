@@ -18,36 +18,45 @@ ada/tidaknya filter tabel (termasuk search box), sesuai keputusan user.
 Label tombol tidak diubah (opsional di spec, dirasa cukup jelas dari
 konteks header tabel).
 
-### Bug percobaan pertama (dilaporkan user, sama hari) — SUDAH DIPERBAIKI
+### Bug percobaan 1 & 2 (dilaporkan user, sama hari) — percobaan 3 sedang dicoba
 
-Percobaan pertama pakai `function (Tables\Actions\Action $action) {
-$action->getLivewire()->getFilteredTableQuery() ... }` — user filter
-kategori lalu download, hasilnya TETAP semua produk (bug belum
-kepecahkan). Dicek ulang lewat riset komunitas Filament: pola yang
-terbukti dipakai orang lain adalah **inject `$livewire` langsung**
-sebagai parameter closure action (`function ($livewire) { ... }`),
-BUKAN inject `Tables\Actions\Action $action` lalu panggil
-`->getLivewire()`. Kemungkinan closure parameter resolution Livewire
-tidak mengikat `$action` dengan benar ke instance yang punya akses
-livewire aktif, sehingga jatuh diam-diam ke behaviour lama. Sudah
-diganti ke pola `function ($livewire) { $livewire->getFilteredTableQuery() ... }`
-di ketiga resource.
+- **Percobaan 1**: `function (Tables\Actions\Action $action) { $action->getLivewire()->getFilteredTableQuery() ... }`
+  — gagal, download tetap semua produk.
+- **Percobaan 2**: `function ($livewire) { $livewire->getFilteredTableQuery() ... }`
+  (inject `$livewire` langsung tanpa type-hint) — user lapor MASIH
+  gagal, judul produk yang ke-download tetap semua yang belum ada foto
+  (tidak ikut filter kategori).
+- **Percobaan 3 (sekarang)**: riset lebih dalam nemu bahwa parameter
+  yang RESMI didokumentasikan Filament untuk table action adalah
+  `Table $table` (bukan `$action` atau `$livewire` polos tanpa type),
+  lalu panggil `$table->getLivewire()->getFilteredTableQuery()`.
+  Diganti ke `function (Tables\Table $table) { $table->getLivewire()->getFilteredTableQuery() ... }`
+  di ketiga resource. Dugaan akar masalah percobaan 1 & 2: Filament
+  hanya resolve parameter closure action lewat DAFTAR type-hint/nama
+  yang dikenalinya (dependency injection container Livewire/Filament),
+  parameter tanpa type-hint (`$livewire` polos) atau type yang salah
+  (`Tables\Actions\Action`) tidak match ke resolver manapun sehingga
+  DIAM-DIAM jatuh ke `null`/tidak ke-inject — lalu error di dalamnya
+  mestinya muncul, TAPI kalau tidak error observed berarti kemungkinan
+  lain: perlu dicek langsung di server dengan `dd()`.
 
 **MASIH belum bisa dites langsung di mesin ini** — `vendor/` tidak ada
 (`composer install` belum pernah dijalankan lokal, `php` CLI juga tidak
 ada). Tab eksekusi berikutnya/deploy WAJIB verifikasi di server yang
-punya PHP+vendor sebelum anggap beres, DUA KALI lipat penting sekarang
-karena percobaan pertama sudah terbukti salah tanpa testing nyata:
+punya PHP+vendor sebelum anggap beres, TIGA KALI lipat penting sekarang
+karena 2 percobaan sebelumnya sudah terbukti salah tanpa testing nyata:
 1. Tabel tanpa filter → hasil sama seperti sebelum perubahan.
 2. Tabel difilter kategori/toko/search → hasil hanya baris yang lolos
    filter itu DAN belum ada foto/icon/logo. **Ini yang paling penting
-   dicek ulang** — inilah yang gagal di percobaan pertama.
-3. Kalau `getFilteredTableQuery()` masih tidak ikut filter walau sudah
-   pakai `$livewire` langsung, curiga closure Filament Action tidak
-   auto-inject `$livewire` di semua versi/konteks — cek dengan
-   `dd($livewire->getFilteredTableQuery()->toSql())` dulu buat pastikan
-   query yang didapat memang sudah bawa where clause filter, baru cari
-   alternatif lain.
+   dicek ulang** — inilah yang gagal di percobaan 1 & 2.
+3. **Kalau percobaan 3 ini MASIH gagal juga**, JANGAN coba tebak
+   parameter lain lagi tanpa bukti — tab eksekusi berikutnya harus
+   tempel `dd($table->getLivewire()->getFilteredTableQuery()->toSql(), $table->getLivewire()->getFilteredTableQuery()->getBindings())`
+   di dalam closure action, buka halaman admin, filter kategori, klik
+   tombol download, screenshot hasil `dd()` itu — baru dari situ bisa
+   dipastikan apakah query yang didapat memang sudah bawa where clause
+   filter kategori atau belum. Tanpa bukti `dd()` ini, perbaikan
+   selanjutnya cuma tebak-tebakan lagi.
 
 ## Latar belakang
 

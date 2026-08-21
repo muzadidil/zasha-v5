@@ -244,8 +244,8 @@ class MerekResource extends Resource
                     ->label('Download Nama (Belum Ada Logo)')
                     ->icon('heroicon-o-document-arrow-down')
                     ->color('gray')
-                    ->action(function ($livewire) {
-                        $nama = $livewire->getFilteredTableQuery()
+                    ->action(function (Tables\Table $table) {
+                        $nama = $table->getLivewire()->getFilteredTableQuery()
                             ->whereDoesntHave('media', fn ($q) => $q->where('collection_name', 'logo'))
                             ->orderBy('nama')
                             ->pluck('nama')
