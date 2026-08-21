@@ -47,22 +47,12 @@
     background: var(--navy-900);
   }
 
-  .hero { position: fixed; inset: 0; overflow: hidden; z-index: 0; }
-  .hero-slide {
-    position: absolute; inset: 0; opacity: 0;
-    animation: heroFade 32s infinite;
-    background-size: cover; background-position: center;
-  }
-  .hero-slide:nth-child(1) { animation-delay:  0s; background: linear-gradient(135deg, #0f1a33 0%, #1f2f65 55%, #3a4f9d 100%); }
-  .hero-slide:nth-child(2) { animation-delay:  8s; background: linear-gradient(135deg, #172548 0%, #2a3d80 50%, #c9a227 160%); }
-  .hero-slide:nth-child(3) { animation-delay: 16s; background: linear-gradient(200deg, #0f1a33 0%, #1f2f65 45%, #85661c 130%); }
-  .hero-slide:nth-child(4) { animation-delay: 24s; background: linear-gradient(160deg, #1f2f65 0%, #172548 60%, #3a4f9d 120%); }
-
-  @keyframes heroFade {
-    0%, 22%   { opacity: 1; }
-    28%, 94%  { opacity: 0; }
-    100%      { opacity: 1; }
-  }
+  /* Latar: navy solid + dua blob blur — DISELARASKAN dengan hero landing
+     (public/seller.blade.php) dan sidebar. Sebelumnya 4 slide gradient
+     yang saling fade tiap 8 detik; diganti karena gerakannya menarik
+     perhatian menjauh dari form, dan tiap slide punya rasa warna beda
+     sehingga brand terasa tidak tetap. */
+  .hero { position: fixed; inset: 0; overflow: hidden; z-index: 0; background: var(--navy-900); }
 
   .hero-blob { position: absolute; border-radius: 50%; filter: blur(90px); opacity: 0.30; animation: blobDrift 26s ease-in-out infinite alternate; }
   .hero-blob--gold { width: 46vmax; height: 46vmax; top: -14vmax; right: -12vmax; background: var(--gold-500); }
@@ -73,7 +63,7 @@
     to   { transform: translate3d(4vmax, 5vmax, 0) scale(1.18); }
   }
 
-  .hero-scrim { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(15,26,51,0.55) 0%, rgba(15,26,51,0.30) 40%, rgba(15,26,51,0.75) 100%); }
+  .hero-scrim { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(15,26,51,0.45) 0%, rgba(15,26,51,0.20) 40%, rgba(15,26,51,0.70) 100%); }
 
   .shell { position: relative; z-index: 1; display: flex; width: 100%; min-height: 100vh; min-height: 100dvh; }
   .brand-panel { display: none; }
@@ -158,18 +148,13 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .hero-slide, .hero-blob { animation: none; }
-    .hero-slide:nth-child(1) { opacity: 1; }
+    .hero-blob { animation: none; }
   }
 </style>
 </head>
 <body>
 
 <div class="hero" aria-hidden="true">
-  <div class="hero-slide"></div>
-  <div class="hero-slide"></div>
-  <div class="hero-slide"></div>
-  <div class="hero-slide"></div>
   <div class="hero-blob hero-blob--gold"></div>
   <div class="hero-blob hero-blob--blue"></div>
   <div class="hero-scrim"></div>
@@ -211,8 +196,8 @@
         <p class="lede">Masuk untuk mengelola warung &amp; produk kamu.</p>
 
         <div class="chips">
-          <div class="chip"><b>WARUNG</b><span>Kelola</span></div>
-          <div class="chip"><b>PRODUK</b><span>Jastip</span></div>
+          <div class="chip"><b>WARUNG</b><span>Atur lokasi</span></div>
+          <div class="chip"><b>PRODUK</b><span>Harga &amp; stok</span></div>
         </div>
 
         @if (session('success'))

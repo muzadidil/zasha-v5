@@ -19,13 +19,29 @@
      didengar. Lihat catatan "seller TIDAK register FCM" di case-2. --}}
 @stack('head')
 </head>
-<body class="bg-slate-50 text-slate-900">
+<body class="bg-slate-50 text-slate-900 antialiased">
 
 @auth('zasha')
 <div x-data="{ sidebarOpen: false }">
     <x-nav.seller-sidebar />
 
     <div class="lg:pl-64">
+        {{-- Topbar desktop — sidebar sudah punya identitas brand, di sini
+             cukup judul halaman + pintasan keluar portal. Sengaja TIDAK
+             ada di mobile (topbar hamburger dari sidebar sudah mengisi
+             slot yang sama, lihat seller-sidebar). --}}
+        <header class="hidden lg:flex sticky top-0 z-20 h-16 items-center gap-4 border-b border-slate-200 bg-white/85 backdrop-blur px-8">
+            <div class="min-w-0">
+                <h2 class="text-sm font-bold text-navy-900 truncate">@yield('page-title', 'Portal Seller')</h2>
+                <p class="text-xs text-slate-500 truncate">@yield('page-subtitle', 'Kelola warung & produk jastip kamu')</p>
+            </div>
+            <a href="https://zasha.online" target="_blank" rel="noopener"
+               class="ml-auto inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-navy-700 transition">
+                zasha.online
+                <x-zicon name="arrow-up-right" class="w-3.5 h-3.5"/>
+            </a>
+        </header>
+
         <div class="pt-16 lg:pt-0">
             @yield('content')
         </div>

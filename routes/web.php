@@ -6,6 +6,7 @@ use App\Http\Controllers\Auth\Mitra\ForgotPasswordController as MitraForgotPassw
 use App\Http\Controllers\Auth\Mitra\LoginController as MitraLoginController;
 use App\Http\Controllers\Auth\Mitra\RegisterController as MitraRegisterController;
 use App\Http\Controllers\Auth\Seller\LoginController as SellerLoginController;
+use App\Http\Controllers\Seller\DashboardController as SellerDashboardController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\LegalPageController;
 use App\Http\Controllers\Mitra\AlamatController as MitraAlamatController;
@@ -297,9 +298,11 @@ $sellerGroup = function (): void {
     Route::post('/login', [SellerLoginController::class, 'login']);
     Route::post('/logout', [SellerLoginController::class, 'logout'])->name('logout');
 
-    Route::get('/beranda', function () {
-        return redirect()->route('seller.warung.index');
-    })->name('beranda')->middleware('auth:zasha');
+    // Beranda seller — halaman ringkasan sendiri (dulu cuma redirect ke
+    // warung.index). View `seller.beranda` khusus domain seller, TIDAK
+    // di-share dengan mitra.
+    Route::get('/beranda', [SellerDashboardController::class, 'index'])
+        ->name('beranda')->middleware('auth:zasha');
 
     // Kelola produk — SAMA PERSIS logic/kontrak dengan grup mitra
     // (ProdukController reused, domain-aware — lihat docblock kelas itu).
