@@ -623,13 +623,59 @@ tidak rusak**, cuma pesan commit-nya jadi campur antara case-28 dan
 case-27. Riwayat **sengaja tidak ditulis ulang** karena sudah ter-push dan
 tab lain mungkin sudah menariknya.
 
+### Lanjutan — pelacakan kunjungan per warung (SELESAI, 22 Agustus 2026)
+
+Permintaan pemilik produk: *"samakan saja dengan jastip multi lokasi tapi
+gayanya perbagus, jastip multi lokasi benar secara kerja, tapi jelek
+secara tampilan"* → **mekanika ditiru, tampilan dibuat ulang.**
+
+**Backend** (commit `50b38f7`)
+- Tabel **`order_warung_kunjungan` (BARU)** + model. **Bukan**
+  `order_jastip_pickups` — lihat §3, kalau order katalog diberi baris
+  pickup, gerbang lama aktif dan order bisa diselesaikan lewat jalur yang
+  **tidak memotong komisi**.
+- Endpoint **`POST .../titik/{kunci}/kunjungi`**
+  (`MitraJastipOrderController::kunjungiTitik`). Meniru guard
+  `checkInPickup` (mitra pemenang + status sepakat/berjalan) TAPI
+  **sengaja TIDAK men-generate PIN handover** — order katalog tetap
+  diselesaikan lewat `confirmPin()` yang sudah ada, jangan sampai dua
+  jalur penyelesaian bertabrakan.
+- `kunci` divalidasi terhadap daftar titik order itu sendiri (bukan
+  diterima mentah) + dibatasi pola route `^(w[0-9]+|toko)$`.
+- **Idempoten** lewat `unique(order_id, kunci)` — diuji di produksi: dua
+  panggilan menghasilkan **1 baris**, waktu kunjungan pertama dipertahankan.
+- `visited_at` + `alamat` + `kunci` ikut diekspos di `titik_jemput[]`.
+
+**zasha_driver** (commit `bfd0957`) — **timeline titik belanja**
+Perbedaan tampilan dari Jastip Custom (yang "jelek" menurut pemilik produk):
+| Jastip Custom | Katalog (baru) |
+|---|---|
+| Kotak polos berjejer, tanpa penghubung | **Rel timeline** dengan garis penghubung antar titik |
+| Bulatan warna polos | **Bulatan bernomor** yang berubah jadi **centang** saat selesai |
+| Tidak ada ringkasan | **Badge "N/M selesai"** di kepala bagian |
+| Nama titik saja | Nama warung **+ alamat** |
+| — | Nama warung **dicoret** setelah dikunjungi |
+
+**zasha_mobile** (commit `d62b522`) — pelanggan ikut lihat progres:
+kartu *"Diambil dari N warung"* + centang per warung + hitungan N/M,
+muncul saat order berjalan.
+
+Keduanya **otomatis tidak tampil untuk order 1 warung** (mayoritas kasus)
+supaya layar tidak ramai tanpa alasan — pola sama seperti Jastip Custom
+yang juga cuma aktif kalau titiknya lebih dari satu.
+
+**Verifikasi:** migration jalan di produksi; uji idempoten lewat; payload
+akhir dikonfirmasi membawa `kunci` + `visited_at` untuk ketiga warung
+order #980; `flutter analyze` 0 error di kedua app.
+
 ### Belum dikerjakan (sengaja)
-- **Pelacakan kunjungan per warung** (§6 Tahap A poin 5, tabel
-  `order_warung_kunjungan`) — belum. Peta sudah menunjukkan N titik, tapi
-  kurir belum bisa mencentang "sudah mampir sini".
 - **Tahap B** (ongkir per-leg) dan **Tahap C** (lintas toko) — belum.
 - **Belum dites di HP sungguhan.** APK driver & pelanggan perlu dibuild
   ulang.
+- Kunjungan belum dipakai sebagai **syarat** apa pun (mis. tidak memblokir
+  "Pesanan Selesai" kalau masih ada warung yang belum dicentang). Sengaja
+  — pemilik produk menyatakan urutan & kunjungan sifatnya bebas/catatan,
+  bukan gerbang. Kalau nanti mau dijadikan gerbang, itu keputusan baru.
 
 ## 7. Pertanyaan yang HARUS dijawab pemilik produk sebelum eksekusi
 
