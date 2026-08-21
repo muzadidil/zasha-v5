@@ -102,6 +102,7 @@ class HomeViewServiceProvider extends ServiceProvider
                     'toko.zasha:id,rating_avg',
                     'warung:id,nama,foto',
                     'produkMaster.spesifikasis.field:id,label',
+                    'produkMaster.media',
                 ])
                 ->latest('created_at')
                 ->limit(10)
@@ -125,6 +126,7 @@ class HomeViewServiceProvider extends ServiceProvider
                     'toko.zasha:id,rating_avg',
                     'warung:id,nama,foto',
                     'produkMaster.spesifikasis.field:id,label',
+                    'produkMaster.media',
                 ])
                 ->orderByDesc('terjual')
                 ->limit(6)

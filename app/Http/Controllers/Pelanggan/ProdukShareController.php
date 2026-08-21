@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Pelanggan;
 use App\Http\Controllers\Controller;
 use App\Models\JastipProduk;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 /**
@@ -28,29 +27,20 @@ class ProdukShareController extends Controller
             ->where('id', $id)
             ->whereNull('deleted_at')
             ->whereHas('toko', fn ($q) => $q->where('is_aktif', true)->whereNull('deleted_at'))
-            ->with('toko:id,nama_toko')
+            ->with(['toko:id,nama_toko', 'produkMaster.media'])
             ->firstOrFail();
 
         $hargaFinal = $produk->harga_promo ?? $produk->harga;
 
         return view('public.produk-share', [
             'produk'    => $produk,
-            'fotoUrl'   => $this->fotoUrl($produk->foto),
+            // Fallback ke foto ProdukMaster kalau produk belum punya foto
+            // sendiri (case-3 § A1) — supaya preview OG share link tidak
+            // kosong untuk produk yang dibuat dari Produk Master.
+            'fotoUrl'   => $produk->foto_utama_url,
             'harga'     => (float) $hargaFinal,
             'deepLink'  => url("/jastip/produk/{$produk->id}"),
             'isAndroid' => str_contains($request->userAgent() ?? '', 'Android'),
         ]);
-    }
-
-    private function fotoUrl(?string $path): ?string
-    {
-        if ($path === null || $path === '') {
-            return null;
-        }
-        if (str_starts_with($path, 'http')) {
-            return $path;
-        }
-
-        return Storage::disk('public')->url($path);
     }
 }

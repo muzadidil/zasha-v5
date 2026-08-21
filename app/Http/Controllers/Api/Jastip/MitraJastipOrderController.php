@@ -95,7 +95,10 @@ class MitraJastipOrderController extends Controller
             ->whereIn('status', $statuses)
             ->with([
                 'pelanggan:id,nama,hp',
-                'jastipItems.produk:id,nama,foto',
+                // produk_master_id ikut di-select — dibutuhkan relasi
+                // produkMaster.media (fallback foto_utama_url, case-3 § A1).
+                'jastipItems.produk:id,nama,foto,produk_master_id',
+                'jastipItems.produk.produkMaster.media',
                 'jastipItems.varians',
                 // Koordinat toko — dipakai app mitra untuk render 3-waypoint
                 // tracking map (mitra → toko → pelanggan) di status sepakat/berjalan.
@@ -964,9 +967,9 @@ class MitraJastipOrderController extends Controller
                 'produk_id'   => $item->jastip_produk_id,
                 'warung_id'   => $item->produk?->warung_id,
                 'nama'        => $item->produk?->nama ?? '(produk dihapus)',
-                'foto_url'    => $item->produk?->foto
-                    ? asset('storage/' . $item->produk->foto)
-                    : null,
+                // Fallback ke foto ProdukMaster kalau produk belum punya
+                // foto sendiri (case-3 § A1).
+                'foto_url'    => $item->produk?->foto_utama_url,
                 'qty'         => $item->qty,
                 'harga'       => (float) $item->harga,
                 'biaya_admin' => (float) ($item->biaya_admin ?? 0),

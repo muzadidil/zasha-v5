@@ -60,6 +60,7 @@ class WarungPublicController extends Controller
                 'toko:id,zasha_id,nama_toko,foto',
                 'toko.zasha:id,rating_avg',
                 'produkMaster.spesifikasis.field:id,label',
+                'produkMaster.media',
             ])
             ->latest('created_at')
             ->get();

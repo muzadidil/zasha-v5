@@ -51,7 +51,10 @@ class JastipApiController extends Controller
             ->where('is_tersedia', true)
             ->whereNull('deleted_at')
             ->with('toko:id,zasha_id,nama_toko,foto,alamat,lat,lng,tarif_per_km,jam_buka,jam_tutup')
-            ->with('warung');
+            ->with('warung')
+            // produkMaster.media — supaya foto_utama_url (fallback foto master)
+            // tidak N+1 saat presentProduk() dipanggil per item.
+            ->with('produkMaster.media');
 
         // Filter kategori opsional — dual-mode untuk backward-compat:
         //  - produk_kategori_id (FK baru, prioritas kalau dikirim)
@@ -116,6 +119,7 @@ class JastipApiController extends Controller
             // add cart. Tanpa field ini, ongkir gak ke-hitung.
             ->with('toko:id,zasha_id,nama_toko,foto,alamat,lat,lng,tarif_per_km,jam_buka,jam_tutup')
             ->with('warung')
+            ->with('produkMaster.media')
             ->orderBy('urutan')
             ->limit(10)
             ->get();
@@ -218,7 +222,7 @@ class JastipApiController extends Controller
                 'produks' => fn ($q) => $q
                     ->where('is_tersedia', true)
                     ->whereNull('deleted_at')
-                    ->with(['toko:id,zasha_id,nama_toko,foto,alamat,lat,lng,tarif_per_km,jam_buka,jam_tutup', 'warung'])
+                    ->with(['toko:id,zasha_id,nama_toko,foto,alamat,lat,lng,tarif_per_km,jam_buka,jam_tutup', 'warung', 'produkMaster.media'])
                     ->orderBy('urutan')
                     ->orderBy('nama'),
             ])
@@ -362,7 +366,7 @@ class JastipApiController extends Controller
                         $request->boolean('hanya_tersedia'),
                         fn ($q2) => $q2->where('is_tersedia', true)
                     )
-                    ->with(['toko:id,zasha_id,nama_toko,foto,alamat,lat,lng,tarif_per_km,jam_buka,jam_tutup', 'warung'])
+                    ->with(['toko:id,zasha_id,nama_toko,foto,alamat,lat,lng,tarif_per_km,jam_buka,jam_tutup', 'warung', 'produkMaster.media'])
                     ->orderBy('urutan')
                     ->orderBy('nama'),
             ])
@@ -417,6 +421,7 @@ class JastipApiController extends Controller
             ])])
             ->with('fotos')
             ->with('produkMaster.spesifikasis.field')
+            ->with('produkMaster.media')
             ->first();
 
         if ($produk === null) {
@@ -653,7 +658,11 @@ class JastipApiController extends Controller
             'biaya_admin' => $p->biaya_admin !== null ? (float) $p->biaya_admin : null,
             'stok'        => (int) ($p->stok ?? 0),
             'terjual'     => (int) ($p->terjual ?? 0),
-            'foto'        => $this->fotoUrl($p->foto),
+            // Fallback ke foto ProdukMaster kalau produk belum punya foto
+            // sendiri (case-3 § A1 — "foto ikut master, seller tidak isi
+            // ulang"). $p->foto_utama_url sudah URL absolut, TIDAK perlu
+            // lewat fotoUrl() lagi.
+            'foto'        => $p->foto_utama_url,
             // 'kategori' = snapshot string lama, TETAP ada untuk backward-compat
             // app pelanggan versi lama. 'produk_kategori_id' = FK baru (master).
             'kategori'           => $p->kategori,

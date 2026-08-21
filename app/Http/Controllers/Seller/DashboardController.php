@@ -53,9 +53,14 @@ class DashboardController extends Controller
                 ->count();
 
             $produkTerbaru = JastipProduk::where('toko_id', $toko->id)
+                // produkMaster.media — supaya foto_utama_url (fallback foto
+                // master saat produk belum punya foto sendiri, case-3 § A1)
+                // tidak N+1. Kolom di-select manual jadi produk_master_id
+                // WAJIB ikut, kalau tidak relasi produkMaster tidak resolve.
+                ->with('produkMaster.media')
                 ->latest('id')
                 ->take(5)
-                ->get(['id', 'nama', 'harga', 'stok', 'foto', 'is_tersedia']);
+                ->get(['id', 'nama', 'harga', 'stok', 'foto', 'is_tersedia', 'produk_master_id']);
         }
 
         // Checklist kelengkapan — dipakai kartu "Lengkapi tokomu" di view.

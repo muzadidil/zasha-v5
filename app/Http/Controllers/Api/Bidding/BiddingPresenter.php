@@ -67,7 +67,10 @@ class BiddingPresenter
             'kategoriRef' => fn ($q) => $q->withTrashed()->select('id', 'nama', 'icon', 'harga_minimum', 'tipe_lokasi'),
             'zasha:id,nama,hp,rating_avg,total_order',
             'pelanggan:id,nama,hp',
-            'jastipItems.produk:id,nama,foto',
+            // produk_master_id ikut di-select — dibutuhkan relasi
+            // produkMaster.media (fallback foto_utama_url, case-3 § A1).
+            'jastipItems.produk:id,nama,foto,produk_master_id',
+            'jastipItems.produk.produkMaster.media',
             'jastipItems.varians',
             'jastipToko:id,nama_toko,lat,lng',
             'ojekDetail',
@@ -107,9 +110,9 @@ class BiddingPresenter
                     'id'          => $item->id,
                     'produk_id'   => $item->jastip_produk_id,
                     'nama'        => $item->produk?->nama ?? '(produk dihapus)',
-                    'foto_url'    => $item->produk?->foto
-                        ? asset('storage/' . $item->produk->foto)
-                        : null,
+                    // Fallback ke foto ProdukMaster kalau produk belum punya
+                    // foto sendiri (case-3 § A1).
+                    'foto_url'    => $item->produk?->foto_utama_url,
                     'qty'         => $item->qty,
                     'harga'       => (float) $item->harga,
                     'biaya_admin' => (float) ($item->biaya_admin ?? 0),

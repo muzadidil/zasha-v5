@@ -149,15 +149,15 @@
              data-id="{{ $produk->id }}"
              data-nama="{{ $produk->nama }}"
              data-harga="Rp{{ number_format((float) $produk->harga, 0, ',', '.') }}"
-             data-foto="{{ $produk->foto ? \Illuminate\Support\Facades\Storage::url($produk->foto) : '' }}"
+             data-foto="{{ $produk->foto_utama_url }}"
              data-deskripsi="{{ $produk->deskripsi }}"
              data-toko="{{ $warung->nama }}"
              data-rating="{{ $produk->toko?->zasha ? number_format((float) $produk->toko->zasha->rating_avg, 1) : '' }}"
              data-terjual="{{ number_format($produk->terjual, 0, ',', '.') }} terjual"
              data-spesifikasi='@json($produk->produkMaster?->spesifikasis?->map(fn ($s) => ["label" => $s->field?->label, "nilai" => $s->nilai])->filter(fn ($s) => $s["label"])->values() ?? [])'>
             <div class="home-rekomendasi-card__imgwrap">
-              @if ($produk->foto)
-                <img src="{{ \Illuminate\Support\Facades\Storage::url($produk->foto) }}" alt="{{ $produk->nama }}" loading="lazy">
+              @if ($produk->foto_utama_url)
+                <img src="{{ $produk->foto_utama_url }}" alt="{{ $produk->nama }}" loading="lazy">
               @else
                 <div class="home-img-placeholder">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909M3 3h18M3 21h18"/></svg>

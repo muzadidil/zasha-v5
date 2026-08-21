@@ -101,7 +101,9 @@ class ProdukController extends Controller
             $warungs = $toko->warungs()->get();
 
             $produks = $toko->produks()
-                ->with('warung:id,nama')
+                // 'produkMaster.media' — supaya foto_utama_url (fallback ke foto
+                // Produk Master saat produk belum punya foto sendiri) tidak N+1.
+                ->with(['warung:id,nama', 'produkMaster.media'])
                 ->when($warungId !== null, fn ($q) => $q->where('warung_id', $warungId))
                 ->orderBy('urutan')
                 ->orderBy('nama')

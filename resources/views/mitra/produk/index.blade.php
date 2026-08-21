@@ -152,8 +152,8 @@
                                     <td class="px-4 py-3">
                                         <div class="flex items-center gap-3">
                                             <div class="w-10 h-10 rounded-lg overflow-hidden bg-slate-100 shrink-0">
-                                                @if ($produk->foto)
-                                                    <img src="{{ Storage::url($produk->foto) }}" alt="{{ $produk->nama }}" class="w-full h-full object-cover">
+                                                @if ($produk->foto_utama_url)
+                                                    <img src="{{ $produk->foto_utama_url }}" alt="{{ $produk->nama }}" class="w-full h-full object-cover">
                                                 @else
                                                     <div class="w-full h-full flex items-center justify-center">
                                                         <svg class="w-5 h-5 text-slate-300" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909M3 3h18M3 21h18"/></svg>
@@ -241,8 +241,8 @@
                     @foreach ($produks as $produk)
                         <div class="bg-white rounded-xl ring-1 ring-slate-200 shadow-sm p-4 flex items-center gap-4">
                             <div class="w-16 h-16 rounded-lg overflow-hidden bg-slate-100 shrink-0">
-                                @if ($produk->foto)
-                                    <img src="{{ Storage::url($produk->foto) }}" alt="{{ $produk->nama }}" class="w-full h-full object-cover">
+                                @if ($produk->foto_utama_url)
+                                    <img src="{{ $produk->foto_utama_url }}" alt="{{ $produk->nama }}" class="w-full h-full object-cover">
                                 @else
                                     <div class="w-full h-full flex items-center justify-center">
                                         <svg class="w-6 h-6 text-slate-300" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909M3 3h18M3 21h18"/></svg>

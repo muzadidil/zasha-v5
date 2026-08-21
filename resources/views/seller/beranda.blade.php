@@ -155,8 +155,8 @@
                             <li>
                                 <a href="{{ route('seller.produk.edit', $p->id) }}" class="flex items-center gap-3.5 px-5 py-3.5 hover:bg-slate-50 transition">
                                     <div class="w-11 h-11 rounded-xl bg-slate-100 overflow-hidden shrink-0 grid place-items-center">
-                                        @if ($p->foto)
-                                            <img src="{{ asset('storage/' . $p->foto) }}" alt="" class="w-full h-full object-cover" loading="lazy">
+                                        @if ($p->foto_utama_url)
+                                            <img src="{{ $p->foto_utama_url }}" alt="" class="w-full h-full object-cover" loading="lazy">
                                         @else
                                             <x-zicon name="shopping-bag" class="w-5 h-5 text-slate-300"/>
                                         @endif

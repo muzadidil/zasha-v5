@@ -192,6 +192,13 @@ class JastipProduk extends Model
      * punya kolom `foto` tanpa record di `jastip_produk_fotos` tetap
      * tampil normal (array 1 elemen).
      *
+     * FALLBACK KE FOTO MASTER (case-3 § A1 — keputusan user: "foto ikut
+     * master, seller tidak isi ulang"): kalau produk ini TERTAUT master
+     * (`produk_master_id` terisi) DAN sama sekali belum ada foto sendiri
+     * (kolom `foto` maupun `fotos`), pakai foto `ProdukMaster` yang sama
+     * dipakai bersama semua seller. Seller yang sudah upload foto sendiri
+     * di produknya TIDAK ditimpa — foto sendiri selalu diutamakan.
+     *
      * @return array<int, string>
      */
     public function getSemuaFotoUrlsAttribute(): array
@@ -206,7 +213,34 @@ class JastipProduk extends Model
             $urls[] = Storage::disk('public')->url($foto->path);
         }
 
+        if (empty($urls) && $this->produk_master_id) {
+            $fotoMaster = $this->produkMaster?->fotoUrl;
+            if ($fotoMaster) {
+                $urls[] = $fotoMaster;
+            }
+        }
+
         return $urls;
+    }
+
+    /**
+     * URL foto TUNGGAL untuk kartu produk (thumbnail) — kolom `foto` sendiri
+     * kalau ada, kalau tidak fallback ke foto `ProdukMaster` (aturan sama
+     * seperti {@see getSemuaFotoUrlsAttribute()}). Dipakai di card produk
+     * web (home, warung-detail, list produk mitra) yang cuma butuh 1 gambar,
+     * bukan galeri penuh — supaya view tidak perlu tahu soal fallback master.
+     */
+    public function getFotoUtamaUrlAttribute(): ?string
+    {
+        if (! empty($this->foto)) {
+            return Storage::disk('public')->url($this->foto);
+        }
+
+        if ($this->produk_master_id) {
+            return $this->produkMaster?->fotoUrl;
+        }
+
+        return null;
     }
 
     /**
