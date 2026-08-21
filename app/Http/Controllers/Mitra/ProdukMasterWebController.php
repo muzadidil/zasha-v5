@@ -206,19 +206,45 @@ class ProdukMasterWebController extends Controller
             'stok.min'       => 'Stok tidak boleh negatif.',
         ]);
 
-        $toko->produks()->create([
-            'nama'               => $master->nama,
-            'deskripsi'          => $master->deskripsi,
-            'kategori'           => $master->produkKategori?->nama,
-            'produk_kategori_id' => $master->produk_kategori_id,
-            'produk_master_id'   => $master->id,
-            'satuan_produk_id'   => $master->satuan_produk_id,
-            'harga'              => $validated['harga'],
-            'stok'               => (int) $validated['stok'],
-            'berat'              => $master->berat,
-            'is_tersedia'        => true,
-            'urutan'             => 0,
-        ]);
+        // Guard anti-duplikat (laporan user 21 Agustus 2026: submit ganda bikin
+        // produk sama ke-insert 2x). Jalur ini TIDAK punya warung_id di form,
+        // jadi cek per (toko, produk_master) saja — beda dari pakaiMassal()
+        // yang warung-aware. Cek + insert HARUS dalam transaksi yang SAMA —
+        // kalau lockForUpdate() dilepas sebelum create(), 2 request yang
+        // datang bersamaan tetap bisa lolos berdua.
+        $duplikat = false;
+
+        DB::transaction(function () use ($toko, $master, $validated, &$duplikat) {
+            $sudahAda = $toko->produks()
+                ->where('produk_master_id', $master->id)
+                ->lockForUpdate()
+                ->exists();
+
+            if ($sudahAda) {
+                $duplikat = true;
+
+                return;
+            }
+
+            $toko->produks()->create([
+                'nama'               => $master->nama,
+                'deskripsi'          => $master->deskripsi,
+                'kategori'           => $master->produkKategori?->nama,
+                'produk_kategori_id' => $master->produk_kategori_id,
+                'produk_master_id'   => $master->id,
+                'satuan_produk_id'   => $master->satuan_produk_id,
+                'harga'              => $validated['harga'],
+                'stok'               => (int) $validated['stok'],
+                'berat'              => $master->berat,
+                'is_tersedia'        => true,
+                'urutan'             => 0,
+            ]);
+        });
+
+        if ($duplikat) {
+            return redirect()->route($this->routeName('produk.master.index'))
+                ->with('error', 'Produk "'.$master->nama.'" sudah pernah ditambahkan sebelumnya — tidak ditambahkan lagi supaya tidak duplikat.');
+        }
 
         return redirect()->route($this->routeName('produk.index'))
             ->with('success', 'Produk "'.$master->nama.'" berhasil ditambahkan dari Produk Master.');
@@ -460,11 +486,33 @@ class ProdukMasterWebController extends Controller
             ->keyBy('id');
 
         $ditambahkan = 0;
+        $dilewati    = 0;
 
-        DB::transaction(function () use ($validated, $masters, $toko, &$ditambahkan) {
+        DB::transaction(function () use ($validated, $masters, $toko, &$ditambahkan, &$dilewati) {
+            // Guard anti-duplikat (laporan user 21 Agustus 2026: submit ganda —
+            // baik klik dobel maupun kirim ulang form — bikin produk sama
+            // ke-insert 2x). lockForUpdate() supaya 2 request yang datang
+            // hampir bersamaan tidak lolos cek bareng-bareng (race condition).
+            // "Duplikat" didefinisikan per (toko, warung, produk_master) —
+            // produk yang sama BOLEH ditambahkan ke warung LAIN milik toko
+            // yang sama, itu bukan duplikat.
+            $masterIds = collect($validated['items'])->pluck('id');
+            $sudahAda = $toko->produks()
+                ->where('warung_id', $validated['warung_id'])
+                ->whereIn('produk_master_id', $masterIds)
+                ->lockForUpdate()
+                ->pluck('produk_master_id')
+                ->flip();
+
             foreach ($validated['items'] as $item) {
                 $master = $masters->get($item['id']);
                 if (! $master) {
+                    continue;
+                }
+
+                if ($sudahAda->has($master->id)) {
+                    $dilewati++;
+
                     continue;
                 }
 
@@ -494,8 +542,13 @@ class ProdukMasterWebController extends Controller
             }
         });
 
+        $pesan = $ditambahkan.' produk berhasil ditambahkan dari Produk Master.';
+        if ($dilewati > 0) {
+            $pesan .= ' '.$dilewati.' produk dilewati karena sudah ada di warung ini sebelumnya (mencegah duplikat).';
+        }
+
         return redirect()->route($this->routeName('produk.master.index'))
-            ->with('success', $ditambahkan.' produk berhasil ditambahkan dari Produk Master.');
+            ->with('success', $pesan);
     }
 
     /**

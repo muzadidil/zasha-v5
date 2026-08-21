@@ -101,7 +101,8 @@
                         </div>
                     </div>
 
-                    <form method="POST" :action="pakaiUrlTemplate.replace('__ID__', dipilih?.id)">
+                    <form method="POST" :action="pakaiUrlTemplate.replace('__ID__', dipilih?.id)"
+                          @submit="mengirim = true">
                         @csrf
                         <div class="grid grid-cols-2 gap-3 mb-3">
                             <div>
@@ -116,12 +117,13 @@
                             </div>
                         </div>
                         <div class="flex gap-2">
-                            <button type="submit"
-                                    class="bg-accent-600 hover:bg-accent-700 text-white text-sm font-semibold py-2.5 px-5 rounded-xl transition">
-                                Tambahkan Produk Ini
+                            <button type="submit" :disabled="mengirim"
+                                    class="bg-accent-600 hover:bg-accent-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-semibold py-2.5 px-5 rounded-xl transition">
+                                <span x-show="!mengirim">Tambahkan Produk Ini</span>
+                                <span x-show="mengirim" x-cloak>Menambahkan...</span>
                             </button>
-                            <button type="button" @click="dipilih = null"
-                                    class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold py-2.5 px-5 rounded-xl transition">
+                            <button type="button" @click="dipilih = null" :disabled="mengirim"
+                                    class="bg-white border border-slate-200 hover:bg-slate-50 disabled:opacity-50 text-slate-700 text-sm font-semibold py-2.5 px-5 rounded-xl transition">
                                 Batal
                             </button>
                         </div>
@@ -483,6 +485,12 @@ document.addEventListener('alpine:init', () => {
         searched: false,
         hasil: [],
         dipilih: null,
+        // Guard klik dobel/submit ganda (laporan user 21 Agustus 2026: submit
+        // 2x bikin produk sama ke-insert 2x dari Produk Master). Cuma penanda
+        // UI — guard SEBENARNYA ada di backend (ProdukMasterWebController::
+        // pakaiMaster()), ini supaya user juga tidak bisa iseng klik lagi
+        // SEBELUM redirect selesai.
+        mengirim: false,
         pakaiUrlTemplate: '{{ route($prefix.'.produk.master.pakai', ['id' => '__ID__']) }}',
 
         async cari() {

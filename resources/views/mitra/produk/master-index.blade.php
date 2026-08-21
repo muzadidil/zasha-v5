@@ -236,7 +236,8 @@
                         <button type="button" @click="modalTerbuka = false" class="text-slate-400"><x-zicon name="x-mark" class="w-5 h-5"/></button>
                     </div>
 
-                    <form :action="pakaiMassalUrl" method="POST" class="overflow-y-auto p-4 space-y-3">
+                    <form :action="pakaiMassalUrl" method="POST" class="overflow-y-auto p-4 space-y-3"
+                          @submit="mengirim = true">
                         @csrf
 
                         {{-- Warung tetap (lokasi fisik) — 1 pilihan berlaku untuk
@@ -278,9 +279,11 @@
                             </div>
                         </template>
 
-                        <button type="submit" :disabled="{{ $toko->warungs->isEmpty() ? 'true' : 'false' }}"
+                        <button type="submit"
+                                :disabled="mengirim || {{ $toko->warungs->isEmpty() ? 'true' : 'false' }}"
                                 class="w-full bg-accent-600 hover:bg-accent-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-sm font-semibold py-2.5 rounded-lg shadow-sm transition">
-                            Tambah <span x-text="jumlah"></span> Produk ke Warung
+                            <span x-show="!mengirim">Tambah <span x-text="jumlah"></span> Produk ke Warung</span>
+                            <span x-show="mengirim" x-cloak>Menambahkan...</span>
                         </button>
                     </form>
                 </div>
@@ -333,6 +336,12 @@ function produkMasterMassal(pakaiMassalUrl, halamanIni) {
         halamanIni,
         dipilih: {},
         modalTerbuka: false,
+        // Guard klik dobel/submit ganda (laporan user 21 Agustus 2026: submit
+        // 2x bikin produk sama ke-insert 2x dari Produk Master). Cuma penanda
+        // UI — guard SEBENARNYA ada di backend (ProdukMasterWebController::
+        // pakaiMassal()), ini supaya user juga tidak bisa iseng klik lagi
+        // SEBELUM redirect selesai.
+        mengirim: false,
         get jumlah() {
             return Object.keys(this.dipilih).length;
         },
