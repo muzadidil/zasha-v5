@@ -160,6 +160,7 @@ ada lanjutan/revisi, jangan bikin file baru.
 | 23 | Tawaran ongkir mitra ke-reset ke estimasi GPS (10.000), harusnya mulai dari harga ajuan pelanggan | SELESAI kode (diverifikasi `git diff`), belum commit/push, belum dites live | — | ✅ | — |
 | 24 | "Server Error" saat mitra konfirmasi "Pesanan Selesai" (jastip) | SIAP EKSEKUSI — kandidat root cause di kode, exception persis perlu cek log server dulu | ✅ | ✅ | — |
 | 25 | Search bar beranda pelanggan: kaku (default) vs bermotif kuas di pojok (saat fokus) — samakan + usulan konsistensi lain | SIAP EKSEKUSI — butuh aset baru & konfirmasi visual detail dari user | — | ✅ | — |
+| 26 | Bug: kurir bisa "Selesaikan" order sebelum pelanggan sempat merespons ajuan harga (case-19) — tidak ada guard server maupun client | SIAP EKSEKUSI — root cause dikonfirmasi 21 Agustus 2026, ditemukan sebelum sempat build | ✅ | ✅ | — |
 
 ## Index `sub/` (split kerja sementara, lihat aturan poin 6)
 
