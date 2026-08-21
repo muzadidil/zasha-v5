@@ -1,5 +1,11 @@
 # Case 19 — Ajuan perubahan harga produk saat kurir belanja (Jastip KATALOG, per-item)
-[BACKEND SELESAI — Flutter belum]
+[BACKEND SELESAI — Flutter belum, dikerjakan SEKARANG untuk zasha_driver + zasha_mobile SAJA]
+
+## Keputusan scope Flutter (21 Agustus 2026)
+User eksplisit: **JANGAN sentuh `zasha_mitra`** — cukup `zasha_driver`
+(sisi kurir) dan `zasha_mobile` (sisi pelanggan). Poin "Yang belum
+dikerjakan — Flutter" di bawah yang menyebut `zasha_mitra` dianggap
+TIDAK berlaku untuk eksekusi ini.
 
 ## Status (21 Agustus 2026)
 
