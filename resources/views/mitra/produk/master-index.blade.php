@@ -81,13 +81,50 @@
                            class="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-accent-500 focus:ring-2 focus:ring-accent-100 outline-none transition">
                 </div>
                 <div class="flex gap-2 flex-wrap">
-                    <select name="kategori" onchange="this.form.submit()"
-                            class="flex-1 min-w-[8rem] px-3 py-2 rounded-lg border border-slate-200 text-xs focus:border-accent-500 outline-none">
-                        <option value="">Semua Kategori</option>
-                        @foreach ($kategoris as $k)
-                            <option value="{{ $k->id }}" @selected((string) $kategoriId === (string) $k->id)>{{ $k->nama }}</option>
-                        @endforeach
-                    </select>
+                    {{-- Filter kategori — combobox yang bisa DIKETIK (permintaan user
+                         21 Agustus 2026, minta seperti Filament). Kategori ada ratusan,
+                         <select> biasa terlalu panjang untuk dicari. Seluruh daftar
+                         sudah tersedia di $kategoris, jadi penyaringan dikerjakan di
+                         sisi klien — tanpa request tambahan ke server. --}}
+                    <div x-data="kategoriCombo(@js($kategoris->map(fn ($k) => ['id' => (string) $k->id, 'nama' => $k->nama])->values()), '{{ (string) $kategoriId }}')"
+                         @keydown.escape.window="buka = false"
+                         class="relative flex-1 min-w-[8rem]">
+
+                        <input type="hidden" name="kategori" :value="terpilih">
+
+                        <button type="button" @click="bukaTutup()"
+                                class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs text-left focus:border-accent-500 outline-none">
+                            <span class="truncate" x-text="labelTerpilih"></span>
+                            <span class="flex items-center gap-1 shrink-0 text-slate-400">
+                                <span x-show="terpilih !== ''" @click.stop="pilih('')"
+                                      class="hover:text-slate-600 px-0.5">&times;</span>
+                                <span>&#9662;</span>
+                            </span>
+                        </button>
+
+                        <div x-show="buka" x-cloak @click.outside="buka = false"
+                             class="absolute z-20 mt-1 w-full bg-white rounded-lg border border-slate-200 shadow-lg">
+                            <input type="text" x-model="cari" x-ref="kotakCari"
+                                   placeholder="Ketik untuk mencari..."
+                                   class="w-full px-3 py-2 text-xs border-b border-slate-200 outline-none">
+                            <ul class="max-h-56 overflow-y-auto py-1">
+                                <li>
+                                    <button type="button" @click="pilih('')"
+                                            class="w-full text-left px-3 py-2 text-xs hover:bg-slate-100">Semua Kategori</button>
+                                </li>
+                                <template x-for="item in hasil" :key="item.id">
+                                    <li>
+                                        <button type="button" @click="pilih(item.id)"
+                                                class="w-full text-left px-3 py-2 text-xs hover:bg-slate-100"
+                                                :class="item.id === terpilih ? 'font-semibold text-accent-700' : ''"
+                                                x-text="item.nama"></button>
+                                    </li>
+                                </template>
+                                <li x-show="hasil.length === 0"
+                                    class="px-3 py-2 text-xs text-slate-400">Tidak ada kategori yang cocok.</li>
+                            </ul>
+                        </div>
+                    </div>
                     <select name="merek" onchange="this.form.submit()"
                             class="flex-1 min-w-[8rem] px-3 py-2 rounded-lg border border-slate-200 text-xs focus:border-accent-500 outline-none">
                         <option value="">Semua Merek</option>
@@ -253,6 +290,43 @@
 </section>
 
 <script>
+/**
+ * Combobox kategori yang bisa diketik — pengganti <select> panjang.
+ * Penyaringan murni di klien; daftar kategori sudah ikut dirender server.
+ */
+function kategoriCombo(items, terpilihAwal) {
+    return {
+        items,
+        terpilih: terpilihAwal,
+        cari: '',
+        buka: false,
+        get labelTerpilih() {
+            const k = this.items.find(i => i.id === this.terpilih);
+            return k ? k.nama : 'Semua Kategori';
+        },
+        get hasil() {
+            const q = this.cari.trim().toLowerCase();
+            return q === ''
+                ? this.items
+                : this.items.filter(i => i.nama.toLowerCase().includes(q));
+        },
+        bukaTutup() {
+            this.buka = ! this.buka;
+            if (this.buka) {
+                this.cari = '';
+                this.$nextTick(() => this.$refs.kotakCari?.focus());
+            }
+        },
+        // Submit form filter begitu kategori dipilih — perilaku sama seperti
+        // onchange di <select> merek/sort supaya konsisten.
+        pilih(id) {
+            this.terpilih = id;
+            this.buka = false;
+            this.$nextTick(() => this.$el.closest('form').submit());
+        },
+    };
+}
+
 function produkMasterMassal(pakaiMassalUrl, halamanIni) {
     return {
         pakaiMassalUrl,

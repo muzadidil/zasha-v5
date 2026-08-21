@@ -10,10 +10,11 @@
 #
 # Steps (semua idempotent — aman dijalankan berkali-kali):
 #   1. composer install (no-dev, optimized)
-#   2. migrate --force
-#   3. seed master data idempotent
-#   4. cache clear + optimize
-#   5. storage symlink
+#   2. build asset frontend (Vite/Tailwind)
+#   3. migrate --force
+#   4. seed master data idempotent
+#   5. cache clear + optimize
+#   6. storage symlink
 #
 # =============================================================================
 set -e   # exit on first error
@@ -40,7 +41,7 @@ echo
 #    gejalanya "kode sudah diubah & di-push tapi perilaku di production tidak
 #    berubah sama sekali". Sekarang: coba normal dulu, kalau gagal ulangi dengan
 #    platform requirement itu dilewati, dan deploy TETAP lanjut ke clear cache.
-echo "[1/5] Composer install (production)..."
+echo "[1/6] Composer install (production)..."
 if ! composer install --no-dev --optimize-autoloader --no-interaction; then
     echo
     echo "  !! composer install gagal — ulangi tanpa syarat ext-sodium..."
@@ -48,25 +49,52 @@ if ! composer install --no-dev --optimize-autoloader --no-interaction; then
         --ignore-platform-req=ext-sodium
 fi
 
-# 2. Run pending migrations
+# 2. Build asset frontend (Vite + Tailwind v4)
+#
+#    WAJIB dan sering terlupa: `public/build/` ada di .gitignore, jadi CSS/JS
+#    hasil kompilasi TIDAK ikut `git pull`. Kalau langkah ini dilewati, kelas
+#    Tailwind BARU (mis. utility `bg-accent-*` dari perombakan tema seller)
+#    tidak pernah masuk ke CSS yang disajikan — gejalanya tombol tampil POLOS/
+#    PUTIH tanpa warna, dan teks berwarna jadi hitam biasa.
+#
+#    Sengaja TIDAK memakai `set -e` di sini: kalau build gagal (mis. memori
+#    kurang), deploy tetap diteruskan supaya langkah clear cache di bawah tidak
+#    ikut batal — kesalahan yang dulu bikin composer gagal = deploy mati total.
 echo
-echo "[2/5] Migrate database..."
+echo "[2/6] Build asset frontend (Vite)..."
+if command -v npm >/dev/null 2>&1; then
+    if npm ci --no-audit --no-fund && npm run build; then
+        echo "  Asset berhasil di-build."
+    else
+        echo "  !! BUILD ASSET GAGAL — deploy tetap dilanjutkan."
+        echo "     Tampilan bisa rusak (tombol polos/putih) sampai build berhasil."
+    fi
+else
+    echo "  !! npm TIDAK ditemukan di server — asset TIDAK di-build."
+    echo "     Kelas Tailwind baru tidak akan ada di public/build, sehingga"
+    echo "     tombol bisa tampil polos/putih dan teks berwarna jadi hitam."
+    echo "     Aktifkan Node.js di hPanel Hostinger, lalu jalankan ulang deploy.sh."
+fi
+
+# 3. Run pending migrations
+echo
+echo "[3/6] Migrate database..."
 php artisan migrate --force
 
-# 3. Seed master data — HANYA seeder yang aman di-reseed berulang.
+# 4. Seed master data — HANYA seeder yang aman di-reseed berulang.
 #    AdminSeeder sengaja TIDAK dipanggil di deploy karena akan reset
 #    password admin ke default setiap kali jalan. Untuk admin baru,
 #    jalankan manual: `php artisan db:seed --class=AdminSeeder`
 echo
-echo "[3/5] Seed master data (idempotent)..."
+echo "[4/6] Seed master data (idempotent)..."
 php artisan db:seed --class=RoleSeeder --force
 php artisan db:seed --class=KategoriSeeder --force
 php artisan db:seed --class=ModerationKeywordSeeder --force
 php artisan db:seed --class=SettingSeeder --force
 
-# 4. Clear & cache config
+# 5. Clear & cache config
 echo
-echo "[4/5] Clear & rebuild cache..."
+echo "[5/6] Clear & rebuild cache..."
 php artisan optimize:clear
 # Filament menyimpan cache komponen/panel TERPISAH dari optimize:clear.
 # Kalau ini pernah di-cache dan tidak dibersihkan, perubahan di
@@ -76,9 +104,9 @@ php artisan config:cache
 php artisan route:cache
 php artisan view:cache
 
-# 5. Storage symlink (idempotent — skip kalau sudah ada)
+# 6. Storage symlink (idempotent — skip kalau sudah ada)
 echo
-echo "[5/5] Ensure storage symlink..."
+echo "[6/6] Ensure storage symlink..."
 php artisan storage:link 2>/dev/null || echo "  (symlink sudah ada, skip)"
 
 echo
