@@ -97,8 +97,12 @@ class MitraJastipOrderController extends Controller
                 'pelanggan:id,nama,hp',
                 // produk_master_id ikut di-select — dibutuhkan relasi
                 // produkMaster.media (fallback foto_utama_url, case-3 § A1).
-                'jastipItems.produk:id,nama,foto,produk_master_id',
+                // warung_id ikut di-select — dibutuhkan presentOrder() untuk
+                // field warung_id/warung_nama per item (case-19, sebelumnya
+                // KOSONG di endpoint list ini karena kolom tidak ke-select).
+                'jastipItems.produk:id,nama,foto,produk_master_id,warung_id',
                 'jastipItems.produk.produkMaster.media',
+                'jastipItems.produk.warung:id,nama',
                 'jastipItems.varians',
                 // Koordinat toko — dipakai app mitra untuk render 3-waypoint
                 // tracking map (mitra → toko → pelanggan) di status sepakat/berjalan.
@@ -917,6 +921,17 @@ class MitraJastipOrderController extends Controller
             });
         } catch (BiddingException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
+        } catch (\Throwable $e) {
+            Log::error('MitraJastipOrderController::confirmPin gagal', [
+                'uuid'     => $uuid,
+                'mitra_id' => $mitra->id,
+                'error'    => $e->getMessage(),
+                'trace'    => $e->getTraceAsString(),
+            ]);
+
+            return response()->json([
+                'message' => 'Gagal konfirmasi pesanan, coba lagi. Kalau berulang, hubungi admin.',
+            ], 500);
         }
 
         // Event generik (sama dipakai bidding biasa) — pelanggan order.show
@@ -966,6 +981,10 @@ class MitraJastipOrderController extends Controller
                 'id'          => $item->id,
                 'produk_id'   => $item->jastip_produk_id,
                 'warung_id'   => $item->produk?->warung_id,
+                // Case-19 — UI kurir dikelompokkan per warung, nama warung
+                // WAJIB ada supaya grouping berguna (ID mentah tidak berarti
+                // apa-apa buat kurir di lapangan).
+                'warung_nama' => $item->produk?->warung?->nama,
                 'nama'        => $item->produk?->nama ?? '(produk dihapus)',
                 // Fallback ke foto ProdukMaster kalau produk belum punya
                 // foto sendiri (case-3 § A1).
