@@ -8,6 +8,7 @@ use App\Models\Merek;
 use App\Models\ProdukMaster;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 /**
@@ -112,27 +113,56 @@ class ProdukMasterApiController extends Controller
             'stok.min'       => 'Stok tidak boleh negatif.',
         ]);
 
-        // Snapshot string lama (kolom `kategori`) + nama dari master, sama
-        // pola dengan ProdukApiController::store — supaya app pelanggan
-        // versi lama (baca `kategori`/`nama` langsung) tetap dapat data.
-        $produk = $toko->produks()->create([
-            'nama'               => $master->nama,
-            'deskripsi'          => $master->deskripsi,
-            'kategori'           => $master->produkKategori?->nama,
-            'produk_kategori_id' => $master->produk_kategori_id,
-            'produk_master_id'   => $master->id,
-            'satuan_produk_id'   => $master->satuan_produk_id,
-            'harga'              => $validated['harga'],
-            'stok'               => (int) $validated['stok'],
-            'berat'              => $master->berat,
-            'panjang'            => $master->panjang,
-            'lebar'              => $master->lebar,
-            'tinggi'             => $master->tinggi,
-            'mudah_pecah'        => $master->mudah_pecah,
-            'makhluk_hidup'      => $master->makhluk_hidup,
-            'is_tersedia'        => true,
-            'urutan'             => 0,
-        ]);
+        // Guard anti-duplikat (laporan user 21 Agustus 2026: dobel tap di app
+        // Flutter — jaringan lambat/tanpa indikator loading jelas bikin user
+        // tap lagi sebelum request pertama selesai — hasilnya produk sama
+        // ke-insert 2x). Endpoint ini TIDAK terima warung_id, jadi cek per
+        // (toko, produk_master) saja. Cek + insert dalam SATU transaksi
+        // dengan lockForUpdate() supaya 2 request yang datang nyaris
+        // bersamaan tidak lolos berdua.
+        $produk = null;
+        $duplikat = false;
+
+        DB::transaction(function () use ($toko, $master, $validated, &$produk, &$duplikat) {
+            $sudahAda = $toko->produks()
+                ->where('produk_master_id', $master->id)
+                ->lockForUpdate()
+                ->exists();
+
+            if ($sudahAda) {
+                $duplikat = true;
+
+                return;
+            }
+
+            // Snapshot string lama (kolom `kategori`) + nama dari master, sama
+            // pola dengan ProdukApiController::store — supaya app pelanggan
+            // versi lama (baca `kategori`/`nama` langsung) tetap dapat data.
+            $produk = $toko->produks()->create([
+                'nama'               => $master->nama,
+                'deskripsi'          => $master->deskripsi,
+                'kategori'           => $master->produkKategori?->nama,
+                'produk_kategori_id' => $master->produk_kategori_id,
+                'produk_master_id'   => $master->id,
+                'satuan_produk_id'   => $master->satuan_produk_id,
+                'harga'              => $validated['harga'],
+                'stok'               => (int) $validated['stok'],
+                'berat'              => $master->berat,
+                'panjang'            => $master->panjang,
+                'lebar'              => $master->lebar,
+                'tinggi'             => $master->tinggi,
+                'mudah_pecah'        => $master->mudah_pecah,
+                'makhluk_hidup'      => $master->makhluk_hidup,
+                'is_tersedia'        => true,
+                'urutan'             => 0,
+            ]);
+        });
+
+        if ($duplikat) {
+            return response()->json([
+                'message' => 'Produk "'.$master->nama.'" sudah pernah ditambahkan sebelumnya — tidak ditambahkan lagi supaya tidak duplikat.',
+            ], 409);
+        }
 
         $produk->load('produkMaster', 'produkKategori:id,nama', 'satuanProduk:id,nama');
         $master->load('spesifikasis.field');
