@@ -1,6 +1,8 @@
 @extends($layout ?? 'layouts.mitra')
 
-@section('title', 'Tambah Produk — Zasha Mitra')
+@section('title', 'Tambah Produk — ' . ($prefix === 'seller' ? 'Zasha Seller' : 'Zasha Mitra'))
+@section('page-title', 'Tambah Produk')
+@section('page-subtitle', 'Ambil dari Produk Master atau isi manual')
 
 @section('content')
 <section class="min-h-screen pb-12">
@@ -8,16 +10,16 @@
 
         {{-- Breadcrumb --}}
         <nav class="flex items-center gap-1.5 text-xs text-slate-500 mb-5">
-            <a href="{{ route($prefix.'.beranda') }}" class="hover:text-emerald-700 transition">Beranda</a>
+            <a href="{{ route($prefix.'.beranda') }}" class="hover:text-accent-700 transition">Beranda</a>
             <span>/</span>
-            <a href="{{ route($prefix.'.produk.index') }}" class="hover:text-emerald-700 transition">Produk Saya</a>
+            <a href="{{ route($prefix.'.produk.index') }}" class="hover:text-accent-700 transition">Produk Saya</a>
             <span>/</span>
             <span class="text-slate-700 font-semibold">Tambah Produk</span>
         </nav>
 
         {{-- Header --}}
         <div class="mb-6">
-            <p class="text-xs font-semibold uppercase tracking-widest text-emerald-700 mb-1">{{ $toko->nama_toko }}</p>
+            <p class="text-xs font-semibold uppercase tracking-widest text-accent-700 mb-1">{{ $toko->nama_toko }}</p>
             <h1 class="text-xl sm:text-2xl font-bold text-slate-900">Tambah Produk</h1>
         </div>
 
@@ -42,10 +44,10 @@
             <button type="button" @click="open = !open"
                     class="w-full flex items-center justify-between text-left">
                 <span class="flex items-center gap-2">
-                    <x-zicon name="magnifying-glass" class="w-5 h-5 text-emerald-700"/>
+                    <x-zicon name="magnifying-glass" class="w-5 h-5 text-accent-700"/>
                     <span class="text-sm font-semibold text-navy-800">Tambah dari Produk Master</span>
                 </span>
-                <span class="text-xs font-semibold text-emerald-700" x-text="open ? 'Tutup' : 'Buka'"></span>
+                <span class="text-xs font-semibold text-accent-700" x-text="open ? 'Tutup' : 'Buka'"></span>
             </button>
 
             <div x-show="open" x-cloak class="mt-4 space-y-4" x-transition>
@@ -54,12 +56,12 @@
                 <div class="flex flex-col sm:flex-row gap-2">
                     <input type="text" x-model="q" @keydown.enter.prevent="cari()"
                            placeholder="Cari nama atau merek produk..."
-                           class="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition">
+                           class="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-accent-500 focus:ring-2 focus:ring-accent-100 outline-none transition">
                     <input type="text" x-model="barcode" @keydown.enter.prevent="cari()"
                            inputmode="numeric" placeholder="Atau scan/ketik barcode"
-                           class="sm:w-56 px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition">
+                           class="sm:w-56 px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-accent-500 focus:ring-2 focus:ring-accent-100 outline-none transition">
                     <button type="button" @click="cari()" :disabled="loading"
-                            class="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-sm font-semibold py-2.5 px-5 rounded-xl transition shrink-0">
+                            class="bg-accent-600 hover:bg-accent-700 disabled:opacity-50 text-white text-sm font-semibold py-2.5 px-5 rounded-xl transition shrink-0">
                         <span x-show="!loading">Cari</span>
                         <span x-show="loading">Mencari...</span>
                     </button>
@@ -67,13 +69,13 @@
 
                 <p x-show="searched && !loading && hasil.length === 0" x-cloak class="text-sm text-slate-500">
                     Tidak ketemu di Produk Master — lanjutkan isi form manual di bawah, atau
-                    <a href="{{ route($prefix.'.produk.master.usul.form') }}" class="text-emerald-700 font-semibold hover:underline">usulkan produk master baru</a>.
+                    <a href="{{ route($prefix.'.produk.master.usul.form') }}" class="text-accent-700 font-semibold hover:underline">usulkan produk master baru</a>.
                 </p>
 
                 <div x-show="hasil.length > 0" x-cloak class="space-y-2 max-h-80 overflow-y-auto">
                     <template x-for="m in hasil" :key="m.id">
                         <button type="button" @click="pilih(m)"
-                                class="w-full flex items-center gap-3 p-3 rounded-xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/40 transition text-left">
+                                class="w-full flex items-center gap-3 p-3 rounded-xl border border-slate-200 hover:border-accent-400 hover:bg-accent-50-40 transition text-left">
                             <img x-show="m.foto_url" :src="m.foto_url" class="w-12 h-12 rounded-lg object-cover bg-slate-100 shrink-0">
                             <div x-show="!m.foto_url" class="w-12 h-12 rounded-lg bg-slate-100 shrink-0"></div>
                             <span class="min-w-0 flex-1">
@@ -105,17 +107,17 @@
                             <div>
                                 <label class="block text-xs font-semibold text-navy-800 mb-1">Harga Jual (Rp)</label>
                                 <input type="number" name="harga" min="0" required
-                                       class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition">
+                                       class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:border-accent-500 focus:ring-2 focus:ring-accent-100 outline-none transition">
                             </div>
                             <div>
                                 <label class="block text-xs font-semibold text-navy-800 mb-1">Stok</label>
                                 <input type="number" name="stok" min="0" required
-                                       class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition">
+                                       class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:border-accent-500 focus:ring-2 focus:ring-accent-100 outline-none transition">
                             </div>
                         </div>
                         <div class="flex gap-2">
                             <button type="submit"
-                                    class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold py-2.5 px-5 rounded-xl transition">
+                                    class="bg-accent-600 hover:bg-accent-700 text-white text-sm font-semibold py-2.5 px-5 rounded-xl transition">
                                 Tambahkan Produk Ini
                             </button>
                             <button type="button" @click="dipilih = null"
@@ -149,7 +151,7 @@
                            value="{{ old('nama') }}"
                            placeholder="cth. Nasi Padang Ayam"
                            maxlength="200"
-                           class="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition @error('nama') border-red-400 @enderror">
+                           class="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:border-accent-500 focus:ring-2 focus:ring-accent-100 outline-none transition @error('nama') border-red-400 @enderror">
                     @error('nama')
                         <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
                     @enderror
@@ -159,7 +161,7 @@
                 <div x-data="{ kategoriId: '{{ old('produk_kategori_id') }}', kategoris: {{ $kategoris->map(fn ($k) => ['id' => (string) $k->id, 'tampilkan_dimensi' => (bool) $k->tampilkan_dimensi, 'tampilkan_sifat_barang' => (bool) $k->tampilkan_sifat_barang])->values()->toJson() }} }">
                     <label for="produk_kategori_id" class="block text-sm font-semibold text-navy-800 mb-1.5">Kategori</label>
                     <select id="produk_kategori_id" name="produk_kategori_id" x-model="kategoriId"
-                            class="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition @error('produk_kategori_id') border-red-400 @enderror">
+                            class="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:border-accent-500 focus:ring-2 focus:ring-accent-100 outline-none transition @error('produk_kategori_id') border-red-400 @enderror">
                         <option value="">— Pilih kategori —</option>
                         @foreach ($kategoris as $kategori)
                             <option value="{{ $kategori->id }}" @selected((string) old('produk_kategori_id') === (string) $kategori->id)>{{ $kategori->nama }}</option>
@@ -174,19 +176,19 @@
                         <div>
                             <label for="panjang" class="block text-xs font-semibold text-navy-800 mb-1.5">Panjang (cm)</label>
                             <input type="number" id="panjang" name="panjang" value="{{ old('panjang') }}" min="0" step="0.1"
-                                   class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition @error('panjang') border-red-400 @enderror">
+                                   class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-accent-500 focus:ring-2 focus:ring-accent-100 outline-none transition @error('panjang') border-red-400 @enderror">
                             @error('panjang')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
                         </div>
                         <div>
                             <label for="lebar" class="block text-xs font-semibold text-navy-800 mb-1.5">Lebar (cm)</label>
                             <input type="number" id="lebar" name="lebar" value="{{ old('lebar') }}" min="0" step="0.1"
-                                   class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition @error('lebar') border-red-400 @enderror">
+                                   class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-accent-500 focus:ring-2 focus:ring-accent-100 outline-none transition @error('lebar') border-red-400 @enderror">
                             @error('lebar')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
                         </div>
                         <div>
                             <label for="tinggi" class="block text-xs font-semibold text-navy-800 mb-1.5">Tinggi (cm)</label>
                             <input type="number" id="tinggi" name="tinggi" value="{{ old('tinggi') }}" min="0" step="0.1"
-                                   class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition @error('tinggi') border-red-400 @enderror">
+                                   class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-accent-500 focus:ring-2 focus:ring-accent-100 outline-none transition @error('tinggi') border-red-400 @enderror">
                             @error('tinggi')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
                         </div>
                     </div>
@@ -194,12 +196,12 @@
                     <div x-show="kategoris.find(k => k.id === kategoriId)?.tampilkan_sifat_barang" x-cloak class="mt-4 space-y-2">
                         <label class="flex items-center gap-2 cursor-pointer select-none">
                             <input type="checkbox" name="mudah_pecah" value="1" @checked(old('mudah_pecah'))
-                                   class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                                   class="rounded border-slate-300 text-accent-600 focus:ring-accent-500">
                             <span class="text-sm text-slate-700">⚠️ Mudah Pecah</span>
                         </label>
                         <label class="flex items-center gap-2 cursor-pointer select-none">
                             <input type="checkbox" name="makhluk_hidup" value="1" @checked(old('makhluk_hidup'))
-                                   class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                                   class="rounded border-slate-300 text-accent-600 focus:ring-accent-500">
                             <span class="text-sm text-slate-700">🌱 Makhluk Hidup (Hewan/Tumbuhan)</span>
                         </label>
                     </div>
@@ -218,7 +220,7 @@
                                    placeholder="0"
                                    min="0"
                                    step="500"
-                                   class="w-full pl-9 pr-4 py-3 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition @error('harga') border-red-400 @enderror">
+                                   class="w-full pl-9 pr-4 py-3 rounded-xl border border-slate-200 text-sm focus:border-accent-500 focus:ring-2 focus:ring-accent-100 outline-none transition @error('harga') border-red-400 @enderror">
                         </div>
                         @error('harga')
                             <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
@@ -233,7 +235,7 @@
                                value="{{ old('stok', 0) }}"
                                placeholder="0"
                                min="0"
-                               class="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition @error('stok') border-red-400 @enderror">
+                               class="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:border-accent-500 focus:ring-2 focus:ring-accent-100 outline-none transition @error('stok') border-red-400 @enderror">
                         @error('stok')
                             <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
                         @enderror
@@ -244,7 +246,7 @@
                 <div>
                     <label for="satuan_produk_id" class="block text-sm font-semibold text-navy-800 mb-1.5">Satuan</label>
                     <select id="satuan_produk_id" name="satuan_produk_id"
-                            class="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition @error('satuan_produk_id') border-red-400 @enderror">
+                            class="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:border-accent-500 focus:ring-2 focus:ring-accent-100 outline-none transition @error('satuan_produk_id') border-red-400 @enderror">
                         <option value="">— Pilih satuan —</option>
                         @foreach ($satuans as $satuan)
                             <option value="{{ $satuan->id }}" @selected((string) old('satuan_produk_id') === (string) $satuan->id)>{{ $satuan->nama }}</option>
@@ -263,7 +265,7 @@
                                value="{{ old('berat') }}"
                                placeholder="0"
                                min="0"
-                               class="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition @error('berat') border-red-400 @enderror">
+                               class="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:border-accent-500 focus:ring-2 focus:ring-accent-100 outline-none transition @error('berat') border-red-400 @enderror">
                         @error('berat')
                             <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
                         @enderror
@@ -272,7 +274,7 @@
                     <div>
                         <label for="satuan_berat" class="block text-sm font-semibold text-navy-800 mb-1.5">Satuan Berat</label>
                         <select id="satuan_berat" name="satuan_berat"
-                                class="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition @error('satuan_berat') border-red-400 @enderror">
+                                class="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:border-accent-500 focus:ring-2 focus:ring-accent-100 outline-none transition @error('satuan_berat') border-red-400 @enderror">
                             <option value="">— Pilih —</option>
                             @foreach (\App\Models\JastipProduk::SATUAN_BERAT_OPTIONS as $value => $label)
                                 <option value="{{ $value }}" @selected(old('satuan_berat') === $value)>{{ $label }}</option>
@@ -297,7 +299,7 @@
                     <div>
                         <label for="warung_id" class="block text-sm font-semibold text-navy-800 mb-1.5">Warung Asal</label>
                         <select id="warung_id" name="warung_id" required
-                                class="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition @error('warung_id') border-red-400 @enderror">
+                                class="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:border-accent-500 focus:ring-2 focus:ring-accent-100 outline-none transition @error('warung_id') border-red-400 @enderror">
                             <option value="">— Pilih warung —</option>
                             @foreach ($warungs as $warung)
                                 <option value="{{ $warung->id }}" @selected((string) old('warung_id') === (string) $warung->id)>{{ $warung->nama }}</option>
@@ -317,7 +319,7 @@
                 <div>
                     <label class="flex items-center gap-2 mb-1.5 cursor-pointer select-none">
                         <input type="checkbox" name="is_promo" value="1" x-model="isPromo"
-                               class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                               class="rounded border-slate-300 text-accent-600 focus:ring-accent-500">
                         <span class="text-sm font-semibold text-navy-800">Harga Promo</span>
                     </label>
                     <div x-show="isPromo" x-cloak>
@@ -328,7 +330,7 @@
                                    placeholder="0"
                                    min="0"
                                    step="500"
-                                   class="w-full pl-9 pr-4 py-3 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition @error('harga_promo') border-red-400 @enderror">
+                                   class="w-full pl-9 pr-4 py-3 rounded-xl border border-slate-200 text-sm focus:border-accent-500 focus:ring-2 focus:ring-accent-100 outline-none transition @error('harga_promo') border-red-400 @enderror">
                         </div>
                         <p class="mt-1 text-xs text-slate-400">Harus lebih murah dari harga asli.</p>
                         @error('harga_promo')
@@ -343,17 +345,17 @@
                     <div class="space-y-2">
                         <label class="flex items-center gap-2 cursor-pointer select-none">
                             <input type="radio" name="ongkir_mode" value="normal" x-model="ongkirMode"
-                                   class="border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                                   class="border-slate-300 text-accent-600 focus:ring-accent-500">
                             <span class="text-sm text-slate-700">Ongkir Normal</span>
                         </label>
                         <label class="flex items-center gap-2 cursor-pointer select-none">
                             <input type="radio" name="ongkir_mode" value="gratis" x-model="ongkirMode"
-                                   class="border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                                   class="border-slate-300 text-accent-600 focus:ring-accent-500">
                             <span class="text-sm text-slate-700">Gratis Ongkir</span>
                         </label>
                         <label class="flex items-center gap-2 cursor-pointer select-none">
                             <input type="radio" name="ongkir_mode" value="potongan" x-model="ongkirMode"
-                                   class="border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                                   class="border-slate-300 text-accent-600 focus:ring-accent-500">
                             <span class="text-sm text-slate-700">Potongan Ongkir</span>
                         </label>
                     </div>
@@ -363,7 +365,7 @@
                                    value="{{ old('ongkir_potongan_persen') }}"
                                    placeholder="cth. 20"
                                    min="1" max="99"
-                                   class="w-full pl-4 pr-9 py-3 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition @error('ongkir_potongan_persen') border-red-400 @enderror">
+                                   class="w-full pl-4 pr-9 py-3 rounded-xl border border-slate-200 text-sm focus:border-accent-500 focus:ring-2 focus:ring-accent-100 outline-none transition @error('ongkir_potongan_persen') border-red-400 @enderror">
                             <span class="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-slate-400 font-medium pointer-events-none">%</span>
                         </div>
                         @error('ongkir_potongan_persen')
@@ -376,7 +378,7 @@
                 <div>
                     <label class="flex items-center gap-2 cursor-pointer select-none">
                         <input type="checkbox" name="boleh_kurir_lain" value="1" @checked(old('boleh_kurir_lain'))
-                               class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                               class="rounded border-slate-300 text-accent-600 focus:ring-accent-500">
                         <span class="text-sm font-semibold text-navy-800">Boleh diantar kurir lain</span>
                     </label>
                     <p class="mt-1 text-xs text-slate-400">Kalau dimatikan, order produk ini hanya boleh diantar kamu sendiri (pemilik toko).</p>
@@ -389,7 +391,7 @@
                               rows="3"
                               maxlength="1000"
                               placeholder="Opsional — ceritakan produk ini singkat"
-                              class="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition resize-none @error('deskripsi') border-red-400 @enderror">{{ old('deskripsi') }}</textarea>
+                              class="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:border-accent-500 focus:ring-2 focus:ring-accent-100 outline-none transition resize-none @error('deskripsi') border-red-400 @enderror">{{ old('deskripsi') }}</textarea>
                     @error('deskripsi')
                         <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
                     @enderror
@@ -405,8 +407,8 @@
                                   file:mr-4 file:py-2 file:px-4
                                   file:rounded-xl file:border-0
                                   file:text-sm file:font-semibold
-                                  file:bg-emerald-50 file:text-emerald-700
-                                  hover:file:bg-emerald-100 transition
+                                  file:bg-accent-50 file:text-accent-700
+                                  hover:file:bg-accent-100 transition
                                   @error('fotos') ring-1 ring-red-400 rounded-xl @enderror
                                   @error('fotos.*') ring-1 ring-red-400 rounded-xl @enderror">
                     <p class="mt-1 text-xs text-slate-400">JPG / PNG / WebP, maks 10 MB per foto. Foto pertama jadi sampul. Rasio 1:1 (kotak) disarankan.</p>
@@ -421,7 +423,7 @@
                         <template x-for="(src, i) in previews" :key="i">
                             <div class="relative aspect-square rounded-lg overflow-hidden border border-slate-200">
                                 <img :src="src" class="w-full h-full object-cover">
-                                <span x-show="i === 0" class="absolute bottom-0 inset-x-0 bg-emerald-600/90 text-white text-[10px] font-semibold text-center py-0.5">Sampul</span>
+                                <span x-show="i === 0" class="absolute bottom-0 inset-x-0 bg-accent-600-90 text-white text-[10px] font-semibold text-center py-0.5">Sampul</span>
                             </div>
                         </template>
                     </div>
@@ -434,7 +436,7 @@
                 <div class="flex items-center justify-between mb-1.5">
                     <label class="block text-sm font-semibold text-navy-800">Varian Produk</label>
                     <button type="button" onclick="tambahGrupVarian()"
-                            class="text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-lg transition">
+                            class="text-xs font-semibold text-accent-700 bg-accent-50 hover:bg-accent-100 px-3 py-1.5 rounded-lg transition">
                         + Tambah Grup Varian
                     </button>
                 </div>
@@ -446,7 +448,7 @@
             {{-- Tombol aksi --}}
             <div class="flex items-center gap-3 mt-5">
                 <button type="submit"
-                        class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold py-3 px-6 rounded-xl shadow-sm shadow-emerald-600/20 transition">
+                        class="flex-1 bg-accent-600 hover:bg-accent-700 text-white text-sm font-semibold py-3 px-6 rounded-xl shadow-sm shadow-accent-600-20 transition">
                     Simpan Produk
                 </button>
                 <a href="{{ route($prefix.'.produk.index') }}"

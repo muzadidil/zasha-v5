@@ -111,12 +111,12 @@
 
             @foreach ($kartu as $k)
                 <a href="{{ $k['href'] }}"
-                   class="group rounded-2xl bg-white ring-1 ring-slate-200 p-4 sm:p-5 hover:ring-emerald-300 hover:shadow-sm transition">
+                   class="group rounded-2xl bg-white ring-1 ring-slate-200 p-4 sm:p-5 hover:ring-accent-300 hover:shadow-sm transition">
                     <div class="flex items-start justify-between mb-3">
                         <div class="w-9 h-9 rounded-xl {{ $tone[$k['tone']][0] }} grid place-items-center">
                             <x-zicon :name="$k['icon']" class="w-5 h-5 {{ $tone[$k['tone']][1] }}"/>
                         </div>
-                        <x-zicon name="arrow-up-right" class="w-4 h-4 text-slate-300 group-hover:text-emerald-600 transition"/>
+                        <x-zicon name="arrow-up-right" class="w-4 h-4 text-slate-300 group-hover:text-accent-600 transition"/>
                     </div>
                     <p class="text-2xl sm:text-3xl font-extrabold text-navy-900 leading-none mb-1 tabular-nums">{{ number_format($k['nilai'], 0, ',', '.') }}</p>
                     <p class="text-xs font-semibold text-slate-500">{{ $k['label'] }}</p>
@@ -133,7 +133,7 @@
                         <h2 class="text-sm font-bold text-navy-900">Produk Terbaru</h2>
                         <p class="text-xs text-slate-500">5 produk yang terakhir kamu tambahkan</p>
                     </div>
-                    <a href="{{ route('seller.produk.index') }}" class="text-xs font-bold text-emerald-700 hover:text-emerald-800 transition shrink-0">Lihat semua &rarr;</a>
+                    <a href="{{ route('seller.produk.index') }}" class="text-xs font-bold text-accent-700 hover:text-accent-800 transition shrink-0">Lihat semua &rarr;</a>
                 </div>
 
                 @if ($produkTerbaru->isEmpty())
@@ -144,7 +144,7 @@
                         <p class="text-sm font-semibold text-navy-900 mb-1">Belum ada produk</p>
                         <p class="text-xs text-slate-500 mb-4 max-w-xs mx-auto">Cara tercepat: ambil dari Produk Master, kamu cukup isi harga &amp; stok.</p>
                         <a href="{{ route('seller.produk.master.index') }}"
-                           class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-700 transition">
+                           class="inline-flex items-center gap-1.5 rounded-xl bg-accent-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-accent-700 transition">
                             <x-zicon name="cube" class="w-4 h-4"/>
                             Buka Produk Master
                         </a>
@@ -223,7 +223,7 @@
                 <div class="rounded-2xl bg-white ring-1 ring-slate-200 p-5">
                     <div class="flex items-center justify-between gap-2 mb-3">
                         <h2 class="text-sm font-bold text-navy-900">Warung Kamu</h2>
-                        <a href="{{ route('seller.warung.index') }}" class="text-xs font-bold text-emerald-700 hover:text-emerald-800 transition shrink-0">Kelola &rarr;</a>
+                        <a href="{{ route('seller.warung.index') }}" class="text-xs font-bold text-accent-700 hover:text-accent-800 transition shrink-0">Kelola &rarr;</a>
                     </div>
 
                     @if ($warungs->isEmpty())
@@ -232,7 +232,7 @@
                             kamu bisa bikin baru atau gabung ke warung yang sudah ada.
                         </p>
                         <a href="{{ route('seller.warung.create') }}"
-                           class="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-700 transition">
+                           class="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-accent-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-accent-700 transition">
                             <x-zicon name="plus" class="w-3.5 h-3.5"/>
                             Tambah Warung
                         </a>

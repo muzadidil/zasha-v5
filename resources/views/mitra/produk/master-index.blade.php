@@ -1,6 +1,8 @@
 @extends($layout ?? 'layouts.mitra')
 
 @section('title', 'Produk Master — Zasha')
+@section('page-title', 'Produk Master')
+@section('page-subtitle', 'Katalog produk siap pakai dari Zasha')
 
 @section('content')
 <section class="min-h-screen pb-12">
@@ -8,7 +10,7 @@
 
         {{-- Breadcrumb --}}
         <nav class="flex items-center gap-1.5 text-xs text-slate-500 mb-5">
-            <a href="{{ route($prefix.'.beranda') }}" class="hover:text-emerald-700 transition">Beranda</a>
+            <a href="{{ route($prefix.'.beranda') }}" class="hover:text-accent-700 transition">Beranda</a>
             <span>/</span>
             <span class="text-slate-700 font-semibold">Produk Master</span>
         </nav>
@@ -16,18 +18,18 @@
         {{-- Header --}}
         <div class="flex items-center justify-between mb-6 gap-3">
             <div>
-                <p class="text-xs font-semibold uppercase tracking-widest text-emerald-700 mb-1">{{ $toko->nama_toko }}</p>
+                <p class="text-xs font-semibold uppercase tracking-widest text-accent-700 mb-1">{{ $toko->nama_toko }}</p>
                 <h1 class="text-xl sm:text-2xl font-bold text-slate-900">Produk Master</h1>
             </div>
             <a href="{{ route($prefix.'.produk.master.usul.form') }}"
-               class="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold px-4 py-2.5 rounded-lg shadow-sm transition shrink-0">
+               class="inline-flex items-center gap-1.5 bg-accent-600 hover:bg-accent-700 text-white text-sm font-semibold px-4 py-2.5 rounded-lg shadow-sm transition shrink-0">
                 <x-zicon name="plus" class="w-4 h-4"/>
                 Usul Produk Master
             </a>
         </div>
 
         @if (session('success'))
-            <div class="flex items-start gap-3 bg-emerald-50 border-l-4 border-emerald-500 rounded-xl p-4 mb-5 text-emerald-800 text-sm">
+            <div class="flex items-start gap-3 bg-accent-50 border-l-4 border-accent-500 rounded-xl p-4 mb-5 text-accent-800 text-sm">
                 <x-zicon name="check-circle" class="w-5 h-5 mt-0.5 shrink-0"/>
                 <span>{{ session('success') }}</span>
             </div>
@@ -52,7 +54,7 @@
                                 </div>
                                 <span @class([
                                     'shrink-0 text-xs font-semibold px-2.5 py-1 rounded-full',
-                                    'bg-emerald-50 text-emerald-700' => $r->status === 'approved',
+                                    'bg-accent-50 text-accent-700' => $r->status === 'approved',
                                     'bg-amber-50 text-amber-700'     => $r->status === 'pending',
                                     'bg-red-50 text-red-700'         => $r->status === 'rejected',
                                 ])>
@@ -76,25 +78,25 @@
                 <div class="relative">
                     <x-zicon name="magnifying-glass" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"/>
                     <input type="text" name="q" value="{{ $q }}" placeholder="Cari nama atau merek..."
-                           class="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition">
+                           class="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-accent-500 focus:ring-2 focus:ring-accent-100 outline-none transition">
                 </div>
                 <div class="flex gap-2 flex-wrap">
                     <select name="kategori" onchange="this.form.submit()"
-                            class="flex-1 min-w-[8rem] px-3 py-2 rounded-lg border border-slate-200 text-xs focus:border-emerald-500 outline-none">
+                            class="flex-1 min-w-[8rem] px-3 py-2 rounded-lg border border-slate-200 text-xs focus:border-accent-500 outline-none">
                         <option value="">Semua Kategori</option>
                         @foreach ($kategoris as $k)
                             <option value="{{ $k->id }}" @selected((string) $kategoriId === (string) $k->id)>{{ $k->nama }}</option>
                         @endforeach
                     </select>
                     <select name="merek" onchange="this.form.submit()"
-                            class="flex-1 min-w-[8rem] px-3 py-2 rounded-lg border border-slate-200 text-xs focus:border-emerald-500 outline-none">
+                            class="flex-1 min-w-[8rem] px-3 py-2 rounded-lg border border-slate-200 text-xs focus:border-accent-500 outline-none">
                         <option value="">Semua Merek</option>
                         @foreach ($mereks as $m)
                             <option value="{{ $m->id }}" @selected((string) $merekId === (string) $m->id)>{{ $m->nama }}</option>
                         @endforeach
                     </select>
                     <select name="sort" onchange="this.form.submit()"
-                            class="flex-1 min-w-[8rem] px-3 py-2 rounded-lg border border-slate-200 text-xs focus:border-emerald-500 outline-none">
+                            class="flex-1 min-w-[8rem] px-3 py-2 rounded-lg border border-slate-200 text-xs focus:border-accent-500 outline-none">
                         <option value="nama" @selected($sort === 'nama')>Urutkan: Nama A-Z</option>
                         <option value="merek" @selected($sort === 'merek')>Urutkan: Merek</option>
                         <option value="kategori" @selected($sort === 'kategori')>Urutkan: Kategori</option>
@@ -116,7 +118,7 @@
                 <div class="flex items-center justify-between mb-3">
                     <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-600 cursor-pointer">
                         <input type="checkbox"
-                               class="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                               class="w-4 h-4 rounded border-slate-300 text-accent-600 focus:ring-accent-500"
                                :checked="semuaTerpilih"
                                @change="$event.target.checked ? pilihSemua() : batalSemuaHalamanIni()">
                         Pilih semua di halaman ini ({{ $katalog->count() }} produk)
@@ -129,9 +131,9 @@
                 <div class="grid sm:grid-cols-2 gap-3 pb-20">
                     @foreach ($katalog as $m)
                         <label class="bg-white rounded-xl ring-1 ring-slate-200 p-4 flex items-center gap-3 cursor-pointer transition"
-                               :class="dipilih[{{ $m->id }}] ? 'ring-2 ring-emerald-500 bg-emerald-50/40' : ''">
+                               :class="dipilih[{{ $m->id }}] ? 'ring-2 ring-accent-500 bg-accent-50-40' : ''">
                             <input type="checkbox"
-                                   class="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 shrink-0"
+                                   class="w-4 h-4 rounded border-slate-300 text-accent-600 focus:ring-accent-500 shrink-0"
                                    :checked="!!dipilih[{{ $m->id }}]"
                                    @change="toggle({{ $m->id }}, $event.target.checked, {
                                         nama: @js($m->nama),
@@ -146,7 +148,7 @@
                                 <p class="text-sm font-semibold text-navy-800 truncate">{{ $m->nama }}</p>
                                 <p class="text-xs text-slate-500 truncate">{{ collect([$m->merek?->nama, $m->produkKategori?->nama])->filter()->implode(' · ') ?: '—' }}</p>
                                 @if ($m->harga_referensi)
-                                    <p class="text-xs text-emerald-700 font-semibold mt-0.5">Harga referensi: Rp {{ number_format($m->harga_referensi, 0, ',', '.') }}</p>
+                                    <p class="text-xs text-accent-700 font-semibold mt-0.5">Harga referensi: Rp {{ number_format($m->harga_referensi, 0, ',', '.') }}</p>
                                 @endif
                             </div>
                         </label>
@@ -166,7 +168,7 @@
                     <div class="flex gap-2">
                         <button type="button" @click="reset()" class="text-xs font-semibold text-slate-500 px-3 py-2">Batal</button>
                         <button type="button" @click="bukaModal()"
-                                class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold px-4 py-2.5 rounded-lg shadow-sm transition">
+                                class="bg-accent-600 hover:bg-accent-700 text-white text-sm font-semibold px-4 py-2.5 rounded-lg shadow-sm transition">
                             Tambah ke Warung
                         </button>
                     </div>
@@ -226,7 +228,7 @@
                         </template>
 
                         <button type="submit" :disabled="{{ $toko->warungs->isEmpty() ? 'true' : 'false' }}"
-                                class="w-full bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-sm font-semibold py-2.5 rounded-lg shadow-sm transition">
+                                class="w-full bg-accent-600 hover:bg-accent-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-sm font-semibold py-2.5 rounded-lg shadow-sm transition">
                             Tambah <span x-text="jumlah"></span> Produk ke Warung
                         </button>
                     </form>

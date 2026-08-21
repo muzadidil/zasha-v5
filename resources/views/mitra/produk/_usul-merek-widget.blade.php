@@ -53,13 +53,13 @@
     <div class="flex gap-2">
         <input type="text" x-model="nama" @keydown.enter.prevent="kirim()" maxlength="100"
                placeholder="Nama merek, mis. Sabun Giv"
-               class="flex-1 px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition">
+               class="flex-1 px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-accent-500 focus:ring-2 focus:ring-accent-100 outline-none transition">
         <button type="button" @click="kirim()" :disabled="loading"
-                class="shrink-0 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-sm font-semibold px-5 rounded-xl transition">
+                class="shrink-0 bg-accent-600 hover:bg-accent-700 disabled:opacity-50 text-white text-sm font-semibold px-5 rounded-xl transition">
             <span x-show="!loading">Kirim</span>
             <span x-show="loading">...</span>
         </button>
     </div>
 
-    <p x-show="pesan" x-cloak class="text-xs mt-2" :class="sukses ? 'text-emerald-700' : 'text-red-600'" x-text="pesan"></p>
+    <p x-show="pesan" x-cloak class="text-xs mt-2" :class="sukses ? 'text-accent-700' : 'text-red-600'" x-text="pesan"></p>
 </div>

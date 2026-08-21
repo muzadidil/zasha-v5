@@ -1,6 +1,8 @@
 @extends($layout ?? 'layouts.mitra')
 
-@section('title', 'Import Produk — Zasha Mitra')
+@section('title', 'Import Produk — ' . ($prefix === 'seller' ? 'Zasha Seller' : 'Zasha Mitra'))
+@section('page-title', 'Impor Produk')
+@section('page-subtitle', 'Unggah banyak produk sekaligus lewat Excel')
 
 @section('content')
 <section class="min-h-screen pb-12">
@@ -8,16 +10,16 @@
 
         {{-- Breadcrumb --}}
         <nav class="flex items-center gap-1.5 text-xs text-slate-500 mb-5">
-            <a href="{{ route($prefix.'.beranda') }}" class="hover:text-emerald-700 transition">Beranda</a>
+            <a href="{{ route($prefix.'.beranda') }}" class="hover:text-accent-700 transition">Beranda</a>
             <span>/</span>
-            <a href="{{ route($prefix.'.produk.index') }}" class="hover:text-emerald-700 transition">Produk Saya</a>
+            <a href="{{ route($prefix.'.produk.index') }}" class="hover:text-accent-700 transition">Produk Saya</a>
             <span>/</span>
             <span class="text-slate-700 font-semibold">Import Produk</span>
         </nav>
 
         {{-- Header --}}
         <div class="mb-6">
-            <p class="text-xs font-semibold uppercase tracking-widest text-emerald-700 mb-1">{{ $toko->nama_toko }}</p>
+            <p class="text-xs font-semibold uppercase tracking-widest text-accent-700 mb-1">{{ $toko->nama_toko }}</p>
             <h1 class="text-xl sm:text-2xl font-bold text-slate-900">Import Produk dari Excel</h1>
             <p class="text-sm text-slate-500 mt-1">Tambahkan banyak produk sekaligus tanpa input manual satu-satu.</p>
         </div>
@@ -49,7 +51,7 @@
         {{-- Step 1: unduh template --}}
         <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-6 mb-5">
             <div class="flex items-start gap-3">
-                <div class="w-9 h-9 rounded-full bg-emerald-50 text-emerald-700 font-bold flex items-center justify-center shrink-0">1</div>
+                <div class="w-9 h-9 rounded-full bg-accent-50 text-accent-700 font-bold flex items-center justify-center shrink-0">1</div>
                 <div class="flex-1">
                     <h2 class="text-sm font-bold text-slate-900 mb-1">Unduh template Excel</h2>
                     <p class="text-xs text-slate-500 mb-3">
@@ -94,7 +96,7 @@
         {{-- Step 2: upload --}}
         <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-6">
             <div class="flex items-start gap-3">
-                <div class="w-9 h-9 rounded-full bg-emerald-50 text-emerald-700 font-bold flex items-center justify-center shrink-0">2</div>
+                <div class="w-9 h-9 rounded-full bg-accent-50 text-accent-700 font-bold flex items-center justify-center shrink-0">2</div>
                 <div class="flex-1">
                     <h2 class="text-sm font-bold text-slate-900 mb-1">Upload file yang sudah diisi</h2>
                     <p class="text-xs text-slate-500 mb-4">Format .xlsx atau .xls — maksimal 5 MB.</p>
@@ -104,15 +106,15 @@
                         <input type="file" name="file" accept=".xlsx,.xls" required
                                class="block w-full text-sm text-slate-700 mb-4
                                       file:mr-4 file:py-2.5 file:px-4 file:rounded-lg file:border-0
-                                      file:text-sm file:font-semibold file:bg-emerald-50 file:text-emerald-700
-                                      hover:file:bg-emerald-100">
+                                      file:text-sm file:font-semibold file:bg-accent-50 file:text-accent-700
+                                      hover:file:bg-accent-100">
                         @error('file')
                             <p class="mt-1 mb-3 text-xs text-red-600">{{ $message }}</p>
                         @enderror
 
                         <div class="flex items-center gap-3">
                             <button type="submit"
-                                    class="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold px-4 py-2.5 rounded-lg shadow-sm transition">
+                                    class="inline-flex items-center gap-1.5 bg-accent-600 hover:bg-accent-700 text-white text-sm font-semibold px-4 py-2.5 rounded-lg shadow-sm transition">
                                 Import Produk
                             </button>
                             <a href="{{ route($prefix.'.produk.index') }}" class="text-sm text-slate-500 hover:text-slate-700 transition">Batal</a>

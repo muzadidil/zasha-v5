@@ -13,6 +13,26 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 @vite(['resources/css/app.css', 'resources/js/app.js'])
+{{-- Aksen navy/gold untuk SELURUH area seller, termasuk view yang dipakai
+     bersama domain mitra (mitra/warung/*, mitra/produk/*). View itu pakai
+     kelas *-accent-* yang membaca variabel di bawah — lihat blok penjelasan
+     di resources/css/app.css. Mitra tidak meng-override apa pun, jadi tetap
+     emerald seperti sebelumnya. --}}
+<style>
+  body {
+    --accent-50:  #f0f3fa;
+    --accent-100: #dde4f3;
+    --accent-300: #92a3d0;
+    --accent-400: #5c70b3;
+    --accent-500: #3a4f9d;
+    --accent-600: #2a3d80;
+    --accent-700: #1f2f65;
+    --accent-800: #172548;
+    --accent-600-90: rgb(42 61 128 / 0.9);
+    --accent-50-40:  rgb(240 243 250 / 0.4);
+    --accent-600-20: rgb(42 61 128 / 0.2);
+  }
+</style>
 {{-- Sengaja TIDAK ada Pusher/Echo di sini — beda dari layouts.mitra.
      zasha_seller/mitra.zasha.online sisi mitra dengar notif order realtime,
      seller cuma kelola warung+produk, tidak ada event apa pun yang perlu

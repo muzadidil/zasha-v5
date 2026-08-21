@@ -45,8 +45,15 @@ use Illuminate\Support\Facades\Validator;
  * hardcode string 'mitra.warung.xxx' atau 'mitra.warung.yyy' langsung,
  * selalu lewat kedua helper itu. View Blade juga reused (lihat
  * resources/views/mitra/warung/*.blade.php, dipanggil dari kedua
- * domain) — kalau nanti view perlu dipecah beda per domain, pindahkan
- * ke folder terpisah dan sesuaikan viewPrefix().
+ * domain).
+ *
+ * BEDA WARNA PER DOMAIN (21 Agustus 2026): mitra emerald, seller
+ * navy/gold. Ini TIDAK diselesaikan dengan menggandakan view — view
+ * tetap SATU salinan, warnanya pakai kelas `*-accent-*` yang membaca
+ * custom property `--accent-*`. Nilai default (emerald) di
+ * resources/css/app.css, override seller di layouts/seller.blade.php.
+ * Menambah warna aksen baru = tambah @utility di app.css, BUKAN
+ * menyalin view. Lihat blok penjelasan panjang di app.css.
  */
 class WarungController extends Controller
 {

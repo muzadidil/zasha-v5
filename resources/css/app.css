@@ -32,6 +32,68 @@
     --color-gold-900: #3e2f0d;
 }
 
+/* =========================================================================
+ | Warna AKSEN yang bisa di-tema per-domain (21 Agustus 2026)
+ |
+ | Masalah yang dipecahkan: view mitra/warung/* & mitra/produk/* dipakai
+ | BERSAMA oleh mitra.zasha.online dan seller.zasha.online (lihat docblock
+ | Mitra\WarungController). Dua domain itu punya identitas warna beda —
+ | mitra emerald, seller navy/gold — tapi kita TIDAK mau menggandakan
+ | 3.000+ baris Blade cuma untuk beda warna (dua salinan pasti
+ | menyimpang seiring waktu).
+ |
+ | Solusi: view pakai kelas `*-accent-*`, nilainya dibaca dari custom
+ | property `--accent-*` yang di-set per-layout (lihat layouts/seller.blade.php
+ | yang meng-override; tanpa override nilainya emerald = tampilan mitra
+ | TIDAK berubah sama sekali).
+ |
+ | WAJIB pakai @utility (bukan @theme) supaya `var(--accent-*)` diresolve
+ | DI ELEMEN — kalau lewat @theme, variabelnya sudah terlanjur dihitung di
+ | :root sehingga override di body tidak berpengaruh.
+ | ======================================================================= */
+
+:root {
+    --accent-50:  #ecfdf5;
+    --accent-100: #d1fae5;
+    --accent-300: #6ee7b7;
+    --accent-400: #34d399;
+    --accent-500: #10b981;
+    --accent-600: #059669;
+    --accent-700: #047857;
+    --accent-800: #065f46;
+    /* Dipakai kelas dengan modifier transparansi (bg-accent-600/90 dst) —
+       Tailwind tidak bisa menurunkan alpha dari var(), jadi variannya
+       disediakan eksplisit di sini. */
+    --accent-600-90: rgb(5 150 105 / 0.9);
+    --accent-50-40:  rgb(236 253 245 / 0.4);
+    --accent-600-20: rgb(5 150 105 / 0.2);
+}
+
+/* Nama utility SENGAJA tanpa garis miring (bg-accent-600-90, bukan
+   bg-accent-600/90) — `/` di Tailwind adalah sintaks modifier opacity dan
+   tidak bisa dipakai sebagai nama @utility statis. */
+@utility bg-accent-50      { background-color: var(--accent-50); }
+@utility bg-accent-100     { background-color: var(--accent-100); }
+@utility bg-accent-500     { background-color: var(--accent-500); }
+@utility bg-accent-600     { background-color: var(--accent-600); }
+@utility bg-accent-700     { background-color: var(--accent-700); }
+@utility bg-accent-600-90  { background-color: var(--accent-600-90); }
+@utility bg-accent-50-40   { background-color: var(--accent-50-40); }
+
+@utility text-accent-600  { color: var(--accent-600); }
+@utility text-accent-700  { color: var(--accent-700); }
+@utility text-accent-800  { color: var(--accent-800); }
+
+@utility border-accent-400 { border-color: var(--accent-400); }
+@utility border-accent-500 { border-color: var(--accent-500); }
+@utility border-accent-600 { border-color: var(--accent-600); }
+
+@utility ring-accent-100  { --tw-ring-color: var(--accent-100); }
+@utility ring-accent-300  { --tw-ring-color: var(--accent-300); }
+@utility ring-accent-500  { --tw-ring-color: var(--accent-500); }
+
+@utility shadow-accent-600-20 { --tw-shadow-color: var(--accent-600-20); }
+
 /* Mobile-web layouts (pelanggan/mitra/seller/public) — bekas Tailwind CDN, dimigrasikan ke build Vite. */
 body { font-family: 'Plus Jakarta Sans', sans-serif; -webkit-font-smoothing: antialiased; }
 
