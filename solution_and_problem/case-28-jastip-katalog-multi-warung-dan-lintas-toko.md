@@ -243,7 +243,11 @@ Kalau semua titik jemput DAN tujuan akhir sama-sama bendera, jadi
 membingungkan — mana tujuan akhirnya?
 
 **Kabar baik:** `RouteTrackingMap` **SUDAH N-waypoint penuh** (loop marker,
-OSRM multi-koordinat, fit-bounds semua titik). Tidak perlu diubah.
+OSRM multi-koordinat, fit-bounds semua titik) — bagian rute/polyline/kamera
+tidak perlu disentuh sama sekali.
+→ **TAPI pemilihan IKON-nya perlu diubah** sesuai keputusan final pemilik
+produk — lihat §6b Jawaban 1 (versi terkoreksi), termasuk cara aman
+mengubahnya tanpa mengganggu Jastip Custom.
 
 **Blokir utama:** **tidak ada koordinat per-warung di payload manapun.**
 Item cuma punya `warung_id`/`warung_nama`, **tanpa lat/lng**. Ini harus
@@ -315,38 +319,61 @@ Kalau tetap mau, harus didahului keputusan atas 6 pertanyaan bisnis di
 
 ## 6b. ✅ KEPUTUSAN PEMILIK PRODUK (22 Agustus 2026) — 2 dari 5 pertanyaan §7 sudah dijawab
 
-### Jawaban 1 — Marker: bendera HANYA di titik akhir
-> "sebenarnya saya ingin bendera itu akhir sebagai finish, mengingat urusan
-> polyline kamu sering gagal kerjakan, saya tidak mau ambil risiko buat
-> bendera setiap titik"
+### Jawaban 1 — Marker: SETIAP titik jemput = bendera, tujuan akhir = ikon "FINISH" baru
+> "setiap titik jemput itu bendera. dan tujuan adalah icon finish"
 
-**Dipilih: GAYA DRIVER** (§4 keputusan #4 gaya 2) — bendera finish cuma di
-tujuan akhir (lokasi pelanggan), titik warung pakai dot hitam.
+**⚠️ CATATAN KOREKSI:** versi pertama catatan ini SALAH — sempat ditulis
+"bendera cuma di titik akhir (gaya driver)". Pemilik produk mengoreksi:
+maksudnya **kebalikannya**. Yang benar:
 
-**⚡ Konsekuensi bagus: NOL perubahan kode marker.** Diverifikasi langsung
-ke `zasha_core/lib/src/routing/route_tracking_map.dart:304-321` — widget ini
-**sudah persis begitu**:
+| Titik | Ikon |
+|---|---|
+| **Tiap titik jemput (warung 1, 2, 3, ...)** | **bendera kotak-kotak** (yang sudah ada) |
+| **Tujuan akhir (lokasi pelanggan)** | **ikon BARU bertuliskan "FINISH"** |
+
+Jadi ini **GAYA PELANGGAN** (§4 keputusan #4 gaya 1 — tiap pickup dapat
+bendera), **ditambah** pembeda baru untuk tujuan akhir.
+
+**Kenapa perlu ikon baru:** di `zasha_core` sekarang cuma ada SATU ikon
+bendera, yaitu `routeFinishMarkerIcon()` = bendera kotak-kotak hitam-putih
+(`route_marker_icons.dart:133-177`). "Bendera" dan "ikon finish" di kode
+adalah **benda yang sama persis**. Ikon lain yang tersedia cuma dot hitam
+(`routeOriginMarkerIcon`), lingkaran emas + 🏪 dan lingkaran navy + "Z" —
+dua terakhir gaya LAMA yang sengaja ditinggalkan (jangan dipakai, lihat
+[[bug-3-polyline-driver-warna-navy-bukan-hitam]]).
+→ **Perlu bikin `routeFinishTextMarkerIcon()` baru** (papan/pin bertuliskan
+"FINISH") di `zasha_core/lib/src/constants/route_marker_icons.dart`,
+mengikuti pola `buildRouteFinishMarker` yang sudah ada (canvas + cache).
+
+**Konsekuensi: `RouteTrackingMap` MEMANG perlu diubah** (koreksi dari
+catatan versi pertama yang bilang "nol perubahan"). Perilaku sekarang
+(`route_tracking_map.dart:304-321`) justru KEBALIKAN dari yang diminta:
 ```dart
-for (var i = 0; i < waypointPos.length; i++)
-  gmap.Marker(
-    markerId: gmap.MarkerId('titik-$i'),
-    icon: i == waypointPos.length - 1
-        ? _finishIcon    // bendera finish — titik TERAKHIR saja
-        : _originIcon,   // dot hitam — semua titik warung
-    infoWindow: ... (i == last ? 'Tujuan' : 'Titik ${i + 1}'),
-  ),
+icon: i == waypointPos.length - 1
+    ? _finishIcon    // bendera  → sekarang di titik TERAKHIR
+    : _originIcon,   // dot hitam → sekarang di titik jemput
 ```
-Sudah N-waypoint, sudah bendera-di-akhir-saja, **dan sudah menomori titik
-antara** ("Titik 1", "Titik 2", ...) di infoWindow. Jadi Tahap A tinggal
-**mengirim N titik ke widget yang sudah ada** — tidak perlu menyentuh
-logika marker sama sekali, tidak perlu implementasi peta baru, dan
-**tidak ada risiko regresi polyline** (kekhawatiran yang tepat sasaran:
-lihat [[bug-3-polyline-driver-warna-navy-bukan-hitam]] dan
-[[case-9-polyline-driver-hilang]]).
+Yang diminta: bendera di titik jemput, ikon FINISH baru di titik terakhir.
 
-Efek samping yang perlu diketahui: `RouteTrackingMap` dipakai bersama 3 app.
-Karena kita TIDAK mengubah widget-nya sama sekali, efek samping itu jadi
-NOL — ini keuntungan langsung dari memilih gaya driver.
+**🔒 CARA AMAN mengubahnya — WAJIB diikuti, ini inti kekhawatiran pemilik
+produk ("polyline sering gagal, tidak mau ambil risiko"):**
+`RouteTrackingMap` dipakai BERSAMA oleh 3 app (zasha_mobile, zasha_driver,
+zasha_mitra) dan juga oleh Jastip Custom yang SUDAH JALAN. Mengubah
+pemilihan ikon secara langsung = mengubah tampilan Jastip Custom juga.
+
+**Jangan ubah perilaku default.** Tambahkan parameter opsional baru,
+misal `gayaTitikJemput` / `waypointIcon`, yang **default-nya PERSIS
+perilaku sekarang**. Hanya layar KATALOG (peta driver + peta pelanggan
+katalog) yang mengoper nilai baru. Dengan begitu:
+- Jastip Custom & semua layar lama: **nol perubahan tampilan, nol risiko**
+- Katalog: dapat gaya baru
+- Polyline/rute/fit-bounds: **tidak disentuh sama sekali**
+
+**Catatan penamaan (housekeeping, jangan blokir eksekusi):** setelah ini
+`routeFinishMarkerIcon()` dipakai untuk titik JEMPUT, padahal namanya
+"finish" — membingungkan buat yang baca kode nanti. Boleh ditambah alias
+`routeBenderaMarkerIcon()` yang menunjuk fungsi sama, ATAU cukup beri
+komentar penjelas. Jangan rename langsung (dipakai 3 app).
 
 ### Jawaban 2 — Barang yang sudah ditalangi lalu ditolak: DRIVER yang menanggung
 > "yang nanggung adalah driver"
