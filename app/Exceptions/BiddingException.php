@@ -128,6 +128,15 @@ class BiddingException extends RuntimeException
         return new self("PIN hanya bisa diinput saat order jastip status 'berjalan' (mitra sudah tap Proses Belanja). Status saat ini: '{$status}'.");
     }
 
+    /**
+     * Case 26: masih ada item dengan ajuan harga 'pending' (belum
+     * direspons pelanggan) — order TIDAK BOLEH diselesaikan dulu.
+     */
+    public static function masihAdaAjuanPending(int $jumlah): self
+    {
+        return new self("Masih ada {$jumlah} item menunggu konfirmasi pelanggan. Tunggu pelanggan merespons atau sampai 60 detik habis (otomatis terkunci).");
+    }
+
     /* =========================================================================
      | selesai / batal
      | =======================================================================*/

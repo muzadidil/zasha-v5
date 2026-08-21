@@ -886,6 +886,19 @@ class MitraJastipOrderController extends Controller
                 $locked->loadMissing('jastipItems');
                 $items     = $locked->jastipItems;
                 $adaItem   = $items->isNotEmpty();
+
+                // Case 26: JANGAN loloskan ke pembayaran/selesai kalau ada
+                // item yang ajuan harganya masih 'pending' (pelanggan belum
+                // sempat merespons) — cegah komisi dibayar pakai harga_ajuan
+                // yang belum pernah disetujui pelanggan secara sadar.
+                $jumlahPending = $items->filter(
+                    fn (OrderJastipItem $item) => $item->statusEfektif() === OrderJastipItem::STATUS_PENDING
+                )->count();
+
+                if ($jumlahPending > 0) {
+                    throw BiddingException::masihAdaAjuanPending($jumlahPending);
+                }
+
                 $semuaDitolak = $adaItem && $items->every(
                     fn (OrderJastipItem $item) => $item->statusEfektif() === OrderJastipItem::STATUS_DITOLAK
                 );
