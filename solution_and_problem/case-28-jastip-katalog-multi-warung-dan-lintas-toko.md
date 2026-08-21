@@ -313,6 +313,73 @@ Kalau tetap mau, harus didahului keputusan atas 6 pertanyaan bisnis di
 
 ---
 
+## 6b. ✅ KEPUTUSAN PEMILIK PRODUK (22 Agustus 2026) — 2 dari 5 pertanyaan §7 sudah dijawab
+
+### Jawaban 1 — Marker: bendera HANYA di titik akhir
+> "sebenarnya saya ingin bendera itu akhir sebagai finish, mengingat urusan
+> polyline kamu sering gagal kerjakan, saya tidak mau ambil risiko buat
+> bendera setiap titik"
+
+**Dipilih: GAYA DRIVER** (§4 keputusan #4 gaya 2) — bendera finish cuma di
+tujuan akhir (lokasi pelanggan), titik warung pakai dot hitam.
+
+**⚡ Konsekuensi bagus: NOL perubahan kode marker.** Diverifikasi langsung
+ke `zasha_core/lib/src/routing/route_tracking_map.dart:304-321` — widget ini
+**sudah persis begitu**:
+```dart
+for (var i = 0; i < waypointPos.length; i++)
+  gmap.Marker(
+    markerId: gmap.MarkerId('titik-$i'),
+    icon: i == waypointPos.length - 1
+        ? _finishIcon    // bendera finish — titik TERAKHIR saja
+        : _originIcon,   // dot hitam — semua titik warung
+    infoWindow: ... (i == last ? 'Tujuan' : 'Titik ${i + 1}'),
+  ),
+```
+Sudah N-waypoint, sudah bendera-di-akhir-saja, **dan sudah menomori titik
+antara** ("Titik 1", "Titik 2", ...) di infoWindow. Jadi Tahap A tinggal
+**mengirim N titik ke widget yang sudah ada** — tidak perlu menyentuh
+logika marker sama sekali, tidak perlu implementasi peta baru, dan
+**tidak ada risiko regresi polyline** (kekhawatiran yang tepat sasaran:
+lihat [[bug-3-polyline-driver-warna-navy-bukan-hitam]] dan
+[[case-9-polyline-driver-hilang]]).
+
+Efek samping yang perlu diketahui: `RouteTrackingMap` dipakai bersama 3 app.
+Karena kita TIDAK mengubah widget-nya sama sekali, efek samping itu jadi
+NOL — ini keuntungan langsung dari memilih gaya driver.
+
+### Jawaban 2 — Barang yang sudah ditalangi lalu ditolak: DRIVER yang menanggung
+> "yang nanggung adalah driver"
+
+**Dicatat sebagai keputusan.** Tapi ada 2 hal yang WAJIB diketahui:
+
+**(a) Paparan driver sebenarnya SEMPIT — cuma 60 detik.** Penolakan hanya
+mungkin dalam jendela 60 detik setelah driver mengajukan harga; lewat itu
+`OrderJastipItem::statusEfektif()` otomatis mengunci jadi `dikunci`
+(= disetujui), bukan ditolak. Jadi driver cuma rugi kalau dia **membeli
+barang di dalam 60 detik itu, sebelum pelanggan sempat menjawab.**
+→ **Mitigasi praktis yang HARUS masuk UI kurir: tulisan jelas "tunggu
+konfirmasi pelanggan dulu sebelum membeli"** di dekat tombol ajukan harga.
+Kalau driver menunggu, kerugiannya nol. Ini jauh lebih murah daripada
+membangun mekanisme ganti rugi.
+
+**(b) Keputusan ini berlawanan arah dengan prinsip pemilik produk sendiri
+di keputusan #2.** Di #2 alasannya: *"bukan salah driver, driver sudah
+berjalan"* — driver DILINDUNGI untuk ongkir. Di sini driver MENANGGUNG
+untuk barang. Padahal nilainya timpang: ongkir ±Rp 10-20 ribu, barang bisa
+ratusan ribu. **Tidak salah, tapi sadari:** kalau nanti ada keluhan driver
+soal ini, akar sengketanya sudah tercatat di sini. Dengan mitigasi (a),
+kasusnya seharusnya jarang terjadi.
+
+**Konsekuensi teknis: TIDAK ADA kode yang perlu ditulis untuk ini.**
+`orders.budget` dan `talangan_kurir` memang tidak pernah dihitung ulang
+saat `tolakItem` — "driver menanggung" = biarkan apa adanya. Yang perlu
+ditambah cuma teks peringatan di UI kurir (bagian dari Tahap A).
+
+### Masih menggantung (3 pertanyaan)
+Lihat §7 nomor 2, 4, 5 — sumber urutan kunjungan (Tahap B), nasib ongkir
+kalau SEMUA item ditolak, dan pilihan lintas toko.
+
 ## 7. Pertanyaan yang HARUS dijawab pemilik produk sebelum eksekusi
 
 1. **Gaya marker** — semua titik jemput dapat bendera finish (gaya
