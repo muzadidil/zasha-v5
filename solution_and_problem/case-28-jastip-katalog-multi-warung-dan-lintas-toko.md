@@ -1,5 +1,10 @@
 # Case 28 — Jastip KATALOG multi-warung: titik jemput N lokasi, ongkir per-leg, dan wacana lintas toko
-[INVESTIGASI SELESAI — belum dieksekusi. Ada 1 TEMUAN BAHAYA UANG yang wajib dibaca sebelum kode apa pun ditulis]
+[SIAP EKSEKUSI — 5/5 keputusan pemilik produk sudah masuk (§6b, §6c). Ada 1 TEMUAN BAHAYA UANG (§3) yang WAJIB dibaca sebelum kode apa pun ditulis]
+
+> **Baca urutan ini:** §3 (bahaya) → §6b + §6c (keputusan final, sudah
+> lengkap) → §6 (rencana tahap). Bagian §4 adalah analisis AWAL — dua
+> kesimpulannya sudah **direvisi** di §6b/§6c (marker & lintas toko),
+> jadi jangan dipakai sendirian tanpa membaca revisinya.
 
 > Investigasi mendalam 21-22 Agustus 2026 oleh 6 agen paralel yang membaca
 > kode sungguhan (backend + 3 app Flutter). Semua klaim di bawah punya
@@ -311,9 +316,17 @@ Jangan mulai sebelum: (a) sumber urutan diputuskan, (b) tes karakterisasi
 angka lama dibuat, (c) mulai dari kasus 2 titik yang terbukti identik
 dengan rumus sekarang.
 
-### TAHAP C — Lintas toko (SARAN: jangan; pakai alternatif §4(e))
-Kalau tetap mau, harus didahului keputusan atas 6 pertanyaan bisnis di
-§4(d) dan pemisahan makna toggle jadi 2 kolom terpisah.
+### TAHAP C — Lintas toko → **DISETUJUI dikerjakan** (revisi 22 Agustus 2026)
+⚠️ Rekomendasi asli di bagian ini ("jangan, pakai alternatif") **SUDAH
+DIREVISI** setelah verifikasi ulang — lihat **§6c Jawaban 5**. Ringkasnya:
+asumsi "uang harus dibagi antar toko" ternyata SALAH (`talangan_kurir` cuma
+angka catatan, uang bergerak tunai di luar app), jadi estimasi turun dari
+"perombakan besar" jadi **SEDANG**.
+
+**Syarat mutlak:** `jastip_toko_id` **tetap diisi satu toko utama**, JANGAN
+dibuat NULL (kalau NULL, order katalog bocor ke board bidding umum + jalur
+kurir mati — lihat §6c Jawaban 5 poin 3). Daftar kerja lengkap: §6c
+Jawaban 5 poin 1-7.
 
 ---
 
@@ -403,9 +416,130 @@ kasusnya seharusnya jarang terjadi.
 saat `tolakItem` — "driver menanggung" = biarkan apa adanya. Yang perlu
 ditambah cuma teks peringatan di UI kurir (bagian dari Tahap A).
 
-### Masih menggantung (3 pertanyaan)
-Lihat §7 nomor 2, 4, 5 — sumber urutan kunjungan (Tahap B), nasib ongkir
-kalau SEMUA item ditolak, dan pilihan lintas toko.
+## 6c. ✅ KEPUTUSAN LANJUTAN (22 Agustus 2026) — 3 pertanyaan sisa TERJAWAB SEMUA
+
+### Jawaban 3 — Urutan kunjungan: BEBAS, terserah driver
+> "urutan kunjungan bebas terserah driver mirip jastip multi lokasi"
+
+Sama seperti Jastip Custom: backend memang **tidak pernah memaksa urutan**
+(`checkInPickup` menerima pickupId mana saja; urutan cuma ditegakkan di UI).
+Untuk Tahap A ini berarti: **tidak ada kerja tambahan** — cukup kirim N titik,
+driver mampir sesukanya, `visited_at` dicatat saat dia check-in.
+
+**⚠️ TAPI ini menimbulkan kontradiksi dengan keputusan #1 (ongkir per-leg),
+yang WAJIB diselesaikan sebelum Tahap B dimulai:**
+rumus `A→B + B→C + C→pelanggan` **butuh urutan yang pasti**, sedangkan
+urutan sekarang dinyatakan bebas. Dua hal ini tidak bisa dua-duanya benar
+apa adanya.
+
+**Jalan keluarnya (prinsip, bukan keputusan final):** pisahkan
+**urutan-untuk-HARGA** dari **urutan-fisik-driver**.
+- Sistem memilih SATU urutan untuk menghitung & menampilkan rincian ongkir
+  di checkout. Harga **dikunci** di situ.
+- Driver tetap **bebas** mampir dengan urutan apa pun di lapangan. Harga
+  **tidak berubah** apa pun yang dia lakukan (konsisten dengan keputusan #2
+  "ongkir tetap, bukan salah driver").
+
+Yang masih harus diputuskan saat Tahap B dimulai: **urutan mana yang dipakai
+sistem untuk menghitung harga?** Dua kandidat dengan konsekuensi berbeda:
+- **"Warung terjauh dikunjungi TERAKHIR"** → secara matematis **identik
+  persis dengan rumus yang berlaku sekarang untuk order 2 warung** (dibuktikan
+  di §4 keputusan #1). Artinya **nol perubahan harga** untuk mayoritas kasus.
+  Kelemahan: sebagai rute nyata agak tidak masuk akal (menjauh dulu baru
+  balik ke pelanggan).
+- **"Warung terjauh dikunjungi PERTAMA"** → rute yang lebih masuk akal
+  (jauh dulu, makin lama makin dekat pelanggan), tapi **angkanya berubah**
+  dari harga sekarang.
+
+Ini keputusan Tahap B, **jangan diputuskan sekarang** — Tahap A tidak
+menyentuh rumus ongkir sama sekali.
+
+### Jawaban 4 — Semua item ditolak: order gagal, driver tidak dapat apa-apa
+> "gagal, driver tidak dapat apa apa"
+
+**Konsekuensi: NOL kode baru.** Ini persis perilaku kode sekarang —
+`MitraJastipOrderController::confirmPin` (baris 886-897) sudah auto-batal
+seluruh order kalau semua item ditolak, **tanpa memotong komisi sama
+sekali**. Keputusan ini **menutup pertanyaan yang menggantung sejak
+[[case-19-ajuan-harga-jastip-belanja-katalog]]** — komentar "perlu ditinjau
+ulang eksplisit oleh user" di `confirmPin()` sekarang sudah terjawab dan
+boleh ditandai selesai.
+
+Catatan konsistensi: aturan finalnya jadi bertingkat —
+**sebagian** item ditolak → driver tetap dapat ongkir penuh (keputusan #2);
+**semua** item ditolak → driver tidak dapat apa-apa. Batasnya tegas dan
+sudah sesuai kode.
+
+### Jawaban 5 — Lintas toko: DIIZINKAN
+> "pilihan lintas toko bolehkan saja, saya rasa ini tidak ada pengaruh,
+> karena produk lintas toko yg di butuhkan hanya lat dan lng saja,
+> ini bukan gojek"
+
+**🔄 REVISI PENILAIAN — pemilik produk BENAR, estimasi "perombakan besar"
+di §4 keputusan #3 TERLALU BERAT. Diverifikasi ulang:**
+
+Asumsi yang membuat saya menilai berat adalah **"uang harus dibagi ke tiap
+toko"**. Itu **SALAH**. Dicek langsung:
+`app/Http/Controllers/Api/Jastip/JastipKurirController.php:30` —
+> *"mencatat nominalnya (`talangan_kurir`), tidak menjamin"*
+
+`talangan_kurir` cuma **ANGKA CATATAN**, bukan transfer uang. Tidak muncul
+sama sekali di `KomisiPayoutService`. Sesuai filosofi inti di `CLAUDE.md`
+§1.1 — *"Zasha hanya aggregator, tidak ikut campur transaksi"*. Uang barang
+bergerak **tunai di luar app**: driver masuk warung, bayar cash, keluar.
+
+**Artinya untuk lintas toko:** tidak ada pembagian uang antar toko yang
+perlu dibangun, tidak ada notifikasi per pemilik toko yang wajib, tidak ada
+split komisi. Driver cukup belanja tunai di 3 warung. **Persis seperti kata
+pemilik produk: yang dibutuhkan memang cuma lat/lng.**
+
+**Dan gerbang `boleh_kurir_lain` ternyata COCOK secara makna** (revisi dari
+§4 keputusan #3 yang bilang maknanya beda): toggle itu artinya *"kurir
+selain aku boleh mengantar produkku"*. Order lintas toko **menurut definisi**
+dikerjakan kurir yang bukan pemilik toko. Jadi mensyaratkan toggle ON
+bukan pemaksaan makna baru — itu **perluasan yang wajar** dari makna aslinya.
+
+**Yang MASIH nyata dan harus dikerjakan (jauh lebih pendek dari perkiraan
+awal — bukan soal uang, tapi soal gerbang & data):**
+
+1. **Keranjang memblokir lintas toko hari ini.** `JastipCartNotifier.addItem()`
+   memunculkan dialog "Ganti toko?" yang **MENGOSONGKAN keranjang**. Dua
+   pemanggil (`jastip_produk_grid.dart:66`, `detail_produk_screen.dart:873`)
+   harus diubah **bersamaan** — logikanya diduplikasi, bukan dibagi.
+2. **Backend menolak mentah item lintas toko.**
+   `JastipOrderApiController.php:157-173` — query produk difilter
+   `where('toko_id', $toko->id)`, item di luar itu ditolak 422. Harus
+   dilonggarkan.
+3. **⚠️ `jastip_toko_id` TIDAK BOLEH dibuat NULL.** Diverifikasi ke
+   `Order.php:448` (`scopeBiddable`): order dengan `jastip_toko_id` NULL
+   **otomatis muncul di board bidding UMUM semua mitra**. Kalau order lintas
+   toko dibuat dengan toko NULL, order katalog akan bocor ke board jasa/ojek.
+   Sekaligus jalur relay kurir mati (`JastipKurirService.php:83-84` menolak
+   order ber-`jastip_toko_id` null) dan board kurir kosong
+   (`JastipKurirController.php:58` memfilter `whereNotNull`).
+   → **Saran: tetap isi `jastip_toko_id` dengan SATU toko "utama"**
+   (mis. toko pemilik warung anchor). Toko lain cukup hadir lewat item +
+   koordinat warungnya. Nol perubahan pada 5 gerbang yang bergantung kolom
+   itu — inilah yang membuat perubahan ini jadi kecil.
+4. **Siapa yang menawar ongkir?** Alur sekarang: order masuk ke pemilik
+   toko, dia yang mengajukan ongkir. Untuk lintas toko, pemilik "toko utama"
+   (poin 3) yang menerima — **perlu dikonfirmasi apakah ini yang diinginkan**,
+   atau order lintas toko sebaiknya langsung ke board kurir.
+5. **Voucher wajib dimatikan untuk order lintas toko.** Voucher terikat satu
+   toko dan memaksa `ongkir_locked` + mengunci order ke pemilik toko
+   (`JastipOrderApiController.php:299-315`) — kontradiksi langsung.
+   Larang eksplisit, jangan biarkan diselesaikan kebetulan oleh urutan kode.
+6. **`tarif_per_km` toko mana?** Sekarang satu tarif untuk seluruh keranjang
+   (`JastipOrderApiController.php:283`). Saran: pakai tarif toko utama
+   (poin 3), konsisten dan mudah dijelaskan ke pelanggan.
+7. **Stok** sudah dikurangi saat order dibuat, tanpa rollback parsial.
+   Dengan keputusan #4 (semua ditolak = order batal total), kasus parsial
+   tidak menimbulkan masalah baru — cukup dipastikan saat eksekusi.
+
+**Estimasi revisi: SEDANG, bukan perombakan besar** — asalkan poin 3
+diikuti (`jastip_toko_id` tetap terisi). Yang membuat estimasi awal
+membengkak adalah skenario "toko NULL + tabel pivot + split uang", dan
+skenario itu **tidak diperlukan**.
 
 ## 7. Pertanyaan yang HARUS dijawab pemilik produk sebelum eksekusi
 

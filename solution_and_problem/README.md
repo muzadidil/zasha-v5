@@ -162,7 +162,7 @@ ada lanjutan/revisi, jangan bikin file baru.
 | 25 | Search bar beranda pelanggan: kaku (default) vs bermotif kuas di pojok (saat fokus) — samakan + usulan konsistensi lain | SIAP EKSEKUSI — butuh aset baru & konfirmasi visual detail dari user | — | ✅ | — |
 | 26 | Bug: kurir bisa "Selesaikan" order sebelum pelanggan sempat merespons ajuan harga (case-19) — tidak ada guard server maupun client | SIAP EKSEKUSI — root cause dikonfirmasi 21 Agustus 2026, ditemukan sebelum sempat build | ✅ | ✅ | — |
 | 27 | Papan order zasha_driver tidak update realtime — harus keluar-masuk app dulu (Pusher sudah dipakai, tapi ada celah tanpa fallback) | SIAP EKSEKUSI — root cause terverifikasi baca kode | — | ✅ | — |
-| 28 | Jastip KATALOG multi-warung: titik jemput N lokasi, ongkir per-leg, wacana lintas toko | INVESTIGASI SELESAI + 2 keputusan user masuk (marker && talangan) — **ada TEMUAN BAHAYA kebocoran komisi**, baca §3 sebelum kode apa pun. Saran: kerjakan Tahap A saja, tunda per-leg, JANGAN lintas toko | ✅ | ✅ | — |
+| 28 | Jastip KATALOG multi-warung: titik jemput N lokasi, ongkir per-leg, lintas toko | **SIAP EKSEKUSI** — 5/5 keputusan user masuk. Ada TEMUAN BAHAYA kebocoran komisi (§3), baca sebelum kode. Tahap A dulu (titik N warung), Tahap B ongkir per-leg ditunda, Tahap C lintas toko DISETUJUI (estimasi direvisi jadi sedang) | ✅ | ✅ | — |
 
 ## Index `sub/` (split kerja sementara, lihat aturan poin 6)
 
