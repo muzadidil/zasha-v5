@@ -1,5 +1,28 @@
 # Case 18 — Isi `icon` kategori produk yang masih kosong pakai emoji (bukan cari foto asli)
-[BELUM]
+[SUDAH — command ditulis, belum dijalankan]
+
+## Status (21 Agustus 2026)
+
+Command `php artisan jastip:seed-icon-kategori` sudah ditulis di
+`app/Console/Commands/SeedIconKategori.php` — idempotent, mapping
+nama→emoji di-embed sebagai array PHP sesuai tabel di bawah, cek
+`icon` NULL/kosong DAN tidak ada media collection `icon` sebelum
+update, kategori yang sudah ada isinya di-skip, nama yang tidak
+ketemu persis di DB dicatat di output (tidak dipaksakan).
+
+**Belum dijalankan** — environment tab eksekusi ini tidak punya PHP
+di PATH (bukan XAMPP/Laragon lokal), jadi tidak bisa `php artisan
+migrate/db:seed`-style command di sini. User perlu jalankan manual:
+
+```
+php artisan jastip:seed-icon-kategori
+```
+
+dari root `zasha-app/` di environment yang punya PHP (server
+Hostinger atau XAMPP lokal kalau sudah di-setup — lihat
+[[project_root_path_mismatch]]). Laporan jumlah update/skip/tidak-
+ketemu akan tercetak di output, tempel ke sini kalau ada nama yang
+tidak ketemu untuk ditinjau.
 
 ## Latar belakang
 
