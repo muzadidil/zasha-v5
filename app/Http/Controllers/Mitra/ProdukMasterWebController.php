@@ -32,6 +32,48 @@ use Illuminate\Validation\Rule;
  */
 class ProdukMasterWebController extends Controller
 {
+    /**
+     * Pilihan jumlah baris per halaman katalog (permintaan user 21 Agustus 2026).
+     * Default sengaja KECIL (10) supaya halaman ringan — katalog produk master
+     * bisa ribuan baris (alasan pagination ditambahkan di sub-tugas 3.20).
+     * Pola & validasi whitelist mengikuti MutasiController::PER_PAGE_OPTIONS.
+     */
+    private const PER_PAGE_OPTIONS = [10, 25, 50, 100];
+
+    private const PER_PAGE_DEFAULT = 10;
+
+    /**
+     * Opsi "tampilkan semua". Tetap lewat paginate() dengan batas sangat besar,
+     * BUKAN ->get(), supaya view tidak perlu diubah ($katalog harus tetap objek
+     * paginator untuk ->links() dan ->isEmpty()). Batas ini juga jadi rem
+     * terakhir kalau katalog membengkak.
+     */
+    private const PER_PAGE_SEMUA = 'semua';
+
+    private const PER_PAGE_SEMUA_LIMIT = 5000;
+
+    /**
+     * Baca & validasi ?per_page= — nilai di luar whitelist dikembalikan ke default.
+     * Mengembalikan [nilai untuk paginate(), nilai untuk ditampilkan di <select>].
+     *
+     * @return array{0: int, 1: int|string}
+     */
+    private function resolvePerPage(Request $request): array
+    {
+        $raw = (string) $request->query('per_page', (string) self::PER_PAGE_DEFAULT);
+
+        if ($raw === self::PER_PAGE_SEMUA) {
+            return [self::PER_PAGE_SEMUA_LIMIT, self::PER_PAGE_SEMUA];
+        }
+
+        $perPage = (int) $raw;
+        if (! in_array($perPage, self::PER_PAGE_OPTIONS, true)) {
+            $perPage = self::PER_PAGE_DEFAULT;
+        }
+
+        return [$perPage, $perPage];
+    }
+
     private function domainPrefix(): string
     {
         return request()->routeIs('seller.*') ? 'seller' : 'mitra';
@@ -332,6 +374,8 @@ class ProdukMasterWebController extends Controller
         $merekId = $request->query('merek');
         $sort = $request->query('sort', 'nama');
 
+        [$perPageQuery, $perPage] = $this->resolvePerPage($request);
+
         $katalog = ProdukMaster::query()
             ->active()
             ->approved()
@@ -349,7 +393,7 @@ class ProdukMasterWebController extends Controller
                 ProdukKategori::select('nama')->whereColumn('produk_kategoris.id', 'produk_masters.produk_kategori_id')
             ))
             ->when(! in_array($sort, ['merek', 'kategori'], true), fn ($query) => $query->orderBy('nama'))
-            ->paginate(30)
+            ->paginate($perPageQuery)
             ->withQueryString();
 
         $riwayat = ProdukMaster::query()
@@ -365,6 +409,9 @@ class ProdukMasterWebController extends Controller
             'kategoriId' => $kategoriId,
             'merekId'    => $merekId,
             'sort'       => $sort,
+            'perPage'         => $perPage,
+            'perPageOptions'  => self::PER_PAGE_OPTIONS,
+            'perPageSemua'    => self::PER_PAGE_SEMUA,
             'katalog'    => $katalog,
             'riwayat'    => $riwayat,
             'kategoris'  => ProdukKategori::active()->ordered()->get(['id', 'nama']),

@@ -101,6 +101,16 @@
                         <option value="merek" @selected($sort === 'merek')>Urutkan: Merek</option>
                         <option value="kategori" @selected($sort === 'kategori')>Urutkan: Kategori</option>
                     </select>
+                    {{-- Jumlah baris per halaman — permintaan user 21 Agustus 2026.
+                         Sengaja di dalam form filter yang sama supaya q/kategori/
+                         merek/sort ikut terbawa saat pilihan ini diganti. --}}
+                    <select name="per_page" onchange="this.form.submit()"
+                            class="flex-1 min-w-[8rem] px-3 py-2 rounded-lg border border-slate-200 text-xs focus:border-accent-500 outline-none">
+                        @foreach ($perPageOptions as $opt)
+                            <option value="{{ $opt }}" @selected($perPage === $opt)>Tampilkan: {{ $opt }} baris</option>
+                        @endforeach
+                        <option value="{{ $perPageSemua }}" @selected($perPage === $perPageSemua)>Tampilkan: Semua</option>
+                    </select>
                 </div>
             </form>
 
@@ -155,7 +165,11 @@
                     @endforeach
                 </div>
 
-                <div class="mt-4">
+                <div class="mt-4 space-y-2">
+                    <p class="text-xs text-slate-500">
+                        Menampilkan {{ number_format($katalog->count(), 0, ',', '.') }}
+                        dari {{ number_format($katalog->total(), 0, ',', '.') }} produk
+                    </p>
                     {{ $katalog->onEachSide(1)->links() }}
                 </div>
             @endif
