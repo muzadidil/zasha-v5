@@ -238,24 +238,6 @@ class MerekResource extends Resource
                             ->persistent()
                             ->send();
                     }),
-
-                // Case 21 — ikut filter/pencarian tabel yang sedang aktif.
-                Tables\Actions\Action::make('downloadNamaTanpaLogo')
-                    ->label('Download Nama (Belum Ada Logo)')
-                    ->icon('heroicon-o-document-arrow-down')
-                    ->color('gray')
-                    ->action(function (Tables\Table $table) {
-                        $nama = $table->getLivewire()->getFilteredTableQuery()
-                            ->whereDoesntHave('media', fn ($q) => $q->where('collection_name', 'logo'))
-                            ->orderBy('nama')
-                            ->pluck('nama')
-                            ->implode("\n");
-
-                        return response()->streamDownload(
-                            fn () => print($nama),
-                            'merek-belum-ada-logo.txt',
-                        );
-                    }),
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('status')

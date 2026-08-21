@@ -40,6 +40,30 @@ konteks header tabel).
   mestinya muncul, TAPI kalau tidak error observed berarti kemungkinan
   lain: perlu dicek langsung di server dengan `dd()`.
 
+### AKAR MASALAH SEBENARNYA — ADA RESOURCE KEEMPAT YANG TERLEWAT
+
+Setelah 4 percobaan gagal, ketemu penyebabnya saat audit
+`grep -rn "Download Nama" app/`: **ada resource KEEMPAT yang tidak
+pernah disebut di case ini dan tidak pernah disentuh** —
+`app/Filament/Resources/ProdukMasterResource.php` (±baris 493), tombol
+dengan **label PERSIS SAMA** "Download Nama (Belum Ada Foto)", isinya
+`ProdukMaster::query()->whereDoesntHave('media', ...)` polos yang
+selalu menarik SEMUA record.
+
+Menu **Produk Master** inilah yang kemungkinan besar dipakai user
+(alurnya cocok: master katalog tempat upload foto massal), sementara
+semua perbaikan diarahkan ke `JastipProdukResource`. Itu sebabnya 3
+implementasi yang sangat berbeda memberi hasil IDENTIK — tombol yang
+diklik memang tidak pernah ikut berubah.
+
+⚠️ **Pelajaran proses (penting):** case ini menyebut 3 resource
+(hasil pembacaan tab otak), dan tab eksekusi menuruti daftar itu tanpa
+memverifikasi sendiri. Seharusnya sejak laporan "tidak ada perubahan"
+yang PERTAMA, langkah berikutnya adalah `grep` label tombol ke SELURUH
+`app/` untuk memastikan tidak ada duplikat — bukan mengganti-ganti API
+berdasarkan tebakan. Tiga percobaan terbuang karena melewatkan langkah
+audit 10 detik ini.
+
 ### JALAN KELUAR (usul user, 21 Agustus 2026) — BULK ACTION
 
 Setelah 3 percobaan header action gagal, **user sendiri yang mengusulkan
@@ -56,23 +80,30 @@ Kenapa ini menyelesaikan masalah akarnya:
   dulu, lalu centang checkbox di header tabel = memilih semua record
   hasil filter itu, baru download.
 
-Implementasi (ketiga resource, di `bulkActions()` sebagai entri
+Implementasi (**EMPAT** resource, di `bulkActions()` sebagai entri
 top-level, di LUAR `BulkActionGroup` supaya tampil sebagai tombol
 langsung saat ada baris tercentang):
+- `ProdukMasterResource` — `downloadNamaTanpaFotoTerpilih` (media
+  collection `foto`). **Ini yang paling mungkin dipakai user.**
 - `JastipProdukResource` — `downloadNamaTanpaFotoTerpilih`. `foto` kolom
   string biasa & sudah ter-load di `$records`, jadi disaring di PHP
   pakai `blank()` — TANPA query tambahan.
 - `ProdukKategoriResource` — `downloadNamaTanpaIconTerpilih`.
 - `MerekResource` — `downloadNamaTanpaLogoTerpilih`.
-- Dua terakhir pakai Spatie Media Library, jadi `loadMissing('media')`
-  dulu (SATU query untuk semua record terpilih) baru
+- Yang berbasis Spatie Media Library pakai `loadMissing('media')` dulu
+  (SATU query untuk semua record terpilih) baru
   `getMedia(...)->isEmpty()` — menghindari N+1.
 - Semua pakai `deselectRecordsAfterCompletion()`.
 
-Tombol header lama (yang pakai `getFilteredTableQuery()`) SENGAJA
-dibiarkan — kalau ternyata jalan, bonus; kalau tidak, perilakunya cuma
-kembali seperti semula (download semua), tidak merusak apa pun. Bulk
-action inilah yang jadi jalur utama & bisa diandalkan.
+**Semua tombol header lama SUDAH DIHAPUS** dari keempat resource (user
+minta "letakkan di bulk opsi saja"), termasuk yang di
+`ProdukMasterResource`. Jadi sekarang hanya ada SATU jalur: tandai baris
+→ bulk action. Tidak ada lagi tombol yang diam-diam menarik semuanya.
+Tombol "Upload Foto/Icon/Logo Massal" di header TIDAK ikut dihapus —
+itu fitur lain.
+
+Verifikasi audit: `grep -rn "Download Nama" app/` sekarang hanya
+menemukan 4 label, semuanya "Download Nama Terpilih (...)".
 
 ### Temuan sampingan yang PENTING (21 Agustus 2026)
 

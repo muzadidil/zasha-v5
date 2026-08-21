@@ -489,23 +489,6 @@ class ProdukMasterResource extends Resource
                             ->persistent()
                             ->send();
                     }),
-
-                Tables\Actions\Action::make('downloadNamaTanpaFoto')
-                    ->label('Download Nama (Belum Ada Foto)')
-                    ->icon('heroicon-o-document-arrow-down')
-                    ->color('gray')
-                    ->action(function () {
-                        $nama = ProdukMaster::query()
-                            ->whereDoesntHave('media', fn ($q) => $q->where('collection_name', 'foto'))
-                            ->orderBy('nama')
-                            ->pluck('nama')
-                            ->implode("\n");
-
-                        return response()->streamDownload(
-                            fn () => print($nama),
-                            'produk-master-belum-ada-foto.txt',
-                        );
-                    }),
             ])
             ->filters([
                 Tables\Filters\TernaryFilter::make('is_active')->label('Aktif'),
@@ -572,6 +555,31 @@ class ProdukMasterResource extends Resource
                     ->modalDescription('Produk seller yang masih menautkan master ini akan menjadi berdiri sendiri (produk_master_id jadi null) — produk seller TIDAK ikut terhapus.'),
             ])
             ->bulkActions([
+                // Case 21 — tandai baris dulu, lalu download namanya. Menggantikan
+                // tombol header lama yang selalu menarik SEMUA produk master tanpa
+                // peduli filter tabel. Filter kategori dulu lalu centang checkbox
+                // header = pilih semua hasil filter, jadi bisa dicicil per kategori.
+                // `foto` di sini Spatie Media Library (beda dari JastipProduk yang
+                // kolom string) — loadMissing('media') supaya tidak N+1.
+                Tables\Actions\BulkAction::make('downloadNamaTanpaFotoTerpilih')
+                    ->label('Download Nama Terpilih (Belum Ada Foto)')
+                    ->icon('heroicon-o-document-arrow-down')
+                    ->color('gray')
+                    ->deselectRecordsAfterCompletion()
+                    ->action(function (Collection $records) {
+                        $nama = $records
+                            ->loadMissing('media')
+                            ->filter(fn ($produk) => $produk->getMedia('foto')->isEmpty())
+                            ->sortBy('nama')
+                            ->pluck('nama')
+                            ->implode("\n");
+
+                        return response()->streamDownload(
+                            fn () => print($nama),
+                            'produk-master-belum-ada-foto.txt',
+                        );
+                    }),
+
                 Tables\Actions\BulkActionGroup::make([
                     Tables\Actions\BulkAction::make('ubahKategori')
                         ->label('Ubah Kategori')
