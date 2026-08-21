@@ -127,23 +127,17 @@ production "tidak ada efeknya sama sekali" padahal kode jelas benar,
 CURIGAI CACHE DULU (`filament:optimize-clear`) sebelum menebak-nebak
 API — jangan ulangi 3× tebakan seperti sesi ini.
 
-**MASIH belum bisa dites langsung di mesin ini** — `vendor/` tidak ada
-(`composer install` belum pernah dijalankan lokal, `php` CLI juga tidak
-ada). Tab eksekusi berikutnya/deploy WAJIB verifikasi di server yang
-punya PHP+vendor sebelum anggap beres, TIGA KALI lipat penting sekarang
-karena 2 percobaan sebelumnya sudah terbukti salah tanpa testing nyata:
-1. Tabel tanpa filter → hasil sama seperti sebelum perubahan.
-2. Tabel difilter kategori/toko/search → hasil hanya baris yang lolos
-   filter itu DAN belum ada foto/icon/logo. **Ini yang paling penting
-   dicek ulang** — inilah yang gagal di percobaan 1 & 2.
-3. **Kalau percobaan 3 ini MASIH gagal juga**, JANGAN coba tebak
-   parameter lain lagi tanpa bukti — tab eksekusi berikutnya harus
-   tempel `dd($table->getLivewire()->getFilteredTableQuery()->toSql(), $table->getLivewire()->getFilteredTableQuery()->getBindings())`
-   di dalam closure action, buka halaman admin, filter kategori, klik
-   tombol download, screenshot hasil `dd()` itu — baru dari situ bisa
-   dipastikan apakah query yang didapat memang sudah bawa where clause
-   filter kategori atau belum. Tanpa bukti `dd()` ini, perbaikan
-   selanjutnya cuma tebak-tebakan lagi.
+### STATUS AKHIR — DIKONFIRMASI USER JALAN (21 Agustus 2026)
+
+User sudah deploy commit `bcc7916` dan mengonfirmasi hasilnya benar:
+tandai baris → "Download Nama Terpilih (Belum Ada Foto)" → file .txt
+hanya berisi record yang ditandai. Case ditutup.
+
+Catatan: seluruh perbaikan case ini ditulis TANPA bisa dites lokal
+(`vendor/` tidak ada, `php` CLI tidak terpasang di mesin dev) —
+verifikasi sepenuhnya lewat deploy ke production. Itu yang membuat 4
+putaran gagal jadi mahal. Kalau ada tab yang bisa menyiapkan PHP lokal,
+itu investasi yang jelas berbayar untuk case Filament berikutnya.
 
 ## Latar belakang
 
