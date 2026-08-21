@@ -331,9 +331,8 @@ class ProdukKategoriResource extends Resource
                     ->label('Download Nama (Belum Ada Icon)')
                     ->icon('heroicon-o-document-arrow-down')
                     ->color('gray')
-                    ->action(function (Tables\Actions\Action $action) {
-                        $nama = $action->getLivewire()
-                            ->getFilteredTableQuery()
+                    ->action(function ($livewire) {
+                        $nama = $livewire->getFilteredTableQuery()
                             ->whereDoesntHave('media', fn ($q) => $q->where('collection_name', 'icon'))
                             ->orderBy('nama')
                             ->pluck('nama')

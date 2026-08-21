@@ -4,10 +4,10 @@
 ## Eksekusi (21 Agustus 2026)
 
 Diterapkan ke SEMUA TIGA resource, pola sama persis:
-`$action->getLivewire()->getFilteredTableQuery()` (Filament v3.3.50,
-dicek `composer.lock`) menggantikan `Model::query()` polos — query
-tabel yang SUDAH bawa filter/search aktif, baru ditempel kondisi
-"belum ada foto/icon/logo" di atasnya (urutan sesuai spec poin 2).
+`getFilteredTableQuery()` (Filament v3.3.50, dicek `composer.lock`)
+menggantikan `Model::query()` polos — query tabel yang SUDAH bawa
+filter/search aktif, baru ditempel kondisi "belum ada foto/icon/logo"
+di atasnya (urutan sesuai spec poin 2).
 
 - `JastipProdukResource.php` — `downloadNamaTanpaFoto`.
 - `ProdukKategoriResource.php` — `downloadNamaTanpaIcon`.
@@ -18,19 +18,36 @@ ada/tidaknya filter tabel (termasuk search box), sesuai keputusan user.
 Label tombol tidak diubah (opsional di spec, dirasa cukup jelas dari
 konteks header tabel).
 
-**Belum bisa dites langsung** — `vendor/` tidak ada di mesin ini
+### Bug percobaan pertama (dilaporkan user, sama hari) — SUDAH DIPERBAIKI
+
+Percobaan pertama pakai `function (Tables\Actions\Action $action) {
+$action->getLivewire()->getFilteredTableQuery() ... }` — user filter
+kategori lalu download, hasilnya TETAP semua produk (bug belum
+kepecahkan). Dicek ulang lewat riset komunitas Filament: pola yang
+terbukti dipakai orang lain adalah **inject `$livewire` langsung**
+sebagai parameter closure action (`function ($livewire) { ... }`),
+BUKAN inject `Tables\Actions\Action $action` lalu panggil
+`->getLivewire()`. Kemungkinan closure parameter resolution Livewire
+tidak mengikat `$action` dengan benar ke instance yang punya akses
+livewire aktif, sehingga jatuh diam-diam ke behaviour lama. Sudah
+diganti ke pola `function ($livewire) { $livewire->getFilteredTableQuery() ... }`
+di ketiga resource.
+
+**MASIH belum bisa dites langsung di mesin ini** — `vendor/` tidak ada
 (`composer install` belum pernah dijalankan lokal, `php` CLI juga tidak
-ada), jadi implementasi ini murni dari kode + pemahaman API Filament
-v3 (`getFilteredTableQuery()` di trait `HasTable`, diakses lewat
-Livewire component action). Tab eksekusi berikutnya/deploy WAJIB
-verifikasi di server yang punya PHP+vendor sebelum anggap beres:
+ada). Tab eksekusi berikutnya/deploy WAJIB verifikasi di server yang
+punya PHP+vendor sebelum anggap beres, DUA KALI lipat penting sekarang
+karena percobaan pertama sudah terbukti salah tanpa testing nyata:
 1. Tabel tanpa filter → hasil sama seperti sebelum perubahan.
 2. Tabel difilter kategori/toko/search → hasil hanya baris yang lolos
-   filter itu DAN belum ada foto/icon/logo.
-3. Kalau `getFilteredTableQuery()` ternyata tidak ada/berbeda nama di
-   versi ini, cek alternatif Filament v3: `getLivewire()->getTableQuery()`
-   atau accessor lain yang didokumentasikan untuk versi persis
-   v3.3.50.
+   filter itu DAN belum ada foto/icon/logo. **Ini yang paling penting
+   dicek ulang** — inilah yang gagal di percobaan pertama.
+3. Kalau `getFilteredTableQuery()` masih tidak ikut filter walau sudah
+   pakai `$livewire` langsung, curiga closure Filament Action tidak
+   auto-inject `$livewire` di semua versi/konteks — cek dengan
+   `dd($livewire->getFilteredTableQuery()->toSql())` dulu buat pastikan
+   query yang didapat memang sudah bawa where clause filter, baru cari
+   alternatif lain.
 
 ## Latar belakang
 

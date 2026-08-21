@@ -369,9 +369,8 @@ class JastipProdukResource extends Resource
                     ->label('Download Nama (Belum Ada Foto)')
                     ->icon('heroicon-o-document-arrow-down')
                     ->color('gray')
-                    ->action(function (Tables\Actions\Action $action) {
-                        $nama = $action->getLivewire()
-                            ->getFilteredTableQuery()
+                    ->action(function ($livewire) {
+                        $nama = $livewire->getFilteredTableQuery()
                             ->where(fn (Builder $q) => $q->whereNull('foto')->orWhere('foto', ''))
                             ->orderBy('nama')
                             ->pluck('nama')
