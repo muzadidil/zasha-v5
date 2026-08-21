@@ -69,7 +69,14 @@ class BiddingPresenter
             'pelanggan:id,nama,hp',
             // produk_master_id ikut di-select — dibutuhkan relasi
             // produkMaster.media (fallback foto_utama_url, case-3 § A1).
-            'jastipItems.produk:id,nama,foto,produk_master_id',
+            // warung_id/toko_id + koordinat relasinya WAJIB ikut: dipakai
+            // JastipTitikJemputService membangun `titik_jemput` (case-28
+            // Tahap A). Kolom terbatas di sini TIDAK akan dimuat ulang oleh
+            // loadMissing() di service — kalau kurang, koordinat jadi null
+            // diam-diam tanpa error.
+            'jastipItems.produk:id,nama,foto,produk_master_id,warung_id,toko_id',
+            'jastipItems.produk.warung:id,nama,lat,lng',
+            'jastipItems.produk.toko:id,lat,lng',
             'jastipItems.produk.produkMaster.media',
             'jastipItems.varians',
             'jastipToko:id,nama_toko,lat,lng',
@@ -134,6 +141,14 @@ class BiddingPresenter
                         'tambah_harga' => (float) $v->tambah_harga,
                     ])->values()->toArray(),
                 ])->all()
+                : null,
+            // Case-28 Tahap A — titik jemput N warung untuk order KATALOG.
+            // Null (bukan array kosong) kalau order ini bukan order katalog,
+            // supaya klien gampang membedakan "tidak berlaku" dari "berlaku
+            // tapi kosong". Jastip CUSTOM tetap memakai `pickups` yang sudah
+            // ada, JANGAN dicampur — dua jalur data yang berbeda.
+            'titik_jemput'      => $order->jastipItems->isNotEmpty()
+                ? app(\App\Services\JastipTitikJemputService::class)->daftar($order)
                 : null,
             'harga_ajuan'       => (int) ($order->harga_ajuan ?? 0),
             'harga_sepakat'     => $order->harga_sepakat !== null ? (int) $order->harga_sepakat : null,

@@ -100,9 +100,18 @@ class MitraJastipOrderController extends Controller
                 // warung_id ikut di-select — dibutuhkan presentOrder() untuk
                 // field warung_id/warung_nama per item (case-19, sebelumnya
                 // KOSONG di endpoint list ini karena kolom tidak ke-select).
-                'jastipItems.produk:id,nama,foto,produk_master_id,warung_id',
+                // toko_id WAJIB ikut: relasi produk->toko dipakai
+                // JastipTitikJemputService sebagai fallback koordinat untuk
+                // produk yang tidak di-assign ke warung mana pun.
+                'jastipItems.produk:id,nama,foto,produk_master_id,warung_id,toko_id',
                 'jastipItems.produk.produkMaster.media',
-                'jastipItems.produk.warung:id,nama',
+                // lat,lng WAJIB ikut di-select: JastipTitikJemputService
+                // membaca koordinat warung untuk membangun `titik_jemput`
+                // (case-28). Kalau relasi ini sudah ter-load dengan kolom
+                // terbatas, loadMissing() di service TIDAK akan memuat ulang
+                // — koordinatnya jadi null diam-diam tanpa error.
+                'jastipItems.produk.warung:id,nama,lat,lng',
+                'jastipItems.produk.toko:id,lat,lng',
                 'jastipItems.varians',
                 // Koordinat toko — dipakai app mitra untuk render 3-waypoint
                 // tracking map (mitra → toko → pelanggan) di status sepakat/berjalan.
@@ -1048,6 +1057,12 @@ class MitraJastipOrderController extends Controller
             // saat create, jangan dihitung ulang dengan basis berbeda.
             'toko_lat'       => $order->alamat_pickup_lat !== null ? (float) $order->alamat_pickup_lat : null,
             'toko_lng'       => $order->alamat_pickup_lng !== null ? (float) $order->alamat_pickup_lng : null,
+            // Case-28 Tahap A — SEMUA titik jemput (1 toko boleh punya banyak
+            // warung). `toko_lat/lng` di atas TETAP dikirim apa adanya untuk
+            // klien lama; klien baru pakai array ini. Diturunkan dari
+            // warung_id item, BUKAN dari tabel order_jastip_pickups — lihat
+            // docblock JastipTitikJemputService soal kenapa (bahaya komisi).
+            'titik_jemput'   => app(\App\Services\JastipTitikJemputService::class)->daftar($order),
             'items'          => $items,
             'total_produk'   => $totalProduk,
             'harga_ajuan'    => $order->harga_ajuan !== null ? (int) $order->harga_ajuan : null,

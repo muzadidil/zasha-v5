@@ -243,22 +243,42 @@ class JastipOrderApiController extends Controller
         // JastipMultiWarungOngkirService & docs/fitur/warung-per-produk.md.
         $titikLokasi = [];
         $seenKeys = [];
+        // Case-28 Tahap A: titik yang koordinatnya TIDAK lengkap dikumpulkan
+        // terpisah untuk ditolak eksplisit di bawah (dulu cuma di-skip diam).
+        $titikTanpaKoordinat = [];
         foreach ($produkIds as $pid) {
             $p = $produks->get($pid);
             if ($p === null) {
                 continue;
             }
+            $key = $p->warung_id !== null ? 'w' . $p->warung_id : 'toko';
             $lat = $p->lokasiLatEfektif();
             $lng = $p->lokasiLngEfektif();
             if ($lat === null || $lng === null) {
+                $titikTanpaKoordinat[$key] = $p->warung?->nama ?? $toko->nama_toko;
                 continue;
             }
-            $key = $p->warung_id !== null ? 'w' . $p->warung_id : 'toko';
             if (isset($seenKeys[$key])) {
                 continue;
             }
             $seenKeys[$key] = true;
             $titikLokasi[] = ['lat' => $lat, 'lng' => $lng];
+        }
+
+        // Guard BARU (case-28 Tahap A): SEBAGIAN titik tidak punya koordinat.
+        // Sebelumnya titik begini di-skip DIAM-DIAM — akibatnya ongkir
+        // dihitung tanpa titik itu DAN kurir tidak pernah diberi tahu harus
+        // mampir ke sana (titiknya hilang dari peta). Begitu order katalog
+        // benar-benar multi-warung, kasus "sebagian kosong" jauh lebih
+        // berbahaya daripada "semua kosong" yang sudah dijaga di bawah.
+        if (! empty($titikTanpaKoordinat)) {
+            $namaTitik = implode(', ', array_unique(array_values($titikTanpaKoordinat)));
+
+            return response()->json([
+                'message' => 'Lokasi belum lengkap untuk: ' . $namaTitik
+                    . '. Ongkir tidak bisa dihitung dan kurir tidak bisa diarahkan ke sana. '
+                    . 'Hubungi penjualnya, atau keluarkan produk dari lokasi itu dari keranjang.',
+            ], 422);
         }
 
         // Guard (2 Agustus 2026): TIDAK ADA produk di keranjang yang resolve
