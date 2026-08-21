@@ -28,8 +28,25 @@ echo "=========================================="
 echo
 
 # 1. Install / update composer dependencies
+#
+#    ext-sodium: composer.lock mensyaratkan ext-sodium (lewat lcobucci/jwt
+#    <- kreait/firebase-php) tapi PHP di Hostinger belum tentu mengaktifkannya.
+#    Sudah dicek: pemakaian JWT di kode (FirebaseRtdbService::createCustomToken)
+#    pakai RS256/OpenSSL, BUKAN Ed25519 yang butuh sodium — jadi aman dilewati.
+#
+#    Dulu ini bikin deploy mati total: `set -e` + composer gagal = script berhenti
+#    di langkah 1, sehingga `optimize:clear` di langkah 4 TIDAK PERNAH jalan.
+#    Akibatnya kode PHP baru sudah ter-git pull tapi cache lama masih dipakai —
+#    gejalanya "kode sudah diubah & di-push tapi perilaku di production tidak
+#    berubah sama sekali". Sekarang: coba normal dulu, kalau gagal ulangi dengan
+#    platform requirement itu dilewati, dan deploy TETAP lanjut ke clear cache.
 echo "[1/5] Composer install (production)..."
-composer install --no-dev --optimize-autoloader --no-interaction
+if ! composer install --no-dev --optimize-autoloader --no-interaction; then
+    echo
+    echo "  !! composer install gagal — ulangi tanpa syarat ext-sodium..."
+    composer install --no-dev --optimize-autoloader --no-interaction \
+        --ignore-platform-req=ext-sodium
+fi
 
 # 2. Run pending migrations
 echo
@@ -51,6 +68,10 @@ php artisan db:seed --class=SettingSeeder --force
 echo
 echo "[4/5] Clear & rebuild cache..."
 php artisan optimize:clear
+# Filament menyimpan cache komponen/panel TERPISAH dari optimize:clear.
+# Kalau ini pernah di-cache dan tidak dibersihkan, perubahan di
+# app/Filament/Resources/*.php TIDAK berpengaruh walau file sudah ter-pull.
+php artisan filament:optimize-clear || true
 php artisan config:cache
 php artisan route:cache
 php artisan view:cache
