@@ -356,6 +356,28 @@ class ProdukKategoriResource extends Resource
                     ->modalDescription('Produk yang masih memakai kategori ini akan menjadi tanpa kategori (produk_kategori_id jadi null) — produk TIDAK ikut terhapus.'),
             ])
             ->bulkActions([
+                // Case 21 — versi bulk (lihat catatan di JastipProdukResource).
+                // `loadMissing('media')` = SATU query untuk semua record terpilih,
+                // supaya getMedia() di bawah tidak jadi N+1.
+                Tables\Actions\BulkAction::make('downloadNamaTanpaIconTerpilih')
+                    ->label('Download Nama Terpilih (Belum Ada Icon)')
+                    ->icon('heroicon-o-document-arrow-down')
+                    ->color('gray')
+                    ->deselectRecordsAfterCompletion()
+                    ->action(function (\Illuminate\Database\Eloquent\Collection $records) {
+                        $nama = $records
+                            ->loadMissing('media')
+                            ->filter(fn ($kategori) => $kategori->getMedia('icon')->isEmpty())
+                            ->sortBy('nama')
+                            ->pluck('nama')
+                            ->implode("\n");
+
+                        return response()->streamDownload(
+                            fn () => print($nama),
+                            'kategori-produk-belum-ada-icon.txt',
+                        );
+                    }),
+
                 Tables\Actions\BulkActionGroup::make([
                     Tables\Actions\DeleteBulkAction::make()->requiresConfirmation(),
                     Tables\Actions\ForceDeleteBulkAction::make()->requiresConfirmation(),

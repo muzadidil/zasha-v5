@@ -40,6 +40,62 @@ konteks header tabel).
   mestinya muncul, TAPI kalau tidak error observed berarti kemungkinan
   lain: perlu dicek langsung di server dengan `dd()`.
 
+### JALAN KELUAR (usul user, 21 Agustus 2026) — BULK ACTION
+
+Setelah 3 percobaan header action gagal, **user sendiri yang mengusulkan
+pendekatan yang jauh lebih waras**: jangan bergantung pada state filter
+tabel sama sekali — pakai **bulk action**. Admin tandai (centang) dulu
+baris yang mau diambil namanya, lalu pilih aksi download.
+
+Kenapa ini menyelesaikan masalah akarnya:
+- Di bulk action, Filament menyerahkan record terpilih langsung lewat
+  parameter `$records` (`Illuminate\Database\Eloquent\Collection`) —
+  ini API inti bulk action, bukan utility injection yang bermasalah di
+  `getFilteredTableQuery()`. Tidak ada lagi tebak-tebakan.
+- Kebutuhan asli "cicil per kategori" TETAP terpenuhi: filter kategori
+  dulu, lalu centang checkbox di header tabel = memilih semua record
+  hasil filter itu, baru download.
+
+Implementasi (ketiga resource, di `bulkActions()` sebagai entri
+top-level, di LUAR `BulkActionGroup` supaya tampil sebagai tombol
+langsung saat ada baris tercentang):
+- `JastipProdukResource` — `downloadNamaTanpaFotoTerpilih`. `foto` kolom
+  string biasa & sudah ter-load di `$records`, jadi disaring di PHP
+  pakai `blank()` — TANPA query tambahan.
+- `ProdukKategoriResource` — `downloadNamaTanpaIconTerpilih`.
+- `MerekResource` — `downloadNamaTanpaLogoTerpilih`.
+- Dua terakhir pakai Spatie Media Library, jadi `loadMissing('media')`
+  dulu (SATU query untuk semua record terpilih) baru
+  `getMedia(...)->isEmpty()` — menghindari N+1.
+- Semua pakai `deselectRecordsAfterCompletion()`.
+
+Tombol header lama (yang pakai `getFilteredTableQuery()`) SENGAJA
+dibiarkan — kalau ternyata jalan, bonus; kalau tidak, perilakunya cuma
+kembali seperti semula (download semua), tidak merusak apa pun. Bulk
+action inilah yang jadi jalur utama & bisa diandalkan.
+
+### Temuan sampingan yang PENTING (21 Agustus 2026)
+
+Saat menelusuri kenapa 3 percobaan memberi hasil identik, ketemu bug
+nyata di `deploy.sh` (sudah diperbaiki, commit terpisah):
+`set -e` + `composer install` di langkah 1 — kalau composer gagal
+(mis. `ext-sodium`), script berhenti di situ dan **`optimize:clear` di
+langkah 4 TIDAK PERNAH jalan**. Ditambah `optimize:clear` sendiri TIDAK
+membersihkan cached components milik Filament. Log deploy production
+21 Agustus 2026 mengonfirmasi Filament memang punya cached components
+di server ini ("Clearing cached components ... DONE"). Artinya:
+**perubahan di `app/Filament/Resources/*.php` bisa saja tidak
+berpengaruh walau file sudah ter-`git pull`** — kemungkinan besar
+inilah sebab percobaan 1 & 2 tampak "tidak berubah sama sekali".
+`deploy.sh` sekarang: composer punya fallback
+`--ignore-platform-req=ext-sodium` + deploy tetap lanjut, dan ada
+`php artisan filament:optimize-clear`.
+
+**Pelajaran untuk tab manapun:** kalau perubahan kode Filament di
+production "tidak ada efeknya sama sekali" padahal kode jelas benar,
+CURIGAI CACHE DULU (`filament:optimize-clear`) sebelum menebak-nebak
+API — jangan ulangi 3× tebakan seperti sesi ini.
+
 **MASIH belum bisa dites langsung di mesin ini** — `vendor/` tidak ada
 (`composer install` belum pernah dijalankan lokal, `php` CLI juga tidak
 ada). Tab eksekusi berikutnya/deploy WAJIB verifikasi di server yang

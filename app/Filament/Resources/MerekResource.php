@@ -296,6 +296,26 @@ class MerekResource extends Resource
                     ->modalDescription('Produk master yang masih memakai merek ini akan menjadi tanpa merek (merek_id jadi null) — produk master TIDAK ikut terhapus.'),
             ])
             ->bulkActions([
+                // Case 21 — versi bulk (lihat catatan di JastipProdukResource).
+                Tables\Actions\BulkAction::make('downloadNamaTanpaLogoTerpilih')
+                    ->label('Download Nama Terpilih (Belum Ada Logo)')
+                    ->icon('heroicon-o-document-arrow-down')
+                    ->color('gray')
+                    ->deselectRecordsAfterCompletion()
+                    ->action(function (\Illuminate\Database\Eloquent\Collection $records) {
+                        $nama = $records
+                            ->loadMissing('media')
+                            ->filter(fn ($merek) => $merek->getMedia('logo')->isEmpty())
+                            ->sortBy('nama')
+                            ->pluck('nama')
+                            ->implode("\n");
+
+                        return response()->streamDownload(
+                            fn () => print($nama),
+                            'merek-belum-ada-logo.txt',
+                        );
+                    }),
+
                 Tables\Actions\BulkActionGroup::make([
                     Tables\Actions\DeleteBulkAction::make()->requiresConfirmation(),
                 ]),

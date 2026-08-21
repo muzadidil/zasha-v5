@@ -410,6 +410,31 @@ class JastipProdukResource extends Resource
                 Tables\Actions\DeleteAction::make()->requiresConfirmation(),
             ])
             ->bulkActions([
+                // Case 21 — versi bulk: admin tandai sendiri baris mana yang mau
+                // diambil namanya, jadi TIDAK bergantung pada state filter tabel
+                // (`getFilteredTableQuery()` berkali-kali gagal ikut filter).
+                // Centang checkbox header saat filter aktif = pilih semua hasil
+                // filter, jadi kebutuhan "cicil per kategori" tetap terpenuhi.
+                // `foto` kolom string biasa & sudah ikut ter-load di $records,
+                // jadi cukup disaring di PHP — tanpa query tambahan.
+                Tables\Actions\BulkAction::make('downloadNamaTanpaFotoTerpilih')
+                    ->label('Download Nama Terpilih (Belum Ada Foto)')
+                    ->icon('heroicon-o-document-arrow-down')
+                    ->color('gray')
+                    ->deselectRecordsAfterCompletion()
+                    ->action(function (\Illuminate\Database\Eloquent\Collection $records) {
+                        $nama = $records
+                            ->filter(fn ($produk) => blank($produk->foto))
+                            ->sortBy('nama')
+                            ->pluck('nama')
+                            ->implode("\n");
+
+                        return response()->streamDownload(
+                            fn () => print($nama),
+                            'produk-belum-ada-foto.txt',
+                        );
+                    }),
+
                 Tables\Actions\BulkActionGroup::make([
                     Tables\Actions\DeleteBulkAction::make()->requiresConfirmation(),
                     Tables\Actions\ForceDeleteBulkAction::make()->requiresConfirmation(),
