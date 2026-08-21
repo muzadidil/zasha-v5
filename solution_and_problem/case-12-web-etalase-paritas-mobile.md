@@ -274,7 +274,7 @@ tidak kontradiksi dengan keputusan di atas.
 ---
 
 ## Sub-tugas 12.1 — Tombol share produk (web modal) — paritas `_ShareButton` mobile
-[BELUM — spesifikasi lengkap, siap eksekusi]
+[SELESAI — commit `12332c7`, sudah ter-push]
 
 **Laporan user (18 Agustus 2026):** *"ketika produk di klik kan keluar
 pop up, ini ada tombol share di pojok kanan produk untuk di share di
@@ -339,7 +339,7 @@ ke-update, tidak perlu diulang manual).
 ---
 
 ## Sub-tugas 12.2 — Halaman warung kurang search + baris Merek (paritas `DetailWarungScreen` mobile)
-[BELUM — spesifikasi lengkap, siap eksekusi]
+[SELESAI — commit `7f3f646`, sudah ter-push]
 
 **Laporan user (18 Agustus 2026):** *"pencarian di warung itu tidak
 ada, kategori produk dan merek harusnya tetap di tampilkan di warung
