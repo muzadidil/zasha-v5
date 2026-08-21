@@ -1,0 +1,86 @@
+# Case 21 — Tombol "Download Nama (Belum Ada Foto/Icon/Logo)" harus ikut filter tabel yang aktif
+[BELUM]
+
+## Latar belakang
+
+Laporan user (21 Agustus 2026), dari diskusi: buka Filament
+`JastipProdukResource`, filter tabel ke kategori "Pakan Kucing",
+klik "Download Nama (Belum Ada Foto)" — tapi file .txt yang
+ke-download isinya **SEMUA produk tanpa foto di seluruh sistem**,
+bukan cuma yang "Pakan Kucing". User mau **cicil per kategori**
+(download sedikit-sedikit, bukan sekaligus semua), tapi tetap bisa
+download semua kalau memang tidak filter apa-apa.
+
+## Root cause (diverifikasi tab otak ke kode, 21 Agustus 2026)
+
+Ketiga tombol (sub-tugas 3.21) sama-sama bikin query BARU dari nol,
+TIDAK peduli filter/pencarian yang sedang aktif di tabel Filament:
+
+- `app/Filament/Resources/JastipProdukResource.php` baris ±363-378
+  (`downloadNamaTanpaFoto`) — `JastipProduk::query()->where(...)`.
+- `app/Filament/Resources/ProdukKategoriResource.php` baris ±329-344
+  (`downloadNamaTanpaIcon`) — `ProdukKategori::query()->whereDoesntHave(...)`.
+- `app/Filament/Resources/MerekResource.php` baris ±242-257
+  (`downloadNamaTanpaLogo`) — `Merek::query()->whereDoesntHave(...)`.
+
+Ketiganya `Tables\Actions\Action` di `headerActions()`, closure
+`function () { ... }` TANPA akses ke state tabel — makanya filter
+kategori/toko/search yang user pilih di UI tidak pernah ikut kepakai.
+
+## Keputusan (dikonfirmasi user, 21 Agustus 2026)
+
+**Download ikut filter tabel yang SEDANG AKTIF** — kalau tabel difilter
+(kategori, toko, pencarian, dst), file .txt cuma berisi baris yang
+lolos filter itu. Kalau TIDAK ada filter aktif, tetap download SEMUA
+seperti sekarang (perilaku lama TIDAK berubah — bukan 2 tombol
+terpisah, cukup 1 tombol yang otomatis ikut kondisi tabel).
+
+## Yang perlu dikerjakan tab eksekusi
+
+1. Untuk KETIGA action di atas, ganti dari `function () { ... }`
+   (query manual dari nol) jadi ambil **query tabel yang sudah
+   terfilter** — Filament v3 sediakan ini lewat livewire component
+   tabel (`HasTable`), method yang relevan biasanya
+   `getFilteredTableQuery()` (cek versi Filament project ini,
+   `composer.lock`, untuk pastikan nama method persis yang tersedia —
+   bisa juga lewat inject parameter closure `Tables\Actions\Action
+   $action` lalu `$action->getLivewire()->getFilteredTableQuery()`,
+   atau pola lain yang direkomendasikan dokumentasi Filament versi
+   project ini).
+2. **Filter "belum ada foto/icon/logo" (`whereNull`/`whereDoesntHave`)
+   TETAP WAJIB ditempel** di atas query yang sudah terfilter itu —
+   jangan sampai jadi "download nama SEMUA produk yang difilter"
+   (termasuk yang sudah ada foto). Urutannya: ambil query dasar dari
+   tabel (sudah bawa filter kategori/toko/search) → TAMBAH kondisi
+   "belum ada foto" di atasnya → baru `pluck('nama')`.
+3. **Uji kedua kondisi**, JANGAN cuma salah satu:
+   - Tabel TIDAK difilter apa pun → hasil download = SAMA seperti
+     sebelumnya (semua yang belum ada foto/icon/logo, lintas kategori/
+     toko).
+   - Tabel difilter (mis. kategori "Pakan Kucing", atau search nama,
+     atau filter toko) → hasil download HANYA baris yang lolos filter
+     itu DAN belum ada foto/icon/logo.
+4. Terapkan konsisten ke SEMUA TIGA resource (Produk, Kategori Produk,
+   Merek) — jangan cuma yang dilaporkan user (Produk), 2 lainnya
+   punya bug struktur SAMA PERSIS.
+5. Label tombol — pertimbangkan tambah teks kecil/helper text yang
+   menjelaskan perilaku ini (mis. "mengikuti filter tabel yang aktif")
+   supaya user lain (atau user sendiri lupa) tidak bingung kenapa
+   hasil download berubah tergantung filter — opsional, tidak wajib
+   kalau dirasa sudah cukup jelas dari konteks (tombolnya ada di
+   header tabel yang sama dengan filter).
+
+## Di luar scope
+
+- Tidak perlu tombol terpisah "download semua" vs "download
+  terfilter" — cukup 1 tombol yang perilakunya otomatis mengikuti
+  ada/tidaknya filter aktif, sesuai keputusan user.
+- Search box tabel (kalau ada) termasuk "filter" untuk keperluan case
+  ini — kalau user ketik pencarian nama lalu download, itu juga harus
+  ikut ke-filter, bukan cuma dropdown filter kategori/toko saja.
+
+## Pertanyaan balik (isi di sini kalau tab eksekusi menemukan keraguan besar, JANGAN putuskan sepihak)
+
+<!-- Kosong — isi kalau ada, terutama kalau method
+     `getFilteredTableQuery()` ternyata tidak tersedia di versi
+     Filament project ini dan perlu pendekatan alternatif. -->

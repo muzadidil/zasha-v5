@@ -153,7 +153,8 @@ ada lanjutan/revisi, jangan bikin file baru.
 | 17 | Warung: tambah foto sampul + deskripsi, foto profil bisa diupload lewat web (bukan cuma app seller) | SIAP EKSEKUSI — rencana disepakati user 21 Agustus 2026, LINTAS REPO (zasha-app + zasha_mobile + zasha_seller) | ✅ | — | — |
 | 18 | Isi `icon` kategori produk yang masih kosong pakai emoji (300+ kategori, HANYA yang belum ada gambar) | SELESAI — 389 kategori diupdate, 7 di-skip (sudah ada icon) | ✅ | — | — |
 | 19 | Ajuan perubahan harga produk saat kurir belanja (Jastip KATALOG, per-item) | BACKEND SELESAI — Flutter (kurir + pelanggan) belum | ✅ | — | — |
-| 20 | Panel KATEGORI di beranda web gaya Shopee (grid ikon, bukan chip teks nyempil) | BELUM — spesifikasi lengkap, siap eksekusi | ✅ | — | — |
+| 20 | Panel KATEGORI di beranda web gaya Shopee (grid ikon, bukan chip teks nyempil) | SELESAI — commit `ff4a268`, belum dites visual di browser | ✅ | — | — |
+| 21 | Tombol "Download Nama Belum Ada Foto/Icon/Logo" harus ikut filter tabel Filament yang aktif | BELUM — root cause + fix jelas, siap eksekusi | ✅ | — | — |
 
 ## Index `sub/` (split kerja sementara, lihat aturan poin 6)
 
