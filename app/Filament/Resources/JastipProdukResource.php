@@ -360,12 +360,18 @@ class JastipProdukResource extends Resource
                 // toko (resource ini tidak di-scope per-toko) — kalau ada 2
                 // toko dengan nama produk sama persis, daftar nama ini TIDAK
                 // bisa membedakan keduanya.
+                // Case 21 — ikut filter/pencarian tabel yang sedang aktif
+                // (kategori, toko, search dst). Ambil query tabel yang SUDAH
+                // terfilter via getFilteredTableQuery(), baru tempel kondisi
+                // "belum ada foto" di atasnya. Tanpa filter aktif, hasilnya
+                // sama seperti sebelumnya (semua produk lintas toko/kategori).
                 Tables\Actions\Action::make('downloadNamaTanpaFoto')
                     ->label('Download Nama (Belum Ada Foto)')
                     ->icon('heroicon-o-document-arrow-down')
                     ->color('gray')
-                    ->action(function () {
-                        $nama = JastipProduk::query()
+                    ->action(function (Tables\Actions\Action $action) {
+                        $nama = $action->getLivewire()
+                            ->getFilteredTableQuery()
                             ->where(fn (Builder $q) => $q->whereNull('foto')->orWhere('foto', ''))
                             ->orderBy('nama')
                             ->pluck('nama')

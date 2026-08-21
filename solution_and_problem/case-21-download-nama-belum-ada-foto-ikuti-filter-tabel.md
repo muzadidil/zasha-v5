@@ -1,5 +1,36 @@
 # Case 21 — Tombol "Download Nama (Belum Ada Foto/Icon/Logo)" harus ikut filter tabel yang aktif
-[BELUM]
+[SELESAI]
+
+## Eksekusi (21 Agustus 2026)
+
+Diterapkan ke SEMUA TIGA resource, pola sama persis:
+`$action->getLivewire()->getFilteredTableQuery()` (Filament v3.3.50,
+dicek `composer.lock`) menggantikan `Model::query()` polos — query
+tabel yang SUDAH bawa filter/search aktif, baru ditempel kondisi
+"belum ada foto/icon/logo" di atasnya (urutan sesuai spec poin 2).
+
+- `JastipProdukResource.php` — `downloadNamaTanpaFoto`.
+- `ProdukKategoriResource.php` — `downloadNamaTanpaIcon`.
+- `MerekResource.php` — `downloadNamaTanpaLogo`.
+
+Tidak ada tombol terpisah — 1 tombol lama, perilaku otomatis ikut
+ada/tidaknya filter tabel (termasuk search box), sesuai keputusan user.
+Label tombol tidak diubah (opsional di spec, dirasa cukup jelas dari
+konteks header tabel).
+
+**Belum bisa dites langsung** — `vendor/` tidak ada di mesin ini
+(`composer install` belum pernah dijalankan lokal, `php` CLI juga tidak
+ada), jadi implementasi ini murni dari kode + pemahaman API Filament
+v3 (`getFilteredTableQuery()` di trait `HasTable`, diakses lewat
+Livewire component action). Tab eksekusi berikutnya/deploy WAJIB
+verifikasi di server yang punya PHP+vendor sebelum anggap beres:
+1. Tabel tanpa filter → hasil sama seperti sebelum perubahan.
+2. Tabel difilter kategori/toko/search → hasil hanya baris yang lolos
+   filter itu DAN belum ada foto/icon/logo.
+3. Kalau `getFilteredTableQuery()` ternyata tidak ada/berbeda nama di
+   versi ini, cek alternatif Filament v3: `getLivewire()->getTableQuery()`
+   atau accessor lain yang didokumentasikan untuk versi persis
+   v3.3.50.
 
 ## Latar belakang
 

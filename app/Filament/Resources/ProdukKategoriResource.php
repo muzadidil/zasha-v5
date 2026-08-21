@@ -326,12 +326,14 @@ class ProdukKategoriResource extends Resource
                             ->send();
                     }),
 
+                // Case 21 — ikut filter/pencarian tabel yang sedang aktif.
                 Tables\Actions\Action::make('downloadNamaTanpaIcon')
                     ->label('Download Nama (Belum Ada Icon)')
                     ->icon('heroicon-o-document-arrow-down')
                     ->color('gray')
-                    ->action(function () {
-                        $nama = ProdukKategori::query()
+                    ->action(function (Tables\Actions\Action $action) {
+                        $nama = $action->getLivewire()
+                            ->getFilteredTableQuery()
                             ->whereDoesntHave('media', fn ($q) => $q->where('collection_name', 'icon'))
                             ->orderBy('nama')
                             ->pluck('nama')

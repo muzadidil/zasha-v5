@@ -239,12 +239,14 @@ class MerekResource extends Resource
                             ->send();
                     }),
 
+                // Case 21 — ikut filter/pencarian tabel yang sedang aktif.
                 Tables\Actions\Action::make('downloadNamaTanpaLogo')
                     ->label('Download Nama (Belum Ada Logo)')
                     ->icon('heroicon-o-document-arrow-down')
                     ->color('gray')
-                    ->action(function () {
-                        $nama = Merek::query()
+                    ->action(function (Tables\Actions\Action $action) {
+                        $nama = $action->getLivewire()
+                            ->getFilteredTableQuery()
                             ->whereDoesntHave('media', fn ($q) => $q->where('collection_name', 'logo'))
                             ->orderBy('nama')
                             ->pluck('nama')
