@@ -135,6 +135,14 @@ Route::prefix('v1')->group(function () {
             Route::post('/pelanggan/jastip/orders/{uuid}/tolak-ongkir',  [\App\Http\Controllers\Api\Jastip\MitraJastipOrderController::class, 'tolakOngkir']);
         });
 
+        // Kunci/tolak ajuan koreksi harga per item produk katalog jastip
+        // (case-19, port pola pickup-items case-32). Throttle sama dengan
+        // jastip_respon di atas — mutasi ringan, tanpa PIN/komisi.
+        Route::middleware('throttle:30,1,jastip_respon')->group(function () {
+            Route::patch('/pelanggan/jastip/orders/{uuid}/items/{itemId}/kunci', [\App\Http\Controllers\Api\Jastip\JastipOrderApiController::class, 'kunciItem'])->whereNumber('itemId');
+            Route::patch('/pelanggan/jastip/orders/{uuid}/items/{itemId}/tolak', [\App\Http\Controllers\Api\Jastip\JastipOrderApiController::class, 'tolakItem'])->whereNumber('itemId');
+        });
+
         // CRUD alamat tersimpan pelanggan. Service Pattern: delegasi ke
         // PelangganAlamatService (sama dengan web Blade controller).
         // Throttle 60/min — cukup untuk UI CRUD biasa.
@@ -295,6 +303,9 @@ Route::prefix('v1')->group(function () {
             Route::post('/zasha/jastip/orders/{uuid}/serahkan-barang', [\App\Http\Controllers\Api\Jastip\MitraJastipOrderController::class, 'serahkanBarang']);
             // Kurir mengambil order toko orang lain — nego → sepakat + PIN.
             Route::post('/zasha/jastip/kurir/orders/{uuid}/ambil',     [\App\Http\Controllers\Api\Jastip\JastipKurirController::class, 'ambil']);
+            // Ajukan koreksi harga per item produk katalog saat kurir belanja
+            // (case-19, port pola updatePickupItemHarga case-32).
+            Route::patch('/zasha/jastip/orders/{uuid}/items/{itemId}/harga', [\App\Http\Controllers\Api\Jastip\MitraJastipOrderController::class, 'ajukanHargaItem'])->whereNumber('itemId');
         });
 
         // Konfirmasi PIN jastip (uang) — transisi berjalan → selesai + potong komisi 5%.

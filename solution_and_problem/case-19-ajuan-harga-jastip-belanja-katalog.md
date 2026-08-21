@@ -1,5 +1,51 @@
 # Case 19 — Ajuan perubahan harga produk saat kurir belanja (Jastip KATALOG, per-item)
-[BELUM]
+[BACKEND SELESAI — Flutter belum]
+
+## Status (21 Agustus 2026)
+
+**Keputusan dari 3 "Pertanyaan balik" (dikonfirmasi user sebelum eksekusi):**
+1. UI kurir dikelompokkan per-`warung_id` (bukan list flat).
+2. Histori harga: `harga_ajuan` kolom terpisah, `harga` snapshot asli TIDAK
+   pernah di-overwrite (beda dari pola case-32).
+3. Widget Flutter TIDAK di-reuse dari Jastip Custom — dibuat baru terpisah.
+
+**Backend selesai:**
+- Migration `2026_08_21_100000_add_ajuan_harga_to_order_jastip_items_table.php`
+  — kolom `harga_ajuan` (nullable), `status` (nullable, null = belum pernah
+  diajukan), `koreksi_expired_at`.
+- `OrderJastipItem` — `statusEfektif()` (lazy-expiry 60 detik), `isFinal()`,
+  `subtotal()` diupdate (pakai `harga_ajuan` kalau ada, 0 kalau ditolak).
+- Endpoint mitra: `PATCH /zasha/jastip/orders/{uuid}/items/{itemId}/harga`
+  (`MitraJastipOrderController::ajukanHargaItem`).
+- Endpoint pelanggan: `PATCH /pelanggan/jastip/orders/{uuid}/items/{itemId}/kunci`
+  dan `.../tolak` (`JastipOrderApiController::kunciItem`/`tolakItem`).
+- Event `RincianItemKatalogDikoreksi` (channel `order.{uuid}`) +
+  `RincianItemKatalogDitolak` (channel `zasha.{id}.notifications`) + FCM,
+  pola sama case-32.
+- Auto-batal (§4) di `MitraJastipOrderController::confirmPin` — SEMUA item
+  ditolak → order `batal`, TIDAK potong komisi sama sekali.
+  **⚠️ Keputusan yang BELUM dikonfirmasi user** (bukan salah satu dari 3
+  pertanyaan balik semula, ditemukan pas implementasi): apakah komisi mitra
+  tetap 0 di skenario ini "adil" mengingat mitra sudah menempuh perjalanan
+  ke lokasi sebelum tahu semua item ditolak? Diimplementasikan sebagai
+  "tidak ada komisi" (konsisten makna status `batal` di tempat lain sistem
+  ini), TAPI perlu ditinjau ulang eksplisit oleh user — lihat
+  `confirmPin()` di `MitraJastipOrderController.php` untuk komentar lengkap.
+- Ongkir dicek (§6): `JastipMultiWarungOngkirService::hitung()` cuma
+  dipanggil saat order-creation/estimasi, TIDAK ada re-trigger saat item
+  ditolak — aman, tidak ada perubahan.
+- `BiddingPresenter::order()` (jastip_items) + `MitraJastipOrderController::
+  presentOrder()` diupdate expose `id`, `warung_id`, `harga_ajuan`,
+  `status_ajuan`, `koreksi_expired_at` per item.
+
+**Belum dikerjakan — Flutter (3 app):**
+- Kurir (`zasha_mitra` + `zasha_driver`, ada di keduanya karena kurir relay):
+  UI ajuan harga per item, dikelompokkan per `warung_id`.
+- Pelanggan (`zasha_mobile`): banner/dialog approve-reject per item baru
+  (bukan reuse `RincianItemDikoreksi`/`matched_screen.dart` punya Jastip
+  Custom) — dengar event `RincianItemKatalogDikoreksi` via Pusher, tampilkan
+  "Kunci"/"Tolak", dan tangani event `RincianItemKatalogDitolak` di sisi
+  mitra (kedua app kurir).
 
 ## Latar belakang
 

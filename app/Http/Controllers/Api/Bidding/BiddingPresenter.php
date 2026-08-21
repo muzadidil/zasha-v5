@@ -104,6 +104,7 @@ class BiddingPresenter
             'jadwal_mulai'      => $order->jadwal_mulai?->toIso8601String(),
             'jastip_items'      => $order->jastipItems->isNotEmpty()
                 ? $order->jastipItems->map(fn ($item) => [
+                    'id'          => $item->id,
                     'produk_id'   => $item->jastip_produk_id,
                     'nama'        => $item->produk?->nama ?? '(produk dihapus)',
                     'foto_url'    => $item->produk?->foto
@@ -113,6 +114,12 @@ class BiddingPresenter
                     'harga'       => (float) $item->harga,
                     'biaya_admin' => (float) ($item->biaya_admin ?? 0),
                     'subtotal'    => $item->subtotal(),
+                    // Ajuan koreksi harga kurir belanja (case-19) — null =
+                    // belum pernah diajukan, sisi pelanggan TIDAK tampilkan
+                    // approve/reject sama sekali untuk item begini.
+                    'harga_ajuan'        => $item->harga_ajuan !== null ? (float) $item->harga_ajuan : null,
+                    'status_ajuan'       => $item->statusEfektif(),
+                    'koreksi_expired_at' => $item->koreksi_expired_at?->toIso8601String(),
                     // Snapshot varian terpilih — sama shape dengan yang sudah
                     // diekspos ke mitra (MitraJastipOrderController::presentOrder),
                     // sekadar diekspos juga ke pelanggan biar nota order bisa

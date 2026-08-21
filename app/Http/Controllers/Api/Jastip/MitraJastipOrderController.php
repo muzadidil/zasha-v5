@@ -8,10 +8,12 @@ use App\Events\OngkirSepakat;
 use App\Events\OrderBerjalan;
 use App\Events\OrderDiambil;
 use App\Events\OrderStatusChanged;
+use App\Events\RincianItemKatalogDikoreksi;
 use App\Exceptions\BiddingException;
 use App\Http\Controllers\Api\Bidding\BiddingPresenter;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
+use App\Models\OrderJastipItem;
 use App\Models\Zasha;
 use App\Services\DistanceService;
 use App\Services\FcmService;
@@ -20,6 +22,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Validator;
 
 /**
  * Daftar order produk jastip untuk pemilik toko.
@@ -650,6 +653,118 @@ class MitraJastipOrderController extends Controller
     }
 
     /**
+     * PATCH /api/v1/zasha/jastip/orders/{uuid}/items/{itemId}/harga
+     *
+     * Mitra ajukan koreksi harga untuk 1 item produk katalog (case-19, port
+     * pola MitraOrderApiController::updatePickupItemHarga — case-32). BEDA
+     * dari case-32: `harga` (snapshot asli) TIDAK di-overwrite, koreksi
+     * masuk ke `harga_ajuan` terpisah (audit-friendly).
+     *
+     * Guard sama pola case-32: mitra pemenang order + status sepakat/
+     * berjalan. Item di-scope ketat via order_id (cegah tebak-tebak ID
+     * lintas order).
+     *
+     * Mitra TIDAK PERLU nunggu 60 detik — response langsung balik
+     * (non-blocking).
+     */
+    public function ajukanHargaItem(Request $request, string $uuid, int $itemId): JsonResponse
+    {
+        $mitra = $request->user();
+
+        $validator = Validator::make($request->all(), [
+            'harga_ajuan' => ['required', 'numeric', 'min:0', 'max:100000000'],
+        ]);
+        if ($validator->fails()) {
+            return response()->json([
+                'message' => 'Validasi gagal',
+                'errors'  => $validator->errors(),
+            ], 422);
+        }
+
+        $order = Order::query()->where('uuid', $uuid)->first();
+        if ($order === null) {
+            return response()->json(['message' => 'Order tidak ditemukan.'], 404);
+        }
+        if ($order->zasha_id !== $mitra->id) {
+            return response()->json(['message' => 'Bukan order kamu.'], 403);
+        }
+        if (! in_array($order->status, [Order::STATUS_SEPAKAT, Order::STATUS_BERJALAN], true)) {
+            return response()->json([
+                'message' => 'Koreksi harga item cuma bisa saat status sepakat/berjalan. Status saat ini: ' . $order->status . '.',
+            ], 422);
+        }
+
+        $item = OrderJastipItem::query()
+            ->where('id', $itemId)
+            ->where('order_id', $order->id)
+            ->with('produk:id,nama,warung_id')
+            ->first();
+
+        if ($item === null) {
+            return response()->json(['message' => 'Item order tidak ditemukan.'], 404);
+        }
+
+        $hargaLama  = (float) $item->harga;
+        $hargaAjuan = (float) $request->input('harga_ajuan');
+
+        $item->forceFill([
+            'harga_ajuan'        => $hargaAjuan,
+            'status'             => OrderJastipItem::STATUS_PENDING,
+            'koreksi_expired_at' => now()->addSeconds(60),
+        ])->save();
+
+        $freshOrder = $order->fresh();
+
+        try {
+            event(new RincianItemKatalogDikoreksi($freshOrder, $item, $hargaLama, $hargaAjuan));
+        } catch (\Throwable $e) {
+            Log::warning('ajukanHargaItem: broadcast RincianItemKatalogDikoreksi gagal', [
+                'order_id' => $order->id,
+                'item_id'  => $item->id,
+                'error'    => $e->getMessage(),
+            ]);
+        }
+
+        $this->sendFcmKoreksiHargaItem($freshOrder, $item, $hargaLama, $hargaAjuan);
+
+        return response()->json([
+            'message' => 'Harga item diajukan. Pelanggan punya 60 detik untuk kunci manual, kalau diam otomatis sepakat.',
+            'order'   => $this->presentOrder($freshOrder, $mitra->id),
+        ]);
+    }
+
+    /**
+     * FCM ke pelanggan saat mitra ajukan koreksi harga item katalog — pola
+     * sama persis MitraOrderApiController::sendFcmKoreksiHarga (case-32).
+     */
+    private function sendFcmKoreksiHargaItem(Order $order, OrderJastipItem $item, float $hargaLama, float $hargaAjuan): void
+    {
+        try {
+            $order->loadMissing('pelanggan:id,fcm_token');
+            $token = $order->pelanggan?->fcm_token;
+            if (empty($token)) {
+                return;
+            }
+
+            $namaProduk = $item->produk?->nama ?? 'Item';
+            $lama       = 'Rp' . number_format($hargaLama, 0, ',', '.');
+            $baru       = 'Rp' . number_format($hargaAjuan, 0, ',', '.');
+            FcmService::send(
+                $token,
+                'Mitra koreksi harga item',
+                "{$namaProduk}: {$lama} → {$baru}. Diam 60 detik = otomatis sepakat.",
+                [
+                    'type'       => 'rincian_item_katalog_dikoreksi',
+                    'order_uuid' => $order->uuid,
+                    'item_id'    => (string) $item->id,
+                ],
+            );
+        } catch (\Throwable $e) {
+            Log::warning('sendFcmKoreksiHargaItem failed', ['error' => $e->getMessage()]);
+        }
+    }
+
+    /**
      * POST /api/v1/zasha/jastip/orders/{uuid}/serahkan-barang
      *
      * Pemilik toko menandai barang sudah diserahkan ke kurir DAN kurir sudah
@@ -750,6 +865,30 @@ class MitraJastipOrderController extends Controller
                     throw BiddingException::statusBukanBerjalanUntukPin($locked->status);
                 }
 
+                // Auto-batal (case-19 §4): SEMUA item yang punya ajuan
+                // ternyata ditolak semua DAN tidak ada item lain yang sah
+                // (baik disepakati maupun tanpa ajuan sama sekali) tersisa
+                // → order dianggap TIDAK jadi belanja apa pun, batal total.
+                // Ongkir TETAP tidak dihitung ulang (§5) — tapi komisi TIDAK
+                // dipotong sama sekali di jalur ini, konsisten dengan makna
+                // status 'batal' di tempat lain pada sistem ini (order
+                // batal = tidak ada transaksi yang di-"selesai"-kan). Kalau
+                // keputusan ini keliru (mitra tetap berhak komisi karena
+                // sudah menempuh perjalanan), perlu ditinjau ulang manual —
+                // lihat catatan di case-19.md.
+                $locked->loadMissing('jastipItems');
+                $items     = $locked->jastipItems;
+                $adaItem   = $items->isNotEmpty();
+                $semuaDitolak = $adaItem && $items->every(
+                    fn (OrderJastipItem $item) => $item->statusEfektif() === OrderJastipItem::STATUS_DITOLAK
+                );
+
+                if ($semuaDitolak) {
+                    $locked->forceFill(['status' => Order::STATUS_BATAL])->save();
+
+                    return $locked->refresh();
+                }
+
                 $hargaSepakat = (int) $locked->harga_sepakat;
 
                 $lockedDownline = Zasha::lockForUpdate()->find($mitra->id);
@@ -780,6 +919,13 @@ class MitraJastipOrderController extends Controller
         // Event generik (sama dipakai bidding biasa) — pelanggan order.show
         // subscribe channel order.{uuid}, tidak perlu event jastip khusus.
         $this->broadcastSafely(fn () => event(new OrderStatusChanged($order)));
+
+        if ($order->status === Order::STATUS_BATAL) {
+            return response()->json([
+                'message' => 'Semua item ditolak pelanggan, order dibatalkan. Tidak ada komisi dipotong.',
+                'order'   => $this->presentOrder($order, $mitra->id),
+            ]);
+        }
 
         $this->notifPelangganJastipSelesai($order);
 
@@ -814,7 +960,9 @@ class MitraJastipOrderController extends Controller
     {
         $items = $order->jastipItems->map(function ($item) {
             return [
+                'id'          => $item->id,
                 'produk_id'   => $item->jastip_produk_id,
+                'warung_id'   => $item->produk?->warung_id,
                 'nama'        => $item->produk?->nama ?? '(produk dihapus)',
                 'foto_url'    => $item->produk?->foto
                     ? asset('storage/' . $item->produk->foto)
@@ -823,6 +971,11 @@ class MitraJastipOrderController extends Controller
                 'harga'       => (float) $item->harga,
                 'biaya_admin' => (float) ($item->biaya_admin ?? 0),
                 'subtotal'    => $item->subtotal(),
+                // Ajuan koreksi harga kurir belanja (case-19) — null = belum
+                // pernah diajukan, tidak perlu approve/reject UI di app.
+                'harga_ajuan'        => $item->harga_ajuan !== null ? (float) $item->harga_ajuan : null,
+                'status_ajuan'       => $item->statusEfektif(),
+                'koreksi_expired_at' => $item->koreksi_expired_at?->toIso8601String(),
                 // Kategori-driven — badge peringatan buat driver/kurir, murni
                 // info operasional, TIDAK dipakai kalkulasi ongkir. Sub-tugas 3.16.
                 'panjang'       => $item->produk?->panjang !== null ? (float) $item->produk->panjang : null,

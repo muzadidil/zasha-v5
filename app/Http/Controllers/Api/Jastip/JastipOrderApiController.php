@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api\Jastip;
 
 use App\Events\JastipOrderBaru;
+use App\Events\RincianItemKatalogDitolak;
+use App\Http\Controllers\Api\Bidding\BiddingPresenter;
 use App\Http\Controllers\Controller;
 use App\Models\JastipProduk;
 use App\Models\JastipProdukVarian;
@@ -19,6 +21,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Log;
 
@@ -467,6 +470,157 @@ class JastipOrderApiController extends Controller
                 'created_at'    => $order->created_at?->toIso8601String(),
             ],
         ], 201);
+    }
+
+    /**
+     * PATCH /api/v1/pelanggan/jastip/orders/{uuid}/items/{itemId}/kunci
+     *
+     * Pelanggan "Kunci" ajuan harga mitra untuk 1 item produk katalog
+     * (case-19, port pola OrderApiController::kunciPickupItem — case-32).
+     * Bisa terima apa adanya (body kosong) ATAU override
+     * (`harga_ajuan_override`). Setelah dikunci, FINAL.
+     */
+    public function kunciItem(Request $request, string $uuid, int $itemId): JsonResponse
+    {
+        $pelanggan = $request->user();
+
+        $validator = Validator::make($request->all(), [
+            'harga_ajuan_override' => ['nullable', 'numeric', 'min:0', 'max:100000000'],
+        ]);
+        if ($validator->fails()) {
+            return response()->json([
+                'message' => 'Validasi gagal',
+                'errors'  => $validator->errors(),
+            ], 422);
+        }
+
+        $order = Order::query()->where('uuid', $uuid)->first();
+        if ($order === null || $order->pelanggan_id !== $pelanggan->id) {
+            return response()->json(['message' => 'Order tidak ditemukan.'], 404);
+        }
+
+        $item = OrderJastipItem::query()
+            ->where('id', $itemId)
+            ->where('order_id', $order->id)
+            ->first();
+
+        if ($item === null) {
+            return response()->json(['message' => 'Item order tidak ditemukan.'], 404);
+        }
+
+        if ($item->status === null) {
+            return response()->json(['message' => 'Item ini tidak punya ajuan harga untuk dikunci.'], 422);
+        }
+        if ($item->isFinal()) {
+            return response()->json(['message' => 'Item ini sudah final (dikunci/ditolak).'], 422);
+        }
+
+        $update = [
+            'status'             => OrderJastipItem::STATUS_DIKUNCI,
+            'koreksi_expired_at' => null,
+        ];
+        if ($request->filled('harga_ajuan_override')) {
+            $update['harga_ajuan'] = (float) $request->input('harga_ajuan_override');
+        }
+
+        $item->forceFill($update)->save();
+
+        return response()->json([
+            'message' => 'Harga item dikunci.',
+            'order'   => BiddingPresenter::order($order->fresh(), 'pelanggan'),
+        ]);
+    }
+
+    /**
+     * PATCH /api/v1/pelanggan/jastip/orders/{uuid}/items/{itemId}/tolak
+     *
+     * Pelanggan "Tolak" ajuan harga mitra untuk 1 item produk katalog
+     * (case-19, port pola OrderApiController::tolakPickupItem — case-32).
+     * Item TIDAK dihapus dari DB — cuma flag `status=ditolak`, dikeluarkan
+     * dari subtotal via OrderJastipItem::subtotal() (satu titik).
+     *
+     * Order TIDAK otomatis batal di sini walau ini item terakhir yang sah —
+     * itu diputuskan di MitraJastipOrderController::confirmPin (titik akhir
+     * order, case-19 §4), bukan saat tolak per-item.
+     */
+    public function tolakItem(Request $request, string $uuid, int $itemId): JsonResponse
+    {
+        $pelanggan = $request->user();
+
+        $order = Order::query()->where('uuid', $uuid)->first();
+        if ($order === null || $order->pelanggan_id !== $pelanggan->id) {
+            return response()->json(['message' => 'Order tidak ditemukan.'], 404);
+        }
+
+        $item = OrderJastipItem::query()
+            ->where('id', $itemId)
+            ->where('order_id', $order->id)
+            ->with('produk:id,nama,warung_id')
+            ->first();
+
+        if ($item === null) {
+            return response()->json(['message' => 'Item order tidak ditemukan.'], 404);
+        }
+
+        if ($item->status === null) {
+            return response()->json(['message' => 'Item ini tidak punya ajuan harga untuk ditolak.'], 422);
+        }
+        if ($item->isFinal()) {
+            return response()->json(['message' => 'Item ini sudah final (dikunci/ditolak), tidak bisa ditolak lagi.'], 422);
+        }
+
+        $item->forceFill([
+            'status'             => OrderJastipItem::STATUS_DITOLAK,
+            'koreksi_expired_at' => null,
+        ])->save();
+
+        $freshOrder = $order->fresh();
+
+        try {
+            event(new RincianItemKatalogDitolak($freshOrder, $item));
+        } catch (\Throwable $e) {
+            Log::warning('tolakItem: broadcast RincianItemKatalogDitolak gagal', [
+                'order_id' => $order->id,
+                'item_id'  => $item->id,
+                'error'    => $e->getMessage(),
+            ]);
+        }
+
+        $this->sendFcmItemKatalogDitolak($freshOrder, $item);
+
+        return response()->json([
+            'message' => 'Item ditolak.',
+            'order'   => BiddingPresenter::order($freshOrder, 'pelanggan'),
+        ]);
+    }
+
+    /**
+     * FCM ke mitra pemenang order saat pelanggan tolak item katalog — pola
+     * sama persis OrderApiController::sendFcmItemDitolak (case-32).
+     */
+    private function sendFcmItemKatalogDitolak(Order $order, OrderJastipItem $item): void
+    {
+        try {
+            $order->loadMissing('zasha:id,fcm_token');
+            $token = $order->zasha?->fcm_token;
+            if (empty($token)) {
+                return;
+            }
+
+            $namaProduk = $item->produk?->nama ?? 'Item';
+            FcmService::send(
+                $token,
+                'Item ditolak pelanggan',
+                "{$namaProduk} ditolak pelanggan, dikeluarkan dari total order.",
+                [
+                    'type'       => 'item_katalog_ditolak',
+                    'order_uuid' => $order->uuid,
+                    'item_id'    => (string) $item->id,
+                ],
+            );
+        } catch (\Throwable $e) {
+            Log::warning('sendFcmItemKatalogDitolak failed', ['error' => $e->getMessage()]);
+        }
     }
 
     /* =========================================================================
