@@ -1,5 +1,43 @@
 # Case 20 — Panel KATEGORI di beranda web (gaya Shopee): grid ikon, bukan chip teks nyempil
-[BELUM]
+[SELESAI]
+
+## Eksekusi (21 Agustus 2026)
+
+- `resources/views/home.blade.php` — section baru `<section class="home-panel">`
+  judul "Kategori" ditaruh SEBELUM "Warung Aktif" (posisi awal beranda,
+  sesuai acuan Shopee). Grid pakai `$kategorisJastip` yang sudah ada,
+  tidak ada query baru.
+- Ikon 3 tingkat: `icon_image_url` (img) → `icon` emoji (teks) → huruf
+  pertama nama, sesuai prioritas di spec.
+- Batas 20 kategori pertama tampil langsung (10x2 gaya Shopee di
+  desktop via CSS grid 10 kolom ≥900px), sisanya `.home-kategori-item--extra`
+  disembunyikan di balik toggle "Lihat semua ›" — **CSS-only** (checkbox
+  tersembunyi + `label`, sibling selector `~`), TANPA JS baru, konsisten
+  dengan halaman ini yang sepenuhnya server-rendered tanpa framework JS
+  (lihat komentar bottom-nav di file yang sama). Diputuskan mengikuti
+  rekomendasi tab otak — poin 5.
+- Chip filter (`home-chip-row`, section Rekomendasi) **DIPERTAHANKAN**
+  tanpa perubahan — opsi (b) sesuai rekomendasi tab otak poin 2. Alasan:
+  chip masih perlu untuk menandai kategori aktif (`home-chip--active`)
+  dan drill-down sub-kategori (root→anak) yang tidak ada padanannya di
+  panel grid baru.
+- `public/css/home.css` — class baru `.home-kategori-grid`,
+  `.home-kategori-item`, `.home-kategori-icon`, `.home-kategori-nama`,
+  `.home-kategori-toggle(-input)`. Pakai `display:grid` +
+  `repeat(auto-fill, minmax(72px,1fr))` untuk responsif tanpa media
+  query berlebihan, breakpoint `900px` yang sudah dipakai di file ini
+  dipakai ulang untuk grid 10 kolom fixed di desktop.
+- **PENTING untuk tab manapun yang edit bagian ini nanti:** urutan DOM
+  di Blade harus `<input checkbox>` → `.home-kategori-grid` →
+  `<label>`, SEMUA sibling langsung di dalam `<section>` yang sama —
+  CSS `~` selector butuh urutan itu persis, kalau ditaruh setelah grid
+  toggle tidak akan berfungsi.
+- Belum sempat dites langsung di browser (server dev tidak dijalankan
+  sesi ini, `php` CLI tidak tersedia di shell) — tab eksekusi
+  berikutnya/deploy sebaiknya cek visual dulu sebelum push ke
+  production, terutama: (1) grid responsif di lebar <900px, (2) toggle
+  "Lihat semua" benar-benar menampilkan sisa kategori, (3) fallback
+  emoji/huruf tampil wajar di lingkaran 56px.
 
 ## Latar belakang
 

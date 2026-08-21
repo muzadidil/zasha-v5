@@ -437,6 +437,88 @@ a.home-banner-mini:hover {
 }
 
 /* =====================================================================
+   PANEL KATEGORI — grid ikon gaya Shopee (case 20). Ikon: gambar admin
+   (icon_image_url) > emoji (kolom icon) > huruf pertama nama.
+   ===================================================================== */
+.home-kategori-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  gap: 0.9rem 0.5rem;
+}
+
+.home-kategori-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.4rem;
+  color: var(--text);
+}
+
+.home-kategori-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 999px;
+  background: var(--navy-50);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.6rem;
+  overflow: hidden;
+  transition: background 0.15s;
+}
+
+.home-kategori-item:hover .home-kategori-icon {
+  background: var(--gold);
+}
+
+.home-kategori-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.home-kategori-nama {
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.home-kategori-toggle-input {
+  display: none;
+}
+
+.home-kategori-item--extra {
+  display: none;
+}
+
+.home-kategori-toggle-input:checked ~ .home-kategori-grid .home-kategori-item--extra {
+  display: flex;
+}
+
+.home-kategori-toggle {
+  display: inline-block;
+  margin-top: 0.9rem;
+  cursor: pointer;
+  background: none;
+  border: none;
+}
+
+.home-kategori-toggle-input:checked ~ .home-kategori-toggle {
+  display: none;
+}
+
+@media (min-width: 900px) {
+  .home-kategori-grid {
+    grid-template-columns: repeat(10, 1fr);
+  }
+}
+
+/* =====================================================================
    SCROLL ROW (terlaris + toko)
    ===================================================================== */
 .home-scroll-row {

@@ -132,6 +132,52 @@
   </section>
 
   {{-- ===================================================================
+       KATEGORI — panel grid ikon gaya Shopee, katalog jelajah berdiri
+       sendiri (beda dari home-chip-row filter di section Rekomendasi:
+       chip = filter cepat + penanda aktif, panel ini = jelajah visual).
+       Batasi 20 kategori pertama (10x2 gaya Shopee), sisanya di balik
+       tombol "Lihat semua" (toggle CSS, tanpa reload). Case 20.
+       =================================================================== --}}
+  @php $kategoriGridBatas = 20; @endphp
+  @if (($kategorisJastip ?? collect())->isNotEmpty())
+    <section class="home-panel">
+      <div class="home-panel__header">
+        <h2 class="home-panel__title">Kategori</h2>
+      </div>
+
+      @if ($kategorisJastip->count() > $kategoriGridBatas)
+        {{-- CSS-only toggle (checkbox tersembunyi + label), halaman ini
+             server-rendered tanpa JS custom — konsisten dengan section lain.
+             Checkbox HARUS mendahului .home-kategori-grid di DOM supaya
+             selector sibling (~) di CSS bisa menjangkau item--extra. --}}
+        <input type="checkbox" id="kategori-lihat-semua" class="home-kategori-toggle-input">
+      @endif
+
+      <div class="home-kategori-grid">
+        @foreach ($kategorisJastip as $i => $kategori)
+          <a href="{{ url('/') }}?kategori={{ $kategori->slug }}#produk"
+             class="home-kategori-item {{ $i >= $kategoriGridBatas ? 'home-kategori-item--extra' : '' }}">
+            <span class="home-kategori-icon">
+              @if ($kategori->icon_image_url)
+                <img src="{{ $kategori->icon_image_url }}" alt="{{ $kategori->nama }}" loading="lazy">
+              @elseif ($kategori->icon)
+                {{ $kategori->icon }}
+              @else
+                {{ mb_strtoupper(mb_substr($kategori->nama, 0, 1)) }}
+              @endif
+            </span>
+            <span class="home-kategori-nama">{{ $kategori->nama }}</span>
+          </a>
+        @endforeach
+      </div>
+
+      @if ($kategorisJastip->count() > $kategoriGridBatas)
+        <label for="kategori-lihat-semua" class="home-panel__link home-kategori-toggle">Lihat semua ›</label>
+      @endif
+    </section>
+  @endif
+
+  {{-- ===================================================================
        WARUNG AKTIF — panel putih, avatar bulat scroll horizontal.
        WARUNG (lokasi fisik), BUKAN toko/reseller — paritas case-6 app
        pelanggan: kalau 2+ mitra gabung jualan di 1 warung fisik yang sama,
