@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Order;
 use App\Models\OrderJastipItem;
+use App\Models\OrderWarungKunjungan;
 
 /**
  * Titik jemput (warung) untuk order jastip KATALOG — case-28 Tahap A.
@@ -57,6 +58,12 @@ class JastipTitikJemputService
     {
         $order->loadMissing(['jastipItems.produk.warung', 'jastipItems.produk.toko']);
 
+        // Kunjungan yang sudah dicatat kurir (case-28) — di-index per kunci
+        // supaya tidak query berulang di dalam loop.
+        $kunjungan = OrderWarungKunjungan::query()
+            ->where('order_id', $order->id)
+            ->pluck('visited_at', 'kunci');
+
         $titik = [];
 
         foreach ($order->jastipItems as $item) {
@@ -82,10 +89,15 @@ class JastipTitikJemputService
             }
 
             $titik[$key] = [
+                'kunci'       => $key,
                 'warung_id'   => $produk->warung_id,
                 'warung_nama' => $produk->warung?->nama,
+                'alamat'      => $produk->warung?->alamat,
                 'lat'         => (float) $lat,
                 'lng'         => (float) $lng,
+                'visited_at'  => isset($kunjungan[$key])
+                    ? \Illuminate\Support\Carbon::parse($kunjungan[$key])->toIso8601String()
+                    : null,
             ];
         }
 

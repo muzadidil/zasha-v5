@@ -306,6 +306,12 @@ Route::prefix('v1')->group(function () {
             // Ajukan koreksi harga per item produk katalog saat kurir belanja
             // (case-19, port pola updatePickupItemHarga case-32).
             Route::patch('/zasha/jastip/orders/{uuid}/items/{itemId}/harga', [\App\Http\Controllers\Api\Jastip\MitraJastipOrderController::class, 'ajukanHargaItem'])->whereNumber('itemId');
+            // Case-28 — kurir tandai "sudah mampir" per titik warung.
+            // `kunci` = 'w{warung_id}' atau 'toko' (lihat
+            // JastipTitikJemputService). Dibatasi pola supaya tidak menerima
+            // string sembarangan / path traversal.
+            Route::post('/zasha/jastip/orders/{uuid}/titik/{kunci}/kunjungi', [\App\Http\Controllers\Api\Jastip\MitraJastipOrderController::class, 'kunjungiTitik'])
+                ->where('kunci', '^(w[0-9]+|toko)$');
         });
 
         // Konfirmasi PIN jastip (uang) — transisi berjalan → selesai + potong komisi 5%.

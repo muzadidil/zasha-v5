@@ -669,6 +669,63 @@ class MitraJastipOrderController extends Controller
     }
 
     /**
+     * POST /api/v1/zasha/jastip/orders/{uuid}/titik/{kunci}/kunjungi
+     *
+     * Kurir menandai "sudah mampir di titik ini" untuk order jastip KATALOG
+     * multi-warung (case-28 Tahap A). Mekanikanya meniru
+     * `MitraOrderApiController::checkInPickup` (Jastip Custom) yang sudah
+     * terbukti jalan.
+     *
+     * ⚠️ BEDA PENTING dari checkInPickup: menulis ke tabel TERPISAH
+     * (`order_warung_kunjungan`), BUKAN `order_jastip_pickups`, dan
+     * SENGAJA TIDAK men-generate PIN handover. Alasannya di case-28 §3:
+     * gerbang multi-lokasi backend cuma cek `jastipPickups()->count() > 1`
+     * tanpa cek jalur order — kalau order katalog diberi baris pickup,
+     * order bisa diselesaikan lewat jalur handover yang TIDAK memotong
+     * komisi. Order katalog tetap diselesaikan lewat `confirmPin()` yang
+     * sudah ada.
+     *
+     * Idempoten: mampir dua kali tidak menggandakan baris (unique
+     * order_id+kunci), waktu kunjungan pertama dipertahankan.
+     */
+    public function kunjungiTitik(Request $request, string $uuid, string $kunci): JsonResponse
+    {
+        $mitra = $request->user();
+
+        $order = Order::query()->where('uuid', $uuid)->first();
+        if ($order === null) {
+            return response()->json(['message' => 'Order tidak ditemukan.'], 404);
+        }
+        if ($order->zasha_id !== $mitra->id) {
+            return response()->json(['message' => 'Bukan order kamu.'], 403);
+        }
+        if (! in_array($order->status, [Order::STATUS_SEPAKAT, Order::STATUS_BERJALAN], true)) {
+            return response()->json([
+                'message' => 'Tandai mampir cuma bisa saat order sepakat/berjalan. Status saat ini: ' . $order->status . '.',
+            ], 422);
+        }
+
+        // Kunci WAJIB salah satu titik milik order ini — cegah tebak-tebak
+        // string sembarangan yang bikin baris sampah.
+        $titikSah = collect(app(\App\Services\JastipTitikJemputService::class)->daftar($order))
+            ->firstWhere('kunci', $kunci);
+
+        if ($titikSah === null) {
+            return response()->json(['message' => 'Titik jemput tidak dikenali untuk order ini.'], 404);
+        }
+
+        \App\Models\OrderWarungKunjungan::firstOrCreate(
+            ['order_id' => $order->id, 'kunci' => $kunci],
+            ['warung_id' => $titikSah['warung_id'], 'visited_at' => now()],
+        );
+
+        return response()->json([
+            'message' => 'Ditandai sudah mampir di ' . ($titikSah['warung_nama'] ?? 'titik ini') . '.',
+            'order'   => $this->presentOrder($order->fresh(), $mitra->id),
+        ]);
+    }
+
+    /**
      * PATCH /api/v1/zasha/jastip/orders/{uuid}/items/{itemId}/harga
      *
      * Mitra ajukan koreksi harga untuk 1 item produk katalog (case-19, port
