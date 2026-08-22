@@ -158,7 +158,7 @@ ada lanjutan/revisi, jangan bikin file baru.
 | 21 | Tombol "Download Nama Belum Ada Foto/Icon/Logo" harus ikut filter tabel Filament yang aktif | BELUM — root cause + fix jelas, siap eksekusi | ✅ | — | — |
 | 22 | Hapus mini map preview di sheet "Kirim Tawaran Ongkir" (zasha_driver, tidak dipakai) | SELESAI kode (diverifikasi `git diff`), belum commit/push, belum dites live | — | ✅ | — |
 | 23 | Tawaran ongkir mitra ke-reset ke estimasi GPS (10.000), harusnya mulai dari harga ajuan pelanggan | SELESAI kode (diverifikasi `git diff`), belum commit/push, belum dites live | — | ✅ | — |
-| 24 | "Server Error" saat mitra konfirmasi "Pesanan Selesai" (jastip) | SIAP EKSEKUSI — kandidat root cause di kode, exception persis perlu cek log server dulu | ✅ | ✅ | — |
+| 24 | "Server Error" saat mitra konfirmasi "Pesanan Selesai" (jastip) | SELESAI 22 Agustus 2026 — akar: method `notifPelangganJastipSelesai()` tidak sengaja terhapus di commit `a95aff1` (13 Agu) tapi pemanggilnya tertinggal → fatal SETELAH transaksi commit. Dikembalikan. Bonus: pelanggan sempat tidak dapat notif selesai sejak 13 Agu | ✅ | ✅ | — |
 | 25 | Search bar beranda pelanggan: kaku (default) vs bermotif kuas di pojok (saat fokus) — samakan + usulan konsistensi lain | SIAP EKSEKUSI — butuh aset baru & konfirmasi visual detail dari user | — | ✅ | — |
 | 26 | Bug: kurir bisa "Selesaikan" order sebelum pelanggan sempat merespons ajuan harga (case-19) — tidak ada guard server maupun client | SIAP EKSEKUSI — root cause dikonfirmasi 21 Agustus 2026, ditemukan sebelum sempat build | ✅ | ✅ | — |
 | 27 | Papan order zasha_driver tidak update realtime — harus keluar-masuk app dulu (Pusher sudah dipakai, tapi ada celah tanpa fallback) | SIAP EKSEKUSI — root cause terverifikasi baca kode | — | ✅ | — |

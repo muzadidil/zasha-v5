@@ -1,5 +1,80 @@
 # Case 24 — "Server Error" saat mitra tekan "Konfirmasi Pesanan Selesai" (jastip)
-[SIAP EKSEKUSI — perlu cek log dulu untuk exception persis]
+[SELESAI — akar masalah ditemukan & diperbaiki 22 Agustus 2026, dikerjakan tab otak]
+
+## ✅ AKAR MASALAH DITEMUKAN — method terhapus saat refactor, TANPA perlu baca log
+
+Analisis kandidat di bawah (saldo/wallet/rounding) **SEMUANYA MELESET**.
+Akar sebenarnya jauh lebih sederhana dan bisa dibuktikan dari kode + git
+history saja:
+
+**`MitraJastipOrderController::notifPelangganJastipSelesai()` DIPANGGIL
+di baris 1027, TAPI DEFINISINYA TIDAK ADA DI MANA PUN** — diverifikasi
+`grep -rn "notifPelangganJastipSelesai" app/` cuma menemukan 1 hasil
+(pemanggilnya), nol definisi.
+
+**Bukti git:** commit `a95aff1` ("Move kurir relay gate to
+MitraJastipOrderController::terimaOngkir", 13 Agustus 2026) MENGHAPUS
+definisi method itu (`git show a95aff1 -- <file> | grep notifPelanggan`
+→ `-    private function notifPelangganJastipSelesai(Order $order): void`)
+sementara **pemanggilnya ketinggalan tidak ikut dihapus**. Kemungkinan
+besar kecelakaan diff yang tumpang tindih saat refactor `sebarKeKurir`.
+
+**Kenapa gejalanya persis "error tapi fungsi tidak masalah":**
+baris 1027 itu berada **DI LUAR blok `try/catch`** dan **SETELAH**
+`DB::transaction` di baris 922-1000 sudah COMMIT. Jadi urutannya:
+1. Transaksi commit → order `selesai` + komisi terpotong **BENAR**.
+2. Baris 1027 → fatal `Error: Call to undefined method`.
+3. Laravel handler → HTTP 500 body `{"message":"Server Error"}`
+   (pesan default Laravel saat `APP_DEBUG=false`).
+4. `ApiException.fromDio` (`zasha_core/lib/src/errors/api_exception.dart`
+   baris ±54) ambil `body['message']` apa adanya → Flutter tampilkan
+   teks **"Server Error"** merah di sheet.
+5. Mitra tekan Konfirmasi lagi → backend tolak "Status saat ini:
+   'selesai'" → sheet Flutter memperlakukan itu sebagai SUKSES
+   (`jastip_pin_confirm_sheet.dart` baris 96-106, guard anti-dobel-potong)
+   → lanjut ke sheet rating bintang.
+
+Itu sebabnya user melihat error TAPI alurnya tetap jalan & data benar.
+
+**EFEK SAMPING yang belum disadari user:** tugas method itu adalah kirim
+FCM **"Pesanan Selesai!"** ke pelanggan. Karena fatal duluan, sejak
+13 Agustus 2026 **pelanggan TIDAK PERNAH menerima notifikasi pesanan
+selesai** — dan baris-baris setelahnya juga tidak pernah jalan
+(re-notify pemilik toko bebas dari bug-2, serta response sukses berisi
+`komisi_dipotong`/`saldo`).
+
+## ✅ Perbaikan (22 Agustus 2026)
+
+`app/Http/Controllers/Api/Jastip/MitraJastipOrderController.php` —
+method `notifPelangganJastipSelesai()` **dikembalikan persis seperti
+versi aslinya** (disalin dari `git show a95aff1`), ditaruh di antara
+`notifPelangganProsesBelanja()` dan `notifPelangganTolak()` (posisi
+aslinya dulu, konsisten dengan helper notif sejenis). Isinya sudah
+punya `try/catch` sendiri, jadi kegagalan FCM tidak akan menggagalkan
+response lagi. Ditambah docblock peringatan supaya tidak terhapus lagi
+tanpa sadar.
+
+Verifikasi: `grep` sekarang menemukan pemanggil DAN definisi; kurung
+kurawal file seimbang (139/139). `php -l` TIDAK bisa dijalankan (PHP CLI
+tidak terpasang di mesin ini) — perlu smoke-test setelah deploy.
+
+## ⚠️ Kerapuhan yang MASIH ADA (belum diubah — perlu keputusan user)
+
+Baris 1016-1049 (`broadcastSafely`, notif, `BiddingPresenter::order()`,
+`$mitra->fresh()->saldoTotal()`) semuanya **di luar try/catch** padahal
+transaksi sudah commit. Artinya **pola bug yang sama bisa terulang**:
+kalau salah satu dari situ melempar di masa depan, mitra akan lagi-lagi
+melihat "Server Error" padahal order sudah sukses tersimpan.
+
+Usul (BELUM dikerjakan, menunggu arahan): bungkus blok pasca-commit itu
+dengan try/catch yang, kalau gagal, tetap balas **200 sukses** (karena
+transaksi memang sudah berhasil) sambil `Log::error` detailnya —
+kegagalan notifikasi/presenter TIDAK boleh dilaporkan ke mitra sebagai
+kegagalan order.
+
+---
+
+## Analisis awal (21 Agustus 2026) — DIPERTAHANKAN sebagai riwayat, TAPI kandidatnya TERBUKTI MELESET
 
 ## Masalah
 

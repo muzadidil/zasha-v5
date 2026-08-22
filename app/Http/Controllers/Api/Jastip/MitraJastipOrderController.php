@@ -1204,6 +1204,36 @@ class MitraJastipOrderController extends Controller
     }
 
     /**
+     * FCM ke pelanggan saat mitra konfirmasi selesai — pesanan jastip selesai.
+     *
+     * ⚠️ Method ini TIDAK SENGAJA TERHAPUS di commit a95aff1 (13 Agustus
+     * 2026, refactor kurir-relay) sementara pemanggilnya di confirmPin()
+     * ikut tertinggal — akibatnya SETIAP konfirmasi selesai jastip kena
+     * fatal "Call to undefined method" SETELAH transaksi commit: order &
+     * komisi sudah benar tersimpan, tapi mitra selalu dapat balasan 500
+     * "Server Error", dan pelanggan tidak pernah dapat notif selesai.
+     * Dikembalikan persis seperti versi aslinya (case-24).
+     */
+    private function notifPelangganJastipSelesai(Order $order): void
+    {
+        try {
+            $order->loadMissing('pelanggan:id,fcm_token,nama');
+            $token = $order->pelanggan?->fcm_token ?? null;
+            if (empty($token)) {
+                return;
+            }
+            FcmService::send(
+                token: $token,
+                title: 'Pesanan Selesai!',
+                body:  'Pesanan jastip kamu sudah selesai. Yuk beri rating untuk mitra.',
+                data:  ['type' => 'jastip_selesai', 'order_uuid' => $order->uuid],
+            );
+        } catch (\Throwable $e) {
+            Log::warning('JastipOrder: notif pelanggan selesai gagal', ['order_id' => $order->id, 'error' => $e->getMessage()]);
+        }
+    }
+
+    /**
      * FCM ke pelanggan saat toko menolak pesanan.
      */
     private function notifPelangganTolak(Order $order): void
