@@ -1013,15 +1013,21 @@ class MitraJastipOrderController extends Controller
             ], 500);
         }
 
-        // Event generik (sama dipakai bidding biasa) — pelanggan order.show
-        // subscribe channel order.{uuid}, tidak perlu event jastip khusus.
+        // ⚠️ MULAI DARI SINI TRANSAKSI SUDAH COMMIT — order & komisi
+        // tersimpan PERMANEN. Apa pun yang gagal setelah titik ini
+        // (broadcast, notif FCM, presenter, hitung saldo) TIDAK BOLEH
+        // dilaporkan ke mitra sebagai kegagalan order: itu persis bug
+        // case-24 — mitra lihat "Server Error" padahal ordernya sukses,
+        // lalu menekan Konfirmasi berulang kali. Semua di bawah ini
+        // best-effort; response akhir dibungkus jsonAmanPascaCommit().
         $this->broadcastSafely(fn () => event(new OrderStatusChanged($order)));
 
         if ($order->status === Order::STATUS_BATAL) {
-            return response()->json([
-                'message' => 'Semua item ditolak pelanggan, order dibatalkan. Tidak ada komisi dipotong.',
-                'order'   => $this->presentOrder($order, $mitra->id),
-            ]);
+            return $this->jsonAmanPascaCommit(
+                'Semua item ditolak pelanggan, order dibatalkan. Tidak ada komisi dipotong.',
+                fn () => ['order' => $this->presentOrder($order, $mitra->id)],
+                $uuid,
+            );
         }
 
         $this->notifPelangganJastipSelesai($order);
@@ -1041,12 +1047,45 @@ class MitraJastipOrderController extends Controller
             ]);
         }
 
-        return response()->json([
-            'message'         => 'Pesanan selesai! Komisi sudah dipotong.',
-            'order'           => BiddingPresenter::order($order, 'mitra_active'),
-            'komisi_dipotong' => (float) $order->komisi,
-            'saldo'           => $mitra->fresh()->saldoTotal(),
-        ]);
+        return $this->jsonAmanPascaCommit(
+            'Pesanan selesai! Komisi sudah dipotong.',
+            fn () => [
+                'order'           => BiddingPresenter::order($order, 'mitra_active'),
+                'komisi_dipotong' => (float) $order->komisi,
+                'saldo'           => $mitra->fresh()->saldoTotal(),
+            ],
+            $uuid,
+        );
+    }
+
+    /**
+     * Response sukses untuk aksi yang transaksinya SUDAH commit.
+     *
+     * Menyusun payload (presenter, saldo, dll) bisa saja melempar —
+     * relasi hilang, produk terhapus, koneksi wallet bermasalah. Kalau
+     * itu dibiarkan naik, mitra dapat HTTP 500 "Server Error" padahal
+     * order & komisinya SUDAH tersimpan benar (bug case-24, 13-22
+     * Agustus 2026). Di sini kegagalan penyusunan payload di-log penuh
+     * lalu response tetap 200 dengan `message` saja — kontrak aman
+     * karena klien (`zasha_driver` JastipRepository::confirmPin) memang
+     * `Future<void>`, tidak membaca body.
+     *
+     * Pola sengaja mirip broadcastSafely() di bawah: best-effort,
+     * TIDAK PERNAH menggagalkan alur utama.
+     */
+    private function jsonAmanPascaCommit(string $message, callable $payload, string $uuid): JsonResponse
+    {
+        try {
+            return response()->json(array_merge(['message' => $message], $payload()));
+        } catch (\Throwable $e) {
+            Log::error('MitraJastipOrderController: gagal menyusun response pasca-commit (order TETAP sukses)', [
+                'uuid'  => $uuid,
+                'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString(),
+            ]);
+
+            return response()->json(['message' => $message]);
+        }
     }
 
     /**

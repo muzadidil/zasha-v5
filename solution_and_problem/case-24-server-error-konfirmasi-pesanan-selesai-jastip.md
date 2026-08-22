@@ -58,19 +58,39 @@ Verifikasi: `grep` sekarang menemukan pemanggil DAN definisi; kurung
 kurawal file seimbang (139/139). `php -l` TIDAK bisa dijalankan (PHP CLI
 tidak terpasang di mesin ini) — perlu smoke-test setelah deploy.
 
-## ⚠️ Kerapuhan yang MASIH ADA (belum diubah — perlu keputusan user)
+## ✅ Pengerasan pasca-commit (22 Agustus 2026, atas perintah user)
 
-Baris 1016-1049 (`broadcastSafely`, notif, `BiddingPresenter::order()`,
-`$mitra->fresh()->saldoTotal()`) semuanya **di luar try/catch** padahal
-transaksi sudah commit. Artinya **pola bug yang sama bisa terulang**:
-kalau salah satu dari situ melempar di masa depan, mitra akan lagi-lagi
-melihat "Server Error" padahal order sudah sukses tersimpan.
+Perbaikan di atas menyembuhkan penyebab yang SEKARANG, tapi tidak
+mencegah pola yang sama terulang: blok baris 1016-1049
+(`broadcastSafely`, notif, `BiddingPresenter::order()`,
+`$mitra->fresh()->saldoTotal()`) ada di luar `try/catch` padahal
+transaksi sudah commit. Kalau salah satunya melempar di masa depan,
+mitra akan lagi-lagi melihat "Server Error" untuk order yang
+sebenarnya SUKSES.
 
-Usul (BELUM dikerjakan, menunggu arahan): bungkus blok pasca-commit itu
-dengan try/catch yang, kalau gagal, tetap balas **200 sukses** (karena
-transaksi memang sudah berhasil) sambil `Log::error` detailnya —
-kegagalan notifikasi/presenter TIDAK boleh dilaporkan ke mitra sebagai
-kegagalan order.
+**Yang dikerjakan:**
+- Helper baru `jsonAmanPascaCommit(string $message, callable $payload,
+  string $uuid): JsonResponse` — menyusun payload di dalam `try`;
+  kalau melempar, `Log::error` penuh (uuid + message + trace) lalu
+  **tetap balas HTTP 200** dengan `message` saja. Pola sengaja dibuat
+  mirip `broadcastSafely()` yang sudah ada di kelas ini (best-effort,
+  tidak pernah menggagalkan alur utama).
+- KEDUA jalur `return` di `confirmPin()` (jalur `batal` dan jalur
+  `selesai`) dipindah memakai helper itu.
+- Komentar blok besar ditambahkan di batas commit (baris ±1016)
+  menjelaskan aturannya, supaya kode baru yang disisipkan di situ nanti
+  tidak mengulang kesalahan yang sama.
+
+**Kenapa aman menurunkan response jadi `message` saja:** diverifikasi ke
+klien — `zasha_driver/lib/features/toko/data/jastip_repository.dart`
+baris 94-100, `confirmPin()` bertipe `Future<void>` dan **tidak membaca
+body response sama sekali**. Jadi payload yang menyusut tidak merusak
+apa pun di sisi app. (Kalau nanti ada klien lain yang mulai membaca
+body endpoint ini, tinjau ulang asumsi ini.)
+
+Verifikasi: kurung kurawal file seimbang (141/141), helper terdefinisi
+& terpakai di 2 titik. `php -l` TIDAK bisa dijalankan (PHP CLI tidak
+terpasang di mesin ini) — perlu smoke-test setelah deploy.
 
 ---
 
