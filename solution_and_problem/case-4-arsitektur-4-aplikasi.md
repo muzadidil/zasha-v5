@@ -73,7 +73,7 @@ User minta eksplisit: *"INI SARAN SAYA, KAMU HARUS KRITIS TANGGAPI"*.
 Berikut 5 kritik yang diajukan & bagaimana diputuskan:
 
 ### Kritik 1 — masalah grosir/FCM TIDAK selesai dengan pisah app
-**[DITUNDA oleh user]**
+**[DITUTUP — keputusan final 22 Agustus 2026]**
 
 Yang mengirim notif adalah **backend**, bukan app. Backend lihat akun
 `zasha` punya golongan apa → kirim FCM. Grosir yang terdaftar sebagai
@@ -81,17 +81,40 @@ Yang mengirim notif adalah **backend**, bukan app. Backend lihat akun
 apa yang dia install**. Sekarang ini cuma "kebetulan tertutupi" karena
 `zasha_seller` diputuskan tidak register FCM sama sekali.
 
-Usulan Claude: perbaiki di level akun — flag semacam
+Usulan Claude (lama): perbaiki di level akun — flag semacam
 `terima_order_antar` (ya/tidak) di tabel `zashas`.
 
-**Keputusan user: DITUNDA** — untuk sekarang cukup andalkan cara yang
-sekarang (`zasha_seller` tidak register FCM).
+**Keputusan final user (22 Agustus 2026): akun seller DIPISAH,
+punya nomor telepon sendiri** — bukan satu akun `zasha` yang dipakai
+dobel untuk seller dan driver. Grosir/seller-only daftar dengan nomor
+HP-nya sendiri sebagai akun seller murni, TIDAK pernah masuk tabel
+kandidat kurir sama sekali (bukan soal flag on/off, tapi memang tidak
+pernah terdaftar sebagai kurir). Ini menutup risiko banjir notif dari
+akarnya, bukan cuma "kebetulan tertutupi" seperti sebelumnya. Flag
+`terima_order_antar` **tidak jadi dibuat** — tidak diperlukan lagi.
 
-⚠️ **Risiko yang diterima (jangan sampai terlupa):** solusi sekarang
-rapuh. Begitu grosir install app driver juga, ATAU begitu seller butuh
-notif (mis. "produkmu dipesan"), banjir notif balik lagi. **Pemicu
-untuk mengangkat ulang isu ini:** (a) grosir/seller-only pertama benar-
-benar onboard, atau (b) `zasha_seller` butuh FCM.
+**Konsekuensi ke [[case-7-kurir-relay-notifikasi]] / bug relay
+"boleh diantar kurir lain":** user menegaskan *"bug boleh di antar
+kurir lain itu tidak fix, jadi sudah termasuk point nomer 1"* — artinya
+kekhawatiran soal kandidat-kurir relay ikut membanjiri akun
+seller/grosir **tidak perlu perbaikan kode terpisah**, karena dengan
+akun seller dan driver terpisah nomor HP, seller memang tidak pernah
+ada di kolam kandidat kurir yang dipakai `JastipKurirService::kandidatKurir()`.
+Perbaikan relay yang sudah dikerjakan di [[bug-2-order-stuck-nego-ongkir-kurir-relay]]
+(radius, timeout, logging, dsb) tetap berlaku apa adanya untuk akun
+driver — tidak ada perubahan tambahan yang perlu dikerjakan di sana
+akibat keputusan ini.
+
+⚠️ **Implikasi belum digali:** keputusan ini mengasumsikan satu orang
+BOLEH punya 2 akun `zasha` (nomor HP beda) — satu untuk seller, satu
+untuk driver — kalau dia memang ingin dua peran (masih relevan dengan
+insight "driver ITU seller" di Kritik 4). Belum dicek apakah ada
+validasi di kode yang justru MELARANG satu orang punya 2 akun `zasha`
+aktif sekaligus (mis. berdasarkan NIK KTP unik — lihat aturan
+verifikasi Zasha di CLAUDE.md §5.1: "NIK KTP unique = 1 KTP = 1 akun
+mitra"). Kalau aturan itu berlaku literal, orang yang sama tidak bisa
+punya akun seller DAN akun driver sekaligus dengan KTP yang sama —
+perlu diklarifikasi ke user sebelum ada yang mencoba daftar dobel.
 
 ### Kritik 2 — Play Store: rencana ini bikin 3 app antre
 **[DITOLAK user, dengan alasan yang sah]**
