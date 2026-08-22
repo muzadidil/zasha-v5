@@ -65,6 +65,18 @@
     </script>
   @endpush
 @endif
+{{-- `warning` sempat TERLEWAT di layout ini: beberapa controller (mis.
+     ProdukController::importStore) sudah lama mengirim ->with('warning', ...)
+     tapi tidak pernah tampil di layar sama sekali. window.toast.warning
+     memang sudah tersedia (components/toast.blade.php), cuma belum pernah
+     dipanggil dari sini. Ditambahkan 22 Agustus 2026. --}}
+@if (session('warning'))
+  @push('scripts')
+    <script>
+      window.addEventListener('load', () => window.toast?.warning(@json(session('warning')), { duration: 9000 }));
+    </script>
+  @endpush
+@endif
 @if ($errors->any())
   @push('scripts')
     <script>

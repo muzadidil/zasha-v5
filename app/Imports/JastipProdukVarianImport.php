@@ -4,6 +4,7 @@ namespace App\Imports;
 
 use App\Models\JastipToko;
 use App\Services\VarianGroupSyncService;
+use Maatwebsite\Excel\Concerns\SkipsUnknownSheets;
 use Maatwebsite\Excel\Concerns\WithMultipleSheets;
 
 /**
@@ -18,11 +19,43 @@ use Maatwebsite\Excel\Concerns\WithMultipleSheets;
  * NAMA sheet 'Produk'/'Varian', bukan urutan fisik di file) — lihat
  * `Maatwebsite\Excel\Reader::buildSheetImports()`.
  */
-class JastipProdukVarianImport implements WithMultipleSheets
+class JastipProdukVarianImport implements WithMultipleSheets, SkipsUnknownSheets
 {
     public readonly JastipProdukImport $produkImport;
 
     public readonly JastipProdukVarianSheetImport $varianImport;
+
+    /**
+     * Nama sheet yang DIMINTA importer tapi TIDAK ADA di file yang diupload.
+     *
+     * ⚠️ `SkipsUnknownSheets` WAJIB ada di kelas ini. Tanpa itu,
+     * maatwebsite/excel melempar `SheetNotFoundException` begitu file tidak
+     * punya sheet bernama 'Produk'/'Varian' — dan itu jadi HTTP 500 mentah
+     * di layar seller (dilaporkan user 22 Agustus 2026). Kasus paling
+     * sering: seller memakai template LAMA (single-sheet, sebelum case-16)
+     * atau file Excel buatan sendiri yang sheet-nya masih bernama "Sheet1".
+     *
+     * Sekarang sheet yang tidak ketemu cukup dicatat di sini, lalu
+     * ProdukController::importStore() menerjemahkannya jadi pesan yang bisa
+     * dimengerti ("download ulang template"), bukan 500.
+     */
+    public array $sheetTidakDitemukan = [];
+
+    // Tanda tangan SENGAJA dibiarkan tanpa type-hint & tanpa return type,
+    // persis seperti deklarasi interface SkipsUnknownSheets di
+    // maatwebsite/excel 3.1 — menghindari risiko fatal "incompatible
+    // signature" di server (PHP CLI tidak tersedia di mesin dev untuk
+    // memverifikasi lebih dulu).
+    public function onUnknownSheet($sheetName)
+    {
+        $this->sheetTidakDitemukan[] = (string) $sheetName;
+    }
+
+    /** Sheet WAJIB 'Produk' tidak ada di file → file salah/template lama. */
+    public function sheetProdukHilang(): bool
+    {
+        return in_array('Produk', $this->sheetTidakDitemukan, true);
+    }
 
     public function __construct(JastipToko $toko, VarianGroupSyncService $syncService)
     {

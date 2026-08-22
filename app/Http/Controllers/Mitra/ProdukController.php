@@ -17,6 +17,7 @@ use App\Services\VarianGroupSyncService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Maatwebsite\Excel\Facades\Excel;
@@ -525,7 +526,40 @@ class ProdukController extends Controller
         ]);
 
         $import = new JastipProdukVarianImport($toko, app(VarianGroupSyncService::class));
-        Excel::import($import, $request->file('file'));
+
+        // Excel::import bisa melempar macam-macam (file korup, sheet tidak
+        // sesuai, formula aneh, memori habis). SEBELUM ini tidak ditangkap
+        // sama sekali → seller cuma lihat HALAMAN 500 tanpa petunjuk apa pun
+        // (dilaporkan 22 Agustus 2026). Sekarang: exception dicatat lengkap
+        // ke log (untuk diagnosis) lalu seller dapat pesan yang bisa
+        // ditindaklanjuti.
+        try {
+            Excel::import($import, $request->file('file'));
+        } catch (\Throwable $e) {
+            Log::error('ProdukController::importStore gagal', [
+                'toko_id'   => $toko->id,
+                'nama_file' => $request->file('file')?->getClientOriginalName(),
+                'error'     => $e->getMessage(),
+                'trace'     => $e->getTraceAsString(),
+            ]);
+
+            return redirect()->route($this->routeName('produk.import.form'))
+                ->with('warning', 'File tidak bisa dibaca. Pastikan memakai template terbaru '
+                    .'(tombol "Download Template" di halaman ini) dan file tidak rusak. '
+                    .'Kalau masih gagal, hubungi admin.');
+        }
+
+        // Sheet 'Produk' tidak ada = file bukan dari template terbaru.
+        // Dicek DULUAN sebelum cek $errors, karena dalam kasus ini $errors
+        // memang kosong (tidak ada satu baris pun yang sempat dibaca) —
+        // pesan "periksa kembali file Anda" di bawah akan menyesatkan.
+        if ($import->sheetProdukHilang()) {
+            return redirect()->route($this->routeName('produk.import.form'))
+                ->with('warning', 'File ini tidak punya sheet bernama "Produk", '
+                    .'jadi tidak ada yang bisa diimpor. Kemungkinan besar kamu memakai '
+                    .'template versi lama. Silakan tekan "Download Template" di halaman '
+                    .'ini, isi ulang datanya di file baru itu, lalu upload lagi.');
+        }
 
         $errors = $import->errors();
 

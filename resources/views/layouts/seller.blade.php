@@ -84,10 +84,15 @@
     </script>
   @endpush
 @endif
+{{-- Pakai toast.warning (bukan .error) — memang sudah tersedia di
+     components/toast.blade.php, cuma belum dipakai di sini. Durasi
+     diperpanjang: pesan warning di alur import produk cukup panjang
+     (instruksi download ulang template), 5 detik default tidak cukup
+     untuk dibaca. --}}
 @if (session('warning'))
   @push('scripts')
     <script>
-      window.addEventListener('load', () => window.toast?.error(@json(session('warning'))));
+      window.addEventListener('load', () => window.toast?.warning(@json(session('warning')), { duration: 9000 }));
     </script>
   @endpush
 @endif

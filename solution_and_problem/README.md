@@ -165,6 +165,7 @@ ada lanjutan/revisi, jangan bikin file baru.
 | 28 | Jastip KATALOG multi-warung: titik jemput N lokasi, ongkir per-leg, lintas toko | **TAHAP A SELESAI PENUH** (titik N warung + pelacakan kunjungan per warung, backend+core+driver+mobile, commit+push+deploy+migration 22 Agustus 2026, diuji ke order produksi #980 yang punya 3 warung). Tahap B (ongkir per-leg) & C (lintas toko) BELUM. Belum dites di HP | ✅ | ✅ | — |
 | 29 | Aktifkan tombol download `driver.apk` di driver.zasha.online (ganti "Segera Hadir") | SELESAI — commit `a8f7498`, sudah ter-push | ✅ | — | — |
 | 30 | Ulasan cepat di sheet rating (chip per rentang bintang) + pesan cepat di chat — 3 app | SELESAI kode 22 Agustus 2026 — widget & teks jadi SATU sumber di `zasha_core`, tanpa perubahan backend, `flutter analyze` bersih. Belum dites di device; sebagian kalimat masih perlu konfirmasi user | ✅ | ✅ | ✅ |
+| 31 | Import produk massal seller.zasha.online error 500 | DIPERBAIKI 22 Agustus 2026 (hipotesis: file tanpa sheet "Produk" → `SheetNotFoundException`, importer belum `SkipsUnknownSheets`). Jalur import sekarang TIDAK bisa 500 lagi — gagal apa pun jadi pesan jelas + `Log::error`. Bonus: flash `warning` ternyata tidak pernah tampil di layout mitra. Perlu cek log kalau masih gagal | ✅ | — | — |
 
 ## Index `sub/` (split kerja sementara, lihat aturan poin 6)
 
