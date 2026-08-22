@@ -163,7 +163,7 @@ ada lanjutan/revisi, jangan bikin file baru.
 | 26 | Bug: kurir bisa "Selesaikan" order sebelum pelanggan sempat merespons ajuan harga (case-19) — tidak ada guard server maupun client | SIAP EKSEKUSI — root cause dikonfirmasi 21 Agustus 2026, ditemukan sebelum sempat build | ✅ | ✅ | — |
 | 27 | Papan order zasha_driver tidak update realtime — harus keluar-masuk app dulu (Pusher sudah dipakai, tapi ada celah tanpa fallback) | SIAP EKSEKUSI — root cause terverifikasi baca kode | — | ✅ | — |
 | 28 | Jastip KATALOG multi-warung: titik jemput N lokasi, ongkir per-leg, lintas toko | **TAHAP A SELESAI PENUH** (titik N warung + pelacakan kunjungan per warung, backend+core+driver+mobile, commit+push+deploy+migration 22 Agustus 2026, diuji ke order produksi #980 yang punya 3 warung). Tahap B (ongkir per-leg) & C (lintas toko) BELUM. Belum dites di HP | ✅ | ✅ | — |
-| 29 | Aktifkan tombol download `driver.apk` di driver.zasha.online (ganti "Segera Hadir") | BELUM — root cause & fix jelas, siap eksekusi | ✅ | — | — |
+| 29 | Aktifkan tombol download `driver.apk` di driver.zasha.online (ganti "Segera Hadir") | SELESAI — commit `a8f7498`, sudah ter-push | ✅ | — | — |
 
 ## Index `sub/` (split kerja sementara, lihat aturan poin 6)
 
