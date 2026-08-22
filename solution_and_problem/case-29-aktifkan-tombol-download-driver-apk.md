@@ -1,5 +1,18 @@
 # Case 29 — Aktifkan tombol download `driver.apk` di driver.zasha.online (sekarang bukan "Segera Hadir" lagi)
-[BELUM]
+[SELESAI — dikerjakan tab otak langsung, izin eksplisit user 22 Agustus 2026]
+
+## Eksekusi
+
+`resources/views/public/driver.blade.php` — badge "Segera hadir" dan
+span disabled "Segera Hadir" dihapus, tombol "Pakai App Mitra Dulu"
+DIHAPUS (sesuai rekomendasi di bawah, driver.apk sudah ada jadi tidak
+perlu CTA ganda), diganti 1 tombol `<a>` "Download App" →
+`https://zasha.online/downloads/driver.apk`. Copy "Sedang dalam
+pengembangan"/"Sementara ini... app Mitra" ikut dihapus. Meta
+description diperbarui ("Download sekarang" bukan "Segera hadir").
+
+Belum di-commit/push saat catatan ini ditulis — lihat commit
+berikutnya untuk konfirmasi.
 
 ## Latar belakang
 
